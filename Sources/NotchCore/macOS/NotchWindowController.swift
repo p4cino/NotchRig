@@ -33,6 +33,7 @@
       surface = NotchSurfaceView(content: NotchHostingView(hub: hub))
       super.init()
       panel.contentView = surface
+      panel.sharingType = hub.settings.values.isHiddenFromScreenCapture ? .none : .readOnly
       panel.onCancel = { [host = hub.host] in
         if host.mode == .commandPalette {
           host.collapse()
@@ -115,6 +116,7 @@
         self.pointerDidChange()
       }
       dropPanel.ignoresMouseEvents = false
+      dropPanel.sharingType = panel.sharingType
       dropPanel.contentView = dropView
       self.dropPanel = dropPanel
       return dropPanel

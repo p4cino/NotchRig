@@ -14,18 +14,27 @@ graph TD
   App --> Timers[PluginTimers]
   App --> Shelf[PluginFileShelf]
   App --> Calendar[PluginCalendar]
+  App --> Call[PluginCameraMirror, PluginMicMute]
   App --> Players[PluginSpotify, PluginAppleMusic]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
+  App --> PRs[PluginGitPRMonitor]
+  App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
   Shelf --> SDK
   Calendar --> SDK
+  Call --> SDK
   Players --> Media[PluginMediaCore]
   Media --> SDK
   Dev --> SDK
   Dev --> DevHubCore
+  PRs --> SDK
+  PRs --> DevHubCore
+  DevHubCore --> Keychain[PluginKeychain]
+  Sys --> SDK
   Future -.-> SDK
+  Future -.-> Keychain
 ```
 
 | Module | Owns | Must not |
@@ -34,7 +43,8 @@ graph TD
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
-| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner`, `KeychainStore` | Import any other module |
+| `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
+| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
@@ -306,7 +316,99 @@ protocol AgentRunner: Sendable {
 **Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
 agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
-## 12. Known gaps
+## 12. Call tools
+
+`PluginCameraMirror` and `PluginMicMute` help before and during a call. Each keeps its system
+framework in one file (`AVFoundationCamera.swift`, `CoreAudioMicrophone.swift`) behind a small
+protocol (`CameraSource`, `MicrophoneControl`), so the state logic is tested on Linux with mocks.
+
+- **Camera Mirror never starts by itself.** The session is created and started only when the user
+  presses *Start Mirror*. It is stopped when the preview view disappears (another tab, the notch
+  collapsing), on *Stop*, on an interruption, and in `stop()`. A permission prompt or a start that
+  finishes after the plugin was disabled is discarded and leaves the camera off. The Camera prompt
+  appears only on that first press, through `context.requestAccess`. There is deliberately no
+  palette command that starts the camera, because it could run with no visible preview.
+- **Microphone Mute needs no permission.** It changes a CoreAudio property of the default input
+  device and records nothing, so the manifest declares none. Devices without a mute switch are
+  muted by setting the input volume to zero and restored afterwards. It does not poll: listeners on
+  the default-device property and on the current device report changes, including mutes made in
+  other apps. `stop()` removes every listener. A device muted through its volume keeps volume zero
+  if the plugin is disabled meanwhile, and unmuting later restores full volume instead of the old
+  level, because the level is remembered in memory only. While muted, a Live Activity with an **Unmute**
+  button shows in the compact notch.
+
+## 13. System plugins
+
+Three independent plugins (`PluginSystemHUD`, `PluginKeepAwake`, `PluginBattery`) expose system
+controls and status without requesting macOS permissions or polling while idle:
+
+- **`PluginSystemHUD`** observes CoreAudio default output volume/mute via
+  `AudioObjectAddPropertyListenerBlock` and public IOKit display brightness: `IODisplayConnect`
+  is tried first (read/write), falling back to read-only `AppleARMBacklight`, while
+  `AppleARMBacklight` is observed via `IOServiceAddInterestNotification`. It does not load private
+  frameworks (`DisplayServices`, `CoreBrightness`) or open `IOHIDManager`, so keyboard backlight is
+  reported as unavailable on hardware that exposes no public IORegistry control. Transient overlays
+  auto-dismiss via a single sleeping task.
+- **`PluginKeepAwake`** creates `IOPMAssertionCreateWithName` (`PreventUserIdleDisplaySleep` /
+  `PreventUserIdleSystemSleep`) paired with `ProcessInfo.beginActivity`. Switching presets or modes
+  acquires the new assertion before releasing the previous one. Indefinite sessions hold no task;
+  timed sessions hold one skew-safe expiration task.
+- **`PluginBattery`** reads `IOPSCopyPowerSourcesInfo` and optional `AppleSmartBattery` wattage,
+  and observes changes via `IOPSNotificationCreateRunLoopSource`,
+  `NSProcessInfoPowerStateDidChange`, and `NSWorkspace.didWakeNotification`.
+
+Each macOS bridge removes its CoreAudio listener blocks, detaches and invalidates its
+`CFRunLoopSource`, releases IOKit objects and power assertions, and unregisters notification
+observers synchronously in `stop()` (and again defensively in `isolated deinit`).
+
+## 14. Pull Request monitor
+
+`PluginGitPRMonitor` shows the user's open GitHub pull requests with their CI status and the reviews
+people requested. [`docs/PR_MONITOR.md`](docs/PR_MONITOR.md) covers setup and the token's scope.
+
+```mermaid
+graph LR
+  Plugin[GitPRMonitorPlugin] --> Model[PRMonitorModel]
+  Model -->|one sleeping task| Provider[PullRequestProvider]
+  Provider -.-> GitHub[GitHubProvider]
+  GitHub --> Parser[GitHubParser]
+  GitHub --> HTTP[PRHTTPClient]
+  Model --> Planner[PRActivityPlanner]
+  Model --> Schedule[PollSchedule]
+```
+
+- **No traffic until asked.** `start()` touches neither the network nor the Keychain. Only after the
+  user saved a token (`isConnected`) does it start a task, which reads the Keychain once, so a
+  returning user may see the system prompt right after launch. This is the one deliberate bend of
+  rule 2 in section 6: the user already opted in by saving the token. Every Keychain read goes
+  through `context.requestAccess(to: .keychain)`, and a denied or unreadable item stops polling
+  instead of asking again. Disabling the plugin cancels the poll task through the
+  context, so a response that arrives later cannot publish anything.
+- **One task, no timers.** Polling is a loop in `context.run`: poll, ask `PollSchedule` how long to
+  wait, sleep. Settings edits restart it after a two-second pause, so typing makes no request per key.
+- **Conditional requests.** `GitHubProvider` stores each response's `ETag` per URL and sends
+  `If-None-Match`. `304 Not Modified` answers do not count against the rate limit, and the cached
+  body is reused. The cache lives and dies with the provider, which is recreated for a new token.
+- **Rate limits.** The provider remembers `x-ratelimit-remaining` and `-reset`, and refuses to send
+  while the quota is empty. `PollSchedule` waits for the reset when few requests remain, backs off
+  exponentially (up to 15 minutes) on other errors, and stops on a missing or rejected token.
+- **Sequential, bounded.** A poll runs two searches and then three requests per authored pull
+  request (details, check runs, combined status), at most 20 of them. They are sequential so the
+  burst stays small and tests are deterministic.
+- **CI aggregation.** Failing beats pending beats passing. GitHub reports a combined status of
+  `pending` when a commit has no statuses at all, so an empty status list is ignored.
+- **Activities.** Failing CI is `timeSensitive`; running CI and unread review requests are
+  `standard`; all green is `ambient`. Drafts are left out of the CI summary. A review request is
+  unread until the user leaves the tab, and one that disappears and returns is unread again.
+- **The token** is only in the Keychain (`dev.notchhub.gitprmonitor`) and in the provider's memory.
+  It goes into the `Authorization` header only, error messages are stripped of it, and redirects are
+  refused so it cannot reach another host.
+- **Links are untrusted input.** Only `https://github.com/…` URLs without credentials or a port are
+  parsed, and the model checks again before opening one.
+
+GitLab needs another `PullRequestProvider` and a way to choose it; nothing else changes.
+
+## 15. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -315,7 +417,13 @@ agent runs. The proposal on disk, not the agent's answer, decides whether the fi
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
   only after packaging (epic E8).
+- The packaged app needs `NSCameraUsageDescription` and, with the hardened runtime, the
+  `com.apple.security.device.camera` entitlement. Without them macOS terminates the app on the first
+  camera request (`DIST-01`).
 - The packaged app needs `NSAppleEventsUsageDescription` and, with the hardened runtime, the
   `com.apple.security.automation.apple-events` entitlement. Without them macOS denies access to the
   players (`DIST-01`).
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
+- Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
+  built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
+  (`CORE-07`).

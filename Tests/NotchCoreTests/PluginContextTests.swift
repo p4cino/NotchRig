@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import NotchCore
@@ -71,6 +72,48 @@ struct PluginContextTests {
 
     #expect(first.preference(Int.self, forKey: "count") == 7)
     #expect(second.preference(Int.self, forKey: "count") == nil)
+  }
+
+  @Test func roundTripsAllPermissionsThroughJSON() throws {
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    for permission in PluginPermission.allCases {
+      let data = try encoder.encode(permission)
+      let decoded = try decoder.decode(PluginPermission.self, from: data)
+      #expect(decoded == permission)
+    }
+  }
+
+  @Test func allowsNewPermissionsWhenDeclaredAndRejectsUndeclared() async throws {
+    let declared: Set<PluginPermission> = [
+      .bluetooth,
+      .downloadsFolder,
+      .localNetwork,
+      .location,
+      .screenRecording,
+    ]
+    let manifest = PluginManifest(
+      id: PluginID("dev.notchhub.tests.new-permissions"),
+      name: "New Permissions",
+      summary: "Verifies newly added permission cases.",
+      category: .system,
+      systemImage: "lock.shield",
+      permissions: declared
+    )
+    let ctx = PluginContext(manifest: manifest, host: SilentHost(), store: InMemoryStore())
+
+    for permission in declared {
+      #expect(try await ctx.requestAccess(to: permission) { true })
+    }
+
+    var didPrompt = false
+    await #expect(throws: PluginContextError.undeclaredPermission(.camera)) {
+      try await ctx.requestAccess(to: .camera) {
+        didPrompt = true
+        return true
+      }
+    }
+    #expect(!didPrompt)
   }
 }
 
