@@ -44,6 +44,8 @@
 	<string>Notch Hub accesses your calendars to display upcoming events and meeting reminders in the notch.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Notch Hub uses the camera only when explicitly enabled for notch preview or mirror features.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Notch Hub reads the names and sizes of files in your Downloads folder, only after you press Connect in the Downloads plugin, to show download progress in the notch. It never reads their contents. Nothing is stored or sent anywhere.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
