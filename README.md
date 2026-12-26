@@ -3,9 +3,10 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core, Timers, File Shelf, Calendar, Camera Mirror, Mic Mute, media
-> plugins (Spotify, Apple Music, YouTube Music) and the Dev Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
-> plan.
+> **Status:** early development. The core, Timers, File Shelf, Calendar, Clipboard & OCR, Camera
+> Mirror, Mic Mute, media plugins (Spotify, Apple Music, YouTube Music, Lyrics), the Dev Hub, Pull
+> Requests, System HUD, Keep Awake and Battery work; there is no packaged release yet. See
+> [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
 ## Screenshots
 
@@ -17,12 +18,27 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 | Timers | Now Playing |
 | --- | --- |
 | ![Expanded notch with a Pomodoro and a stopwatch](docs/screenshots/expanded-timers.png) | ![Expanded notch with the current track, its artwork and playback controls](docs/screenshots/expanded-media.png) |
-| **Dev Hub** | **Command Palette** |
-| ![Expanded notch with Jira tickets, one of them being implemented by an agent](docs/screenshots/expanded-devhub.png) | ![Command Palette with the results for "app"](docs/screenshots/command-palette.png) |
-| **YouTube Music** | |
-| ![Expanded notch with the track playing in YouTube Music, its cover and playback controls](docs/screenshots/expanded-youtube-music.png) | |
+| **YouTube Music** | **Lyrics** |
+| ![Expanded notch with the track playing in YouTube Music, its cover and playback controls](docs/screenshots/expanded-youtube-music.png) | ![Expanded notch with the synchronized lyrics of the current track and the active line highlighted](docs/screenshots/expanded-lyrics.png) |
+| **File Shelf** | **Calendar** |
+| ![Expanded notch with four files on the shelf and the AirDrop, Zip and Clear buttons](docs/screenshots/expanded-shelf.png) | ![Expanded notch with the next meeting, its Join button and the day's schedule](docs/screenshots/expanded-calendar.png) |
+| **Clipboard & OCR** | **Camera Mirror** |
+| ![Expanded notch with the clipboard history: text, a link, a screenshot with recognized text and a pinned note](docs/screenshots/expanded-clipboard.png) | ![Expanded notch with the camera turned off and a Start Mirror button](docs/screenshots/expanded-camera.png) |
+| **Microphone Mute** | **Pull Requests** |
+| ![Expanded notch with the microphone muted and an Unmute button; the notch shows a Muted badge](docs/screenshots/expanded-mic-mute.png) | ![Expanded notch with your pull requests and their CI status, and the reviews people asked you for](docs/screenshots/expanded-pull-requests.png) |
+| **Dev Hub** | **System HUD** |
+| ![Expanded notch with Jira tickets, one of them being implemented by an agent](docs/screenshots/expanded-devhub.png) | ![Expanded notch with the volume, brightness and keyboard backlight levels](docs/screenshots/expanded-system-hud.png) |
+| **Keep Awake** | **Battery** |
+| ![Expanded notch with a one hour Keep Awake countdown and its presets](docs/screenshots/expanded-keep-awake.png) | ![Expanded notch with the battery at 78 percent, the power source and the time remaining](docs/screenshots/expanded-battery.png) |
 
-The app's own window on macOS 26 with demo data, on a display without a physical notch.
+| **Command Palette** | **Settings** | **Plugins** |
+| --- | --- | --- |
+| <img src="docs/screenshots/command-palette.png" width="420" alt="Command Palette with the results for &quot;app&quot;"> | <img src="docs/screenshots/settings-general.png" width="200" alt="General settings: launch at login, appearance, display and notch trigger"> | <img src="docs/screenshots/settings-plugins.png" width="200" alt="Plugin settings: every plugin can be turned off, with the permissions it may ask for"> |
+
+The app's own window with demo data, on a display without a physical notch. The screenshots are made
+by `swift test --filter ReadmeScreenshots` (see
+[`ReadmeScreenshots.swift`](Tests/NotchCoreTests/Screenshots/ReadmeScreenshots.swift)) and shrunk
+with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 
 ## What works today
 
@@ -54,6 +70,12 @@ The app's own window on macOS 26 with demo data, on a display without a physical
 - **Microphone Mute plugin**: mute the system microphone with one click or from the Command Palette.
   A badge with an **Unmute** button shows in the notch while muted, and mutes done elsewhere are
   picked up. It needs no permission.
+- **Clipboard & OCR plugin**: a local history of what you copy (text, links and images) with
+  search, pinning and filters for passwords and other sensitive copies. Images get their text
+  recognized offline with Apple's Vision framework. Nothing leaves your Mac.
+- **Lyrics plugin**: synchronized lyrics for the track that is playing, found on
+  [LRCLIB](https://lrclib.net) over HTTPS. The current line can also show in the notch, and the
+  lyrics open in a window of their own.
 - **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor or Antigravity plan and implement it with
   OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from the notch. See
   [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
@@ -61,6 +83,13 @@ The app's own window on macOS 26 with demo data, on a display without a physical
   people asked you for. The notch shows failing checks and new review requests. The token is kept
   in the Keychain and nothing is requested until you save one. See
   [`docs/PR_MONITOR.md`](docs/PR_MONITOR.md).
+
+- **System HUD plugin**: volume, display brightness and keyboard backlight as an overlay in the
+  notch when they change, with buttons to adjust them where macOS allows it.
+- **Keep Awake plugin**: keeps the Mac from sleeping for 15 minutes, 30 minutes, an hour or until you
+  turn it off, with the display on or without it. The countdown shows in the notch.
+- **Battery plugin**: charge level, power source, time remaining and Low Power Mode, in the notch
+  always or only while charging or low.
 
 \* Appears in System Settings only once the app is packaged as an `.app` bundle.
 
@@ -97,8 +126,12 @@ also work on Linux with Swift 6.2 or later and the `zip` and `unzip` packages. T
 | `Sources/PluginCalendar` | Calendar plugin; the only module that uses EventKit |
 | `Sources/PluginCameraMirror` | Camera Mirror plugin; the only module that uses AVFoundation |
 | `Sources/PluginMicMute` | Microphone Mute plugin; the only module that uses CoreAudio |
+| `Sources/PluginClipboardOCR` | Clipboard & OCR plugin; the only module that uses Vision |
 | `Sources/PluginMediaCore` | Playback model, coordinator and player UI shared by the media plugins |
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
+| `Sources/PluginYouTubeMusic`, `Sources/PluginLyrics` | YouTube Music and Lyrics plugins |
+| `Sources/PluginSystemHUD`, `Sources/PluginKeepAwake`, `Sources/PluginBattery` | System plugins |
+| `Sources/PluginKeychain` | Keychain access that every plugin may use |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
 | `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs, CI status and review requests |

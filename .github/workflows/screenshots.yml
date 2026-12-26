@@ -1,7 +1,7 @@
 name: README screenshots
 
-# Started by hand after a change to the interface. Compress the artifact's files with
-# `oxipng -o max --strip safe` and commit them to docs/screenshots.
+# Started by hand after a change to the interface. The files in the artifact are already shrunk by
+# Scripts/compress-screenshots.sh; commit them to docs/screenshots.
 on:
   workflow_dispatch:
 
@@ -19,6 +19,10 @@ jobs:
         run: swift test --filter ReadmeScreenshots
         env:
           NOTCH_SCREENSHOTS: docs/screenshots
+      - name: Shrink
+        run: |
+          brew install pngquant oxipng
+          Scripts/compress-screenshots.sh docs/screenshots
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots

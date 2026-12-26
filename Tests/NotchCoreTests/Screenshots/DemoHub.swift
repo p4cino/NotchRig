@@ -8,11 +8,19 @@
   @testable import NotchCore
   @testable import PluginAIAgents
   @testable import PluginAppleMusic
+  @testable import PluginBattery
   @testable import PluginCalendar
+  @testable import PluginCameraMirror
+  @testable import PluginClipboardOCR
   @testable import PluginFileShelf
+  @testable import PluginGitPRMonitor
   @testable import PluginJira
+  @testable import PluginKeepAwake
+  @testable import PluginLyrics
   @testable import PluginMediaCore
+  @testable import PluginMicMute
   @testable import PluginSpotify
+  @testable import PluginSystemHUD
   @testable import PluginTimers
   @testable import PluginYouTubeMusic
   @testable import PluginWorktreeOpenSpec
@@ -25,6 +33,9 @@
 
     private let clock = OffsetClock()
     private let youTubeBridge = DemoYouTubeMusicBridge()
+    private let microphone = MockMicrophone(state: .live)
+    private let lyricsTransport = DemoLyricsTransport()
+    private let documents = DemoDocuments()
     private var media: MediaCoordinator?
     private let repository: TemporaryRepository
 
@@ -33,6 +44,9 @@
       try repository.installOpenSpec()
       try registerEverydayPlugins()
       try registerDevHub()
+      try registerSystemPlugins()
+      // The battery is always in the notch by default, which would crowd the compact screenshot.
+      try plugin(BatteryPlugin.self).model?.preferences.visibility = .whenChargingOrLow
       try await waitUntil { self.hub.activities.ranked.count == 2 }
     }
 
@@ -108,6 +122,60 @@
       try await waitUntil { agents.runs.first?.currentStep == "Edit" }
     }
 
+    /// Four files on the shelf, as if they had just been dropped on the notch.
+    func stageFiles() throws {
+      try plugin(FileShelfPlugin.self).receiveDroppedFiles(documents.files())
+    }
+
+    func clearShelf() throws {
+      try #require(plugin(FileShelfPlugin.self).model).clear()
+    }
+
+    /// Someone else muted the microphone, which puts a badge in the compact notch.
+    func muteMicrophone() {
+      microphone.simulateExternalChange(.muted)
+    }
+
+    func unmuteMicrophone() {
+      microphone.simulateExternalChange(.live)
+    }
+
+    /// Connects the Pull Requests plugin, which then shows what its provider returns.
+    func connectPullRequests() async throws {
+      let model = try #require(plugin(GitPRMonitorPlugin.self).model)
+      model.configuration.isConnected = true
+      try await waitUntil { model.snapshot != nil }
+    }
+
+    func disconnectPullRequests() throws {
+      try #require(plugin(GitPRMonitorPlugin.self).model).configuration.isConnected = false
+    }
+
+    func showBatteryInNotch() throws {
+      try plugin(BatteryPlugin.self).model?.preferences.visibility = .always
+    }
+
+    func startKeepAwake() throws {
+      try #require(plugin(KeepAwakePlugin.self).model).activate(
+        preset: .oneHour, mode: .preventDisplaySleep)
+    }
+
+    func stopKeepAwake() throws {
+      try #require(plugin(KeepAwakePlugin.self).model).deactivate()
+    }
+
+    /// Looks the song of the Apple Music demo up in LRCLIB.
+    func showLyrics() async throws {
+      lyricsTransport.makeAvailable()
+      let lyrics = try #require(plugin(LyricsPlugin.self).model)
+      lyrics.refresh()
+      try await waitUntil { lyrics.activeLine != nil }
+    }
+
+    func hideLyricsActivity() throws {
+      try #require(plugin(LyricsPlugin.self).model).preferences.showsLiveActivity = false
+    }
+
     private func plugin<Plugin: NotchPlugin>(_ type: Plugin.Type) throws -> Plugin {
       try #require(hub.plugins.activePlugin(type.manifest.id) as? Plugin)
     }
@@ -131,6 +199,15 @@
             calendar: .current, now: time.now, sleep: time.sleep, open: { _ in }))
       }
 
+      try hub.plugins.register(ClipboardOCRPlugin.self) {
+        ClipboardOCRPlugin(services: Self.clipboardServices())
+      }
+      try hub.plugins.register(CameraMirrorPlugin.self) {
+        CameraMirrorPlugin(source: MockCameraSource(access: .granted), open: { _ in })
+      }
+      let microphone = microphone
+      try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: microphone) }
+
       let cover = try Self.coverPNG()
       let media = MediaCoordinator { _ in cover }
       self.media = media
@@ -148,6 +225,11 @@
         YouTubeMusicPlugin(
           media: media, clock: .system, makeBridge: { youTubeBridge },
           makeTransport: { ProcessMediaRemoteAdapterTransport() })
+      }
+      let lyricsTransport = lyricsTransport
+      try hub.plugins.register(LyricsPlugin.self) {
+        LyricsPlugin(
+          media: media, transport: lyricsTransport, cacheDirectory: nil, clock: .system)
       }
     }
 
@@ -169,7 +251,51 @@
       }
     }
 
+    private func registerSystemPlugins() throws {
+      let token = PRMonitorModel.keychainItem
+      try hub.plugins.register(GitPRMonitorPlugin.self) {
+        GitPRMonitorPlugin(
+          keychain: InMemoryKeychain([token: "demo"]),
+          makeProvider: { _, _ in DemoPullRequests() }, clock: .system, opener: { _ in })
+      }
+      try hub.plugins.register(SystemHUDPlugin.self) {
+        SystemHUDPlugin(provider: DemoSystemHUD(), time: .system)
+      }
+      try hub.plugins.register(KeepAwakePlugin.self) {
+        KeepAwakePlugin(driver: DemoSleepAssertionDriver(), time: .system)
+      }
+      try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin(provider: DemoBattery()) }
+    }
+
     // MARK: The outside world
+
+    /// Clipboard history of a day of work. The pasteboard itself is empty and never read.
+    private static func clipboardServices() -> ClipboardServices {
+      let now = Date()
+      let thumbnail = (try? coverPNG()) ?? Data()
+      func item(_ content: ClipboardContent, minutes: Double, pinned: Bool = false, app: String)
+        -> ClipboardItem
+      {
+        ClipboardItem(
+          content: content, contentHash: UUID().uuidString,
+          capturedAt: now.addingTimeInterval(-minutes * 60), isPinned: pinned,
+          sourceAppBundleID: app)
+      }
+      let scan = ClipboardImageInfo(
+        width: 1_284, height: 862, byteCount: 412_000, thumbnailPNG: thumbnail,
+        ocrText: "Invoice 2026/12/0417\nTotal due: 1 249,00 PLN\nPayment by 2027-01-15")
+      let storage = InMemoryClipboardStorage(items: [
+        item(.text("brew install --cask notch-hub"), minutes: 2, app: "com.apple.Terminal"),
+        item(
+          .link(URL(string: "https://github.com/acme/mobile-app/pull/482")!), minutes: 9,
+          app: "com.apple.Safari"),
+        item(.image(scan), minutes: 17, app: "com.apple.screencaptureui"),
+        item(
+          .text("Ship the passkey flow behind a flag, then enable it for 10% of users."),
+          minutes: 48, pinned: true, app: "com.apple.Notes"),
+      ])
+      return makeFakeClipboardServices(storage: storage).services
+    }
 
     private static func calendarSource() -> MockCalendarSource {
       let source = MockCalendarSource(access: .granted)
@@ -181,7 +307,19 @@
             seriesID: "review", title: "Design Review", calendarID: "work",
             start: start, end: start.addingTimeInterval(45 * 60),
             link: MeetingLinkParser.link(location: "https://meet.google.com/abc-defg-hij"))
-        ])
+        ]
+          + [
+            ("Sprint planning", 95, 45, "https://zoom.us/j/123456789"),
+            ("1:1 with Maria", 160, 30, "https://teams.microsoft.com/l/meetup-join/demo"),
+          ].compactMap { title, minutes, length, link in
+            // Past midnight an event would belong to tomorrow's list, not to the day shown.
+            let begins = start.addingTimeInterval(Double(minutes) * 60)
+            let ends = begins.addingTimeInterval(Double(length) * 60)
+            guard Calendar.current.isDate(ends, inSameDayAs: start) else { return nil }
+            return CalendarEvent(
+              seriesID: title, title: title, calendarID: "work", start: begins, end: ends,
+              link: MeetingLinkParser.link(location: link))
+          })
       return source
     }
 
