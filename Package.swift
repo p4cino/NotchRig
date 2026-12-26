@@ -12,7 +12,7 @@ let plugins: [Target.Dependency] = [
   "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginClipboardOCR", "PluginSpotify",
   "PluginAppleMusic", "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
   "PluginCameraMirror", "PluginMicMute", "PluginSystemHUD", "PluginKeepAwake", "PluginBattery",
-  "PluginGitPRMonitor",
+  "PluginGitPRMonitor", "PluginLyrics",
 ]
 
 let package = Package(
@@ -50,6 +50,11 @@ let package = Package(
     ),
     .target(
       name: "PluginAppleMusic",
+      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
+      swiftSettings: swiftSettings
+    ),
+    .target(
+      name: "PluginLyrics",
       dependencies: ["NotchPluginSDK", "PluginMediaCore"],
       swiftSettings: swiftSettings
     ),
