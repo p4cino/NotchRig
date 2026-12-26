@@ -50,7 +50,8 @@ RULES OF THE CODEBASE
   the feature needs it, and it is documented.
 - `stop()` is synchronous and releases every observer, watcher, task, timer, command and Live
   Activity; nothing arrives afterwards (guard late callbacks with a generation or `isStopped`).
-- The compact notch fits about 4 to 5 Live Activities. Publish one only while there is something to
+- The compact notch shows at most `visibleActivityLimit` activities (1 to 3, two by default) and the
+  strip of the expanded notch shows all of them but clips beyond about 4 to 5. Publish one only while there is something to
   look at, and let it end by itself.
 - A plugin that takes dropped files adopts `FileDropReceiver` and declares a `FileDropOffer` as narrow
   as its real input (the extensions it can read, the most files it takes). The core offers it a drop

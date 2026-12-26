@@ -112,7 +112,7 @@ Decisions to make in the plan and defend:
 - Completion: the partial file is renamed to the final name; match the rename to the download that
   ended (by the stem of the name) and treat a partial file that disappears without a final file as
   cancelled, with no "finished" activity. Handle a name that changes (`name (1).pdf`).
-- Live Activities: at most 2 download activities at once (the compact notch fits about 4 to 5); more
+- Live Activities: at most 2 download activities at once (the expanded strip clips beyond about 4 to 5); more
   downloads are summarized in one ("3 downloads"). One finished activity per file, ended after the
   delay (default 8 s, configurable).
 - Drag out: the finished file is a `NSItemProvider` / file URL drag source in the expanded view. Check

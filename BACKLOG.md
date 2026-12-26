@@ -37,7 +37,7 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-01 | Silnik okna: `NSPanel`, geometria notcha i pigułki, wiele ekranów, podążanie za aktywnym ekranem ([#1](https://github.com/p4cino/cmw-ai-apple/issues/1)) | P0 | 🟡 |
 | CORE-02 | Wygląd Liquid Glass i Classic Black przełączany na żywo, ukrywanie przed przechwytywaniem ekranu ([#1](https://github.com/p4cino/cmw-ai-apple/issues/1)) | P0 | 🟡 |
 | CORE-03 | `NotchPlugin`, `PluginRegistry`, *Settings › Plugins*, zerowy narzut wyłączonej wtyczki ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
-| CORE-04 | `LiveActivityCoordinator`: 1–3 aktywności naraz, Smart Context ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
+| CORE-04 | `LiveActivityCoordinator`: 1–3 aktywności naraz w kompaktowym notchu (ustawienie, domyślnie 2), rozwinięty pasek pokazuje wszystkie i przycina po ok. 4–5, Smart Context ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
 | CORE-05 | `CommandPaletteRegistry`, host ustawień, filtr skupienia (App Intents, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P0 | 🟡 |
 | CORE-06 | Własna kolejność priorytetów ustawiana przez użytkownika | P1 | ⬜ |
 | CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | ⬜ |
@@ -45,8 +45,8 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-09 | Lokalizacja PL i EN (String Catalogs) | P1 | ⬜ |
 | CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia | P2 | ⬜ |
 | CORE-11 | Onboarding: pierwsze uruchomienie i wybór wtyczek, bez próśb o uprawnienia | P2 | ⬜ |
-| CORE-12 | [#66](https://github.com/p4cino/cmw-ai-apple/issues/66). ⚠️ Spike: ekran z „kamerą-wyspą” Apple (MacBook Pro z PROLED, według źródła konkurenta od listopada 2026). Sprawdzić na prawdziwym sprzęcie geometrię z `NSScreen`, obwiednię wokół kamery i skrzydła z aktywnościami; najpierw potwierdzić, że ten model i jego API istnieją. Z przeglądu konkurencji | P2 | ⬜ |
-| CORE-13 | [#67](https://github.com/p4cino/cmw-ai-apple/issues/67). Ustawienia osobno dla każdego ekranu (tryb, wygląd, wtyczki), nie tylko podążanie za aktywnym ekranem. Z przeglądu konkurencji | P3 | ⬜ |
+| CORE-12 | ⚠️ Spike: ekran z „kamerą-wyspą” Apple (MacBook Pro z PROLED, według źródła konkurenta od listopada 2026). Sprawdzić na prawdziwym sprzęcie geometrię z `NSScreen`, obwiednię wokół kamery i skrzydła z aktywnościami; najpierw potwierdzić, że ten model i jego API istnieją ([#66](https://github.com/p4cino/cmw-ai-apple/issues/66), z przeglądu konkurencji) | P2 | ⬜ |
+| CORE-13 | Ustawienia osobno dla każdego ekranu (tryb, wygląd, wtyczki), nie tylko podążanie za aktywnym ekranem ([#67](https://github.com/p4cino/cmw-ai-apple/issues/67), z przeglądu konkurencji) | P3 | ⬜ |
 
 Wraz z #24 doszły ustawienia ogólne: wybór ekranu, wyzwalacz notcha (najechanie i klik) i jego
 opóźnienia, uruchamianie przy logowaniu oraz filtr skupienia zastosowany od razu, bez restartu.
@@ -234,7 +234,10 @@ install --cask` i pobranie `.dmg` nie działają. Buildy są podpisane ad-hoc i 
 
 ---
 
-## Sprint 1
+## Sprint 1 (historia)
+
+Prace idą dziś falami, według [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md). Poniższe
+tabele zostają jako zapis pierwszego etapu i jego statusów.
 
 Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję dodaje się bez zmian w Core.
 
@@ -251,4 +254,5 @@ Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję
 | 9 | PLG-FILE-01 | 5 | 🟡 |
 | 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | 🟡 |
 
-**Sprint 2 (kierunek):** PLG-DEV-01 – PLG-DEV-06 oraz CORE-06 i CORE-07.
+**Sprint 2:** PLG-DEV-01 – PLG-DEV-06 (Dev Hub) są gotowe i czekają na próbę z prawdziwym kontem Jira.
+Otwarte zostają CORE-06 i CORE-07.
