@@ -5,6 +5,7 @@ import NotchCore
 import PluginAIAgents
 import PluginAppleMusic
 import PluginBattery
+import PluginBluetoothBattery
 import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
@@ -92,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
+      try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
       try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
       try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
     } catch {
