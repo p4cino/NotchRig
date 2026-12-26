@@ -1,0 +1,30 @@
+name: README screenshots
+
+# Started by hand after a change to the interface. Commit the artifact's files to docs/screenshots.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/bug/fix/readme-screenshots-a4db"]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture on macOS 27
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Capture
+        run: swift test --filter ReadmeScreenshots
+        env:
+          NOTCH_SCREENSHOTS: docs/screenshots
+      - name: Lint
+        if: always()
+        run: swift format lint --strict -r Tests/NotchCoreTests/Screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: docs/screenshots
