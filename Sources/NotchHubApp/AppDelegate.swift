@@ -7,6 +7,7 @@ import PluginAppleMusic
 import PluginCalendar
 import PluginFileShelf
 import PluginJira
+import PluginLyrics
 import PluginMediaCore
 import PluginSpotify
 import PluginTimers
@@ -52,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
       try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
+      try hub.plugins.register(LyricsPlugin.self) { [media] in LyricsPlugin(media: media) }
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
