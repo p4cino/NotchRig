@@ -18,6 +18,7 @@ import PluginGitPRMonitor
 import PluginHardwareAlerts
 import PluginJira
 import PluginKeepAwake
+import PluginLANShare
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
@@ -67,6 +68,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
+    try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
   }
 
   /// Players, lyrics and audio.
