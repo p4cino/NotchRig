@@ -9,6 +9,7 @@ import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
 import PluginFileShelf
+import PluginGitPRMonitor
 import PluginJira
 import PluginKeepAwake
 import PluginLyrics
@@ -21,12 +22,16 @@ import PluginWorktreeOpenSpec
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  let hub = NotchHub(store: UserDefaultsStore(), launchAtLogin: SystemLaunchAtLoginService())
+  let hub: NotchHub
+  let updater: SparkleUpdateController
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
 
   override init() {
+    let store = UserDefaultsStore()
+    hub = NotchHub(store: store, launchAtLogin: SystemLaunchAtLoginService())
+    updater = SparkleUpdateController(preferences: UpdatePreferences(store: store))
     super.init()
     let hub = hub
     let activities = hub.activities
@@ -72,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
+      try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }

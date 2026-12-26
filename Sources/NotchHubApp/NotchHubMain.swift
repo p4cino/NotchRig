@@ -11,16 +11,19 @@ struct NotchHubMain: App {
 
   var body: some Scene {
     MenuBarExtra("Notch Hub", systemImage: "rectangle.topthird.inset.filled") {
-      MenuBarContent(openCommandPalette: delegate.openCommandPalette)
+      MenuBarContent(openCommandPalette: delegate.openCommandPalette, updater: delegate.updater)
     }
     Settings {
-      SettingsView(hub: delegate.hub)
+      SettingsView(hub: delegate.hub) {
+        UpdatesSettingsView(updater: delegate.updater)
+      }
     }
   }
 }
 
 private struct MenuBarContent: View {
   let openCommandPalette: () -> Void
+  let updater: SparkleUpdateController
 
   @Environment(\.openSettings) private var openSettings
 
@@ -32,6 +35,8 @@ private struct MenuBarContent: View {
       openSettings()
     }
     .keyboardShortcut(",")
+    Button("Check for Updates…", action: updater.checkForUpdates)
+      .disabled(!updater.canCheckForUpdates)
     Divider()
     Button("Quit Notch Hub") {
       NSApp.terminate(nil)

@@ -1,0 +1,356 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (e.g. v0.1.0 or v0.1.0-beta.1)"
+        required: true
+        type: string
+      publish:
+        description: "Publish artifacts to GitHub Releases and update rolling appcast"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-pipeline
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify arm64 build, tests, and formatting
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Validate release tag format
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            RELEASE_TAG="$REF_NAME"
+          fi
+          TAG_REGEX='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'
+          if [[ ! "$RELEASE_TAG" =~ $TAG_REGEX ]]; then
+            echo "::error::Invalid release tag format: $RELEASE_TAG"
+            exit 1
+          fi
+
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Verify Apple Silicon runner
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          echo "Runner architecture: $ARCH"
+          if [[ "$ARCH" != "arm64" ]]; then
+            echo "::error::Expected arm64 runner, got $ARCH"
+            exit 1
+          fi
+
+      - name: Validate release metadata
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            RELEASE_TAG="$REF_NAME"
+          fi
+          python3 Scripts/release_metadata.py --tag "$RELEASE_TAG" --format json >/dev/null
+
+      - name: Build with warnings as errors
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Run tests with warnings as errors
+        run: swift test -Xswiftc -warnings-as-errors
+
+      - name: Lint formatting
+        run: swift format lint --strict --recursive Sources Tests Package.swift
+
+  release:
+    name: Package, sign, and publish arm64 release
+    needs: verify
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Validate release tag format
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            RELEASE_TAG="$REF_NAME"
+          fi
+          TAG_REGEX='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'
+          if [[ ! "$RELEASE_TAG" =~ $TAG_REGEX ]]; then
+            echo "::error::Invalid release tag format: $RELEASE_TAG"
+            exit 1
+          fi
+
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Verify Apple Silicon runner
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          echo "Runner architecture: $ARCH"
+          if [[ "$ARCH" != "arm64" ]]; then
+            echo "::error::Expected arm64 runner, got $ARCH"
+            exit 1
+          fi
+
+      - name: Determine publish and signing configuration
+        id: config
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          SPARKLE_EDDSA_PUBLIC_KEY: ${{ vars.SPARKLE_EDDSA_PUBLIC_KEY || secrets.SPARKLE_EDDSA_PUBLIC_KEY }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            SHOULD_PUBLISH="true"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$INPUT_PUBLISH" == "true" ]]; then
+            SHOULD_PUBLISH="true"
+          else
+            SHOULD_PUBLISH="false"
+          fi
+
+          if [[ -n "${SPARKLE_EDDSA_PRIVATE_KEY:-}" && -n "${SPARKLE_EDDSA_PUBLIC_KEY:-}" ]]; then
+            HAS_SIGNING_KEY="true"
+          else
+            HAS_SIGNING_KEY="false"
+          fi
+
+          if [[ "$SHOULD_PUBLISH" == "true" && "$HAS_SIGNING_KEY" != "true" ]]; then
+            echo "::error::Publishing requires both SPARKLE_EDDSA_PRIVATE_KEY and SPARKLE_EDDSA_PUBLIC_KEY."
+            exit 1
+          fi
+
+          {
+            echo "should_publish=$SHOULD_PUBLISH"
+            echo "has_signing_key=$HAS_SIGNING_KEY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Parse release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            RELEASE_TAG="$REF_NAME"
+          fi
+          python3 Scripts/release_metadata.py --tag "$RELEASE_TAG" --format github-output >> "$GITHUB_OUTPUT"
+
+      - name: Build NotchHub.app
+        env:
+          SHORT_VERSION: ${{ steps.meta.outputs.short_version }}
+          BUNDLE_VERSION: ${{ steps.meta.outputs.bundle_version }}
+          REPO: ${{ github.repository }}
+          SPARKLE_EDDSA_PUBLIC_KEY: ${{ vars.SPARKLE_EDDSA_PUBLIC_KEY || secrets.SPARKLE_EDDSA_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          FEED_URL="https://github.com/${REPO}/releases/download/appcast/appcast.xml"
+          Scripts/build-app.sh \
+            --version "$SHORT_VERSION" \
+            --build-number "$BUNDLE_VERSION" \
+            --output-dir dist \
+            --feed-url "$FEED_URL"
+
+      - name: Package DMG and SHA-256
+        env:
+          SHORT_VERSION: ${{ steps.meta.outputs.short_version }}
+        run: |
+          set -euo pipefail
+          Scripts/build-dmg.sh \
+            --app dist/NotchHub.app \
+            --version "$SHORT_VERSION" \
+            --output-dir dist
+
+      - name: Download and verify Sparkle CLI tools
+        if: steps.config.outputs.has_signing_key == 'true'
+        run: |
+          set -euo pipefail
+          SPARKLE_URL="https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-2.11.1.tar.xz"
+          SPARKLE_SHA256="d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
+          ARCHIVE_PATH="$RUNNER_TEMP/sparkle.tar.xz"
+          TOOLS_DIR="$RUNNER_TEMP/sparkle-tools"
+
+          curl -fsSL --retry 3 --output "$ARCHIVE_PATH" "$SPARKLE_URL"
+          printf '%s  %s\n' "$SPARKLE_SHA256" "$ARCHIVE_PATH" | shasum -a 256 -c -
+          mkdir -p "$TOOLS_DIR"
+          tar -xJf "$ARCHIVE_PATH" -C "$TOOLS_DIR"
+
+      - name: Sign DMG with EdDSA
+        id: sign
+        if: steps.config.outputs.has_signing_key == 'true'
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          DMG_FILENAME: ${{ steps.meta.outputs.dmg_filename }}
+        run: |
+          set +x
+          set -euo pipefail
+          DMG_PATH="dist/${DMG_FILENAME}"
+          SIGN_UPDATE="$RUNNER_TEMP/sparkle-tools/bin/sign_update"
+          if [[ ! -x "$SIGN_UPDATE" ]]; then
+            SIGN_UPDATE="$(find "$RUNNER_TEMP/sparkle-tools" -name sign_update -type f -perm +111 | head -n 1)"
+          fi
+          if [[ -z "$SIGN_UPDATE" || ! -x "$SIGN_UPDATE" ]]; then
+            echo "::error::Sparkle sign_update binary not found."
+            exit 1
+          fi
+
+          ED_SIGNATURE="$(printf '%s\n' "$SPARKLE_EDDSA_PRIVATE_KEY" | "$SIGN_UPDATE" -p --ed-key-file - "$DMG_PATH")"
+          printf '%s\n' "$SPARKLE_EDDSA_PRIVATE_KEY" | "$SIGN_UPDATE" --verify --ed-key-file - "$DMG_PATH" "$ED_SIGNATURE"
+          # The EdDSA signature is public (it ships in the appcast); the private key is never emitted.
+          printf 'ed_signature=%s\n' "$ED_SIGNATURE" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Sparkle appcast
+        if: steps.config.outputs.has_signing_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ED_SIGNATURE: ${{ steps.sign.outputs.ed_signature }}
+          RAW_TAG: ${{ steps.meta.outputs.raw_tag }}
+          BUNDLE_VERSION: ${{ steps.meta.outputs.bundle_version }}
+          DMG_FILENAME: ${{ steps.meta.outputs.dmg_filename }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          DMG_PATH="dist/${DMG_FILENAME}"
+          EXISTING_DIR="$RUNNER_TEMP/existing-appcast"
+          mkdir -p "$EXISTING_DIR"
+
+          # Only skip the download when the rolling release truly does not exist yet.
+          # Any other failure must abort so prior feed history is never overwritten.
+          if gh release view appcast --repo "$REPO" >/dev/null 2>&1; then
+            gh release download appcast --repo "$REPO" --pattern appcast.xml --dir "$EXISTING_DIR"
+            if [[ ! -f "$EXISTING_DIR/appcast.xml" ]]; then
+              echo "::error::The appcast release exists but has no appcast.xml asset."
+              exit 1
+            fi
+          fi
+
+          DMG_URL="https://github.com/${REPO}/releases/download/${RAW_TAG}/${DMG_FILENAME}"
+          RELEASE_NOTES_URL="https://github.com/${REPO}/releases/tag/${RAW_TAG}"
+          APPCAST_ARGS=(
+            --tag "$RAW_TAG"
+            --bundle-version "$BUNDLE_VERSION"
+            --dmg-url "$DMG_URL"
+            --dmg-path "$DMG_PATH"
+            --ed-signature "$ED_SIGNATURE"
+            --release-notes-url "$RELEASE_NOTES_URL"
+            --repo "$REPO"
+            --output dist/appcast.xml
+          )
+          if [[ -f "$EXISTING_DIR/appcast.xml" ]]; then
+            APPCAST_ARGS+=(--existing "$EXISTING_DIR/appcast.xml")
+          fi
+          python3 Scripts/generate_appcast.py "${APPCAST_ARGS[@]}"
+
+      - name: Render Homebrew Cask for stable release
+        if: steps.meta.outputs.channel == 'stable'
+        env:
+          SHORT_VERSION: ${{ steps.meta.outputs.short_version }}
+          DMG_FILENAME: ${{ steps.meta.outputs.dmg_filename }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          DMG_PATH="dist/${DMG_FILENAME}"
+          python3 Scripts/update_cask.py \
+            --version "$SHORT_VERSION" \
+            --dmg "$DMG_PATH" \
+            --repo "$REPO" \
+            --output dist/notch-hub.rb
+          ruby -c dist/notch-hub.rb
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: notch-hub-${{ steps.meta.outputs.raw_tag }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.sha256
+            dist/appcast.xml
+            dist/notch-hub.rb
+
+      - name: Publish GitHub Release and update appcast feed
+        if: steps.config.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAW_TAG: ${{ steps.meta.outputs.raw_tag }}
+          CHANNEL: ${{ steps.meta.outputs.channel }}
+          DMG_FILENAME: ${{ steps.meta.outputs.dmg_filename }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          DMG_PATH="dist/${DMG_FILENAME}"
+          SHA_PATH="${DMG_PATH}.sha256"
+          ASSETS=("$DMG_PATH" "$SHA_PATH")
+          if [[ "$CHANNEL" == "stable" && -f dist/notch-hub.rb ]]; then
+            ASSETS+=(dist/notch-hub.rb)
+          fi
+
+          if [[ "$CHANNEL" == "beta" ]]; then
+            RELEASE_FLAG="--prerelease"
+          else
+            RELEASE_FLAG="--latest"
+          fi
+
+          if gh release view "$RAW_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RAW_TAG" "${ASSETS[@]}" --clobber --repo "$REPO"
+          else
+            gh release create "$RAW_TAG" "${ASSETS[@]}" \
+              --repo "$REPO" \
+              --title "Notch Hub ${RAW_TAG}" \
+              --generate-notes \
+              "$RELEASE_FLAG"
+          fi
+
+          if gh release view appcast --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload appcast dist/appcast.xml --clobber --repo "$REPO"
+          else
+            gh release create appcast dist/appcast.xml \
+              --repo "$REPO" \
+              --target "${DEFAULT_BRANCH:-main}" \
+              --title "Sparkle Appcast" \
+              --notes "Rolling Sparkle update feed for Notch Hub (Stable and Beta channels)." \
+              --latest=false
+          fi

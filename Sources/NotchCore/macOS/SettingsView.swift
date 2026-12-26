@@ -4,11 +4,18 @@
   import SwiftUI
 
   /// The app's Settings window.
-  public struct SettingsView: View {
+  public struct SettingsView<UpdatesContent: View>: View {
     private let hub: NotchHub
+    private let updatesContent: UpdatesContent?
 
-    public init(hub: NotchHub) {
+    public init(hub: NotchHub, @ViewBuilder updatesContent: () -> UpdatesContent) {
       self.hub = hub
+      self.updatesContent = updatesContent()
+    }
+
+    public init(hub: NotchHub) where UpdatesContent == EmptyView {
+      self.hub = hub
+      self.updatesContent = nil
     }
 
     public var body: some View {
@@ -18,6 +25,11 @@
         }
         Tab("Plugins", systemImage: "puzzlepiece.extension") {
           PluginSettingsView(plugins: hub.plugins)
+        }
+        if let updatesContent {
+          Tab("Updates", systemImage: "arrow.triangle.2.circlepath") {
+            updatesContent
+          }
         }
       }
       .frame(width: 540, height: 520)
