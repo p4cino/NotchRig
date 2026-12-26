@@ -19,6 +19,12 @@ struct TapFormat: Hashable, Sendable {
   var channelCount: Int
 }
 
+/// Where the system's private aggregate device of this plugin is named. `PluginAudioOutput` hides
+/// every device whose UID starts with this prefix from its list. Keep the two in step.
+enum ProcessTapNaming {
+  static let aggregateUIDPrefix = "dev.notchhub.waveform."
+}
+
 /// One Core Audio call per method, so that a fake can record the order. A backend serves exactly one
 /// session. Every `destroy…` and `stop…` method is a no-op when its resource does not exist.
 protocol ProcessTapBackend: AnyObject {
@@ -53,8 +59,92 @@ protocol AudioCaptureAccess: Sendable {
   func promptForAccess() async -> Bool
 }
 
-/// Fixed-size single-producer single-consumer buffer of mono samples.
-/// SCAFFOLD: replaced by the real atomic ring buffer.
-final class SampleRing: Sendable {
-  init() {}
+/// Runs the steps of a process tap in a fixed order and undoes them in the reverse order.
+///
+/// Teardown is always `stopIO` → `destroyAggregateDevice` → `destroyTap`, on every path: `stop()`,
+/// a failed `start()` and `deinit`. A session is single-use and is not `Sendable`: whoever creates
+/// it owns it, on one thread at a time.
+final class ProcessTapSession {
+  private enum State {
+    case idle
+    case running
+    case finished
+  }
+
+  let ring: SampleRing
+  private let backend: any ProcessTapBackend
+  private var state = State.idle
+
+  init(backend: any ProcessTapBackend, ring: SampleRing) {
+    self.backend = backend
+    self.ring = ring
+  }
+
+  deinit {
+    stop()
+  }
+
+  var isRunning: Bool { state == .running }
+
+  /// Creates the tap, checks its format, creates the aggregate device and starts the IO proc.
+  /// A failure at any step rolls back the steps already attempted, and the session is finished.
+  func start() throws(ProcessTapError) {
+    guard state == .idle else { return }
+    var hasTap = false
+    var hasAggregate = false
+    var hasIO = false
+    do {
+      try backend.createTap()
+      hasTap = true
+      _ = try backend.readFormat()
+      try backend.createAggregateDevice()
+      hasAggregate = true
+      // The IO proc may exist even when starting the device failed, so it is rolled back too.
+      hasIO = true
+      try backend.startIO(into: ring)
+      state = .running
+    } catch {
+      state = .finished
+      if hasIO { backend.stopIO() }
+      if hasAggregate { backend.destroyAggregateDevice() }
+      if hasTap { backend.destroyTap() }
+      throw error
+    }
+  }
+
+  /// Synchronous and idempotent.
+  func stop() {
+    let wasRunning = state == .running
+    state = .finished
+    guard wasRunning else { return }
+    backend.stopIO()
+    backend.destroyAggregateDevice()
+    backend.destroyTap()
+  }
+}
+
+/// Builds a throwaway session to make macOS show the System Audio Recording prompt, then tears it
+/// down at once.
+enum ProcessTapProbe {
+  /// True when the whole pipeline could be created. It says nothing about the user's answer.
+  static func run(backend: any ProcessTapBackend) -> Bool {
+    let session = ProcessTapSession(backend: backend, ring: SampleRing())
+    defer { session.stop() }
+    do {
+      try session.start()
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+/// Everything the waveform needs from the system.
+struct WaveformServices {
+  /// Makes the backend of one session. May be called off the main actor, by the probe.
+  var makeBackend: @Sendable () -> any ProcessTapBackend
+  var access: any AudioCaptureAccess
+  var routes: any OutputRouteObserver
+  /// Opens a URL, as for System Settings.
+  var open: @MainActor @Sendable (URL) -> Void
 }
