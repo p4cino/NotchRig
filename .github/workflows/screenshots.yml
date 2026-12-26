@@ -3,8 +3,6 @@ name: README screenshots
 # Started by hand after a change to the interface. Commit the artifact's files to docs/screenshots.
 on:
   workflow_dispatch:
-  push:
-    branches: ["feat/bug/fix/readme-screenshots-a4db"]
 
 permissions:
   contents: read
