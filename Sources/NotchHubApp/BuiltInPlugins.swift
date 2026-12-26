@@ -7,6 +7,7 @@ import PluginAudioOutput
 import PluginAudioWaveform
 import PluginBattery
 import PluginBluetoothBattery
+import PluginBookmarks
 import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
@@ -57,6 +58,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
+    try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
   }
 
   /// Players, lyrics and audio.
