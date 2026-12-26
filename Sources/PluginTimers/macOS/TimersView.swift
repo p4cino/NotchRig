@@ -78,7 +78,7 @@
 
     private func idleText(_ interval: TimeInterval) -> some View {
       Text(TimeFormat.clock(interval))
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
     }
 
     @ViewBuilder private func countdownText(_ countdown: Countdown) -> some View {
@@ -122,6 +122,8 @@
           }
         }
         .foregroundStyle(.secondary)
+        // Symbols differ in height, and the times of both cards must line up.
+        .frame(height: 16)
         Spacer(minLength: 4)
         time
           .font(.system(size: 40, weight: .medium, design: .rounded).monospacedDigit())

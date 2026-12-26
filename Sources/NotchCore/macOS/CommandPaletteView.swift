@@ -54,6 +54,7 @@
               }
             }
           }
+          .scrollIndicators(.never)
           .onChange(of: activeSelection) {
             if results.indices.contains(activeSelection) {
               scroll.scrollTo(results[activeSelection].id)
@@ -70,6 +71,7 @@
     ) -> some View {
       Button(action: action) {
         Label(result.command.title, systemImage: result.command.systemImage)
+          .labelReservedIconWidth(18)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 8)
           .padding(.vertical, 5)
