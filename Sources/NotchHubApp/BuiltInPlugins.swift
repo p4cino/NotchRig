@@ -21,6 +21,7 @@ import PluginMicMute
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
+import PluginTasksPlanner
 import PluginTimers
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
@@ -57,6 +58,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
+    try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
   }
 
   /// Players, lyrics and audio.
