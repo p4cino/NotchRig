@@ -19,6 +19,8 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 | ![Expanded notch with a Pomodoro and a stopwatch](docs/screenshots/expanded-timers.png) | ![Expanded notch with the current track, its artwork and playback controls](docs/screenshots/expanded-media.png) |
 | **Dev Hub** | **Command Palette** |
 | ![Expanded notch with Jira tickets, one of them being implemented by an agent](docs/screenshots/expanded-devhub.png) | ![Command Palette with the results for "app"](docs/screenshots/command-palette.png) |
+| **YouTube Music** | |
+| ![Expanded notch with the track playing in YouTube Music, its cover and playback controls](docs/screenshots/expanded-youtube-music.png) | |
 
 The app's own window on macOS 26 with demo data, on a display without a physical notch.
 
