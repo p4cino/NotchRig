@@ -7,6 +7,21 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 > Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/compact-notch.png" width="520"
+    alt="Compact notch with a meeting countdown, a Join button and a running Pomodoro">
+</p>
+
+| Timers | Now Playing |
+| --- | --- |
+| ![Expanded notch with a Pomodoro and a stopwatch](docs/screenshots/expanded-timers.png) | ![Expanded notch with the current track, its artwork and playback controls](docs/screenshots/expanded-media.png) |
+| **Dev Hub** | **Command Palette** |
+| ![Expanded notch with Jira tickets, one of them being implemented by an agent](docs/screenshots/expanded-devhub.png) | ![Command Palette with the results for "app"](docs/screenshots/command-palette.png) |
+
+The app's own window on macOS 26 with demo data, on a display without a physical notch.
+
 ## What works today
 
 - **Notch and pill window** that follows the active display and works over full-screen apps, in
