@@ -10,6 +10,7 @@ import PluginCameraMirror
 import PluginClipboardOCR
 import PluginFileShelf
 import PluginGitPRMonitor
+import PluginHardwareAlerts
 import PluginJira
 import PluginKeepAwake
 import PluginLyrics
@@ -17,6 +18,7 @@ import PluginMediaCore
 import PluginMicMute
 import PluginSpotify
 import PluginSystemHUD
+import PluginSystemMonitor
 import PluginTimers
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
@@ -90,6 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
+      try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
+      try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
