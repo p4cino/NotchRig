@@ -426,7 +426,8 @@ struct ZipArchiveServiceTests {
         at: quarantinedLink, withDestinationURL: cleanArchive)
       try Quarantine.set(mark, on: quarantinedLink)
       let resultOfQuarantinedLink = try await service.unzip(quarantinedLink)
-      #expect(Quarantine.value(of: resultOfQuarantinedLink) == Quarantine.value(of: quarantinedLink))
+      #expect(
+        Quarantine.value(of: resultOfQuarantinedLink) == Quarantine.value(of: quarantinedLink))
     }
   #endif
 }

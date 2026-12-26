@@ -25,7 +25,9 @@ graph TD
   Media --> SDK
   Dev --> SDK
   Dev --> DevHubCore
+  DevHubCore --> Keychain[PluginKeychain]
   Future -.-> SDK
+  Future -.-> Keychain
 ```
 
 | Module | Owns | Must not |
@@ -34,7 +36,8 @@ graph TD
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
-| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner`, `KeychainStore` | Import any other module |
+| `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
+| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
