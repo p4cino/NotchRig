@@ -10,12 +10,23 @@ public enum NotchSurface: Hashable, Sendable {
 public struct NotchPresentation: Hashable, Sendable {
   private static let compactNotchCornerRadius: CGFloat = 10
   private static let expandedCornerRadius: CGFloat = 24
+  private static let compactEarRadius: CGFloat = 6
+  private static let expandedEarRadius: CGFloat = 14
 
+  /// Frame of the transparent window. It depends only on the display.
+  public let canvas: CGRect
+  /// Frame of the visible notch inside `canvas`, in global coordinates.
   public let frame: CGRect
   public let surface: NotchSurface
   public let cornerRadius: CGFloat
   /// `false` when the window continues the top edge of the display.
   public let roundsTopCorners: Bool
+  /// Radius of the concave corners that blend the notch into the top edge. They lie outside `frame`.
+  public let earRadius: CGFloat
+  /// Height at the top of `frame` that must stay opaque black, because the camera housing is there.
+  public let opaqueHeight: CGFloat
+  /// Whether a thin highlight outlines the notch. It would give a compact notch away.
+  public let hasHighlight: Bool
   public let acceptsKeyboard: Bool
   public let isHiddenFromScreenCapture: Bool
 
@@ -28,6 +39,7 @@ public struct NotchPresentation: Hashable, Sendable {
     let isCompact = mode == .compact
     let isNotch = geometry.style == .notch
 
+    canvas = geometry.canvasFrame
     frame = isCompact ? geometry.compactFrame(hasActivities: hasActivities) : geometry.expandedFrame
     // A compact notch is always black, since any other material would reveal the outline of the
     // camera housing.
@@ -39,6 +51,15 @@ public struct NotchPresentation: Hashable, Sendable {
       case (false, _): Self.expandedCornerRadius
       }
     roundsTopCorners = !isNotch
+    earRadius =
+      switch (isNotch, isCompact) {
+      case (false, _): 0
+      // An idle notch matches the camera housing exactly.
+      case (true, true): hasActivities ? Self.compactEarRadius : 0
+      case (true, false): Self.expandedEarRadius
+      }
+    opaqueHeight = geometry.obscuredHeight
+    hasHighlight = !(isNotch && isCompact)
     acceptsKeyboard = mode == .commandPalette
     isHiddenFromScreenCapture = settings.isHiddenFromScreenCapture
   }

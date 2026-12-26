@@ -4,22 +4,30 @@
 
   /// Keeps the notch panel in sync with the core state and the connected displays.
   ///
+  /// The panel is a transparent canvas whose frame depends only on the display. The visible notch is
+  /// drawn and animated inside it, so opening and closing never moves a window or a tracking area
+  /// from under the pointer. Everything outside the visible notch is click-through.
+  ///
   /// Entirely event-driven: it does no work while nothing changes.
   @MainActor
   public final class NotchWindowController: NSObject {
-    private static let animationDuration: TimeInterval = 0.22
-
     private let hub: NotchHub
     private let panel = NotchPanel()
     private let surface: NotchSurfaceView
     private var presentationObserver: PresentationObserver?
-    private var clickMonitor: Any?
+    private var eventMonitors: [Any] = []
+    /// Tracks active menus and popovers weakly so duplicate or missed close events cannot drift.
+    private let openMenusAndPopovers = NSHashTable<NSObject>.weakObjects()
+    private var isTrackingPanelDrag = false
+    private lazy var hover = HoverController(hub: hub) { [weak self] in
+      HoverController.Pointer(
+        location: NSEvent.mouseLocation,
+        isInteracting: NSEvent.pressedMouseButtons != 0 || (self?.hasOpenMenuOrPopover ?? false))
+    }
 
     public init(hub: NotchHub) {
       self.hub = hub
-      let content = NSHostingView(rootView: NotchHostView(hub: hub))
-      content.sizingOptions = []
-      surface = NotchSurfaceView(content: content)
+      surface = NotchSurfaceView(content: NotchHostingView(hub: hub))
       super.init()
       panel.contentView = surface
       panel.onCancel = { [host = hub.host] in
@@ -27,14 +35,19 @@
           host.collapse()
         }
       }
-      surface.onPointerEntered = { [host = hub.host] in host.expand() }
-      surface.onPointerExited = { [host = hub.host] in host.pointerExited() }
+      surface.onPointerActivity = { [weak self] in self?.pointerDidChange() }
       surface.onSwipe = { [hub] direction in
         guard hub.host.mode == .expanded else { return }
         hub.selectPlugin(offsetBy: direction == .left ? 1 : -1)
       }
-      surface.onFileDragEntered = { [hub] in hub.fileDragEntered() }
-      surface.onFileDragExited = { [host = hub.host] in host.pointerExited() }
+      surface.onFileDragEntered = { [weak self] in
+        guard let self, self.hub.fileDragEntered() else { return false }
+        if let presentation = self.hub.presentation {
+          self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
+        }
+        self.updateClickThrough()
+        return true
+      }
       surface.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
     }
 
@@ -56,10 +69,12 @@
       presentationObserver = nil
       NotificationCenter.default.removeObserver(self)
       NSWorkspace.shared.notificationCenter.removeObserver(self)
-      if let clickMonitor {
-        NSEvent.removeMonitor(clickMonitor)
-      }
-      clickMonitor = nil
+      eventMonitors.forEach(NSEvent.removeMonitor)
+      eventMonitors = []
+      openMenusAndPopovers.removeAllObjects()
+      isTrackingPanelDrag = false
+      hover.stop()
+      setIgnoresMouseEvents(true)
       panel.orderOut(nil)
     }
 
@@ -68,27 +83,133 @@
     private func observeEnvironment() {
       let center = NotificationCenter.default
       center.addObserver(
-        self, selector: #selector(environmentDidChange),
+        self, selector: #selector(workspaceOrScreenDidChange),
         name: NSApplication.didChangeScreenParametersNotification, object: nil)
       center.addObserver(
         self, selector: #selector(panelDidResignKey),
         name: NSWindow.didResignKeyNotification, object: panel)
+      for name in [NSMenu.didBeginTrackingNotification, NSPopover.didShowNotification] {
+        center.addObserver(
+          self, selector: #selector(menuOrPopoverDidOpen(_:)), name: name, object: nil)
+      }
+      for name in [NSMenu.didEndTrackingNotification, NSPopover.didCloseNotification] {
+        center.addObserver(
+          self, selector: #selector(menuOrPopoverDidClose(_:)), name: name, object: nil)
+      }
 
       let workspaceCenter = NSWorkspace.shared.notificationCenter
       for name in [
         NSWorkspace.didActivateApplicationNotification,
         NSWorkspace.activeSpaceDidChangeNotification,
+        NSWorkspace.didWakeNotification,
       ] {
         workspaceCenter.addObserver(
-          self, selector: #selector(environmentDidChange), name: name, object: nil)
+          self, selector: #selector(workspaceOrScreenDidChange), name: name, object: nil)
       }
+      workspaceCenter.addObserver(
+        self, selector: #selector(systemWillSleep),
+        name: NSWorkspace.willSleepNotification, object: nil)
 
       // A click is the cheapest signal that the user moved to another display. Unlike keyboard
       // monitors, global mouse monitors need no Accessibility permission.
-      clickMonitor = NSEvent.addGlobalMonitorForEvents(
-        matching: [.leftMouseDown, .rightMouseDown]
-      ) { [weak self] _ in
+      let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+      addGlobalMonitor(for: clicks) { [weak self] in
         self?.handleExternalClick()
+      }
+
+      // A click-through window receives no mouse events, so the pointer has to be watched globally.
+      // The local monitor covers the time when it is over this app's own windows.
+      let movements: NSEvent.EventTypeMask = [
+        .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+        .leftMouseUp, .rightMouseUp, .otherMouseUp,
+      ]
+      addGlobalMonitor(for: movements) { [weak self] in
+        self?.pointerDidChange()
+      }
+      let localMonitor = NSEvent.addLocalMonitorForEvents(matching: movements.union(clicks)) {
+        [weak self] event in
+        self?.handleLocalMouseEvent(event)
+        return event
+      }
+      if let localMonitor {
+        eventMonitors.append(localMonitor)
+      }
+    }
+
+    private func addGlobalMonitor(
+      for events: NSEvent.EventTypeMask, handler: @escaping () -> Void
+    ) {
+      if let monitor = NSEvent.addGlobalMonitorForEvents(
+        matching: events, handler: { _ in handler() })
+      {
+        eventMonitors.append(monitor)
+      }
+    }
+
+    private var hasOpenMenuOrPopover: Bool {
+      openMenusAndPopovers.allObjects.contains { object in
+        if let popover = object as? NSPopover {
+          return popover.isShown
+        }
+        return true
+      }
+    }
+
+    @objc private func menuOrPopoverDidOpen(_ notification: Notification) {
+      if let object = notification.object as? NSObject {
+        openMenusAndPopovers.add(object)
+        pointerDidChange()
+      }
+    }
+
+    @objc private func menuOrPopoverDidClose(_ notification: Notification) {
+      if let object = notification.object as? NSObject {
+        openMenusAndPopovers.remove(object)
+      }
+      pointerDidChange()
+    }
+
+    private func handleLocalMouseEvent(_ event: NSEvent) {
+      switch event.type {
+      case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+        if event.window === panel {
+          isTrackingPanelDrag = true
+        }
+      case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+        if NSEvent.pressedMouseButtons == 0 {
+          isTrackingPanelDrag = false
+        }
+      default:
+        break
+      }
+      pointerDidChange()
+    }
+
+    private func pointerDidChange() {
+      hover.refresh()
+      updateClickThrough()
+    }
+
+    private func updateClickThrough() {
+      let pressedButtons = NSEvent.pressedMouseButtons
+      if pressedButtons == 0 {
+        isTrackingPanelDrag = false
+      }
+      // A drag that started in the notch may leave it, and must keep its window until it ends.
+      if isTrackingPanelDrag {
+        setIgnoresMouseEvents(false)
+        return
+      }
+      let isOverNotch =
+        hub.presentation?.frame.containsBoundaryPointer(NSEvent.mouseLocation) ?? false
+      // External drags only need the panel when a plugin can accept dropped files.
+      let acceptsPointer = isOverNotch && (pressedButtons == 0 || hub.fileDropTarget != nil)
+      setIgnoresMouseEvents(!acceptsPointer)
+    }
+
+    private func setIgnoresMouseEvents(_ ignores: Bool) {
+      if panel.ignoresMouseEvents != ignores {
+        panel.ignoresMouseEvents = ignores
       }
     }
 
@@ -97,9 +218,21 @@
         hub.host.collapse()
       }
       environmentDidChange()
+      pointerDidChange()
     }
 
-    @objc private func environmentDidChange() {
+    @objc private func workspaceOrScreenDidChange() {
+      environmentDidChange()
+      pointerDidChange()
+    }
+
+    @objc private func systemWillSleep() {
+      isTrackingPanelDrag = false
+      openMenusAndPopovers.removeAllObjects()
+      hover.stop()
+    }
+
+    private func environmentDidChange() {
       hub.host.displays = NSScreen.screens.compactMap(\.displayMetrics)
       hub.host.pointer = NSEvent.mouseLocation
       hub.activities.inferredContext = SmartContextResolver.context(
@@ -117,35 +250,25 @@
     private func apply(_ presentation: NotchPresentation?) {
       guard let presentation else {
         panel.acceptsKeyboard = false
+        isTrackingPanelDrag = false
+        setIgnoresMouseEvents(true)
         panel.orderOut(nil)
+        hover.stop()
         return
       }
-      // Release keyboard focus before resizing so ordering out neither interrupts a frame
-      // animation nor triggers a spurious mouseEntered from the larger Command Palette bounds.
+      // Ordering the panel out returns the keyboard to the app the user came from.
       if !presentation.acceptsKeyboard, panel.isKeyWindow {
         panel.acceptsKeyboard = false
         panel.orderOut(nil)
       }
-      surface.apply(presentation)
       panel.sharingType = presentation.isHiddenFromScreenCapture ? .none : .readOnly
-      move(to: presentation.frame)
+      // Safe to compare: the panel is never animated, so its frame is always the last one set.
+      if panel.frame != presentation.canvas {
+        panel.setFrame(presentation.canvas, display: true)
+      }
+      surface.interactiveFrame = panel.convertFromScreen(presentation.frame)
       updateKeyboardFocus(presentation.acceptsKeyboard)
-    }
-
-    private func move(to frame: CGRect) {
-      guard panel.frame != frame else { return }
-      let isOnSameDisplay = panel.isVisible && panel.frame.intersects(frame)
-      let animates =
-        isOnSameDisplay && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-      guard animates else {
-        panel.setFrame(frame, display: true)
-        return
-      }
-      NSAnimationContext.runAnimationGroup { context in
-        context.duration = Self.animationDuration
-        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        panel.animator().setFrame(frame, display: true)
-      }
+      pointerDidChange()
     }
 
     private func updateKeyboardFocus(_ acceptsKeyboard: Bool) {

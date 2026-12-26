@@ -10,6 +10,7 @@ public final class AppleMusicPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.apple-music"),
     name: "Apple Music",
+    shortName: "Music",
     summary: "Shows and controls what the Music app is playing.",
     category: .media,
     systemImage: "music.note",

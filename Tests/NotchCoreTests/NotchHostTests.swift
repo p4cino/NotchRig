@@ -54,6 +54,30 @@ struct NotchHostTests {
     #expect(presentation.cornerRadius == presentation.frame.height / 2)
   }
 
+  @Test func idleNotchShowsNothingAroundCameraHousing() throws {
+    let idle = try #require(hub.presentation)
+    #expect(idle.earRadius == 0)
+    #expect(!idle.hasHighlight)
+    #expect(idle.opaqueHeight == 32)
+
+    hub.host.expand()
+    let expanded = try #require(hub.presentation)
+    #expect(expanded.earRadius > 0)
+    #expect(expanded.hasHighlight)
+  }
+
+  @Test func manifestShortNameDefaultsToNameAndHonorsOverride() {
+    let defaultName = PluginManifest(
+      id: PluginID("test.default"), name: "Calendar", summary: "", category: .productivity,
+      systemImage: "calendar")
+    #expect(defaultName.shortName == "Calendar")
+
+    let customName = PluginManifest(
+      id: PluginID("test.custom"), name: "File Shelf", shortName: "Shelf", summary: "",
+      category: .productivity, systemImage: "tray.full")
+    #expect(customName.shortName == "Shelf")
+  }
+
   @Test func changingDisplayPolicyMovesNotchImmediately() {
     hub.host.pointer = CGPoint(x: -100, y: 500)
     #expect(hub.geometry?.display.id == 2)

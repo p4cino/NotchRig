@@ -1,4 +1,5 @@
 #if os(macOS)
+  import NotchPluginSDK
   import SwiftUI
 
   struct AgentsView: View {
@@ -97,7 +98,7 @@
           Spacer()
           Button("Deny", role: .destructive) { decide(.deny) }
           Button("Approve") { decide(.approve) }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.notchProminent)
         }
       }
     }

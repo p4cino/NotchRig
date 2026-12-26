@@ -32,7 +32,7 @@ extension CGRect {
 
   /// Includes every edge so a pointer resting on the outer bottom or right border of a secondary
   /// display still matches that display instead of falling back to the primary one.
-  fileprivate func containsBoundaryPointer(_ point: CGPoint) -> Bool {
+  func containsBoundaryPointer(_ point: CGPoint) -> Bool {
     point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY
   }
 }

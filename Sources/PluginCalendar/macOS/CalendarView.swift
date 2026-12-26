@@ -1,4 +1,5 @@
 #if os(macOS)
+  import NotchPluginSDK
   import SwiftUI
 
   /// The calendar's tab in the expanded notch.
@@ -86,7 +87,7 @@
               .foregroundStyle(.secondary)
           }
           JoinButton(model: model, event: event)
-            .buttonStyle(JoinButtonStyle())
+            .buttonStyle(.notchProminent)
         }
       } else {
         Text("No upcoming meetings")
@@ -124,6 +125,7 @@
           systemImage: "calendar",
           action: model.connect
         )
+        .buttonStyle(.notchProminent)
       }
     }
   }
@@ -139,20 +141,6 @@
           .help("Join with \(link.provider.displayName)")
           .accessibilityLabel("Join \(event.title) with \(link.provider.displayName)")
       }
-    }
-  }
-
-  /// Keeps its color in the notch, which is not a key window and would gray out a system style.
-  struct JoinButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-      configuration.label
-        .font(.callout.bold())
-        .foregroundStyle(.white)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .background(.tint, in: .capsule)
-        .opacity(configuration.isPressed ? 0.7 : 1)
-        .contentShape(.capsule)
     }
   }
 

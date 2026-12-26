@@ -1,70 +1,84 @@
 #if os(macOS)
+  import NotchPluginSDK
   import SwiftUI
 
   struct TimersView: View {
     let model: TimersModel
 
     var body: some View {
-      HStack(spacing: 24) {
-        sessionColumn
-        Divider()
-        stopwatchColumn
+      HStack(spacing: 12) {
+        sessionCard
+        stopwatchCard
       }
     }
 
-    private var sessionColumn: some View {
-      VStack(spacing: 10) {
-        if let session = model.session {
-          Label(session.title, systemImage: session.systemImage)
+    @ViewBuilder private var sessionCard: some View {
+      if let session = model.session {
+        TimerCard(title: session.title, systemImage: session.systemImage) {
           countdownText(session.countdown)
-            .font(.largeTitle.monospacedDigit())
-          HStack {
-            pauseButton(isPaused: session.countdown.isPaused, action: model.toggleSessionPause)
+        } controls: {
+          pauseButton(isPaused: session.countdown.isPaused, action: model.toggleSessionPause)
+          Group {
             if case .pomodoro = session.kind {
-              Button("Skip", systemImage: "forward.end", action: model.skipPhase)
+              Button("Skip", systemImage: "forward.end.fill", action: model.skipPhase)
+                .help("Skip")
             }
             Button("Cancel", systemImage: "xmark", action: model.cancelSession)
+              .help("Cancel")
           }
           .labelStyle(.iconOnly)
-        } else {
-          Label("Focus", systemImage: "timer")
-          HStack {
-            Button("\(model.configuration.focusMinutes) min", action: model.startFocus)
-            Button("Pomodoro", action: model.startPomodoro)
-          }
+        }
+      } else {
+        TimerCard(title: "Focus", systemImage: "timer") {
+          idleText(TimeInterval(model.configuration.focusMinutes * 60))
+        } controls: {
+          Button("Start", systemImage: "play.fill", action: model.startFocus)
+            .buttonStyle(.notchProminent)
+          Button("Pomodoro", systemImage: "repeat", action: model.startPomodoro)
         }
       }
-      .frame(maxWidth: .infinity)
     }
 
-    private var stopwatchColumn: some View {
-      VStack(spacing: 10) {
-        Label("Stopwatch", systemImage: "stopwatch")
-        if let stopwatch = model.stopwatch {
+    @ViewBuilder private var stopwatchCard: some View {
+      if let stopwatch = model.stopwatch {
+        TimerCard(title: "Stopwatch", systemImage: "stopwatch", detail: lapText(stopwatch)) {
           stopwatchText(stopwatch)
-            .font(.largeTitle.monospacedDigit())
-          HStack {
-            pauseButton(isPaused: stopwatch.isPaused, action: model.toggleStopwatchPause)
-            Button("Lap", systemImage: "flag", action: model.recordLap)
+        } controls: {
+          pauseButton(isPaused: stopwatch.isPaused, action: model.toggleStopwatchPause)
+          Group {
+            Button("Lap", systemImage: "flag.fill", action: model.recordLap)
               .disabled(stopwatch.isPaused)
+              .help("Lap")
             Button("Reset", systemImage: "arrow.counterclockwise", action: model.resetStopwatch)
+              .help("Reset")
           }
           .labelStyle(.iconOnly)
-          if let lap = stopwatch.laps.last {
-            Text("Lap \(stopwatch.laps.count): \(TimeFormat.clock(lap))")
-              .font(.caption.monospacedDigit())
-              .foregroundStyle(.secondary)
-          }
-        } else {
-          Button("Start", action: model.startStopwatch)
+        }
+      } else {
+        TimerCard(title: "Stopwatch", systemImage: "stopwatch") {
+          idleText(0)
+        } controls: {
+          Button("Start", systemImage: "play.fill", action: model.startStopwatch)
+            .buttonStyle(.notchProminent)
         }
       }
-      .frame(maxWidth: .infinity)
+    }
+
+    private func lapText(_ stopwatch: Stopwatch) -> String? {
+      stopwatch.laps.last.map { "Lap \(stopwatch.laps.count): \(TimeFormat.clock($0))" }
     }
 
     private func pauseButton(isPaused: Bool, action: @escaping () -> Void) -> some View {
       Button(
-        isPaused ? "Resume" : "Pause", systemImage: isPaused ? "play" : "pause", action: action)
+        isPaused ? "Resume" : "Pause", systemImage: isPaused ? "play.fill" : "pause.fill",
+        action: action
+      )
+      .buttonStyle(.notchProminent)
+    }
+
+    private func idleText(_ interval: TimeInterval) -> some View {
+      Text(TimeFormat.clock(interval))
+        .foregroundStyle(.tertiary)
     }
 
     @ViewBuilder private func countdownText(_ countdown: Countdown) -> some View {
@@ -73,6 +87,7 @@
         Text(timerInterval: endsAt.addingTimeInterval(-countdown.duration)...endsAt)
       case .paused(let remaining):
         Text(TimeFormat.clock(remaining))
+          .foregroundStyle(.secondary)
       }
     }
 
@@ -82,7 +97,41 @@
         Text(timerInterval: since...Date.distantFuture, countsDown: false)
       case .paused(let elapsed):
         Text(TimeFormat.clock(elapsed))
+          .foregroundStyle(.secondary)
       }
+    }
+  }
+
+  /// A title, a large time and a row of buttons.
+  private struct TimerCard<Time: View, Controls: View>: View {
+    let title: String
+    let systemImage: String
+    var detail: String?
+    @ViewBuilder let time: Time
+    @ViewBuilder let controls: Controls
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Label(title, systemImage: systemImage)
+            .font(.caption.weight(.semibold))
+          Spacer(minLength: 8)
+          if let detail {
+            Text(detail)
+              .font(.caption.monospacedDigit())
+          }
+        }
+        .foregroundStyle(.secondary)
+        Spacer(minLength: 4)
+        time
+          .font(.system(size: 40, weight: .medium, design: .rounded).monospacedDigit())
+          .minimumScaleFactor(0.6)
+        Spacer(minLength: 4)
+        HStack(spacing: 8) { controls }
+      }
+      .lineLimit(1)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .notchCard()
     }
   }
 #endif

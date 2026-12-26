@@ -10,6 +10,7 @@ public final class AIAgentsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.ai-agents"),
     name: "AI Agents",
+    shortName: "Agents",
     summary: "Claude Code, Cursor and Antigravity with live progress, Approve and Deny.",
     category: .developer,
     systemImage: "sparkles"

@@ -2,31 +2,77 @@
   import NotchPluginSDK
   import SwiftUI
 
-  /// Root of the notch window's content.
+  extension Animation {
+    /// Opens, closes and rearranges the notch.
+    static let notch = Animation.spring(response: 0.28, dampingFraction: 0.82)
+  }
+
+  /// Root of the notch window's content. Draws the notch at its place on the window's canvas.
   struct NotchHostView: View {
     let hub: NotchHub
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-      Group {
+      if let geometry = hub.geometry, let presentation = hub.presentation {
+        let (frame, canvas) = (presentation.frame, presentation.canvas)
+        content(geometry)
+          .frame(width: frame.width, height: frame.height, alignment: .top)
+          .clipShape(contentShape(presentation))
+          .background { NotchBackground(presentation: presentation) }
+          .padding(.leading, frame.minX - canvas.minX)
+          .padding(.top, canvas.maxY - frame.maxY)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .animation(reduceMotion ? nil : .notch, value: presentation)
+          .id(geometry.display.id)
+      }
+    }
+
+    /// Every mode is laid out at its final size and only revealed by the growing outline, so nothing
+    /// reflows while the notch is animated.
+    private func content(_ geometry: NotchGeometry) -> some View {
+      ZStack(alignment: .top) {
         switch hub.host.mode {
         case .compact:
+          let activities = hub.activities.visible
           CompactNotchView(
-            activities: hub.activities.visible,
-            obscuredWidth: hub.geometry?.obscuredWidth ?? 0,
+            activities: activities,
+            obscuredWidth: geometry.obscuredWidth,
             performAction: { hub.performAction(of: $0) }
           )
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .frame(size: geometry.compactFrame(hasActivities: !activities.isEmpty).size)
           .contentShape(.rect)
           .onTapGesture { hub.host.expand() }
+          .transition(.opacity)
         case .expanded:
-          ExpandedNotchView(hub: hub)
-            .padding(.top, hub.geometry?.obscuredHeight ?? 0)
+          ExpandedNotchView(hub: hub, geometry: geometry)
+            .frame(size: geometry.expandedFrame.size)
+            .transition(.expandedNotch)
         case .commandPalette:
           CommandPaletteView(hub: hub)
-            .padding(.top, hub.geometry?.obscuredHeight ?? 0)
+            .padding(.top, geometry.obscuredHeight)
+            .frame(size: geometry.expandedFrame.size)
+            .transition(.expandedNotch)
         }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func contentShape(_ presentation: NotchPresentation) -> NotchShape {
+      var shape = NotchShape(presentation)
+      shape.earRadius = 0
+      return shape
+    }
+  }
+
+  extension View {
+    fileprivate func frame(size: CGSize) -> some View {
+      frame(width: size.width, height: size.height)
+    }
+  }
+
+  extension AnyTransition {
+    fileprivate static var expandedNotch: AnyTransition {
+      .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
     }
   }
 
@@ -126,43 +172,38 @@
 
   private struct ExpandedNotchView: View {
     let hub: NotchHub
+    let geometry: NotchGeometry
 
     var body: some View {
-      VStack(spacing: 12) {
-        HStack {
-          ForEach(activeEntries) { entry in
-            tab(for: entry)
-          }
-          Spacer()
-          ForEach(hub.activities.ranked) { item in
-            LiveActivityLabel(activity: item.activity)
-              .font(.caption)
-            LiveActivityButton(activity: item.activity) { hub.performAction(of: item) }
+      let activities = hub.activities.ranked
+      VStack(spacing: 10) {
+        if geometry.style == .notch {
+          ActivityStrip(hub: hub, activities: activities, obscuredWidth: geometry.obscuredWidth)
+            .frame(height: geometry.obscuredHeight)
+        } else if !activities.isEmpty {
+          ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
+            .frame(height: 20)
+        }
+        HStack(spacing: 8) {
+          PluginTabBar(entries: activeEntries, selection: hub.expandedPlugin) {
+            hub.host.selectedPlugin = $0
           }
           Button("Command Palette", systemImage: "magnifyingglass") {
             hub.host.openCommandPalette()
           }
           .labelStyle(.iconOnly)
+          .help("Command Palette")
         }
-        .buttonStyle(.borderless)
-
         selectedContent
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      .padding(16)
+      .buttonStyle(.notch)
+      .padding(.top, geometry.style == .notch ? 0 : 12)
+      .padding([.horizontal, .bottom], 16)
     }
 
     private var activeEntries: [PluginRegistry.Entry] {
       hub.plugins.entries.filter { $0.state == .active }
-    }
-
-    private func tab(for entry: PluginRegistry.Entry) -> some View {
-      let isSelected = entry.id == hub.expandedPlugin
-      return Button(entry.manifest.name, systemImage: entry.manifest.systemImage) {
-        hub.host.selectedPlugin = entry.id
-      }
-      .foregroundStyle(isSelected ? .primary : .secondary)
-      .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder private var selectedContent: some View {
@@ -180,6 +221,42 @@
           description: Text("Turn plugins on in Settings › Plugins.")
         )
       }
+    }
+  }
+
+  /// Live Activities in the expanded notch, on both sides of the camera housing.
+  private struct ActivityStrip: View {
+    let hub: NotchHub
+    let activities: [PublishedActivity]
+    let obscuredWidth: CGFloat
+
+    var body: some View {
+      HStack(spacing: 0) {
+        row(activities.prefix(1))
+          .defaultScrollAnchor(.leading)
+        Color.clear.frame(width: obscuredWidth)
+        row(activities.dropFirst())
+          .defaultScrollAnchor(.trailing)
+      }
+      .font(.caption.weight(.medium))
+      .foregroundStyle(.secondary)
+      .controlSize(.small)
+    }
+
+    private func row(_ items: ArraySlice<PublishedActivity>) -> some View {
+      FadingScrollRow {
+        HStack(spacing: 12) {
+          ForEach(items) { item in
+            HStack(spacing: 6) {
+              LiveActivityLabel(activity: item.activity)
+              LiveActivityButton(activity: item.activity) { hub.performAction(of: item) }
+            }
+          }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxHeight: .infinity)
+      }
+      .frame(maxWidth: .infinity)
     }
   }
 #endif

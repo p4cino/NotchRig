@@ -1,4 +1,5 @@
 #if os(macOS)
+  import NotchPluginSDK
   import SwiftUI
 
   /// Lists one day's events.
@@ -35,7 +36,8 @@
           .lineLimit(1)
         Spacer()
         JoinButton(model: model, event: event)
-          .buttonStyle(JoinButtonStyle())
+          .controlSize(.small)
+          .buttonStyle(.notchProminent)
       }
       .opacity(event.end > model.agenda.date ? 1 : 0.5)
     }

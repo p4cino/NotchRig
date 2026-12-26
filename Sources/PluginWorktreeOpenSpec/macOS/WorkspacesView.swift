@@ -1,6 +1,7 @@
 #if os(macOS)
   import AppKit
   import DevHubCore
+  import NotchPluginSDK
   import SwiftUI
 
   struct WorkspacesView: View {
@@ -124,7 +125,7 @@
               model.apply(record.key)
               close()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.notchProminent)
             .disabled(model.applyRunner == nil)
             .help(model.applyRunner.map { "Implement with \($0.name)" } ?? "AI Agents is off")
           }

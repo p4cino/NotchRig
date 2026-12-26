@@ -25,7 +25,9 @@
       collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
       backgroundColor = .clear
       isOpaque = false
+      // The notch draws its own: a system shadow would be recomputed for every animation frame.
       hasShadow = false
+      ignoresMouseEvents = true
       hidesOnDeactivate = false
       isReleasedWhenClosed = false
       animationBehavior = .none

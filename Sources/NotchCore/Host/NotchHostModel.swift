@@ -28,7 +28,8 @@ public final class NotchHostModel {
     }
   }
 
-  /// Leaves the Command Palette open, because the user is typing in it.
+  /// Called once the pointer has been away for long enough. Leaves the Command Palette open, because
+  /// the user is typing in it.
   public func pointerExited() {
     if mode == .expanded {
       collapse()

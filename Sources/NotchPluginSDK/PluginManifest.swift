@@ -41,6 +41,8 @@ public enum PluginCategory: String, CaseIterable, Codable, Sendable {
 public struct PluginManifest: Identifiable, Hashable, Sendable {
   public let id: PluginID
   public let name: String
+  /// Label of the plugin's tab, where space is tight. Same as `name` unless the plugin sets it.
+  public let shortName: String
   public let summary: String
   public let category: PluginCategory
   /// SF Symbol name.
@@ -52,6 +54,7 @@ public struct PluginManifest: Identifiable, Hashable, Sendable {
   public init(
     id: PluginID,
     name: String,
+    shortName: String? = nil,
     summary: String,
     category: PluginCategory,
     systemImage: String,
@@ -60,6 +63,7 @@ public struct PluginManifest: Identifiable, Hashable, Sendable {
   ) {
     self.id = id
     self.name = name
+    self.shortName = shortName ?? name
     self.summary = summary
     self.category = category
     self.systemImage = systemImage

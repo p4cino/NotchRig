@@ -1,4 +1,5 @@
 #if os(macOS)
+  import NotchPluginSDK
   import SwiftUI
 
   /// The expanded notch content of a media plugin: its own player, with a switcher to the others.
@@ -65,6 +66,7 @@
       case .needsAccess(isDenied: false):
         message("Allow access to see and control what \(name) is playing")
         Button("Connect \(name)") { media.connect(session.id) }
+          .buttonStyle(.notchProminent)
         errorText(session)
       case .needsAccess(isDenied: true):
         AutomationDeniedView(name: name)

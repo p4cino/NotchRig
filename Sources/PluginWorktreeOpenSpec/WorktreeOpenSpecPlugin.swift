@@ -10,6 +10,7 @@ public final class WorktreeOpenSpecPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.worktree-openspec"),
     name: "Worktrees & OpenSpec",
+    shortName: "Worktrees",
     summary: "An isolated worktree and an OpenSpec proposal for every ticket.",
     category: .developer,
     systemImage: "arrow.triangle.branch"

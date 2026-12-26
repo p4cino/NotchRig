@@ -10,7 +10,7 @@ public struct NotchGeometry: Hashable, Sendable {
   }
 
   private enum Metrics {
-    static let expandedContent = CGSize(width: 560, height: 220)
+    static let expandedContent = CGSize(width: 640, height: 256)
     static let horizontalMargin: CGFloat = 16
     /// Room for activities on each side of the camera housing.
     static let wingWidth: CGFloat = 96
@@ -18,6 +18,12 @@ public struct NotchGeometry: Hashable, Sendable {
     static let pillHeights: ClosedRange<CGFloat> = 22...32
     static let idlePillWidth: CGFloat = 120
     static let activePillWidth: CGFloat = 280
+    /// Space around the notch for its shadow and for the ears that join it to the bezel.
+    static let canvasMargin: CGFloat = 36
+    /// Lets the pointer open the notch from just below it.
+    static let activationTolerance: CGFloat = 7
+    /// How far the pointer may stray from the expanded notch without closing it.
+    static let retentionPadding: CGFloat = 12
   }
 
   public let display: DisplayMetrics
@@ -59,6 +65,37 @@ public struct NotchGeometry: Hashable, Sendable {
       width: Metrics.expandedContent.width,
       height: Metrics.expandedContent.height + obscuredHeight
     )
+  }
+
+  /// Frame of the transparent window that the notch is drawn in.
+  ///
+  /// It has room for every state, so opening and closing the notch never resizes the window.
+  public var canvasFrame: CGRect {
+    largestFrame
+      .insetBy(dx: -Metrics.canvasMargin, dy: -Metrics.canvasMargin)
+      .intersection(display.frame)
+  }
+
+  public func hoverZones(hasActivities: Bool) -> HoverZones {
+    let compact = compactFrame(hasActivities: hasActivities)
+    // Reaches the top edge even where a pill floats below it: users throw the pointer up there.
+    let bottom = max(display.frame.minY, compact.minY - Metrics.activationTolerance)
+    let activation = CGRect(
+      x: compact.minX,
+      y: bottom,
+      width: compact.width,
+      height: max(0, display.frame.maxY - bottom)
+    ).intersection(display.frame)
+    let retention =
+      largestFrame
+      .insetBy(dx: -Metrics.retentionPadding, dy: -Metrics.retentionPadding)
+      .intersection(display.frame)
+    return HoverZones(activation: activation, retention: retention.union(activation))
+  }
+
+  /// A compact notch with activities can be wider than an expanded one on a very narrow display.
+  private var largestFrame: CGRect {
+    expandedFrame.union(compactFrame(hasActivities: true))
   }
 
   private func topAnchoredFrame(width: CGFloat, height: CGFloat) -> CGRect {

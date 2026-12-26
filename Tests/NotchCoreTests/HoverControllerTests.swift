@@ -1,0 +1,197 @@
+import Foundation
+import NotchPluginSDK
+import Testing
+
+@testable import NotchCore
+
+/// Runs the hover logic against the real hub with a manual clock.
+@MainActor
+struct HoverControllerTests {
+  @MainActor
+  private final class Mouse {
+    var pointer = HoverController.Pointer(location: Mouse.desktop)
+
+    static let desktop = CGPoint(x: 100, y: 100)
+    static let housing = CGPoint(x: 756, y: 982)
+  }
+
+  private let hub = NotchHub(store: InMemoryStore())
+  private let clock = TestClock()
+  private let mouse = Mouse()
+  private let controller: HoverController
+
+  init() {
+    hub.host.displays = [.macBook]
+    controller = HoverController(
+      hub: hub,
+      clock: .init(
+        now: { [clock] in clock.now.timeIntervalSinceReferenceDate },
+        sleep: { [clock] in try await clock.sleep($0) }),
+      pointer: { [mouse] in mouse.pointer })
+  }
+
+  private func move(to location: CGPoint) {
+    mouse.pointer.location = location
+    controller.refresh()
+  }
+
+  @Test func restingPointerOpensAndLeavingCloses() async {
+    move(to: Mouse.housing)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.1)
+    #expect(hub.host.mode == .expanded)
+
+    await clock.advance(by: 1)
+    move(to: Mouse.desktop)
+    #expect(hub.host.mode == .expanded)
+    await clock.advance(by: 0.31)
+    #expect(hub.host.mode == .compact)
+    #expect(clock.sleeperCount == 0, "nothing may wait while the notch is idle")
+  }
+
+  @Test func spuriousCallsNeitherOscillateNorPileUpTimers() async {
+    var modes: [NotchHostModel.Mode] = []
+    move(to: Mouse.housing)
+    for _ in 0..<200 {
+      controller.refresh()
+      modes.append(hub.host.mode)
+      await clock.advance(by: 0.004)
+      #expect(clock.sleeperCount <= 1)
+    }
+    let changes = zip(modes, modes.dropFirst()).count { $0 != $1 }
+    #expect(changes == 1)
+    #expect(hub.host.mode == .expanded)
+  }
+
+  @Test func timerReadsThePointerAgain() async {
+    move(to: Mouse.housing)
+    mouse.pointer.location = Mouse.desktop
+    await clock.advance(by: 0.1)
+    #expect(hub.host.mode == .compact)
+  }
+
+  @Test func releasedDragClosesWithoutAnotherMouseEvent() async {
+    hub.host.expand()
+    mouse.pointer.isInteracting = true
+    move(to: Mouse.desktop)
+    await clock.advance(by: 5)
+    #expect(hub.host.mode == .expanded)
+
+    mouse.pointer.isInteracting = false
+    await clock.advance(by: 0.31)
+    await clock.advance(by: 0.31)
+    #expect(hub.host.mode == .compact)
+  }
+
+  /// A window that is resized while it opens can miss a close that follows at once, and stay
+  /// expanded. The window must therefore keep its frame, and the last state must always arrive.
+  @Test func quickHoverEndsCompactWithoutResizingTheWindow() async throws {
+    var presentations: [NotchPresentation] = []
+    let observer = PresentationObserver(hub: hub) { presentation in
+      if let presentation { presentations.append(presentation) }
+    }
+    for _ in 0..<5 {
+      hub.host.expand()
+      await settle()
+      hub.host.collapse()
+      await settle()
+      hub.host.expand()
+      hub.host.collapse()
+      await settle()
+    }
+    withExtendedLifetime(observer) {}
+
+    let idle = try #require(presentations.first)
+    #expect(presentations.count == 11)
+    #expect(presentations.last == idle)
+    #expect(Set(presentations.map(\.canvas)).count == 1)
+    for presentation in presentations {
+      #expect(presentation.canvas.contains(presentation.frame))
+    }
+  }
+
+  @Test func stopsWaitingWithoutADisplay() async {
+    move(to: Mouse.housing)
+    await settle()
+    #expect(clock.sleeperCount == 1)
+    hub.host.displays = []
+    controller.refresh()
+    await settle()
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func stopResetsPendingDwellAndGrace() async {
+    // Pending open dwell must not survive a display disconnect and fire immediately on reconnect.
+    move(to: Mouse.housing)
+    await settle()
+    hub.host.displays = []
+    controller.refresh()
+    await clock.advance(by: 10)
+
+    hub.host.displays = [.macBook]
+    move(to: Mouse.housing)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.05)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.05)
+    #expect(hub.host.mode == .expanded)
+
+    // Pending close grace must also reset across stop().
+    await clock.advance(by: 1)
+    move(to: Mouse.desktop)
+    controller.stop()
+    await clock.advance(by: 10)
+
+    controller.refresh()
+    #expect(hub.host.mode == .expanded)
+    await clock.advance(by: 0.41)
+    #expect(hub.host.mode == .compact)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func deallocatingControllerCancelsPendingTimer() async {
+    var temporary: HoverController? = HoverController(
+      hub: hub,
+      clock: .init(
+        now: { [clock] in clock.now.timeIntervalSinceReferenceDate },
+        sleep: { [clock] in try await clock.sleep($0) }),
+      pointer: { [mouse] in mouse.pointer })
+    mouse.pointer.location = Mouse.housing
+    temporary?.refresh()
+    await settle()
+    #expect(clock.sleeperCount == 1)
+
+    temporary = nil
+    await settle()
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func quickClickDuringDwellRestartsDwell() async {
+    move(to: Mouse.housing)
+    await clock.advance(by: 0.05)
+    mouse.pointer.isInteracting = true
+    controller.refresh()
+    await clock.advance(by: 0.03)
+    mouse.pointer.isInteracting = false
+    controller.refresh()
+
+    await clock.advance(by: 0.02)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.08)
+    #expect(hub.host.mode == .expanded)
+  }
+}
+
+struct ScrollOverflowTests {
+  @Test func fadesOnlySidesWithHiddenContent() {
+    func sides(_ offset: CGFloat, _ content: CGFloat) -> [Bool] {
+      let overflow = ScrollOverflow(offset: offset, contentWidth: content, visibleWidth: 500)
+      return [overflow.leading, overflow.trailing]
+    }
+    #expect(sides(0, 400) == [false, false])
+    #expect(sides(-10, 499) == [false, false])
+    #expect(sides(0, 700) == [false, true])
+    #expect(sides(100, 700) == [true, true])
+    #expect(sides(200, 700) == [true, false])
+  }
+}

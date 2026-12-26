@@ -118,6 +118,25 @@ command. Because hovering expands the notch, the button is also shown in the exp
 Spaces and full-screen apps. It becomes key only for the Command Palette. Ordering it out afterwards
 returns the keyboard to the app the user came from.
 
+The panel is a transparent canvas with room for every state. Its frame depends only on the display, so
+opening and closing never resizes a window: SwiftUI animates the outline inside the canvas, while each
+mode is laid out once at its final size. `ignoresMouseEvents` is on whenever the pointer is outside the
+visible notch, so the rest of the canvas is click-through.
+
+**Hover.** `HoverStateMachine` decides when hovering opens and closes the notch. It compares the
+pointer's position with zones computed from the display, never with enter and exit events, which AppKit
+also sends when a view moves under a still pointer. `HoverController` runs it and owns its only timer.
+
+| | Zone | Delay |
+| --- | --- | --- |
+| Opens | Compact notch, 7 pt below it and up to the top edge | 90 ms inside |
+| Closes | Beyond 12 pt around the expanded notch | 300 ms outside, and never before the opening animation ends |
+
+It does not close during a drag, while a menu or popover is open, or in the Command Palette. After the
+user dismisses the notch, the pointer must leave it before hovering opens it again. The pointer is
+watched with mouse-moved monitors; each event costs a few comparisons, and a still pointer costs
+nothing.
+
 **Geometry.** `NSScreen` values are copied into `DisplayMetrics`. `NotchGeometry` does the rest:
 
 | | Notch | Pill |
@@ -132,8 +151,11 @@ returns the keyboard to the app the user came from.
 an app switch, a Space change or a display change, not on every mouse move. Global *mouse* monitors
 need no Accessibility permission. A missing display falls back to the primary one.
 
-**Appearance.** Liquid Glass is a native `NSGlassEffectView`; Classic Black is a plain layer. A
-compact notch is black in both themes, because glass would reveal the outline of the camera housing.
+**Appearance.** Liquid Glass is SwiftUI's `glassEffect` under a black gradient that is opaque beside
+the camera housing and clears towards the bottom; Classic Black is a plain fill. A compact notch is
+black in both themes, because glass would reveal the outline of the camera housing. Plugins get
+`NotchButtonStyle` by default and `notchCard()` for grouping from the SDK. System button styles are
+avoided because they turn gray in a window that is not key.
 
 **Screen capture.** The privacy toggle sets `sharingType = .none`. It hid the window from
 `screencapture` on macOS 26.7.3 and 27.0.1. Still treat it as best effort: the window was

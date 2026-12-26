@@ -86,6 +86,10 @@ public final class NotchHub {
       .map(NotchGeometry.init)
   }
 
+  var hoverZones: HoverZones? {
+    geometry?.hoverZones(hasActivities: !activities.visible.isEmpty)
+  }
+
   /// How the notch window must look right now, or `nil` while no display is connected.
   public var presentation: NotchPresentation? {
     geometry.map {
