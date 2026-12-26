@@ -9,8 +9,9 @@ let swiftSettings: [SwiftSetting] = [
 
 /// Built-in plugins. Each is an independent module; shared libraries stay separate from the core.
 let plugins: [Target.Dependency] = [
-  "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginSpotify", "PluginAppleMusic",
-  "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
+  "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginClipboardOCR", "PluginSpotify",
+  "PluginAppleMusic", "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
+  "PluginCameraMirror", "PluginMicMute", "PluginSystemHUD", "PluginKeepAwake", "PluginBattery",
 ]
 
 let package = Package(
@@ -27,6 +28,16 @@ let package = Package(
     .target(name: "PluginTimers", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginCalendar", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(
+      name: "PluginClipboardOCR", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginCameraMirror", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(name: "PluginMicMute", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginSystemHUD", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginKeepAwake", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(name: "PluginBattery", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
       name: "PluginMediaCore",
       dependencies: ["NotchPluginSDK"],
       swiftSettings: swiftSettings
@@ -41,7 +52,8 @@ let package = Package(
       dependencies: ["NotchPluginSDK", "PluginMediaCore"],
       swiftSettings: swiftSettings
     ),
-    .target(name: "DevHubCore", swiftSettings: swiftSettings),
+    .target(name: "PluginKeychain", swiftSettings: swiftSettings),
+    .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
     .target(
       name: "PluginJira", dependencies: ["DevHubCore", "NotchPluginSDK"],
       swiftSettings: swiftSettings),
@@ -53,7 +65,9 @@ let package = Package(
       swiftSettings: swiftSettings),
     .testTarget(
       name: "NotchCoreTests",
-      dependencies: ["DevHubCore", "NotchCore", "NotchPluginSDK", "PluginMediaCore"] + plugins,
+      dependencies: [
+        "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginKeychain", "PluginMediaCore",
+      ] + plugins,
       swiftSettings: swiftSettings
     ),
   ]

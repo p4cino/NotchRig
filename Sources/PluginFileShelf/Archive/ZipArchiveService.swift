@@ -54,8 +54,7 @@ struct ZipArchiveService: ArchiveService {
         try Quarantine.copy(from: archive, toTreeAt: result)
       #endif
       let name =
-        isSingleItem
-        ? names[0] : Self.safeName(Self.archiveStem(of: archive.lastPathComponent))
+        isSingleItem ? names[0] : Self.safeName(Self.archiveStem(of: archive.lastPathComponent))
       let permissions = try FileManager.default.permissions(of: result)
       try FileManager.default.setPermissions(permissions | 0o200, of: result)
       let destination = try FileNaming.move(result, into: folder, as: name)

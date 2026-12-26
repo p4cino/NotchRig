@@ -183,7 +183,7 @@
             .frame(height: geometry.obscuredHeight)
         }
         HStack(spacing: 8) {
-          PluginTabBar(entries: activeEntries, selection: hub.expandedPlugin) {
+          PluginTabBar(entries: visibleEntries, selection: hub.expandedPlugin) {
             hub.host.selectedPlugin = $0
           }
           Button("Command Palette", systemImage: "magnifyingglass") {
@@ -205,18 +205,24 @@
       .padding([.horizontal, .bottom], 16)
     }
 
-    private var activeEntries: [PluginRegistry.Entry] {
-      hub.plugins.entries.filter { $0.state == .active }
+    private var visibleEntries: [PluginRegistry.Entry] {
+      hub.visiblePluginEntries
     }
 
     @ViewBuilder private var selectedContent: some View {
-      if let entry = activeEntries.first(where: { $0.id == hub.expandedPlugin }) {
+      if let entry = visibleEntries.first(where: { $0.id == hub.expandedPlugin }) {
         if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
           view.id(entry.id)
         } else {
           Text(entry.manifest.summary)
             .foregroundStyle(.secondary)
         }
+      } else if hub.plugins.entries.contains(where: { $0.state == .active }) {
+        ContentUnavailableView(
+          "Hidden by Focus",
+          systemImage: "moon.fill",
+          description: Text("Your active Focus filter hides all enabled plugins.")
+        )
       } else {
         ContentUnavailableView(
           "No Active Plugins",

@@ -183,4 +183,57 @@ struct DisplayPolicyTests {
     #expect(DisplayPolicy.builtInDisplay.display(among: onlyExternal, pointer: .zero)?.id == 2)
     #expect(DisplayPolicy.builtInDisplay.display(among: [], pointer: .zero) == nil)
   }
+
+  @Test func defaultStableIDFallsBackToNumericID() {
+    #expect(DisplayMetrics.macBook.stableID == "1")
+    #expect(DisplayMetrics.external.stableID == "2")
+    #expect(DisplayMetrics.macBook.name == "")
+  }
+
+  @Test func pinnedPolicySelectsExactDisplayRegardlessOfPointer() {
+    let builtIn = DisplayMetrics(
+      id: 1,
+      frame: DisplayMetrics.macBook.frame,
+      isBuiltIn: true,
+      stableID: "UUID-BUILTIN",
+      name: "Built-in"
+    )
+    let external = DisplayMetrics(
+      id: 2,
+      frame: DisplayMetrics.external.frame,
+      stableID: "UUID-EXTERNAL",
+      name: "Studio Display"
+    )
+    let list = [builtIn, external]
+
+    #expect(
+      DisplayPolicy.pinned("UUID-EXTERNAL").display(
+        among: list, pointer: CGPoint(x: 700, y: 500)
+      )?.stableID == "UUID-EXTERNAL")
+    #expect(
+      DisplayPolicy.pinned("UUID-BUILTIN").display(
+        among: list, pointer: CGPoint(x: -1280, y: 900)
+      )?.stableID == "UUID-BUILTIN")
+  }
+
+  @Test func pinnedPolicySurvivesDirectDisplayIDChange() {
+    let reconnected = DisplayMetrics(
+      id: 99,
+      frame: DisplayMetrics.external.frame,
+      stableID: "UUID-EXTERNAL",
+      name: "Studio Display"
+    )
+    let list = [DisplayMetrics.macBook, reconnected]
+
+    let picked = DisplayPolicy.pinned("UUID-EXTERNAL").display(
+      among: list, pointer: CGPoint(x: 700, y: 500))
+    #expect(picked?.id == 99)
+    #expect(picked?.stableID == "UUID-EXTERNAL")
+  }
+
+  @Test func pinnedPolicyFallsBackToPrimaryWhenDisconnectedOrNilWhenEmpty() {
+    let policy = DisplayPolicy.pinned("UUID-MISSING")
+    #expect(policy.display(among: displays, pointer: CGPoint(x: -1280, y: 900))?.id == 1)
+    #expect(policy.display(among: [], pointer: .zero) == nil)
+  }
 }

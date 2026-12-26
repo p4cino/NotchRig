@@ -50,8 +50,7 @@ struct MeetingLinkParserTests {
       ),
       MeetingLinkParser.link(
         notes:
-          "<a href=&apos;\(address.replacingOccurrences(of: "&", with: "&amp;"))"
-          + "&apos;>Join</a>"
+          "<a href=&apos;\(address.replacingOccurrences(of: "&", with: "&amp;"))&apos;>Join</a>"
       ),
     ]
     for link in links {
