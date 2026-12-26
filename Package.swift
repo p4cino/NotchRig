@@ -11,6 +11,7 @@ let swiftSettings: [SwiftSetting] = [
 let plugins: [Target.Dependency] = [
   "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginSpotify", "PluginAppleMusic",
   "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
+  "PluginSystemHUD", "PluginKeepAwake", "PluginBattery",
 ]
 
 let package = Package(
@@ -26,6 +27,11 @@ let package = Package(
       name: "PluginFileShelf", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginTimers", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginCalendar", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginSystemHUD", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginKeepAwake", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(name: "PluginBattery", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore",
       dependencies: ["NotchPluginSDK"],
