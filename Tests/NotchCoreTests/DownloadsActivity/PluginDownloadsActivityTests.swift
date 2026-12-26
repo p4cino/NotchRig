@@ -959,4 +959,19 @@ struct PluginDownloadsActivityTests {
     await elapse(1)
     #expect(clock.sleeperCount == 0)
   }
+
+  @Test func aFailedListingWhileADownloadRunsIsRetriedAsAFullScan() async throws {
+    try await connected()
+    folder.put("a.zip.crdownload", size: 10)
+    await change()
+    folder.readError = .failed
+    folder.put("b.zip.crdownload", size: 10)
+    await change()
+    #expect(titles == ["a.zip"])
+    folder.readError = nil
+    let fullReads = folder.fullReadCount
+    await elapse(1)
+    #expect(folder.fullReadCount == fullReads + 1)
+    #expect(Set(titles) == ["a.zip", "b.zip"])
+  }
 }

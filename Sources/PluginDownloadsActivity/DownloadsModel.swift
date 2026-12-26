@@ -205,7 +205,7 @@ final class DownloadsModel {
 
   private func tick() {
     guard watch != nil, !isStopped, scanTask == nil else { return }
-    startScan(tracker.needsTick ? tracker.tickPlan : .fullScan)
+    startScan(isRetrying || !tracker.needsTick ? .fullScan : tracker.tickPlan)
   }
 
   private func startScan(_ firstPlan: TickPlan) {
