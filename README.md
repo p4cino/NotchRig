@@ -4,7 +4,7 @@ A free, open-source hub that lives in the MacBook notch, or in a floating pill o
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
 > **Status:** early development. The core, Timers, File Shelf, Calendar, Camera Mirror, Mic Mute, media
-> plugins and the Dev Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
+> plugins (Spotify, Apple Music, YouTube Music) and the Dev Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
 
 ## Screenshots
@@ -40,6 +40,12 @@ The app's own window on macOS 26 with demo data, on a display without a physical
 - **Spotify and Apple Music plugins**: the current track with artwork and remaining time, playback
   controls, seeking, and switching between the two players. Controls need the Automation permission,
   which macOS asks for when you press *Connect*. Spotify covers are downloaded from Spotify.
+- **YouTube Music plugin**: the track playing in YouTube Music in Safari or Chrome, with its cover,
+  progress, playback controls and seeking, and an optional mini-player next to the Dock. Controls
+  need the Automation permission, which macOS asks for when you press *Connect*. An optional
+  fallback can read other Now Playing sources through
+  [`mediaremote-adapter`](https://github.com/ungive/mediaremote-adapter) that you install yourself
+  and point to in the plugin's settings; nothing is downloaded or run until you do.
 - **Camera Mirror plugin**: a live, mirrored webcam preview to check how you look before a call. The
   camera is on only while you watch a running preview, and macOS asks for access when you press
   *Start Mirror*.
