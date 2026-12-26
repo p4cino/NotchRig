@@ -6,9 +6,12 @@ import Testing
 
 @MainActor
 struct NotchHostTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let store: InMemoryStore
+  private let hub: NotchHub
 
   init() {
+    store = InMemoryStore()
+    hub = NotchHub(store: store)
     hub.host.displays = [.macBook, .external]
     hub.host.pointer = CGPoint(x: 700, y: 500)
   }
@@ -83,6 +86,88 @@ struct NotchHostTests {
     #expect(hub.geometry?.display.id == 2)
     hub.settings.values.displayPolicy = .builtInDisplay
     #expect(hub.geometry?.display.id == 1)
+  }
+
+  @Test func pinnedDisplayTracksScreenAndFallsBackWhenDisconnected() {
+    let laptop = DisplayMetrics(
+      id: 1, frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 32,
+      auxiliaryLeftWidth: 663, auxiliaryRightWidth: 664, menuBarHeight: 33, isBuiltIn: true,
+      stableID: "UUID-BUILTIN", name: "Built-in"
+    )
+    let studio = DisplayMetrics(
+      id: 2, frame: CGRect(x: -2560, y: 200, width: 2560, height: 1440), menuBarHeight: 30,
+      stableID: "UUID-STUDIO", name: "Studio Display"
+    )
+    hub.host.displays = [laptop, studio]
+    hub.host.pointer = CGPoint(x: 700, y: 500)
+
+    hub.settings.values.displayPolicy = .pinned("UUID-STUDIO")
+    #expect(hub.geometry?.display.stableID == "UUID-STUDIO")
+
+    hub.host.displays = [laptop]
+    #expect(hub.geometry?.display.stableID == "UUID-BUILTIN")
+
+    hub.host.displays = [laptop, studio]
+    #expect(hub.geometry?.display.stableID == "UUID-STUDIO")
+  }
+
+  @Test func focusFilterHidesAndRestoresPluginsWithoutPersistingOverrides() throws {
+    try registerTwoPlugins()
+    let probeID = ProbePlugin.manifest.id
+    let optInID = OptInPlugin.manifest.id
+    let overridesBefore = hub.settings.values.pluginOverrides
+    let storageBefore = store.storage
+
+    hub.host.expand()
+    #expect(hub.visiblePlugins == [probeID, optInID])
+    #expect(hub.expandedPlugin == probeID)
+
+    hub.focusPolicy = FocusFilterPolicy(hiddenPlugins: [probeID])
+    #expect(hub.visiblePlugins == [optInID])
+    #expect(hub.visiblePluginEntries.map(\.id) == [optInID])
+    #expect(hub.expandedPlugin == optInID)
+    #expect(hub.plugins.entries.filter { $0.state == .active }.count == 2)
+    #expect(hub.settings.values.pluginOverrides == overridesBefore)
+    #expect(store.storage == storageBefore)
+
+    // Selection cannot move to a plugin hidden by the Focus filter.
+    hub.selectPlugin(offsetBy: -1)
+    #expect(hub.expandedPlugin == optInID)
+
+    // Hiding all plugins clears expandedPlugin while keeping plugins active in the registry.
+    hub.focusPolicy = FocusFilterPolicy(hiddenCategories: [.system])
+    #expect(hub.visiblePlugins.isEmpty)
+    #expect(hub.expandedPlugin == nil)
+    #expect(hub.plugins.entries.filter { $0.state == .active }.count == 2)
+
+    // Turning the Focus filter off cleanly restores visibility.
+    hub.focusPolicy = .unrestricted
+    #expect(hub.visiblePlugins == [probeID, optInID])
+    #expect(hub.plugins.entries.filter { $0.state == .active }.count == 2)
+    #expect(hub.settings.values.pluginOverrides == overridesBefore)
+    #expect(store.storage == storageBefore)
+  }
+
+  @Test func observerReactsToFocusFilterHidingActivity() async throws {
+    var widths: [CGFloat?] = []
+    let observer = PresentationObserver(hub: hub) {
+      widths.append($0?.frame.width)
+    }
+    #expect(widths == [185])
+
+    let media = PluginID("test.media")
+    hub.activities.publish(.stub("song"), from: media, category: .media)
+    await settle()
+    #expect(widths == [185, 377])
+
+    hub.focusPolicy = FocusFilterPolicy(hiddenCategories: [.media])
+    await settle()
+    #expect(widths == [185, 377, 185])
+
+    hub.focusPolicy = .unrestricted
+    await settle()
+    #expect(widths == [185, 377, 185, 377])
+    withExtendedLifetime(observer) {}
   }
 
   @Test func expandedNotchOpensOnPluginWithTopActivity() throws {

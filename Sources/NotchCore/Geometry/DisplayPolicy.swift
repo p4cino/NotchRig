@@ -1,10 +1,65 @@
 import Foundation
 
 /// Which display hosts the notch.
-public enum DisplayPolicy: String, CaseIterable, Codable, Sendable {
+public enum DisplayPolicy: Hashable, Codable, Sendable {
   case followActiveDisplay
   case builtInDisplay
   case primaryDisplay
+  case pinned(String)
+
+  private enum CodingKeys: String, CodingKey {
+    case pinned
+  }
+
+  public init(from decoder: any Decoder) throws {
+    if let single = try? decoder.singleValueContainer(),
+      let raw = try? single.decode(String.self)
+    {
+      switch raw {
+      case "followActiveDisplay":
+        self = .followActiveDisplay
+      case "builtInDisplay":
+        self = .builtInDisplay
+      case "primaryDisplay":
+        self = .primaryDisplay
+      default:
+        throw DecodingError.dataCorruptedError(
+          in: single,
+          debugDescription: "Unknown DisplayPolicy value: \(raw)"
+        )
+      }
+      return
+    }
+
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    let rawID = try container.decode(String.self, forKey: .pinned)
+    let trimmed = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else {
+      throw DecodingError.dataCorruptedError(
+        forKey: .pinned,
+        in: container,
+        debugDescription: "Pinned display ID must not be empty"
+      )
+    }
+    self = .pinned(trimmed)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    switch self {
+    case .followActiveDisplay:
+      var container = encoder.singleValueContainer()
+      try container.encode("followActiveDisplay")
+    case .builtInDisplay:
+      var container = encoder.singleValueContainer()
+      try container.encode("builtInDisplay")
+    case .primaryDisplay:
+      var container = encoder.singleValueContainer()
+      try container.encode("primaryDisplay")
+    case .pinned(let displayID):
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(displayID, forKey: .pinned)
+    }
+  }
 
   /// Picks the host display. Falls back to the primary display when the preferred one is
   /// missing, for example with the lid closed. Returns `nil` only if `displays` is empty.
@@ -19,6 +74,8 @@ public enum DisplayPolicy: String, CaseIterable, Codable, Sendable {
       return displays.first(where: \.isBuiltIn) ?? primary
     case .primaryDisplay:
       return primary
+    case .pinned(let displayID):
+      return displays.first { $0.stableID == displayID } ?? primary
     }
   }
 }

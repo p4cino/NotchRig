@@ -14,14 +14,16 @@ import PluginWorktreeOpenSpec
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  let hub = NotchHub(store: UserDefaultsStore())
+  let hub = NotchHub(store: UserDefaultsStore(), launchAtLogin: SystemLaunchAtLoginService())
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
 
   override init() {
     super.init()
+    let hub = hub
     let activities = hub.activities
+    AppDependencyManager.shared.add(dependency: hub)
     AppDependencyManager.shared.add(dependency: activities)
   }
 
@@ -33,6 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     registerPlugins()
     windowController.show()
     Task { await restoreFocusFilter() }
+  }
+
+  func applicationDidBecomeActive(_ notification: Notification) {
+    hub.launchAtLogin.refresh()
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -63,8 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Applies the filter of a Focus that was already on when the app launched.
   private func restoreFocusFilter() async {
     // Throws when no Focus with a Notch Hub filter is active, which needs no handling.
-    if let intent = try? await NotchFocusFilterIntent.current {
-      hub.activities.focusPolicy = intent.policy
-    }
+    hub.focusPolicy = (try? await NotchFocusFilterIntent.current)?.policy ?? .unrestricted
   }
 }
