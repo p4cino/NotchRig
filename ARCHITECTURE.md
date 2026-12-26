@@ -13,10 +13,13 @@ graph TD
   App[NotchHubApp] --> Core[NotchCore]
   App --> Timers[PluginTimers]
   App --> Calendar[PluginCalendar]
+  App --> Players[PluginSpotify, PluginAppleMusic]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
   Calendar --> SDK
+  Players --> Media[PluginMediaCore]
+  Media --> SDK
   Future -.-> SDK
 ```
 
@@ -25,6 +28,7 @@ graph TD
 | `NotchPluginSDK` | `NotchPlugin`, `PluginContext`, value types | Depend on any other module |
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
+| `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
 | `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
@@ -167,29 +171,49 @@ Credentials go only to the Keychain.
   It exists only for `https` URLs (`http` is upgraded) on a known provider's host whose path is a
   meeting. Self-hosted Jitsi and Webex on custom domains are therefore not recognized.
 
-## 9. Planned extension points
+## 9. Media
 
-These are designs, not code. They live in plugins or shared plugin libraries, never in the core.
-
-### `MediaProvider` ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6))
-
-```swift
-@MainActor
-protocol MediaProvider: AnyObject {
-  var source: MediaSource { get }
-  /// Finishes when the surrounding task is cancelled.
-  func snapshots() -> AsyncStream<PlaybackSnapshot>
-  func send(_ command: PlaybackCommand) async throws
-}
+```mermaid
+graph LR
+  Spotify[PluginSpotify] -->|attach in start, detach in stop| Coordinator[MediaCoordinator]
+  Music[PluginAppleMusic] -->|attach in start, detach in stop| Coordinator
+  Coordinator --> Provider[MediaProvider]
+  Provider -.-> Scripted[ScriptedPlayerProvider]
+  Scripted --> Bridge[PlayerBridge]
 ```
 
-- `PlaybackSnapshot` holds the track, state, and *position at a date*, so progress is animated
-  without polling.
-- `PluginSpotify` and `PluginAppleMusic` stay separate plugins on top of a shared `MediaKit` library.
-- Changes come from the players' distributed notifications; AppleScript is used for commands and the
-  initial state. It needs the Automation permission, requested on first use.
-- The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4. An
-  adapter may be offered later as a separate, clearly marked plugin.
+`PluginMediaCore` is a library, not a plugin. `NotchHubApp` creates one `MediaCoordinator` and hands
+it to every media plugin. With no plugin enabled, the coordinator holds no provider,
+observer or task.
+
+- **Provider.** A `MediaProvider` reports `MediaProviderState` through a callback, not a stream, so
+  `stop()` is synchronous and nothing can arrive after it. A new source, such as YouTube Music or a
+  MediaRemote adapter, is one more provider in its own plugin.
+- **Time.** `PlaybackSnapshot` holds a position *at a date* and a rate. The UI and the Live Activity
+  derive the current position from it, so nothing ticks.
+- **Active source.** The source that most recently started playing, or the one the user picked since.
+  Only this source has a Live Activity, published through the context of its own plugin.
+- **Changes** come from the players' distributed notifications. The players do not announce every
+  seek, so while a track plays the provider also reads the state shortly after the expected end of
+  the track, and at least every 30 seconds. It never does so while the player is paused or closed,
+  or without Automation access.
+- **Commands** run `/usr/bin/osascript` with a constant script. Text goes in as arguments and is
+  never inserted into the source. The effect is shown at once and read back after 1.5 seconds,
+  because the players report the old state right after a command.
+- **Automation access** is requested when the user presses *Connect*, never in `start()`. Until then,
+  notifications still provide the track and the playback state.
+- **Artwork** is loaded only when it is shown. Spotify supplies an HTTPS URL, and the
+  cover is downloaded from it. This is the only network request; Music exports the cover locally.
+
+`PluginSpotify` also defines the parts of a future queue (`PLG-MEDIA-03`): the PKCE request, the
+`SpotifyQueue` protocol and `SpotifyTokenStore`, whose implementation must use the Keychain. No
+sign-in exists yet. The Client ID is a preference because it is public in the PKCE flow.
+
+The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
+
+## 10. Planned extension points
+
+These are designs, not code. They live in plugins or shared plugin libraries, never in the core.
 
 ### `AgentRunner` ([#3](https://github.com/p4cino/cmw-ai-apple/issues/3))
 
@@ -232,10 +256,13 @@ Rules for running agents:
 - **Propose** runs OpenSpec's `/openspec-propose` and waits for review. **Propose + Apply** continues
   with `/openspec-apply-change`.
 
-## 10. Known gaps
+## 11. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
   only after packaging (epic E8).
+- The packaged app needs `NSAppleEventsUsageDescription` and, with the hardened runtime, the
+  `com.apple.security.automation.apple-events` entitlement. Without them macOS denies access to the
+  players (`DIST-01`).
 - There is no global shortcut for the Command Palette yet (`CORE-07`).

@@ -1,12 +1,17 @@
 import AppIntents
 import AppKit
 import NotchCore
+import PluginAppleMusic
 import PluginCalendar
+import PluginMediaCore
+import PluginSpotify
 import PluginTimers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let hub = NotchHub(store: UserDefaultsStore())
+  /// Shared by the media plugins, so that one Now Playing card can switch between players.
+  private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
 
   override init() {
@@ -38,6 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     do {
       try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
+      try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
+      try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }

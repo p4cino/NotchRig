@@ -4,6 +4,7 @@ import PackageDescription
 let swiftSettings: [SwiftSetting] = [
   .swiftLanguageMode(.v6),
   .enableUpcomingFeature("ExistentialAny"),
+  .treatAllWarnings(as: .error),
 ]
 
 let package = Package(
@@ -17,9 +18,27 @@ let package = Package(
     .target(name: "NotchCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginTimers", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginCalendar", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginMediaCore",
+      dependencies: ["NotchPluginSDK"],
+      swiftSettings: swiftSettings
+    ),
+    .target(
+      name: "PluginSpotify",
+      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
+      swiftSettings: swiftSettings
+    ),
+    .target(
+      name: "PluginAppleMusic",
+      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
+      swiftSettings: swiftSettings
+    ),
     .testTarget(
       name: "NotchCoreTests",
-      dependencies: ["NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers"],
+      dependencies: [
+        "NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers", "PluginMediaCore",
+        "PluginSpotify", "PluginAppleMusic",
+      ],
       swiftSettings: swiftSettings
     ),
   ]
@@ -32,7 +51,10 @@ let package = Package(
   package.targets.append(
     .executableTarget(
       name: "NotchHubApp",
-      dependencies: ["NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers"],
+      dependencies: [
+        "NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers", "PluginMediaCore",
+        "PluginSpotify", "PluginAppleMusic",
+      ],
       swiftSettings: swiftSettings
     )
   )

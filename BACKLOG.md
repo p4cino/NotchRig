@@ -52,13 +52,16 @@ fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekr
 
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
-| PLG-MEDIA-01 | `MediaProvider` i współdzielona biblioteka `MediaKit`: stan, okładka, czas, przewijanie, wybór źródła ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | – |
+| PLG-MEDIA-01 | `MediaProvider` i współdzielona biblioteka `PluginMediaCore`: stan, okładka, czas, przewijanie, wybór źródła ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | – |
 | PLG-MEDIA-02 | `PluginSpotify` i `PluginAppleMusic`, dwie niezależne wtyczki ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | Automation |
-| PLG-MEDIA-03 | Kolejka Spotify przez OAuth PKCE z Client ID użytkownika | P2 | Keychain |
+| PLG-MEDIA-03 | Kolejka Spotify przez OAuth PKCE z Client ID użytkownika. Gotowe są tylko interfejsy i pole Client ID; brakuje logowania, zapisu w Keychain i samej kolejki | P2 | Keychain |
 | PLG-MEDIA-04 | ⚠️ Spike: `PluginYouTubeMusic`. Brak oficjalnego API; kandydaci to lokalne API klienta desktopowego i adapter MediaRemote | P2 | zależnie od wyniku |
 | PLG-MEDIA-05 | Zsynchronizowane teksty z LRCLIB, z lokalnym cache. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
 | PLG-MEDIA-06 | Waveform z Core Audio process tap, z animacją zastępczą bez zgody | P2 | System Audio Recording |
 | PLG-MEDIA-07 | Przełączanie wyjścia audio i AirPods (Core Audio) | P1 | – |
+
+Kod PLG-MEDIA-01 i PLG-MEDIA-02 jest gotowy. Do domknięcia zostają: test na Macu z zalogowanym
+Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i audyt kodu wymagane w #6.
 
 **Ryzyko:** od macOS 15.4 prywatny MediaRemote jest ograniczony, więc nie może być fundamentem.
 
@@ -213,7 +216,7 @@ Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję
 | 4 | PLG-TIME-01: timery jako wtyczka referencyjna | 1, 2 | 🟡 |
 | 5 | Weryfikacja na MacBooku z notchem i audyt kodu | 3, 4 | ⬜ |
 | 6 | DIST-01: pakiet `.app`. Bez niego macOS nie pokaże filtra skupienia i nie wyświetli próśb o uprawnienia z opisem | 3 | ⬜ |
-| 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | ⬜ |
+| 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | 🟡 |
 | 8 | PLG-CAL-01 | 6 | 🟡 |
 | 9 | PLG-FILE-01 | 5 | ⬜ |
 | 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | ⬜ |
