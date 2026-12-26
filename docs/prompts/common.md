@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after Wave 2.
+It is rewritten after each wave with what the wave taught. Last updated after Wave 3.
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -54,6 +54,13 @@ RULES OF THE CODEBASE
   look at, and let it end by itself.
 - Privacy: no telemetry, nothing leaves the Mac unless the feature is the network call and the user
   configured it. Secrets only in the Keychain. Never log secrets or personal data.
+- Adding a `Sources/Plugin<Name>/` folder: SwiftPM caches the manifest by its content, so the new
+  target stays invisible (`unable to resolve module dependency`, or undefined `Plugin<Name>`
+  symbols). Run `rm -rf ~/Library/Caches/org.swift.swiftpm/manifests` once, then build again.
+- Test helper types share one namespace (the single `NotchCoreTests` target). Give yours a prefix
+  of the plugin (`WeatherOpenedURLs`, not `OpenedURLs`). `#require` cannot be nested.
+- `DispatchSource` handlers created inside a `@MainActor` initializer trap on their background
+  queue. Build them in a `nonisolated static` function.
 - Tests: state logic, lifecycle (start/stop leaves nothing behind), disabled behavior, permission
   denied, edge cases and failure paths, all with fakes and manual clocks (no real hardware, network,
   Keychain or sleep). New tests go in `Tests/NotchCoreTests/<Name>/` and must not be flaky: run

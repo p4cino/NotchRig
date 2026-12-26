@@ -13,9 +13,11 @@
   @testable import PluginAudioWaveform
   @testable import PluginBattery
   @testable import PluginBluetoothBattery
+  @testable import PluginBookmarks
   @testable import PluginCalendar
   @testable import PluginCameraMirror
   @testable import PluginClipboardOCR
+  @testable import PluginDownloadsActivity
   @testable import PluginFileShelf
   @testable import PluginGitPRMonitor
   @testable import PluginHardwareAlerts
@@ -27,7 +29,9 @@
   @testable import PluginSpotify
   @testable import PluginSystemHUD
   @testable import PluginSystemMonitor
+  @testable import PluginTasksPlanner
   @testable import PluginTimers
+  @testable import PluginWeather
   @testable import PluginYouTubeMusic
   @testable import PluginWorktreeOpenSpec
 
@@ -48,11 +52,19 @@
     private let bluetoothClock = TestClock()
     private let hardware = FakeHardwareEventSource()
     private let hardwareClock = ManualAlertClock()
+    private let downloads: FakeDownloadsFolder
+    private let bookmarkLibrary: BookmarkLibrary
+    private let taskStore = FakeTaskStore(
+      tasks: DemoProductivity.tasks(), notes: DemoProductivity.notes())
+    private let plannerEvents = MockPlannerEventSource(access: .granted)
     private var media: MediaCoordinator?
     private let repository: TemporaryRepository
 
     init() async throws {
       hub = NotchHub(store: store)
+      downloads = FakeDownloadsFolder(clock: TestClock())
+      bookmarkLibrary = try DemoProductivity.bookmarks()
+      plannerEvents.stored = DemoProductivity.events()
       repository = try await TemporaryRepository()
       try repository.installOpenSpec()
       try registerEveryday()
@@ -253,6 +265,55 @@
       try await waitUntil { model.isConnected }
     }
 
+    /// Presses Connect in Downloads while two files are coming in and one has just finished.
+    func startDownloads() async throws {
+      let now = Date()
+      downloads.put(
+        "Xcode_27_beta.xip.download", size: 4_600_000_000, expected: 9_400_000_000, directory: true,
+        modified: now)
+      downloads.put("Conference-Talk.mp4.crdownload", size: 310_000_000, modified: now)
+      downloads.put("Design-Review.pdf.crdownload", size: 1_900_000, modified: now)
+      let model = try downloadsModel()
+      model.connect()
+      try await waitUntil { model.downloads.count == 3 }
+      downloads.rename("Design-Review.pdf.crdownload", to: "Design-Review.pdf")
+      downloads.emit()
+      try await waitUntil { model.downloads.count == 2 && !model.recent.isEmpty }
+    }
+
+    func finishDownloads() async throws {
+      downloads.remove("Xcode_27_beta.xip.download")
+      downloads.remove("Conference-Talk.mp4.crdownload")
+      downloads.emit()
+      let model = try downloadsModel()
+      try await waitUntil { model.downloads.isEmpty }
+      // A finished download keeps its activity for a few seconds; the next shot must not see it.
+      model.clearRecent()
+    }
+
+    /// Presses Connect Calendar in the planner, which reads events once the view is on screen.
+    func connectPlanner() async throws {
+      let model = try #require(try plugin(TasksPlannerPlugin.self).model)
+      model.connectCalendar()
+      await settle()
+    }
+
+    private func downloadsModel() throws -> DownloadsModel {
+      try #require(try plugin(DownloadsActivityPlugin.self).model)
+    }
+
+    /// Chooses a city and fetches its forecast, as if the widget had been open before.
+    func showWeather() async throws {
+      let model = try #require(try plugin(WeatherPlugin.self).model)
+      model.choose(
+        GeoPlace(
+          id: 2_950_159, name: "Berlin", region: "Berlin", country: "Germany",
+          latitude: 52.52, longitude: 13.41))
+      let view = UUID()
+      model.viewDidAppear(view)
+      try await waitUntil { model.cache != nil }
+    }
+
     private func plugin<Plugin: NotchPlugin>(_ type: Plugin.Type) throws -> Plugin {
       try #require(hub.plugins.activePlugin(type.manifest.id) as? Plugin)
     }
@@ -284,6 +345,36 @@
       }
       let microphone = microphone
       try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: microphone) }
+      let downloads = downloads
+      try hub.plugins.register(DownloadsActivityPlugin.self) {
+        DownloadsActivityPlugin(folder: downloads, clock: .system, open: { _ in }, reveal: { _ in })
+      }
+      try hub.plugins.register(WeatherPlugin.self) {
+        WeatherPlugin(
+          http: FakeWeatherHTTP(), locator: FakeLocationProvider(), clock: .system,
+          environment: WeatherEnvironment(usesFahrenheit: { false }), open: { _ in })
+      }
+      let bookmarks = MemoryBookmarkStore()
+      bookmarks.initial = BookmarkStoreLoad(library: bookmarkLibrary)
+      try hub.plugins.register(BookmarksPlugin.self) {
+        BookmarksPlugin(services: {
+          BookmarksServices(
+            store: bookmarks, automation: FakeBrowserAutomation(), opener: RecordingOpener(),
+            now: { Date() }, makeID: { UUID() },
+            sleep: { try await Task.sleep(for: .seconds($0)) })
+        })
+      }
+      let taskStore = taskStore
+      let plannerEvents = plannerEvents
+      try hub.plugins.register(TasksPlannerPlugin.self) {
+        TasksPlannerPlugin(
+          makeStore: { taskStore }, source: plannerEvents, presenter: FakeQuickAddPresenter(),
+          environment: PlannerEnvironment(
+            calendar: { .current }, now: { Date() },
+            sleep: { try await Task.sleep(for: .seconds($0)) },
+            observeTimeChanges: { _ in try? await Task.sleep(for: .seconds(1_000_000)) },
+            open: { _ in }))
+      }
     }
 
     private func registerMedia() throws {

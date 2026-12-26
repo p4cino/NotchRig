@@ -23,6 +23,7 @@ graph TD
   App --> HW[PluginBluetoothBattery, PluginSystemMonitor, PluginHardwareAlerts]
   App --> Audio[PluginAudioOutput, PluginAudioWaveform]
   App --> Quota[PluginAIQuota]
+  App --> Daily[PluginDownloadsActivity, PluginWeather, PluginBookmarks, PluginTasksPlanner]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
@@ -43,6 +44,7 @@ graph TD
   Audio --> SDK
   Quota --> SDK
   Quota --> Keychain
+  Daily --> SDK
   Future -.-> SDK
   Future -.-> Keychain
 ```
@@ -117,8 +119,9 @@ Only explicit user choices are stored. A plugin the user never touched follows i
   animates, so plugins do not publish every second. A running timer is one suspended task; a paused
   timer or a stopwatch has none. The exceptions are armed alert rules, which need a measurement to
   fire (System Monitor, every 5 s, only for the rules left on), plugins that poll a service the user
-  configured (Pull Requests, AI Quota, never faster than minutes), and the Bluetooth battery read
-  while an accessory is connected. A plugin with nothing armed or configured has no task.
+  configured (Pull Requests, AI Quota, never faster than minutes), the Bluetooth battery read
+  while an accessory is connected, the size of a download in progress (Downloads, once a second, only
+  while one runs) and the forecast (Weather, at most every 30 minutes, only while its view is open). A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -543,7 +546,50 @@ headers respected. There is one Live Activity, and it exists only while a limit 
 threshold and the user has not seen it. The response shapes come from the public documentation and
 were tested against fixtures, not real accounts.
 
-## 19. Packaging and updates
+## 19. Downloads, Weather, Bookmarks and Tasks
+
+Four everyday plugins, each behind protocols that the tests replace. None of them prompts at
+`start()`, and each declares what it may ask for.
+
+- **`PluginDownloadsActivity`** (permission `.downloadsFolder`). The folder is protected, so nothing
+  touches it before the user pressed *Connect*; the first access goes through
+  `context.requestAccess` and is what makes macOS prompt. A `DispatchSource` on the folder reports
+  added, removed and renamed entries but not growth, so one sleeping task reads the sizes of the
+  tracked partial files once a second while at least one download runs, and no task exists
+  otherwise. A pure `DownloadsTracker` recognises the partial formats (Safari `.download` bundles with
+  the expected size in their `Info.plist`, `.crdownload`, `.part`, `.partial`), follows the rename to
+  the final name and treats a partial that vanishes without a final file as cancelled. A percentage is
+  shown only when the expected size is known. At most two download activities are published, more
+  are summarized in one. A finished file is a drag source for its original URL, after its existence is
+  checked. Only names and sizes are held, in memory.
+- **`PluginWeather`** (permission `.location`). Open-Meteo forecast and geocoding over HTTPS, no key.
+  Hosts are matched exactly, every redirect is refused, the response is capped at 256 KiB, and the only
+  coordinate type that can reach a URL rounds to two decimals. A pure `RefreshState` decides when to
+  fetch: 30 minutes after the last good answer, with backoff after failures, the server's rate limit
+  and a minimum spacing, and a single sleeping task exists only while the view is visible and a place
+  is set. `WeatherDisplay` never shows old data as fresh: it adds an age and a badge, and does not show
+  data older than 24 hours. The city is chosen in Settings, because the notch panel is never the key
+  window and cannot hold a text field. *Use my location* is one request after a press; the location
+  manager lives only inside it. There is no Live Activity, because one would have to refresh while
+  hidden.
+- **`PluginBookmarks`** (permission `.automation`). The active tab is read by one of four AppleScripts
+  that are string literals taking no argument, run through `osascript -e` without a shell, so nothing
+  can be put into script text. The answer is parsed as data and its URL is validated (`http` and
+  `https` only, no credentials) on capture, on load and before opening. Only a browser that is
+  already running is asked, and never launched. The library is a JSON file in Application Support
+  (directory 0700, file 0600, written atomically, symbolic links refused); a file that cannot be read
+  is set aside and never overwritten. Search is plain Swift, ignores case and diacritics, and
+  ranks title over tags over URL over note. The plugin makes no network request.
+- **`PluginTasksPlanner`** (permission `.calendars`). Tasks and notes live in SwiftData in the app's
+  Application Support folder, with CloudKit off and a versioned schema with a migration plan, behind
+  a `TaskStore` protocol; the planning logic is plain Swift over that protocol. Calendar events are
+  read-only context behind a `PlannerEventSource`, and calendar access is requested only after
+  *Connect Calendar*; without it the planner still works with tasks alone. Week boundaries come from
+  an injected calendar and clock. Quick-add works from the Command Palette and from a small panel
+  hidden from screen capture. `TaskCapture` is the small entry point through which the planned voice
+  plugin can add a task or a note by command, without importing this plugin.
+
+## 20. Packaging and updates
 
 `Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
 holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, system audio
@@ -562,7 +608,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
   in System Settings shows up.
 
-## 20. Known gaps
+## 21. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -574,7 +620,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   with a Focus yet.
 - No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
 - The usage descriptions are in `Packaging/Info.plist.template`, and the entitlements for Apple Events
-  the camera and Bluetooth are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the
+  the camera, Bluetooth and location are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the
   hardened runtime, so the entitlements only matter for a Developer ID build (`DIST-02`). Whether the
   system audio tap needs another one under the hardened runtime is not known yet.
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
@@ -584,3 +630,6 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - Bluetooth Battery, Audio Waveform, Hardware Alerts and System Monitor's overload alerts were tested
   with fakes only. A check with real accessories, a real tap, a weak charger and a slow USB device is
   still open, and AI Quota has not met a real account.
+- Downloads, Weather, Bookmarks and Tasks & Planner were tested with fakes only. No real browser
+  download, Open-Meteo request, CoreLocation fix, browser tab or calendar was involved, and the
+  SwiftData store has not been opened by a second app version.

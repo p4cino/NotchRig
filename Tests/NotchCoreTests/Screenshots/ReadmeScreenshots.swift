@@ -12,9 +12,11 @@
   @testable import PluginAudioWaveform
   @testable import PluginBattery
   @testable import PluginBluetoothBattery
+  @testable import PluginBookmarks
   @testable import PluginCalendar
   @testable import PluginCameraMirror
   @testable import PluginClipboardOCR
+  @testable import PluginDownloadsActivity
   @testable import PluginFileShelf
   @testable import PluginGitPRMonitor
   @testable import PluginHardwareAlerts
@@ -24,7 +26,9 @@
   @testable import PluginMicMute
   @testable import PluginSystemHUD
   @testable import PluginSystemMonitor
+  @testable import PluginTasksPlanner
   @testable import PluginTimers
+  @testable import PluginWeather
   @testable import PluginYouTubeMusic
 
   /// Lives outside the suite, because a macro cannot refer to the type it is attached to.
@@ -76,6 +80,17 @@
       try await shoot(CalendarPlugin.manifest, as: "expanded-calendar")
       try await shoot(ClipboardOCRPlugin.manifest, as: "expanded-clipboard")
       try await shoot(CameraMirrorPlugin.manifest, as: "expanded-camera")
+
+      try await demo.startDownloads()
+      try await shoot(DownloadsActivityPlugin.manifest, as: "expanded-downloads")
+      try await demo.finishDownloads()
+
+      try await demo.showWeather()
+      try await shoot(WeatherPlugin.manifest, as: "expanded-weather")
+      try await shoot(BookmarksPlugin.manifest, as: "expanded-bookmarks")
+      try await demo.connectPlanner()
+      try await shoot(TasksPlannerPlugin.manifest, as: "expanded-tasks")
+
       try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
 
       try await demo.playYouTubeMusic()
