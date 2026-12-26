@@ -12,6 +12,7 @@ import PluginFileShelf
 import PluginGitPRMonitor
 import PluginJira
 import PluginKeepAwake
+import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
 import PluginSpotify
@@ -81,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
           )
         }
       }
+      try hub.plugins.register(LyricsPlugin.self) { [media] in LyricsPlugin(media: media) }
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
