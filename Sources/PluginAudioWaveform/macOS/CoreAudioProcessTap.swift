@@ -179,6 +179,7 @@
 
     private struct OutputDevice {
       let uid: String
+      /// True when the device may start an input stream, or its streams cannot be known.
       let hasInputStreams: Bool
     }
 
@@ -209,7 +210,19 @@
       let hasInputs =
         AudioObjectGetPropertyDataSize(device, &address, 0, nil, &streamsSize) != noErr
         || streamsSize > 0
-      return OutputDevice(uid: uid.takeRetainedValue() as String, hasInputStreams: hasInputs)
+
+      // A Multi-Output or other aggregate device can hide a duplex device behind output-only
+      // streams, so it is left out as well.
+      address.mSelector = kAudioDevicePropertyTransportType
+      address.mScope = kAudioObjectPropertyScopeGlobal
+      var transport: UInt32 = 0
+      var transportSize = UInt32(MemoryLayout<UInt32>.size)
+      let isComposite =
+        AudioObjectGetPropertyData(device, &address, 0, nil, &transportSize, &transport) != noErr
+        || transport == kAudioDeviceTransportTypeAggregate
+        || transport == kAudioDeviceTransportTypeVirtual
+      return OutputDevice(
+        uid: uid.takeRetainedValue() as String, hasInputStreams: hasInputs || isComposite)
     }
   }
 

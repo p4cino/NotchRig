@@ -210,6 +210,16 @@ struct AudioWaveformPluginTests {
     #expect(updated.access.calls == 0)
   }
 
+  @Test func aSavedChoiceWithoutABuildIsAskedAgain() async throws {
+    fixture.store.setData(
+      Data(#"{"isConnected":true}"#.utf8),
+      forKey: "plugin.dev.notchhub.audio-waveform.preferences")
+    try fixture.register()
+    let model = try fixture.model
+    #expect(!model.isConnected)
+    #expect(model.phase == .notConnected)
+  }
+
   @Test func disconnectStopsAtOnceAndForgetsTheChoice() async throws {
     let model = try await fixture.capture()
     recorder.clear()
