@@ -5,6 +5,10 @@ import Foundation
 public struct DisplayMetrics: Identifiable, Hashable, Sendable {
   /// `CGDirectDisplayID`.
   public let id: UInt32
+  /// Persistent display UUID, falling back to `String(id)` when unavailable.
+  public let stableID: String
+  /// Human-readable display name.
+  public let name: String
   public let frame: CGRect
   /// `NSScreen.safeAreaInsets.top`: the camera housing's height, or zero without one.
   public let safeAreaTop: CGFloat
@@ -23,9 +27,13 @@ public struct DisplayMetrics: Identifiable, Hashable, Sendable {
     auxiliaryLeftWidth: CGFloat = 0,
     auxiliaryRightWidth: CGFloat = 0,
     menuBarHeight: CGFloat = 0,
-    isBuiltIn: Bool = false
+    isBuiltIn: Bool = false,
+    stableID: String? = nil,
+    name: String = ""
   ) {
     self.id = id
+    self.stableID = stableID ?? String(id)
+    self.name = name
     self.frame = frame
     self.safeAreaTop = safeAreaTop
     self.auxiliaryLeftWidth = auxiliaryLeftWidth

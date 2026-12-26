@@ -4,6 +4,7 @@ import Observation
 /// A Live Activity together with its publisher.
 public struct PublishedActivity: Identifiable, Hashable, Sendable {
   public let id: ContributionID
+  public let category: PluginCategory?
   public fileprivate(set) var activity: LiveActivity
   /// Order of first publication. Updates keep it, so refreshing never reshuffles the notch.
   fileprivate let sequence: UInt64
@@ -39,7 +40,7 @@ public final class LiveActivityCoordinator {
   public var ranked: [PublishedActivity] {
     let context = smartContext
     return activities.values
-      .filter { focusPolicy.allows($0.activity) }
+      .filter { focusPolicy.allows($0.activity, from: $0.id.plugin, category: $0.category) }
       .sorted { rank($0, in: context) > rank($1, in: context) }
   }
 
@@ -48,12 +49,22 @@ public final class LiveActivityCoordinator {
     Array(ranked.prefix(settings.values.visibleActivityLimit))
   }
 
-  func publish(_ activity: LiveActivity, from plugin: PluginID) {
+  func publish(_ activity: LiveActivity, from plugin: PluginID, category: PluginCategory? = nil) {
     let id = ContributionID(plugin: plugin, key: activity.key)
-    if activities[id] != nil {
-      activities[id]?.activity = activity
+    if let existing = activities[id] {
+      activities[id] = PublishedActivity(
+        id: id,
+        category: existing.category ?? category,
+        activity: activity,
+        sequence: existing.sequence
+      )
     } else {
-      activities[id] = PublishedActivity(id: id, activity: activity, sequence: nextSequence)
+      activities[id] = PublishedActivity(
+        id: id,
+        category: category,
+        activity: activity,
+        sequence: nextSequence
+      )
       nextSequence += 1
     }
   }
