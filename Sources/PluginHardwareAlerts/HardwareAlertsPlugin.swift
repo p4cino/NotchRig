@@ -34,6 +34,7 @@ public final class HardwareAlertsPlugin: NotchPlugin {
   }
 
   public func start(context: PluginContext) {
+    self.model?.stop()
     let model = HardwareAlertsModel(context: context, source: source, clock: clock)
     self.model = model
     model.begin()

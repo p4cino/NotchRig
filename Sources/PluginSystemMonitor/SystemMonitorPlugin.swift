@@ -34,6 +34,7 @@ public final class SystemMonitorPlugin: NotchPlugin {
   }
 
   public func start(context: PluginContext) {
+    self.model?.stop()
     let model = SystemMonitorModel(context: context, provider: provider, clock: clock)
     self.model = model
     model.begin()

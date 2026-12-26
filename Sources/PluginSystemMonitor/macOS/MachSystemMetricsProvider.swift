@@ -20,6 +20,9 @@
       )
     }
 
+    /// The host port, fetched once: every `mach_host_self()` call adds a send-right reference.
+    private static let host = mach_host_self()
+
     // MARK: CPU
 
     private static func readCPU() -> CPUTicks? {
@@ -27,7 +30,7 @@
       var info: processor_info_array_t?
       var infoCount: mach_msg_type_number_t = 0
       let result = host_processor_info(
-        mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &processorCount, &info, &infoCount)
+        Self.host, PROCESSOR_CPU_LOAD_INFO, &processorCount, &info, &infoCount)
       guard result == KERN_SUCCESS, let info else { return nil }
       defer {
         // The kernel allocated the array in this task's address space.
@@ -60,7 +63,7 @@
         MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
       let result = withUnsafeMutablePointer(to: &statistics) { pointer in
         pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-          host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+          host_statistics64(Self.host, HOST_VM_INFO64, $0, &count)
         }
       }
       guard result == KERN_SUCCESS else { return nil }
