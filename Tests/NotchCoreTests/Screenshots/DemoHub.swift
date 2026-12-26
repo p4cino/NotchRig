@@ -14,6 +14,7 @@
   @testable import PluginMediaCore
   @testable import PluginSpotify
   @testable import PluginTimers
+  @testable import PluginYouTubeMusic
   @testable import PluginWorktreeOpenSpec
 
   /// Every built-in plugin with invented data. The plugins are the real ones; only the outside
@@ -23,6 +24,8 @@
     let hub = NotchHub(store: InMemoryStore())
 
     private let clock = OffsetClock()
+    private let youTubeBridge = DemoYouTubeMusicBridge()
+    private var media: MediaCoordinator?
     private let repository: TemporaryRepository
 
     init() async throws {
@@ -58,6 +61,24 @@
 
     func resetStopwatch() throws {
       try #require(plugin(TimersPlugin.self).model).resetStopwatch()
+    }
+
+    /// A YouTube Music tab in Chrome that is playing. It stays idle until asked for, because a
+    /// playing track would add a second Live Activity to the compact notch.
+    func playYouTubeMusic() async throws {
+      try await setYouTubeMusic(playing: true)
+    }
+
+    func stopYouTubeMusic() async throws {
+      try await setYouTubeMusic(playing: false)
+    }
+
+    private func setYouTubeMusic(playing: Bool) async throws {
+      let media = try #require(media)
+      let source = YouTubeMusicProvider.defaultSource.id
+      youTubeBridge.isPlaying = playing
+      media.refresh(source)
+      try await waitUntil { (media.session(source)?.snapshot != nil) == playing }
     }
 
     /// Leaves one ticket ready for review and an agent at work on another.
@@ -110,7 +131,10 @@
             calendar: .current, now: time.now, sleep: time.sleep, open: { _ in }))
       }
 
-      let media = MediaCoordinator { _ in Data() }
+      let cover = try Self.coverPNG()
+      let media = MediaCoordinator { _ in cover }
+      self.media = media
+      let youTubeBridge = youTubeBridge
       let spotify = FakePlayerBridge()
       spotify.isRunning = false
       let music = try Self.musicBridge()
@@ -119,6 +143,11 @@
       }
       try hub.plugins.register(AppleMusicPlugin.self) {
         AppleMusicPlugin(media: media, clock: .system) { music }
+      }
+      try hub.plugins.register(YouTubeMusicPlugin.self) {
+        YouTubeMusicPlugin(
+          media: media, clock: .system, makeBridge: { youTubeBridge },
+          makeTransport: { ProcessMediaRemoteAdapterTransport() })
       }
     }
 
@@ -161,12 +190,16 @@
       bridge.stateOutput = FakePlayerBridge.state(
         "playing", title: "Midnight Swift", artist: "The Concurrency", album: "Structured Tasks",
         duration: 227_000, position: 84_000, artwork: PlayerReading.embeddedArtwork)
-      let renderer = ImageRenderer(content: DemoCover())
-      let cover = try #require(renderer.cgImage)
-      let data = try #require(
-        NSBitmapImageRep(cgImage: cover).representation(using: .png, properties: [:]))
+      let data = try coverPNG()
       bridge.artworkOutput = "«data tdta\(data.map { String(format: "%02X", $0) }.joined())»"
       return bridge
+    }
+
+    private static func coverPNG() throws -> Data {
+      let renderer = ImageRenderer(content: DemoCover())
+      let cover = try #require(renderer.cgImage)
+      return try #require(
+        NSBitmapImageRep(cgImage: cover).representation(using: .png, properties: [:]))
     }
 
     private nonisolated static let tickets = """
@@ -201,6 +234,33 @@
         try Data("- [ ] Implement".utf8).write(to: change.appending(path: "tasks.md"))
       }
     }
+  }
+
+  /// Chrome with one YouTube Music tab, or without one.
+  @MainActor
+  private final class DemoYouTubeMusicBridge: YouTubeMusicBridge {
+    var isPlaying = false
+
+    func runningBrowsers() -> [YouTubeMusicBrowser] { [.chrome] }
+    func startObserving(_ onEvent: @escaping @MainActor (YouTubeMusicBrowserEvent) -> Void) {}
+    func stopObserving() {}
+
+    func automationAccess(
+      for browser: YouTubeMusicBrowser, askingUser: Bool
+    ) async -> AutomationAccess {
+      .granted
+    }
+
+    func run(_ script: YouTubeMusicCommandScript) async throws -> String {
+      guard isPlaying else { return #"{"status":"noTab"}"# }
+      return """
+        {"status":"playing","title":"Neon Lullaby","artist":"Swift Tides","album":"Async Dreams",\
+        "videoId":"demo","duration":212,"elapsed":71,\
+        "artworkURL":"https://lh3.googleusercontent.com/demo"}
+        """
+    }
+
+    func openYouTubeMusic(in browser: YouTubeMusicBrowser?) async throws {}
   }
 
   /// The system clock, moved so that a timer can start in the past.
