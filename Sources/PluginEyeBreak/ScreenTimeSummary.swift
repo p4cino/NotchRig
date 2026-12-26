@@ -85,6 +85,18 @@ public struct ScreenTimeSummary: Sendable {
     return accumulatedActiveSeconds + max(0, now.timeIntervalSince(segmentStart))
   }
 
+  /// Today's completed breaks, automatically returning `0` after midnight without waiting for a
+  /// mutating event.
+  public func completedBreaksToday(at now: Date, calendar: Calendar) -> Int {
+    calendar.startOfDay(for: now) > dayStart ? 0 : completedBreaks
+  }
+
+  /// Today's skipped breaks, automatically returning `0` after midnight without waiting for a
+  /// mutating event.
+  public func skippedBreaksToday(at now: Date, calendar: Calendar) -> Int {
+    calendar.startOfDay(for: now) > dayStart ? 0 : skippedBreaks
+  }
+
   /// DST-safe next midnight date for UI/testing inspection.
   public static func nextMidnight(after date: Date, calendar: Calendar) -> Date {
     let startOfToday = calendar.startOfDay(for: date)

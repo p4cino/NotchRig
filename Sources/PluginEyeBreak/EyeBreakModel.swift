@@ -110,6 +110,16 @@ public final class EyeBreakModel {
     syncState()
   }
 
+  /// Today's completed break count (rolls over cleanly at midnight).
+  public func completedBreaksToday(at now: Date? = nil) -> Int {
+    screenTime.completedBreaksToday(at: now ?? clock.now(), calendar: clock.calendar())
+  }
+
+  /// Today's skipped break count (rolls over cleanly at midnight).
+  public func skippedBreaksToday(at now: Date? = nil) -> Int {
+    screenTime.skippedBreaksToday(at: now ?? clock.now(), calendar: clock.calendar())
+  }
+
   /// Active screen time accrued today (excluding locked/sleep intervals).
   public func activeScreenTimeToday(at now: Date? = nil) -> TimeInterval {
     let reference = now ?? clock.now()

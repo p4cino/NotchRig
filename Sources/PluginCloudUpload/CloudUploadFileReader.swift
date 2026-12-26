@@ -49,15 +49,20 @@ public struct POSIXCloudUploadFileReader: CloudUploadFileReading {
     let cleanName = try CloudUploadHeaderEncoder.sanitizedFileName(url.lastPathComponent)
     let path = url.path
 
-    // Run blocking POSIX I/O off the cooperative main actor.
-    return try await Task.detached(priority: .userInitiated) {
+    // Run blocking POSIX I/O off the cooperative main actor while propagating cancellation.
+    let readTask = Task.detached(priority: .userInitiated) {
       try Self.readBlocking(
         path: path,
         fileName: cleanName,
         fileExtension: ext,
         maxBytes: maxBytes
       )
-    }.value
+    }
+    return try await withTaskCancellationHandler {
+      try await readTask.value
+    } onCancel: {
+      readTask.cancel()
+    }
   }
 
   private static func readBlocking(

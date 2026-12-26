@@ -182,6 +182,10 @@
       self.snapper = snapper
     }
 
+    isolated deinit {
+      stop()
+    }
+
     func start(onTopEdgeDrag: @escaping @MainActor @Sendable (SnapZone) -> Void) {
       stop()
       let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]

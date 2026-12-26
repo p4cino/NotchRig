@@ -169,7 +169,7 @@ public struct CloudUploadService: Sendable {
       secret: token
     )
 
-    if response.statusCode == 409 {
+    if response.statusCode == 409, Self.isDropboxSharedLinkAlreadyExists(data) {
       if let existing = Self.extractExistingDropboxLink(from: data) {
         guard let validated = CloudUploadShareURLValidator.validate(existing, for: .dropbox) else {
           throw CloudUploadError.invalidShareURL
@@ -222,6 +222,15 @@ public struct CloudUploadService: Sendable {
       throw CloudUploadError.invalidShareURL
     }
     return validated
+  }
+
+  private static func isDropboxSharedLinkAlreadyExists(_ data: Data) -> Bool {
+    guard
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let errorObj = json["error"] as? [String: Any],
+      let tag = errorObj[".tag"] as? String
+    else { return false }
+    return tag == "shared_link_already_exists"
   }
 
   private static func extractExistingDropboxLink(from data: Data) -> String? {

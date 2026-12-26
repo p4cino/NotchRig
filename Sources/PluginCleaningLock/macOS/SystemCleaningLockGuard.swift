@@ -225,6 +225,10 @@
       IsSecureEventInputEnabled()
     }
 
+    isolated deinit {
+      deactivate()
+    }
+
     func activate(
       autoUnlockAt: Date,
       clock: CleaningLockClock,

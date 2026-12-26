@@ -28,14 +28,18 @@ public struct CleaningLockClock: Sendable {
     self.sleep = sleep
   }
 
-  public static let system = Self(
-    wallNow: { Date() },
-    monotonicNow: {
-      let uptime = ProcessInfo.processInfo.systemUptime
-      return uptime
-    },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
+  public static let system: Self = {
+    let origin = ContinuousClock.now
+    return Self(
+      wallNow: { Date() },
+      monotonicNow: {
+        let elapsed = origin.duration(to: ContinuousClock.now)
+        return Double(elapsed.components.seconds)
+          + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000_000
+      },
+      sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
+    )
+  }()
 }
 
 /// Accessibility trust probe & lazy prompt abstraction.

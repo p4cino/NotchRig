@@ -34,6 +34,10 @@
       )
     }
 
+    isolated deinit {
+      detach()
+    }
+
     func attach(onEvent: @escaping @MainActor @Sendable (EyeBreakEnvironmentEvent) -> Void) {
       detach()
       self.onEvent = onEvent
@@ -47,15 +51,21 @@
         forName: Notification.Name("com.apple.screenIsLocked"),
         object: nil,
         queue: .main
-      ) { _ in
-        MainActor.assumeIsolated { onEvent(.screenLocked) }
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.generation.withLock({ $0 }) == activeGeneration else { return }
+          self.onEvent?(.screenLocked)
+        }
       }
       let unlockObserver = distributedCenter.addObserver(
         forName: Notification.Name("com.apple.screenIsUnlocked"),
         object: nil,
         queue: .main
-      ) { _ in
-        MainActor.assumeIsolated { onEvent(.screenUnlocked) }
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.generation.withLock({ $0 }) == activeGeneration else { return }
+          self.onEvent?(.screenUnlocked)
+        }
       }
       distributedObservers = [lockObserver, unlockObserver]
 
@@ -64,15 +74,21 @@
         forName: NSWorkspace.willSleepNotification,
         object: nil,
         queue: .main
-      ) { _ in
-        MainActor.assumeIsolated { onEvent(.systemWillSleep) }
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.generation.withLock({ $0 }) == activeGeneration else { return }
+          self.onEvent?(.systemWillSleep)
+        }
       }
       let wakeObserver = workspaceCenter.addObserver(
         forName: NSWorkspace.didWakeNotification,
         object: nil,
         queue: .main
-      ) { _ in
-        MainActor.assumeIsolated { onEvent(.systemDidWake) }
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.generation.withLock({ $0 }) == activeGeneration else { return }
+          self.onEvent?(.systemDidWake)
+        }
       }
       workspaceObservers = [sleepObserver, wakeObserver]
 

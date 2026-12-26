@@ -5,13 +5,32 @@
   /// Ephemeral, redirect-refusing, response-size-capped `URLSession` client with synchronous
   /// `cancelAll()` (`invalidateAndCancel()`).
   final class URLSessionCloudUploadHTTPClient: CloudUploadHTTPClient, Sendable {
-    private let activeSessions = Mutex<[UUID: URLSession]>([:])
+    private struct ActiveRequest: Sendable {
+      let session: URLSession
+      let delegate: CappedUploadDelegate
+    }
+
+    private let activeRequests = Mutex<[UUID: ActiveRequest]>([:])
+
+    deinit {
+      cancelAll()
+    }
 
     func send(
       _ request: URLRequest,
       body: Data,
       maxResponseBytes: Int
     ) async throws -> (Data, HTTPURLResponse) {
+      // Defense-in-depth: enforce pinned HTTPS hosts at the transport layer too.
+      guard
+        CloudUploadHTTPSecurity.isAllowedURL(
+          request.url,
+          allowedHosts: CloudUploadConstants.allAllowedAPIHosts
+        )
+      else {
+        throw CloudUploadError.blockedRequest
+      }
+
       let id = UUID()
       let delegate = CappedUploadDelegate(maxResponseBytes: maxResponseBytes)
       let configuration = URLSessionConfiguration.ephemeral
@@ -28,30 +47,31 @@
         delegate: delegate,
         delegateQueue: nil
       )
-      activeSessions.withLock { $0[id] = session }
+      activeRequests.withLock { $0[id] = ActiveRequest(session: session, delegate: delegate) }
 
       defer {
-        let removed = activeSessions.withLock { $0.removeValue(forKey: id) }
-        removed?.finishTasksAndInvalidate()
+        let removed = activeRequests.withLock { $0.removeValue(forKey: id) }
+        removed?.session.finishTasksAndInvalidate()
       }
 
       return try await withTaskCancellationHandler {
         try await delegate.perform(session: session, request: request, body: body)
       } onCancel: {
-        let removed = activeSessions.withLock { $0.removeValue(forKey: id) }
-        removed?.invalidateAndCancel()
-        delegate.finishIfPending(with: .failure(CloudUploadError.cancelled))
+        let removed = activeRequests.withLock { $0.removeValue(forKey: id) }
+        removed?.session.invalidateAndCancel()
+        (removed?.delegate ?? delegate).finishIfPending(with: .failure(CloudUploadError.cancelled))
       }
     }
 
     func cancelAll() {
-      let sessions = activeSessions.withLock { dict -> [URLSession] in
+      let entries = activeRequests.withLock { dict -> [ActiveRequest] in
         let values = Array(dict.values)
         dict.removeAll()
         return values
       }
-      for session in sessions {
-        session.invalidateAndCancel()
+      for entry in entries {
+        entry.session.invalidateAndCancel()
+        entry.delegate.finishIfPending(with: .failure(CloudUploadError.cancelled))
       }
     }
   }
@@ -132,13 +152,23 @@
       completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
     ) {
       guard let httpResponse = response as? HTTPURLResponse else {
-        completionHandler(.cancel)
         finishIfPending(with: .failure(CloudUploadError.unreadableResponse))
+        completionHandler(.cancel)
+        return
+      }
+      guard
+        CloudUploadHTTPSecurity.isAllowedURL(
+          httpResponse.url,
+          allowedHosts: CloudUploadConstants.allAllowedAPIHosts
+        )
+      else {
+        finishIfPending(with: .failure(CloudUploadError.blockedRequest))
+        completionHandler(.cancel)
         return
       }
       if httpResponse.expectedContentLength > Int64(maxResponseBytes) {
-        completionHandler(.cancel)
         finishIfPending(with: .failure(CloudUploadError.responseTooLarge))
+        completionHandler(.cancel)
         return
       }
       state.withLock { $0.response = httpResponse }
@@ -159,8 +189,8 @@
         return false
       }
       if exceeded {
-        dataTask.cancel()
         finishIfPending(with: .failure(CloudUploadError.responseTooLarge))
+        dataTask.cancel()
       }
     }
 

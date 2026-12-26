@@ -312,6 +312,24 @@ struct CloudUploadTests {
     )
     #expect(result.shareURL.absoluteString == "https://www.dropbox.com/s/existing/report.pdf?dl=0")
     #expect(http.requests.count == 3)
+
+    // Non-duplicate 409 must NOT fall back to list_shared_links.
+    let other409HTTP = CloudUploadStubHTTPClient(answers: [
+      .init(status: 200, body: Data(#"{"path_display":"/report.pdf"}"#.utf8)),
+      .init(
+        status: 409,
+        body: Data(#"{"error":{".tag":"settings_error"},"error_summary":"settings_error"}"#.utf8)
+      ),
+    ])
+    await #expect(throws: CloudUploadError.self) {
+      _ = try await CloudUploadService(client: other409HTTP).upload(
+        payload: Self.samplePayload,
+        to: .dropbox,
+        token: "sl.DROPBOX_TOKEN",
+        now: Date(timeIntervalSince1970: 200)
+      )
+    }
+    #expect(other409HTTP.requests.count == 2)
   }
 
   @Test("POSIXCloudUploadFileReader refuses symlinks and directories")

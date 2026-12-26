@@ -35,8 +35,8 @@
             ScreenTimeSummary.formattedDuration(model.activeScreenTimeToday()),
             systemImage: "display"
           )
-          Label("\(model.screenTime.completedBreaks) breaks", systemImage: "checkmark.circle")
-          Label("\(model.screenTime.skippedBreaks) skipped", systemImage: "forward.end")
+          Label("\(model.completedBreaksToday()) breaks", systemImage: "checkmark.circle")
+          Label("\(model.skippedBreaksToday()) skipped", systemImage: "forward.end")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
