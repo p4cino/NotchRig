@@ -23,6 +23,7 @@ import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTimers
+import PluginWeather
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
 
@@ -50,7 +51,7 @@ struct BuiltInPlugins {
     try registerSystem()
   }
 
-  /// Time, files, meetings, the clipboard and the call tools.
+  /// Time, files, meetings, the clipboard, the call tools and the weather.
   private func registerEveryday() throws {
     try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
     try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
@@ -59,6 +60,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
     try hub.plugins.register(DownloadsActivityPlugin.self) { DownloadsActivityPlugin() }
+    try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
   }
 
   /// Players, lyrics and audio.
