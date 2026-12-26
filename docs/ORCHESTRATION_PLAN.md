@@ -50,7 +50,7 @@ hardware, a real browser or a real account (see the notes in the table), and the
 | `#27` | `[PLG-PROD-01]` Tasks & Weekly Planner | `PluginTasksPlanner` | 3 | Merged in `#76`. SwiftData store behind `TaskStore`, calendar read-only after Connect Calendar, `TaskCapture` entry point for `#33`. Not tried with a real calendar. |
 | `#31` | `[PLG-FILE-02]` Downloads Activity | `PluginDownloadsActivity` | 3 | Merged in `#73`. Watches `~/Downloads` after Connect; adds `NSDownloadsFolderUsageDescription`. Not tried with real browser downloads. |
 | `#34` | `[PLG-COMM-04]` Compact Weather | `PluginWeather` | 3 | Merged in `#74`. Open-Meteo, rounded coordinates, 30-minute refresh while visible; adds the location entitlement. No real request or location fix was made. |
-| `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Adopts `FileDropReceiver` (see routing note below). |
+| `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Adopts `FileDropReceiver` with a narrow `FileDropOffer`, not "anything" (routing is built: note 1 below). |
 | `#35` | `[PLG-UTIL-03]` Color Picker/QR, Translate & Shortcuts | `PluginColorPickerQR`, `PluginTranslate`, `PluginShortcuts` | 4 | Uses `PluginPermission.screenRecording`. 3 independent subagents in 1 thread. |
 | `#38` | `[PLG-UTIL-02]` Notch Terminal & Quick Calc | `PluginNotchTerminal`, `PluginQuickCalc` | 4 | Strict security review required for `PluginNotchTerminal` process execution. |
 | `#46` | `[PLG-SYS-03]` Per-App Audio & Equalizer | `PluginPerAppAudio`, `PluginEqualizer` | 4 | Reuses Process Tap pattern from `#25` and active-call detection from `#22`. |

@@ -1,7 +1,8 @@
 # Notch Hub
 
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
-one. No paywall, no account, no telemetry: everything stays on your Mac.
+one. No paywall, no account, no telemetry. Your data stays on your Mac; the few features that need
+the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
 > **Status:** early development. The core and 27 plugins work: Timers, File Shelf, Calendar,
 > Clipboard & OCR, Camera Mirror, Mic Mute, Downloads, Weather, Bookmarks, Tasks & Planner, the
@@ -66,7 +67,9 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   instantiated: no tasks, no observers, no permission prompts.
 - **Timers plugin**: focus timer, Pomodoro and stopwatch with laps.
 - **File Shelf plugin**: drop files on the notch, then drag them into another app, send them with
-  AirDrop, or zip and unzip them. Folders you use often can be pinned.
+  AirDrop, or zip and unzip them. Folders you use often can be pinned. When more than one plugin
+  can take the files you drag (for example the shelf and Clipboard & OCR for an image), the notch
+  shows a tile for each and the files go to the one you drop them on.
 - **Calendar plugin**: countdown to the next meeting, one-click **Join** (Google Meet, Zoom,
   Microsoft Teams, Webex, Whereby, Jitsi) and a day and week view. Asks for calendar access only when
   you click *Connect Calendar*.
@@ -144,6 +147,26 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 
 \* Appears in System Settings only in the packaged app; see [Build the app](#build-the-app).
 
+## What leaves your Mac
+
+Notch Hub has no account, no analytics and no crash reporting. Most plugins never touch the
+network. These do, and only for the reason given:
+
+| Feature | What it sends, and when | To |
+| --- | --- | --- |
+| Updates | A check for a new version, about once a day; Sparkle's system profile is off, so nothing about your Mac is sent. Packaged app only | the appcast on GitHub |
+| Lyrics | The title, artist, album and length of the track that is playing, while the plugin is on | `lrclib.net` |
+| Weather | Your coordinates rounded to two decimals, or the city you typed, only while the Weather tab is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
+| Spotify and Apple Music | Nothing about you; the cover is downloaded from the address the player gives (Spotify only) | Spotify's image servers |
+| Pull Requests | Your GitHub token and the repositories you list, to read pull requests and checks | `api.github.com` |
+| AI Quota | Your key, to read usage: GitHub Copilot billing and Claude API organization costs. Codex is read from local files and sends nothing | `api.github.com`, `api.anthropic.com` |
+| Jira | Your token and your queries, to read tickets | your own Jira site |
+| Dev Hub agents | The ticket text goes to the CLI you chose (Claude Code, Cursor, Antigravity, Codex), which runs on your Mac and talks to its own provider as it always does | that provider, not Notch Hub |
+
+Tokens and keys are kept in the Keychain, and a plugin that needs one makes no request until you
+save it. Everything else (timers, shelf, calendar, clipboard and OCR, camera, microphone, downloads,
+bookmarks, tasks, audio, battery, Bluetooth, system monitor and hardware alerts) works offline.
+
 ## Requirements
 
 - Apple silicon (M1 or later)
@@ -215,5 +238,8 @@ feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There 
    finds it by itself; it needs an entry only for a dependency beyond the SDK.
 2. Implement `NotchPlugin`; `Sources/PluginTimers` is a complete example.
 3. Register it in `Sources/NotchHubApp/BuiltInPlugins.swift`, at the end of the group of its kind.
+4. To take dropped files, adopt `FileDropReceiver` and declare a `FileDropOffer` that is as narrow as
+   what the plugin can read. The notch offers it a drop only if it takes every file, and lets the
+   user choose when several plugins qualify.
 
 The rules a plugin must follow are in [`ARCHITECTURE.md`](ARCHITECTURE.md).

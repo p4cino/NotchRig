@@ -627,6 +627,9 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
 - On macOS 27, holding a drag at the top edge of the screen also opens Mission Control. The system
   does this without Notch Hub too. The files can still be dropped on the notch.
+- The file-drop chooser (§5) and its tiles have not been tried with a real drag from Finder. That
+  AppKit hands the drag from the window's drop view to the SwiftUI tiles, that the left mouse button
+  stays pressed throughout an external drag, and how a folder's URL looks are all assumed.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
   only in a packaged app (`Scripts/build-app.sh`), and the packaged app has not been tried on a Mac
