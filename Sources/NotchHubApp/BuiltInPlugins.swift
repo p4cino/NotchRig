@@ -10,6 +10,7 @@ import PluginBluetoothBattery
 import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
+import PluginDownloadsActivity
 import PluginFileShelf
 import PluginGitPRMonitor
 import PluginHardwareAlerts
@@ -58,6 +59,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
+    try hub.plugins.register(DownloadsActivityPlugin.self) { DownloadsActivityPlugin() }
     try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
   }
 
