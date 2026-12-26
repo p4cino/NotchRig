@@ -34,11 +34,23 @@ public final class SystemMonitorPlugin: NotchPlugin {
   }
 
   public func start(context: PluginContext) {
-    model = SystemMonitorModel(context: context, provider: provider, clock: clock)
+    let model = SystemMonitorModel(context: context, provider: provider, clock: clock)
+    self.model = model
+    model.begin()
   }
 
   public func stop() {
     model?.stop()
     model = nil
   }
+
+  #if os(macOS)
+    public func makeExpandedView() -> AnyView? {
+      model.map { AnyView(SystemMonitorView(model: $0)) }
+    }
+
+    public func makeSettingsView() -> AnyView? {
+      model.map { AnyView(SystemMonitorSettingsView(model: $0)) }
+    }
+  #endif
 }
