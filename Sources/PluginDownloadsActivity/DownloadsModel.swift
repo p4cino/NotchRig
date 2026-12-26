@@ -75,6 +75,8 @@ final class DownloadsModel {
   @ObservationIgnored private var commandSignature: [String] = []
   @ObservationIgnored private var needsRescan = false
   @ObservationIgnored private var failures = 0
+  /// A read failed for an unknown reason and is retried at the next tick, even with no download.
+  @ObservationIgnored private var isRetrying = false
   /// Bumped whenever the watch is replaced or torn down, so that a late event or scan is dropped.
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var isStopped = false
@@ -169,6 +171,7 @@ final class DownloadsModel {
     tracker = DownloadsTracker()
     needsRescan = false
     failures = 0
+    isRetrying = false
     syncActivities()
   }
 
@@ -202,7 +205,7 @@ final class DownloadsModel {
 
   private func tick() {
     guard watch != nil, !isStopped, scanTask == nil else { return }
-    startScan(tracker.tickPlan)
+    startScan(tracker.needsTick ? tracker.tickPlan : .fullScan)
   }
 
   private func startScan(_ firstPlan: TickPlan) {
@@ -223,6 +226,7 @@ final class DownloadsModel {
         }
         guard !Task.isCancelled, current == generation, !isStopped else { return }
         failures = 0
+        isRetrying = false
         apply(entries, plan: plan)
         guard needsRescan else { break }
         plan = .fullScan
@@ -258,6 +262,7 @@ final class DownloadsModel {
     case .failed:
       // Usually temporary: keep what is known and look again at the next tick or event.
       failures += 1
+      isRetrying = true
       if failures >= Self.maxFailures {
         fail(.unavailable)
       } else {
@@ -270,7 +275,7 @@ final class DownloadsModel {
 
   /// Runs only while a download is in progress. It reads sizes, never decides anything.
   private func updateTick() {
-    guard watch != nil, !isStopped, tracker.needsTick else {
+    guard watch != nil, !isStopped, tracker.needsTick || isRetrying else {
       tickTask?.cancel()
       tickTask = nil
       return

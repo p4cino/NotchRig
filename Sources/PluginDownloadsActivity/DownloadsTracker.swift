@@ -95,14 +95,16 @@ struct DownloadsTracker: Sendable {
     var partials: [String: (name: PartialName, entry: FolderEntry)] = [:]
     var finals: [FolderEntry] = []
     for entry in listed {
-      if let name = PartialName(fileName: entry.name) {
+      // Safari's partial is always a bundle; a plain file called `x.download` is not a download.
+      if let name = PartialName(fileName: entry.name), name.kind != .safari || entry.isDirectory {
         partials[entry.name] = (name, entry)
       } else {
         finals.append(entry)
       }
     }
 
-    continueRenamedPartial(partials: partials, previous: previous, isFirstScan: isFirstScan)
+    continueRenamedPartial(
+      partials: partials, finals: finals, previous: previous, isFirstScan: isFirstScan)
     for index in downloads.indices {
       guard let present = partials[downloads[index].partialName] else { continue }
       downloads[index].missedScans = 0
@@ -118,7 +120,7 @@ struct DownloadsTracker: Sendable {
   /// is the same download, not a cancel and a new one.
   private mutating func continueRenamedPartial(
     partials: [String: (name: PartialName, entry: FolderEntry)],
-    previous: Set<String>, isFirstScan: Bool
+    finals: [FolderEntry], previous: Set<String>, isFirstScan: Bool
   ) {
     guard !isFirstScan else { return }
     let trackedNames = Set(downloads.map(\.partialName))
@@ -135,6 +137,9 @@ struct DownloadsTracker: Sendable {
     else { return }
     downloads[index].partialName = successor.entry.name
     downloads[index].name = successor.name
+    // An opaque name had no baseline; now that the name is known, files that are already there
+    // must not be mistaken for its result.
+    downloads[index].baseline = Self.baseline(for: successor.name, in: finals)
   }
 
   private mutating func adoptNewPartials(
@@ -147,10 +152,7 @@ struct DownloadsTracker: Sendable {
       let isNew = !isFirstScan && !previous.contains(key)
       let isRecent = entry.modified.map { now.timeIntervalSince($0) <= Self.adoptionWindow } ?? true
       guard isNew || isRecent else { continue }
-      var baseline: [String: FileFingerprint] = [:]
-      for final in finals where name.match(finalName: final.name) != nil {
-        baseline[final.name] = FileFingerprint(final)
-      }
+      let baseline = Self.baseline(for: name, in: finals)
       downloads.append(
         TrackedDownload(
           id: nextID, partialName: key, name: name, received: entry.size ?? 0,
@@ -251,10 +253,21 @@ struct DownloadsTracker: Sendable {
       download.isDormant = false
     }
     download.received = received
-    download.expected = Self.expectedSize(of: entry)
+    // A plist that could not be read for a moment must not turn the bar indeterminate.
+    download.expected = Self.expectedSize(of: entry) ?? download.expected
     if now.timeIntervalSince(download.lastGrowth) > Self.stallTimeout {
       download.isDormant = true
     }
+  }
+
+  private static func baseline(
+    for name: PartialName, in finals: [FolderEntry]
+  ) -> [String: FileFingerprint] {
+    var baseline: [String: FileFingerprint] = [:]
+    for final in finals where name.match(finalName: final.name) != nil {
+      baseline[final.name] = FileFingerprint(final)
+    }
+    return baseline
   }
 
   private static func expectedSize(of entry: FolderEntry) -> Int64? {

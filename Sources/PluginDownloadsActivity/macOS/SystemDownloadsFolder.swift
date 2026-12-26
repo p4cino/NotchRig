@@ -51,26 +51,33 @@
         throw DiskDownloadsReader.classify(POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
       }
       self.onChange = onChange
+      source = Self.makeSource(descriptor: descriptor) { [weak self] change in
+        Task { @MainActor [weak self] in
+          self?.onChange?(change)
+        }
+      }
+    }
+
+    /// Built outside the main actor on purpose: the handlers run on a background queue, and a
+    /// closure written inside a main-actor method would be checked against the main executor and
+    /// trap on its first call.
+    private nonisolated static func makeSource(
+      descriptor: Int32, deliver: @escaping @Sendable (FolderChange) -> Void
+    ) -> any DispatchSourceFileSystemObject {
       let source = DispatchSource.makeFileSystemObjectSource(
         fileDescriptor: descriptor,
         eventMask: [.write, .extend, .delete, .rename, .revoke],
         queue: .global(qos: .utility)
       )
-      self.source = source
-      source.setEventHandler { [weak self, weak source] in
+      source.setEventHandler { [weak source] in
         guard let flags = source?.data else { return }
         let isGone = !flags.isDisjoint(with: [.delete, .rename, .revoke])
-        Task { @MainActor [weak self] in
-          self?.deliver(isGone ? .folderUnavailable : .entries)
-        }
+        deliver(isGone ? .folderUnavailable : .entries)
       }
       // The descriptor is closed here and nowhere else, once the source is fully cancelled.
       source.setCancelHandler { close(descriptor) }
       source.resume()
-    }
-
-    private func deliver(_ change: FolderChange) {
-      onChange?(change)
+      return source
     }
 
     func cancel() {

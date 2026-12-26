@@ -260,7 +260,7 @@ struct PluginDownloadsActivityTests {
   @Test(arguments: ["a.zip.crdownload", "a.zip.part", "a.zip.partial", "a.zip.download"])
   func everyPartialFormatIsDetected(name: String) async throws {
     try await connected()
-    folder.put(name, size: 42)
+    folder.put(name, size: 42, directory: name.hasSuffix(".download"))
     await change()
     #expect(titles == ["a.zip"])
   }
@@ -493,7 +493,7 @@ struct PluginDownloadsActivityTests {
   ])
   func theFinalNameMayDifferFromTheStem(partial: String, final: String) async throws {
     let model = try await connected()
-    folder.put(partial, size: 100)
+    folder.put(partial, size: 100, directory: partial.hasSuffix(".download"))
     await change()
     folder.remove(partial)
     folder.put(final, size: 100)
@@ -768,7 +768,7 @@ struct PluginDownloadsActivityTests {
 
   // MARK: Paused downloads
 
-  @Test func aDownloadThatStopsGrowingGoesQuietAndWakesWhenItGrows() async throws {
+  @Test func aDownloadThatStopsGrowingGoesQuietAndWakesAtTheNextFolderEvent() async throws {
     let model = try await connected()
     folder.put("paused.zip.crdownload", size: 1000)
     await change()
@@ -779,7 +779,11 @@ struct PluginDownloadsActivityTests {
     // Nothing is polled for it any more.
     #expect(clock.sleeperCount == 0)
 
+    // Growing raises no folder event, so a resumed download is noticed at the next one (a known
+    // limitation: nothing polls a paused download).
     folder.grow("paused.zip.crdownload", to: 5000)
+    await elapse(30)
+    #expect(activities.isEmpty)
     await change()
     #expect(titles == ["paused.zip"])
     #expect(clock.sleeperCount == 1)
@@ -896,5 +900,63 @@ struct PluginDownloadsActivityTests {
     await settle()
     #expect(titles == ["a.zip"])
     #expect(folder.liveWatches == 1)
+  }
+
+  // MARK: Review findings
+
+  @Test func aNamedPartialAfterAnOpaqueOneIgnoresFilesThatWereAlreadyThere() async throws {
+    // `report (1).pdf` is an old file. Chrome's download of `report.pdf` is cancelled: the old file
+    // must not be announced as its result.
+    folder.put("report (1).pdf", size: 9)
+    folder.put("report.pdf", size: 9)
+    let model = try await connected()
+    folder.put("Unconfirmed 7.crdownload", size: 100)
+    await change()
+    folder.remove("Unconfirmed 7.crdownload")
+    folder.put("report.pdf.crdownload", size: 150)
+    await change()
+    folder.remove("report.pdf.crdownload")
+    await change()
+    await elapse(1)
+    #expect(model.recent.isEmpty)
+    #expect(activities.isEmpty)
+  }
+
+  @Test func aPlainFileCalledDotDownloadIsNotADownload() async throws {
+    try await connected()
+    folder.put("notes.download", size: 10)
+    await change()
+    #expect(activities.isEmpty)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func aPlistThatCouldNotBeReadDoesNotTurnTheBarIndeterminate() async throws {
+    try await connected()
+    folder.put("a.zip.download", size: 250, expected: 1000, directory: true)
+    await change()
+    #expect(activities.first?.content == .progress(0.25))
+    // Safari is rewriting its plist: this read has no expected size.
+    folder.put("a.zip.download", size: 300, expected: nil, directory: true)
+    await elapse(1)
+    #expect(activities.first?.content == .progress(0.3))
+  }
+
+  @Test func aFailedFirstScanIsRetriedWithoutAFolderEvent() async throws {
+    folder.readError = .failed
+    let model = try await start()
+    folder.put("a.zip.crdownload", size: 10)
+    model.connect()
+    await settle()
+    #expect(model.access == .granted)
+    #expect(activities.isEmpty)
+    #expect(clock.sleeperCount == 1)
+    folder.readError = nil
+    await elapse(1)
+    #expect(titles == ["a.zip"])
+    // Once it works there is nothing to retry.
+    folder.remove("a.zip.crdownload")
+    await change()
+    await elapse(1)
+    #expect(clock.sleeperCount == 0)
   }
 }
