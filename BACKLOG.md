@@ -45,8 +45,8 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-09 | Lokalizacja PL i EN (String Catalogs) | P1 | ⬜ |
 | CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia | P2 | ⬜ |
 | CORE-11 | Onboarding: pierwsze uruchomienie i wybór wtyczek, bez próśb o uprawnienia | P2 | ⬜ |
-| CORE-12 | ⚠️ Spike: ekran z „kamerą-wyspą” Apple (MacBook Pro z PROLED, według źródła konkurenta od listopada 2026). Sprawdzić na prawdziwym sprzęcie geometrię z `NSScreen`, obwiednię wokół kamery i skrzydła z aktywnościami; najpierw potwierdzić, że ten model i jego API istnieją. Z przeglądu konkurencji | P2 | ⬜ |
-| CORE-13 | Ustawienia osobno dla każdego ekranu (tryb, wygląd, wtyczki), nie tylko podążanie za aktywnym ekranem. Z przeglądu konkurencji | P3 | ⬜ |
+| CORE-12 | [#66](https://github.com/p4cino/cmw-ai-apple/issues/66). ⚠️ Spike: ekran z „kamerą-wyspą” Apple (MacBook Pro z PROLED, według źródła konkurenta od listopada 2026). Sprawdzić na prawdziwym sprzęcie geometrię z `NSScreen`, obwiednię wokół kamery i skrzydła z aktywnościami; najpierw potwierdzić, że ten model i jego API istnieją. Z przeglądu konkurencji | P2 | ⬜ |
+| CORE-13 | [#67](https://github.com/p4cino/cmw-ai-apple/issues/67). Ustawienia osobno dla każdego ekranu (tryb, wygląd, wtyczki), nie tylko podążanie za aktywnym ekranem. Z przeglądu konkurencji | P3 | ⬜ |
 
 Wraz z #24 doszły ustawienia ogólne: wybór ekranu, wyzwalacz notcha (najechanie i klik) i jego
 opóźnienia, uruchamianie przy logowaniu oraz filtr skupienia zastosowany od razu, bez restartu.
@@ -70,8 +70,8 @@ fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekr
 | PLG-MEDIA-05 | `PluginLyrics` ([#29](https://github.com/p4cino/cmw-ai-apple/issues/29)): zsynchronizowane teksty z LRCLIB po HTTPS, z lokalnym cache; klik w linię przewija utwór. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
 | PLG-MEDIA-06 | Waveform z Core Audio process tap. ✅ Kod i testy gotowe jako `PluginAudioWaveform` ([#25](https://github.com/p4cino/cmw-ai-apple/issues/25)): tap tylko gdy widok jest na ekranie i coś gra, prośba o zgodę dopiero po *Connect*, bez animacji zastępczej (bez dźwięku pokazuje podpowiedź). 🟡 Nie sprawdzono na prawdziwym tapie i prawdziwym wyjściu audio | P2 | System Audio Recording |
 | PLG-MEDIA-07 | Przełączanie wyjścia audio (Core Audio). ✅ Kod i testy gotowe jako `PluginAudioOutput` ([#25](https://github.com/p4cino/cmw-ai-apple/issues/25)): lista urządzeń z rodzajem połączenia, przełączenie jednym kliknięciem lub z palety, śledzi zmiany z zewnątrz bez odpytywania. 🟡 Nie sprawdzono z prawdziwymi AirPods, USB i HDMI | P1 | – |
-| PLG-MEDIA-08 | Kolejka „Playing Next” w odtwarzaczu, dla każdego źródła, które ją udostępnia (rozszerza PLG-MEDIA-03). Z przeglądu konkurencji | P3 | zależnie od źródła |
-| PLG-MEDIA-09 | ⚠️ Spike: wizualizacja muzyki w kompaktowym notchu (Boring Notch). SDK nie rysuje słupków w Live Activity, więc wymaga decyzji o rozszerzeniu SDK i budżetu CPU. Z przeglądu konkurencji | P3 | – |
+| PLG-MEDIA-08 | [#69](https://github.com/p4cino/cmw-ai-apple/issues/69). Kolejka „Playing Next” w odtwarzaczu, dla każdego źródła, które ją udostępnia (rozszerza PLG-MEDIA-03). Z przeglądu konkurencji | P3 | zależnie od źródła |
+| PLG-MEDIA-09 | [#70](https://github.com/p4cino/cmw-ai-apple/issues/70). ⚠️ Spike: wizualizacja muzyki w kompaktowym notchu (Boring Notch). SDK nie rysuje słupków w Live Activity, więc wymaga decyzji o rozszerzeniu SDK i budżetu CPU. Z przeglądu konkurencji | P3 | – |
 
 Kod PLG-MEDIA-01, PLG-MEDIA-02, PLG-MEDIA-04, PLG-MEDIA-05, PLG-MEDIA-06 i PLG-MEDIA-07 jest gotowy. Do domknięcia zostają: test
 na Macu z zalogowanym Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i
@@ -152,7 +152,7 @@ kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV
 | PLG-UTIL-06 | Kalkulator i przeliczanie jednostek w palecie, bez sieci | P2 | – |
 | PLG-UTIL-07 | OCR zaznaczonego obszaru (Vision, lokalnie) | P2 | Screen Recording |
 | PLG-UTIL-08 | Snippety tekstowe wstawiane przez schowek | P3 | – |
-| PLG-UTIL-09 | Launcher: wyszukiwanie aplikacji, plików i ustawień z jednego skrótu, razem ze snippetami (PLG-UTIL-08), jak „Thunderstorm” w Droppy. Dziś paleta komend zna tylko akcje wtyczek. Zależy od CORE-07. Z przeglądu konkurencji | P2 | – |
+| PLG-UTIL-09 | [#68](https://github.com/p4cino/cmw-ai-apple/issues/68). Launcher: wyszukiwanie aplikacji, plików i ustawień z jednego skrótu, razem ze snippetami (PLG-UTIL-08), jak „Thunderstorm” w Droppy. Dziś paleta komend zna tylko akcje wtyczek. Zależy od CORE-07. Z przeglądu konkurencji | P2 | – |
 
 ---
 
@@ -185,7 +185,7 @@ macOS nie daje publicznego API do cudzych powiadomień ani rozmów, więc więks
 | PLG-COM-05 | ⚠️ Spike, wysokie ryzyko: połączenia z iPhone'a. Brak publicznego API do odbierania | P3 | Accessibility |
 | PLG-COM-06 | ⚠️ Spike, wysokie ryzyko: podgląd iMessage. Wymaga czytania prywatnej bazy | P3 | Full Disk Access |
 | PLG-COM-07 | ⚠️ Spike, wysokie ryzyko: Live Activities z iPhone'a. Mirroring jest zamknięty dla aplikacji | P3 | – |
-| PLG-COM-08 | ⚠️ Spike: aplikacje towarzyszące na iPhone'a i Androida (synchronizacja schowka, plików i aktywności z Maciem), jak „Beam” w Droppy. Najpierw ustalić, ile da się zrobić bez własnego serwera, na bazie LAN Share (#40). Z przeglądu konkurencji | P3 | Local Network |
+| PLG-COM-08 | [#71](https://github.com/p4cino/cmw-ai-apple/issues/71). ⚠️ Spike: aplikacje towarzyszące na iPhone'a i Androida (synchronizacja schowka, plików i aktywności z Maciem), jak „Beam” w Droppy. Najpierw ustalić, ile da się zrobić bez własnego serwera, na bazie LAN Share (#40). Z przeglądu konkurencji | P3 | Local Network |
 
 **Reguła decyzji:** funkcja wymagająca prywatnego API lub Full Disk Access nie wchodzi do zestawu
 domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
