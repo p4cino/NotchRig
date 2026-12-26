@@ -181,6 +181,61 @@ struct HoverControllerTests {
     await clock.advance(by: 0.08)
     #expect(hub.host.mode == .expanded)
   }
+
+  @Test func clickOnlyPreventsHoverOpenButStillClosesAfterConfiguredDelay() async {
+    hub.settings.values.triggerMode = .clickOnly
+    hub.settings.values.hoverCloseDelay = 0.6
+
+    move(to: Mouse.housing)
+    await clock.advance(by: 5)
+    #expect(hub.host.mode == .compact)
+    #expect(clock.sleeperCount == 0)
+
+    hub.host.expand()
+    move(to: Mouse.desktop)
+    await clock.advance(by: 0.5)
+    #expect(hub.host.mode == .expanded)
+    await clock.advance(by: 0.11)
+    #expect(hub.host.mode == .compact)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func hoverDelaysFollowSettingsLive() async {
+    hub.settings.values.hoverOpenDelay = 0.3
+    hub.settings.values.hoverCloseDelay = 0.6
+
+    move(to: Mouse.housing)
+    await clock.advance(by: 0.2)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.11)
+    #expect(hub.host.mode == .expanded)
+
+    await clock.advance(by: 1)
+    move(to: Mouse.desktop)
+    await clock.advance(by: 0.4)
+    #expect(hub.host.mode == .expanded)
+    await clock.advance(by: 0.21)
+    #expect(hub.host.mode == .compact)
+
+    // Zero open delay expands immediately without scheduling a timer.
+    hub.settings.values.hoverOpenDelay = 0.0
+    move(to: Mouse.housing)
+    #expect(hub.host.mode == .expanded)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func switchingToClickOnlyMidDwellCancelsOpen() async {
+    hub.settings.values.hoverOpenDelay = 0.2
+    move(to: Mouse.housing)
+    await clock.advance(by: 0.1)
+    #expect(hub.host.mode == .compact)
+
+    hub.settings.values.triggerMode = .clickOnly
+    controller.refresh()
+    await clock.advance(by: 1)
+    #expect(hub.host.mode == .compact)
+    #expect(clock.sleeperCount == 0)
+  }
 }
 
 struct ScrollOverflowTests {

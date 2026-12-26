@@ -50,6 +50,35 @@ struct FileDropTests {
     #expect(receiver.drops.isEmpty)
   }
 
+  @Test func focusFilterHidesAndRestoresFileDropTarget() async throws {
+    hub.host.displays = [.macBook]
+    hub.host.pointer = CGPoint(x: 700, y: 500)
+    try registerPlugins()
+    let dropID = DropPlugin.manifest.id
+    // ProbePlugin publishes a Live Activity when registered, so the compact notch has wings.
+    let compactActive = try #require(hub.geometry).compactFrame(hasActivities: true)
+    var observedDropFrames: [CGRect?] = []
+    let observer = PresentationObserver(hub: hub) { presentation in
+      observedDropFrames.append(presentation?.fileDropFrame)
+    }
+    #expect(hub.fileDropTarget == dropID)
+    #expect(observedDropFrames == [compactActive])
+
+    hub.focusPolicy = FocusFilterPolicy(hiddenPlugins: [dropID])
+    await settle()
+    #expect(hub.fileDropTarget == nil)
+    #expect(!hub.fileDragEntered())
+    #expect(!hub.receiveDroppedFiles(files))
+    #expect(receiver.drops.isEmpty)
+    #expect(observedDropFrames == [compactActive, nil])
+
+    hub.focusPolicy = .unrestricted
+    await settle()
+    #expect(hub.fileDropTarget == dropID)
+    #expect(observedDropFrames == [compactActive, nil, compactActive])
+    withExtendedLifetime(observer) {}
+  }
+
   @Test func openReceiverKeepsTheDropForItself() throws {
     try registerPlugins()
     try hub.plugins.register(OtherDropPlugin.self) { [receiver] in OtherDropPlugin(log: receiver) }

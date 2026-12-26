@@ -8,6 +8,12 @@ public enum NotchTheme: String, CaseIterable, Codable, Sendable {
   case classicBlack
 }
 
+/// How the user opens the collapsed notch.
+public enum NotchTriggerMode: String, CaseIterable, Codable, Sendable {
+  case hoverAndClick
+  case clickOnly
+}
+
 /// User preferences owned by the core. Every change is persisted immediately.
 @Observable
 @MainActor
@@ -15,6 +21,25 @@ public final class NotchSettings {
   public struct Values: Equatable, Codable, Sendable {
     public var theme = NotchTheme.liquidGlass
     public var displayPolicy = DisplayPolicy.followActiveDisplay
+    public var triggerMode = NotchTriggerMode.hoverAndClick
+    public var hoverOpenDelay: TimeInterval = HoverStateMachine.Timing.enterDwell {
+      didSet {
+        hoverOpenDelay = Self.clampedDelay(
+          hoverOpenDelay,
+          in: hoverOpenDelayRange,
+          default: HoverStateMachine.Timing.enterDwell
+        )
+      }
+    }
+    public var hoverCloseDelay: TimeInterval = HoverStateMachine.Timing.exitGrace {
+      didSet {
+        hoverCloseDelay = Self.clampedDelay(
+          hoverCloseDelay,
+          in: hoverCloseDelayRange,
+          default: HoverStateMachine.Timing.exitGrace
+        )
+      }
+    }
     public var isHiddenFromScreenCapture = false
     public var visibleActivityLimit = 2 {
       didSet { visibleActivityLimit = Self.clampedLimit(visibleActivityLimit) }
@@ -34,6 +59,17 @@ public final class NotchSettings {
       }
       theme = read(.theme, or: defaults.theme)
       displayPolicy = read(.displayPolicy, or: defaults.displayPolicy)
+      triggerMode = read(.triggerMode, or: defaults.triggerMode)
+      hoverOpenDelay = Self.clampedDelay(
+        read(.hoverOpenDelay, or: defaults.hoverOpenDelay),
+        in: hoverOpenDelayRange,
+        default: HoverStateMachine.Timing.enterDwell
+      )
+      hoverCloseDelay = Self.clampedDelay(
+        read(.hoverCloseDelay, or: defaults.hoverCloseDelay),
+        in: hoverCloseDelayRange,
+        default: HoverStateMachine.Timing.exitGrace
+      )
       isHiddenFromScreenCapture = read(
         .isHiddenFromScreenCapture, or: defaults.isHiddenFromScreenCapture)
       visibleActivityLimit = Self.clampedLimit(
@@ -44,9 +80,20 @@ public final class NotchSettings {
     private static func clampedLimit(_ limit: Int) -> Int {
       min(max(limit, visibleActivityLimits.lowerBound), visibleActivityLimits.upperBound)
     }
+
+    private static func clampedDelay(
+      _ value: TimeInterval,
+      in range: ClosedRange<TimeInterval>,
+      default fallback: TimeInterval
+    ) -> TimeInterval {
+      guard value.isFinite else { return fallback }
+      return min(max(value, range.lowerBound), range.upperBound)
+    }
   }
 
   public nonisolated static let visibleActivityLimits = 1...3
+  public nonisolated static let hoverOpenDelayRange: ClosedRange<TimeInterval> = 0.0...1.0
+  public nonisolated static let hoverCloseDelayRange: ClosedRange<TimeInterval> = 0.1...1.5
   static let storageKey = "core.settings"
 
   public var values: Values {

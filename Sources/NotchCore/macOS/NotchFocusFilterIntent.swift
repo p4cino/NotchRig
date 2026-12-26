@@ -9,7 +9,7 @@
   public struct NotchFocusFilterIntent: SetFocusFilterIntent {
     public static let title: LocalizedStringResource = "Set Notch Hub Filter"
     public static let description: IntentDescription? = IntentDescription(
-      "Choose which Live Activities appear in the notch during this Focus.")
+      "Choose which plugins and Live Activities appear in the notch during this Focus.")
 
     @Parameter(title: "Time-sensitive activities only", default: false)
     public var timeSensitiveOnly: Bool
@@ -17,25 +17,101 @@
     @Parameter(title: "Prioritize activities for")
     public var context: FocusFilterContext?
 
-    @Dependency private var activities: LiveActivityCoordinator
+    @Parameter(title: "Hide categories")
+    public var hiddenCategories: [FocusFilterCategory]?
+
+    @Parameter(title: "Hide plugins")
+    public var hiddenPlugins: [FocusPluginEntity]?
+
+    @Parameter(title: "Only show plugins")
+    public var allowedPlugins: [FocusPluginEntity]?
+
+    @Dependency private var hub: NotchHub
 
     public init() {}
 
     public var displayRepresentation: DisplayRepresentation {
-      timeSensitiveOnly ? "Time-sensitive activities only" : "All activities"
+      var parts: [String] = []
+      if timeSensitiveOnly {
+        parts.append("Time-sensitive only")
+      }
+      if let context {
+        parts.append(context.label)
+      }
+      if let hiddenCategories, !hiddenCategories.isEmpty {
+        let labels = hiddenCategories.map(\.label).joined(separator: ", ")
+        parts.append("Hide \(labels)")
+      }
+      if let hiddenPlugins, !hiddenPlugins.isEmpty {
+        parts.append("Hide \(Self.pluginSummary(hiddenPlugins))")
+      }
+      if let allowedPlugins, !allowedPlugins.isEmpty {
+        parts.append("Only \(Self.pluginSummary(allowedPlugins))")
+      }
+      if parts.isEmpty {
+        return "All plugins and activities"
+      }
+      return DisplayRepresentation(title: "\(parts.joined(separator: " · "))")
     }
 
     public var policy: FocusFilterPolicy {
       FocusFilterPolicy(
         minimumPriority: timeSensitiveOnly ? .timeSensitive : .ambient,
-        context: context?.smartContext
+        context: context?.smartContext,
+        hiddenCategories: Set((hiddenCategories ?? []).map(\.pluginCategory)),
+        hiddenPlugins: Set((hiddenPlugins ?? []).map(\.pluginID)),
+        allowedPlugins: allowedPlugins.flatMap { $0.isEmpty ? nil : Set($0.map(\.pluginID)) }
       )
     }
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-      activities.focusPolicy = policy
+      hub.focusPolicy = policy
       return .result()
+    }
+
+    private static func pluginSummary(_ plugins: [FocusPluginEntity]) -> String {
+      if plugins.count <= 2 {
+        return plugins.map(\.name).joined(separator: ", ")
+      }
+      return "\(plugins.count) plugins"
+    }
+  }
+
+  public enum FocusFilterCategory: String, AppEnum, CaseIterable, Sendable {
+    case communication
+    case developer
+    case media
+    case productivity
+    case system
+
+    public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Plugin Category"
+    public static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+      .communication: "Communication",
+      .developer: "Developer",
+      .media: "Media",
+      .productivity: "Productivity",
+      .system: "System",
+    ]
+
+    public var pluginCategory: PluginCategory {
+      switch self {
+      case .communication: .communication
+      case .developer: .developer
+      case .media: .media
+      case .productivity: .productivity
+      case .system: .system
+      }
+    }
+
+    fileprivate var label: String {
+      switch self {
+      case .communication: "Communication"
+      case .developer: "Developer"
+      case .media: "Media"
+      case .productivity: "Productivity"
+      case .system: "System"
+      }
     }
   }
 
@@ -60,6 +136,65 @@
       case .media: .media
       case .meeting: .meeting
       }
+    }
+
+    fileprivate var label: String {
+      switch self {
+      case .development: "Development"
+      case .focus: "Deep Focus"
+      case .media: "Media"
+      case .meeting: "Meetings"
+      }
+    }
+  }
+
+  public struct FocusPluginEntity: AppEntity, Hashable, Sendable {
+    public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Plugin"
+    public static let defaultQuery = FocusPluginQuery()
+
+    public let id: String
+    public let name: String
+    public let systemImage: String
+
+    public var pluginID: PluginID { PluginID(id) }
+
+    public init(id: String, name: String, systemImage: String) {
+      self.id = id
+      self.name = name
+      self.systemImage = systemImage
+    }
+
+    public init(manifest: PluginManifest) {
+      self.init(
+        id: manifest.id.rawValue,
+        name: manifest.name,
+        systemImage: manifest.systemImage
+      )
+    }
+
+    public var displayRepresentation: DisplayRepresentation {
+      DisplayRepresentation(title: "\(name)", image: .init(systemName: systemImage))
+    }
+  }
+
+  public struct FocusPluginQuery: EntityQuery {
+    @Dependency private var hub: NotchHub
+
+    public init() {}
+
+    @MainActor
+    public func entities(for identifiers: [String]) async throws -> [FocusPluginEntity] {
+      let byID = Dictionary(
+        uniqueKeysWithValues: hub.plugins.entries.map {
+          ($0.manifest.id.rawValue, FocusPluginEntity(manifest: $0.manifest))
+        }
+      )
+      return identifiers.compactMap { byID[$0] }
+    }
+
+    @MainActor
+    public func suggestedEntities() async throws -> [FocusPluginEntity] {
+      hub.plugins.entries.map { FocusPluginEntity(manifest: $0.manifest) }
     }
   }
 #endif

@@ -3,8 +3,8 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core, Timers, File Shelf, Calendar, media plugins and the Dev
-> Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
+> **Status:** early development. The core, Timers, File Shelf, Calendar, Camera Mirror, Mic Mute, media
+> plugins and the Dev Hub work; there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
 
 ## Screenshots
@@ -40,6 +40,12 @@ The app's own window on macOS 26 with demo data, on a display without a physical
 - **Spotify and Apple Music plugins**: the current track with artwork and remaining time, playback
   controls, seeking, and switching between the two players. Controls need the Automation permission,
   which macOS asks for when you press *Connect*. Spotify covers are downloaded from Spotify.
+- **Camera Mirror plugin**: a live, mirrored webcam preview to check how you look before a call. The
+  camera is on only while you watch a running preview, and macOS asks for access when you press
+  *Start Mirror*.
+- **Microphone Mute plugin**: mute the system microphone with one click or from the Command Palette.
+  A badge with an **Unmute** button shows in the notch while muted, and mutes done elsewhere are
+  picked up. It needs no permission.
 - **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor or Antigravity plan and implement it with
   OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from the notch. See
   [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
@@ -77,6 +83,8 @@ also work on Linux with Swift 6.2 or later and the `zip` and `unzip` packages. T
 | `Sources/PluginTimers` | Timers plugin and reference implementation |
 | `Sources/PluginFileShelf` | File Shelf plugin |
 | `Sources/PluginCalendar` | Calendar plugin; the only module that uses EventKit |
+| `Sources/PluginCameraMirror` | Camera Mirror plugin; the only module that uses AVFoundation |
+| `Sources/PluginMicMute` | Microphone Mute plugin; the only module that uses CoreAudio |
 | `Sources/PluginMediaCore` | Playback model, coordinator and player UI shared by the media plugins |
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
