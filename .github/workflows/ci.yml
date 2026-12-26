@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS 26 (Tahoe, Xcode 26)
+            runner: macos-26
+          - name: macOS 27 (Golden Gate, Xcode 27)
+            runner: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show toolchain
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test

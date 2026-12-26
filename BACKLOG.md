@@ -1,0 +1,221 @@
+# Backlog produktu: Notch Hub
+
+Darmowa aplikacja open source na macOS: bez paywalla, kont i telemetrii, z danymi tylko na Macu
+użytkownika. Wyłącznie Apple Silicon (`arm64`) i macOS 26.0+.
+
+Szczegóły techniczne opisuje [`ARCHITECTURE.md`](ARCHITECTURE.md). Zakres i kryteria akceptacji
+zadań, które mają issue na GitHubie, są rozstrzygane w issue.
+
+## Legenda
+
+- **Priorytet:** P0 = fundament, P1 = główna wartość produktu, P2 = rozszerzenie, P3 = opcjonalne.
+- **Status:** ✅ gotowe · 🟡 kod gotowy, otwarta weryfikacja · ⬜ do zrobienia.
+- **⚠️ Spike:** wykonalność niepewna. Najpierw prototyp i decyzja, dopiero potem implementacja.
+- **Uprawnienia:** zgody macOS, o które wtyczka poprosi przy pierwszym użyciu funkcji.
+
+## Definition of Done każdej wtyczki
+
+1. Osobny moduł SPM zależny tylko od `NotchPluginSDK` (i ewentualnie współdzielonej biblioteki wtyczek).
+2. `isEnabledByDefault = true` dla wbudowanych, przełącznik w *Settings › Plugins*.
+3. Test, że po `stop()` nie zostają zadania, obserwatory, procesy, komendy ani Live Activities.
+4. Test, że wyłączona wtyczka nie prosi o uprawnienia.
+5. Swift 6 bez ostrzeżeń, testy logiki, zielone CI na macOS 26 i 27.
+6. Plan sprawdzony przed kodowaniem i niezależny audyt kodu przed merge (bramka jakości z issue).
+
+---
+
+## E0. Core
+
+Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia i filtr skupienia.
+
+| ID | Zadanie | Prio | Status |
+| --- | --- | --- | --- |
+| CORE-01 | Silnik okna: `NSPanel`, geometria notcha i pigułki, wiele ekranów, podążanie za aktywnym ekranem ([#1](https://github.com/p4cino/cmw-ai-apple/issues/1)) | P0 | 🟡 |
+| CORE-02 | Wygląd Liquid Glass i Classic Black przełączany na żywo, ukrywanie przed przechwytywaniem ekranu ([#1](https://github.com/p4cino/cmw-ai-apple/issues/1)) | P0 | 🟡 |
+| CORE-03 | `NotchPlugin`, `PluginRegistry`, *Settings › Plugins*, zerowy narzut wyłączonej wtyczki ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
+| CORE-04 | `LiveActivityCoordinator`: 1–3 aktywności naraz, Smart Context ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
+| CORE-05 | `CommandPaletteRegistry`, host ustawień, filtr skupienia (App Intents) | P0 | 🟡 |
+| CORE-06 | Własna kolejność priorytetów ustawiana przez użytkownika | P1 | ⬜ |
+| CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | ⬜ |
+| CORE-08 | Uruchamianie przy logowaniu (`SMAppService`) | P1 | ⬜ |
+| CORE-09 | Lokalizacja PL i EN (String Catalogs) | P1 | ⬜ |
+| CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia | P2 | ⬜ |
+| CORE-11 | Onboarding: pierwsze uruchomienie i wybór wtyczek, bez próśb o uprawnienia | P2 | ⬜ |
+
+Na runnerach CI z macOS 26 i 27 sprawdzono tryb pigułki, zmianę motywu na żywo, ukrywanie przed
+`screencapture` i zużycie CPU w spoczynku (< 0,2%). Do domknięcia CORE-01 i CORE-02 zostaje test na
+fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekran, gesty i wygląd szkła.
+
+---
+
+## E1. Media i audio
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-MEDIA-01 | `MediaProvider` i współdzielona biblioteka `MediaKit`: stan, okładka, czas, przewijanie, wybór źródła ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | – |
+| PLG-MEDIA-02 | `PluginSpotify` i `PluginAppleMusic`, dwie niezależne wtyczki ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | Automation |
+| PLG-MEDIA-03 | Kolejka Spotify przez OAuth PKCE z Client ID użytkownika | P2 | Keychain |
+| PLG-MEDIA-04 | ⚠️ Spike: `PluginYouTubeMusic`. Brak oficjalnego API; kandydaci to lokalne API klienta desktopowego i adapter MediaRemote | P2 | zależnie od wyniku |
+| PLG-MEDIA-05 | Zsynchronizowane teksty z LRCLIB, z lokalnym cache. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
+| PLG-MEDIA-06 | Waveform z Core Audio process tap, z animacją zastępczą bez zgody | P2 | System Audio Recording |
+| PLG-MEDIA-07 | Przełączanie wyjścia audio i AirPods (Core Audio) | P1 | – |
+
+**Ryzyko:** od macOS 15.4 prywatny MediaRemote jest ograniczony, więc nie może być fundamentem.
+
+---
+
+## E2. Codzienne narzędzia
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-CAL-01 | Kalendarz: odliczanie do spotkania, **Join** (Meet, Zoom, Teams, Webex, Whereby, Jitsi), widok dnia i tygodnia ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)) | P1 | Calendars |
+| PLG-TIME-01 | Timery: Focus, Pomodoro, stoper z okrążeniami ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)). 🟡 Logika, UI, komendy i aktywności gotowe | P0 | – |
+| PLG-TIME-02 | Powiadomienie systemowe i dźwięk po zakończeniu timera, zachowanie timera po restarcie | P1 | Notifications |
+| PLG-FILE-01 | File Shelf: drag & drop, AirDrop, przypięte foldery, Zip/Unzip, czyszczenie ([#4](https://github.com/p4cino/cmw-ai-apple/issues/4)) | P1 | – |
+| PLG-FILE-02 | Postęp pobierania plików w Downloads (FSEvents) | P2 | dostęp do folderu Downloads |
+| PLG-CAM-01 | Lustro z kamery. Kamera działa tylko, gdy podgląd jest widoczny | P1 | Camera |
+| PLG-CAM-02 | Globalne wyciszanie mikrofonu ze stanem w notchu (Core Audio) | P1 | – |
+| PLG-HUD-01 | ⚠️ Spike: HUD głośności i jasności zamiast systemowego. Ukrycie systemowego HUD nie ma publicznego API | P2 | Accessibility |
+| PLG-PWR-01 | Keep Awake z limitem czasu (asercje IOKit, zwalniane w `stop()`) | P1 | – |
+| PLG-PWR-02 | Bateria: poziom, moc ładowania i rozładowania w watach (IOKit) | P1 | – |
+
+---
+
+## E3. Dev Hub
+
+Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → agent → PR**
+([#3](https://github.com/p4cino/cmw-ai-apple/issues/3)).
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-DEV-00 | ⚠️ Spike: pełny przepływ z jednym agentem. Wynik: schemat Keychain, format mapowania repo, sprzątanie worktree | P1 | – |
+| PLG-DEV-01 | `PluginJira`: REST API v3 (`/rest/api/3/search/jql`), własny JQL, token w Keychain | P1 | Keychain |
+| PLG-DEV-02 | Mapowanie prefiksu projektu na repo, gałąź bazową i hook po utworzeniu worktree | P1 | – |
+| PLG-DEV-03 | Izolowany `git worktree` na zadanie (`feat/<KEY>-<slug>`): tworzenie, wznawianie, bezpieczne usuwanie | P1 | – |
+| PLG-DEV-04 | OpenSpec v2.4: inicjalizacja i tryby **Propose** oraz **Propose + Apply** | P1 | – |
+| PLG-DEV-05 | `AgentRunner` i wspólny model zdarzeń, adaptery Claude Code, Cursor, Antigravity i Codex | P1 | – |
+| PLG-DEV-06 | Zatwierdzanie akcji agenta w notchu (**Approve / Deny**), priorytet krytyczny | P1 | – |
+| PLG-DEV-07 | Edytowalne szablony poleceń, by dodać agenta bez zmian w kodzie | P2 | – |
+| PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty | P1 | Keychain |
+| PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. Dostawcy nie mają wspólnego API, część danych tylko z lokalnych logów | P2 | zależnie od wyniku |
+
+**Zasady bezpieczeństwa**
+
+- Treść zgłoszenia jest niezaufana. Trafia do procesu jako osobny argument, nigdy przez powłokę.
+- Push i zmiana statusu w Jirze tylko po wyraźnym włączeniu.
+- Worktree z niezacommitowanymi zmianami nigdy nie jest usuwany bez potwierdzenia.
+
+**Ustalenia (grudzień 2026)**
+
+- Codex nie ma `--output-format stream-json`; odpowiednikiem jest `codex exec --json`. Format zdarzeń
+  różni się też między pozostałymi agentami, stąd osobne adaptery.
+- OpenSpec 2.x używa `/openspec-propose` i `/openspec-apply-change` zamiast `/opsx:*` z wersji 1.x
+  i wymaga Node.js 22.20+.
+
+---
+
+## E4. Produktywność i narzędzia
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-UTIL-01 | Historia schowka (SwiftData), z pominięciem menedżerów haseł i limitem czasu | P1 | zgoda na odczyt schowka |
+| PLG-UTIL-02 | Szybkie notatki | P2 | – |
+| PLG-UTIL-03 | Przypomnienia i szybkie dodawanie zadań (EventKit) | P1 | Reminders |
+| PLG-UTIL-04 | Uruchamianie Skrótów Apple z palety | P2 | – |
+| PLG-UTIL-05 | Próbnik koloru (`NSColorSampler`), format HEX, RGB i OKLCH | P2 | – |
+| PLG-UTIL-06 | Kalkulator i przeliczanie jednostek w palecie, bez sieci | P2 | – |
+| PLG-UTIL-07 | OCR zaznaczonego obszaru (Vision, lokalnie) | P2 | Screen Recording |
+| PLG-UTIL-08 | Snippety tekstowe wstawiane przez schowek | P3 | – |
+
+---
+
+## E5. Głos
+
+Całość działa lokalnie. Nagranie jest usuwane po transkrypcji, chyba że użytkownik zdecyduje inaczej.
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-VOICE-01 | ⚠️ Spike: `whisper.cpp` czy WhisperKit. Porównać jakość PL i EN, opóźnienie, pamięć i rozmiar modelu | P1 | Microphone |
+| PLG-VOICE-02 | Nagrywanie z notcha z poziomem sygnału i Live Activity | P1 | Microphone |
+| PLG-VOICE-03 | Transkrypcja PL i EN z wykrywaniem języka | P1 | – |
+| PLG-VOICE-04 | Pobieranie modeli na żądanie, z sumą kontrolną i usuwaniem | P1 | – |
+| PLG-VOICE-05 | Podsumowanie i lista zadań przez Foundation Models. Bez Apple Intelligence zostaje sama transkrypcja | P2 | – |
+| PLG-VOICE-06 | Wstawianie tekstu w aktywnej aplikacji | P2 | Accessibility |
+| PLG-VOICE-07 | Transkrypcja jako opis zadania dla `AgentRunner` | P2 | – |
+
+---
+
+## E6. Live Activities i komunikacja
+
+macOS nie daje publicznego API do cudzych powiadomień ani rozmów, więc większość epiku to spike'i.
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-COM-01 | Lokalne API (Unix socket i CLI) do publikowania aktywności ze skryptów | P1 | – |
+| PLG-COM-02 | Status spotkania na podstawie użycia kamery i mikrofonu, bez podsłuchu treści | P2 | – |
+| PLG-COM-03 | Slack: wzmianki i status, token użytkownika | P2 | Keychain |
+| PLG-COM-04 | ⚠️ Spike, wysokie ryzyko: odczyt powiadomień innych aplikacji. Tylko przez Accessibility, kruche | P3 | Accessibility |
+| PLG-COM-05 | ⚠️ Spike, wysokie ryzyko: połączenia z iPhone'a. Brak publicznego API do odbierania | P3 | Accessibility |
+| PLG-COM-06 | ⚠️ Spike, wysokie ryzyko: podgląd iMessage. Wymaga czytania prywatnej bazy | P3 | Full Disk Access |
+| PLG-COM-07 | ⚠️ Spike, wysokie ryzyko: Live Activities z iPhone'a. Mirroring jest zamknięty dla aplikacji | P3 | – |
+
+**Reguła decyzji:** funkcja wymagająca prywatnego API lub Full Disk Access nie wchodzi do zestawu
+domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
+
+---
+
+## E7. System, sprzęt, audio i wellbeing
+
+| ID | Zadanie | Prio | Uprawnienia |
+| --- | --- | --- | --- |
+| PLG-SYS-01 | Monitor CPU, GPU, RAM, sieci i dysku. Próbkuje tylko, gdy jest widoczny | P2 | – |
+| PLG-SYS-02 | ⚠️ Spike: temperatury i wentylatory. Czujniki Apple Silicon są nieudokumentowane | P3 | – |
+| PLG-SYS-03 | Bateria i połączenie urządzeń Bluetooth | P2 | Bluetooth |
+| PLG-SYS-04 | Podłączenie dysków i bezpieczne wysuwanie | P2 | – |
+| PLG-AUD-01 | ⚠️ Spike: głośność osobno dla aplikacji (Core Audio process taps) | P2 | System Audio Recording |
+| PLG-WELL-01 | Przerwy dla oczu i przypomnienia o ruchu, wstrzymywane na spotkaniach | P2 | – |
+| PLG-WELL-02 | Pogoda. Wymaga wyboru źródła bez klucza i opłat | P3 | Location lub ręczne miasto |
+
+---
+
+## E8. Zewnętrzne wtyczki i dystrybucja
+
+| ID | Zadanie | Prio |
+| --- | --- | --- |
+| DIST-01 | Budowa pakietu `.app` (`arm64`) z `Info.plist`, opisami uprawnień i metadanymi App Intents | P0 |
+| DIST-02 | Podpis Developer ID, hardened runtime i notaryzacja w CI | P1 |
+| DIST-03 | Obraz `.dmg` publikowany w GitHub Releases | P1 |
+| DIST-04 | Homebrew Cask | P1 |
+| DIST-05 | Aktualizacje przez Sparkle 2 z podpisem EdDSA, bez profilowania systemu | P1 |
+| SDK-01 | Stabilne, wersjonowane API `NotchPluginSDK` z dokumentacją DocC i szablonem wtyczki | P1 |
+| SDK-02 | ⚠️ Spike: ładowanie zewnętrznych wtyczek. Osobny proces (ExtensionKit) czy bundle w procesie aplikacji | P2 |
+| SDK-03 | Katalog wtyczek społeczności jako repozytorium Git, bez serwera | P3 |
+
+**Do decyzji**
+
+- **Licencja.** Bez pliku `LICENSE` projekt formalnie nie jest open source.
+- **Koszt notaryzacji.** Wymaga płatnego członkostwa w Apple Developer Program. Aplikacja pozostaje
+  darmowa, ale projekt ponosi ten koszt. Bez notaryzacji Gatekeeper blokuje pierwsze uruchomienie.
+- **Izolacja.** Wtyczka w procesie aplikacji dziedziczy jej uprawnienia, więc niezaufany kod wymaga
+  osobnego procesu.
+
+---
+
+## Sprint 1
+
+Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję dodaje się bez zmian w Core.
+
+| Krok | Zakres | Zależy od | Status |
+| --- | --- | --- | --- |
+| 1 | CORE-03: SDK i `PluginRegistry` | – | 🟡 |
+| 2 | CORE-04 i CORE-05: aktywności, paleta, ustawienia, filtr skupienia | 1 | 🟡 |
+| 3 | CORE-01 i CORE-02: okno i wygląd | 2 | 🟡 |
+| 4 | PLG-TIME-01: timery jako wtyczka referencyjna | 1, 2 | 🟡 |
+| 5 | Weryfikacja na MacBooku z notchem i audyt kodu | 3, 4 | ⬜ |
+| 6 | DIST-01: pakiet `.app`. Bez niego macOS nie pokaże filtra skupienia i nie wyświetli próśb o uprawnienia z opisem | 3 | ⬜ |
+| 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | ⬜ |
+| 8 | PLG-CAL-01 | 6 | ⬜ |
+| 9 | PLG-FILE-01 | 5 | ⬜ |
+| 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | ⬜ |
+
+**Sprint 2 (kierunek):** PLG-DEV-01 – PLG-DEV-06 oraz CORE-06 i CORE-07.

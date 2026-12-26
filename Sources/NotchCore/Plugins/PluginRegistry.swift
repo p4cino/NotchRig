@@ -1,0 +1,166 @@
+import NotchPluginSDK
+import Observation
+
+/// Owns the lifecycle of every plugin.
+///
+/// A plugin instance exists only while the plugin is enabled. Disabling it stops the plugin,
+/// cancels its tasks, withdraws its commands and Live Activities, and releases the instance.
+@Observable
+@MainActor
+public final class PluginRegistry {
+  public enum State: Equatable, Sendable {
+    case disabled
+    case active
+    case failed(reason: String)
+  }
+
+  public struct Entry: Identifiable, Equatable, Sendable {
+    public let manifest: PluginManifest
+    public fileprivate(set) var state: State
+
+    public var id: PluginID { manifest.id }
+  }
+
+  public enum RegistrationError: Error, Equatable {
+    case duplicateIdentifier(PluginID)
+  }
+
+  private struct Activation {
+    let plugin: any NotchPlugin
+    let context: PluginContext
+  }
+
+  /// All registered plugins, in registration order.
+  public private(set) var entries: [Entry] = []
+
+  @ObservationIgnored private var factories: [PluginID: @MainActor () -> any NotchPlugin] = [:]
+  @ObservationIgnored private var activations: [PluginID: Activation] = [:]
+  private let settings: NotchSettings
+  private let activities: LiveActivityCoordinator
+  private let commands: CommandPaletteRegistry
+  private let store: any KeyValueStore
+
+  public init(
+    settings: NotchSettings,
+    activities: LiveActivityCoordinator,
+    commands: CommandPaletteRegistry,
+    store: any KeyValueStore
+  ) {
+    self.settings = settings
+    self.activities = activities
+    self.commands = commands
+    self.store = store
+  }
+
+  /// Adds a plugin and starts it if the user has it enabled. `make` is not called for a disabled
+  /// plugin.
+  public func register<Plugin: NotchPlugin>(
+    _ type: Plugin.Type,
+    make: @escaping @MainActor () -> Plugin
+  ) throws {
+    let manifest = type.manifest
+    guard factories[manifest.id] == nil else {
+      throw RegistrationError.duplicateIdentifier(manifest.id)
+    }
+    factories[manifest.id] = make
+    entries.append(Entry(manifest: manifest, state: .disabled))
+    if settings.isEnabled(manifest) {
+      activate(manifest)
+    }
+  }
+
+  public func isEnabled(_ plugin: PluginID) -> Bool {
+    manifest(of: plugin).map(settings.isEnabled) ?? false
+  }
+
+  /// Persists the user's choice and applies it at once. Enabling a plugin that failed to start
+  /// tries again.
+  public func setEnabled(_ isEnabled: Bool, for plugin: PluginID) {
+    guard let manifest = manifest(of: plugin) else { return }
+    settings.setEnabled(isEnabled, for: plugin)
+    if isEnabled {
+      activate(manifest)
+    } else {
+      deactivate(plugin)
+    }
+  }
+
+  /// The running instance, or `nil` if the plugin is not active.
+  public func activePlugin(_ plugin: PluginID) -> (any NotchPlugin)? {
+    // Reading `entries` makes observers re-evaluate when the plugin starts or stops.
+    guard entries.first(where: { $0.id == plugin })?.state == .active else { return nil }
+    return activations[plugin]?.plugin
+  }
+
+  /// Stops every plugin without changing which ones the user has enabled.
+  public func shutDown() {
+    for entry in entries {
+      deactivate(entry.id)
+    }
+  }
+
+  private func activate(_ manifest: PluginManifest) {
+    guard activations[manifest.id] == nil, let make = factories[manifest.id] else { return }
+    let plugin = make()
+    let context = PluginContext(
+      manifest: manifest,
+      host: ActivePluginHost(activities: activities, commands: commands),
+      store: store
+    )
+    do {
+      try plugin.start(context: context)
+      activations[manifest.id] = Activation(plugin: plugin, context: context)
+      setState(.active, of: manifest.id)
+    } catch {
+      release(context)
+      setState(.failed(reason: String(describing: error)), of: manifest.id)
+    }
+  }
+
+  private func deactivate(_ plugin: PluginID) {
+    if let activation = activations.removeValue(forKey: plugin) {
+      activation.plugin.stop()
+      release(activation.context)
+    }
+    setState(.disabled, of: plugin)
+  }
+
+  private func release(_ context: PluginContext) {
+    context.invalidate()
+    commands.removeAll(from: context.manifest.id)
+    activities.endAll(from: context.manifest.id)
+  }
+
+  private func manifest(of plugin: PluginID) -> PluginManifest? {
+    entries.first { $0.id == plugin }?.manifest
+  }
+
+  private func setState(_ state: State, of plugin: PluginID) {
+    guard let index = entries.firstIndex(where: { $0.id == plugin }) else { return }
+    entries[index].state = state
+  }
+}
+
+/// Routes calls from a plugin's context to the core services.
+@MainActor
+private final class ActivePluginHost: PluginHost {
+  private let activities: LiveActivityCoordinator
+  private let commands: CommandPaletteRegistry
+
+  init(activities: LiveActivityCoordinator, commands: CommandPaletteRegistry) {
+    self.activities = activities
+    self.commands = commands
+  }
+
+  func publish(_ activity: LiveActivity, from plugin: PluginID) {
+    activities.publish(activity, from: plugin)
+  }
+
+  func endActivity(key: String, from plugin: PluginID) {
+    activities.end(key: key, from: plugin)
+  }
+
+  func setCommands(_ commands: [PluginCommand], from plugin: PluginID) {
+    self.commands.setCommands(commands, from: plugin)
+  }
+}

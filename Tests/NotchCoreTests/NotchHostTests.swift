@@ -1,0 +1,150 @@
+import Foundation
+import NotchPluginSDK
+import Testing
+
+@testable import NotchCore
+
+@MainActor
+struct NotchHostTests {
+  private let hub = NotchHub(store: InMemoryStore())
+
+  init() {
+    hub.host.displays = [.macBook, .external]
+    hub.host.pointer = CGPoint(x: 700, y: 500)
+  }
+
+  @Test func hoverExpandsAndCollapses() {
+    hub.host.expand()
+    #expect(hub.host.mode == .expanded)
+    hub.host.pointerExited()
+    #expect(hub.host.mode == .compact)
+  }
+
+  @Test func commandPaletteStaysOpenWhenPointerLeaves() {
+    hub.host.openCommandPalette()
+    hub.host.expand()
+    hub.host.pointerExited()
+    #expect(hub.host.mode == .commandPalette)
+    hub.host.collapse()
+    #expect(hub.host.mode == .compact)
+  }
+
+  @Test func onlyCommandPaletteTakesKeyboard() {
+    #expect(hub.presentation?.acceptsKeyboard == false)
+    hub.host.expand()
+    #expect(hub.presentation?.acceptsKeyboard == false)
+    hub.host.openCommandPalette()
+    #expect(hub.presentation?.acceptsKeyboard == true)
+  }
+
+  @Test func compactNotchIsBlackInEveryTheme() {
+    #expect(hub.presentation?.surface == .black)
+    hub.host.expand()
+    #expect(hub.presentation?.surface == .glass)
+    hub.settings.values.theme = .classicBlack
+    #expect(hub.presentation?.surface == .black)
+  }
+
+  @Test func pillUsesThemeAndRoundsAllCorners() throws {
+    hub.host.pointer = CGPoint(x: -100, y: 500)
+    let presentation = try #require(hub.presentation)
+
+    #expect(presentation.surface == .glass)
+    #expect(presentation.roundsTopCorners)
+    #expect(presentation.cornerRadius == presentation.frame.height / 2)
+  }
+
+  @Test func changingDisplayPolicyMovesNotchImmediately() {
+    hub.host.pointer = CGPoint(x: -100, y: 500)
+    #expect(hub.geometry?.display.id == 2)
+    hub.settings.values.displayPolicy = .builtInDisplay
+    #expect(hub.geometry?.display.id == 1)
+  }
+
+  @Test func expandedNotchOpensOnPluginWithTopActivity() throws {
+    try registerTwoPlugins()
+    #expect(hub.expandedPlugin == ProbePlugin.manifest.id)
+
+    hub.activities.publish(.stub("call", priority: .critical), from: OptInPlugin.manifest.id)
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
+  }
+
+  @Test func userChoiceOfTabLastsUntilCollapse() throws {
+    try registerTwoPlugins()
+    hub.host.expand()
+    hub.selectPlugin(offsetBy: 1)
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
+    hub.selectPlugin(offsetBy: 1)
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
+
+    hub.host.pointerExited()
+    #expect(hub.expandedPlugin == ProbePlugin.manifest.id)
+  }
+
+  @Test func selectionLeavesPluginThatWasDisabled() throws {
+    try registerTwoPlugins()
+    hub.host.selectedPlugin = ProbePlugin.manifest.id
+    hub.plugins.setEnabled(false, for: ProbePlugin.manifest.id)
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
+
+    hub.plugins.setEnabled(false, for: OptInPlugin.manifest.id)
+    #expect(hub.expandedPlugin == nil)
+    hub.selectPlugin(offsetBy: 1)
+    #expect(hub.host.selectedPlugin == ProbePlugin.manifest.id)
+  }
+
+  private func registerTwoPlugins() throws {
+    try hub.plugins.register(ProbePlugin.self) { ProbePlugin(probe: Probe()) }
+    try hub.plugins.register(OptInPlugin.self) { OptInPlugin() }
+    hub.plugins.setEnabled(true, for: OptInPlugin.manifest.id)
+  }
+
+  @Test func hasNoPresentationWithoutDisplays() {
+    hub.host.displays = []
+    #expect(hub.presentation == nil)
+  }
+
+  @Test func observerDeliversEachNestedChangeOnce() async {
+    var widths: [CGFloat?] = []
+    var observer: PresentationObserver? = PresentationObserver(hub: hub) {
+      widths.append($0?.frame.width)
+    }
+    #expect(widths == [185])
+
+    hub.activities.publish(.stub("song"), from: PluginID("test.media"))
+    hub.activities.publish(.stub("event"), from: PluginID("test.calendar"))
+    await settle()
+    #expect(widths == [185, 377])
+
+    hub.host.pointer.x += 1
+    await settle()
+    #expect(widths == [185, 377], "an unchanged presentation must not be delivered again")
+
+    hub.host.displays = []
+    await settle()
+    #expect(widths == [185, 377, nil])
+
+    withExtendedLifetime(observer) {}
+    observer = nil
+    hub.host.displays = [.macBook]
+    await settle()
+    #expect(widths.count == 3)
+  }
+}
+
+struct SwipeRecognizerTests {
+  private var recognizer = SwipeRecognizer()
+
+  @Test mutating func firesOncePerGesture() {
+    #expect(recognizer.move(deltaX: -30, deltaY: 0) == nil)
+    #expect(recognizer.move(deltaX: -30, deltaY: 0) == .left)
+    #expect(recognizer.move(deltaX: -300, deltaY: 0) == nil)
+
+    recognizer.begin()
+    #expect(recognizer.move(deltaX: 50, deltaY: 5) == .right)
+  }
+
+  @Test mutating func ignoresVerticalScrolling() {
+    #expect(recognizer.move(deltaX: 45, deltaY: 60) == nil)
+  }
+}

@@ -1,0 +1,125 @@
+import Foundation
+
+/// Services the host provides to every active plugin.
+@MainActor
+public protocol PluginHost: AnyObject {
+  func publish(_ activity: LiveActivity, from plugin: PluginID)
+  func endActivity(key: String, from plugin: PluginID)
+  func setCommands(_ commands: [PluginCommand], from plugin: PluginID)
+}
+
+public enum PluginContextError: Error, Equatable {
+  /// The plugin is disabled, or was disabled while the request was pending.
+  case inactive
+  case undeclaredPermission(PluginPermission)
+}
+
+/// A plugin's only route to the host, valid for one enable/disable cycle.
+///
+/// After the plugin is disabled the context turns inert, so work that outlives its cancellation
+/// cannot bring back a Live Activity, a command or a permission prompt.
+@MainActor
+public final class PluginContext {
+  public let manifest: PluginManifest
+  public private(set) var isActive = true
+
+  private let host: any PluginHost
+  private let store: any KeyValueStore
+  private var tasks: [UUID: Task<Void, Never>] = [:]
+
+  public init(manifest: PluginManifest, host: any PluginHost, store: any KeyValueStore) {
+    self.manifest = manifest
+    self.host = host
+    self.store = store
+  }
+
+  // MARK: Live Activities and commands
+
+  /// Adds the activity, or updates the one that has the same key.
+  public func publish(_ activity: LiveActivity) {
+    guard isActive else { return }
+    host.publish(activity, from: manifest.id)
+  }
+
+  public func endActivity(key: String) {
+    guard isActive else { return }
+    host.endActivity(key: key, from: manifest.id)
+  }
+
+  /// Replaces all of the plugin's Command Palette actions.
+  public func setCommands(_ commands: [PluginCommand]) {
+    guard isActive else { return }
+    host.setCommands(commands, from: manifest.id)
+  }
+
+  // MARK: Structured background work
+
+  /// Runs `operation` in a task that is cancelled when the plugin is disabled.
+  ///
+  /// `operation` must respond to cancellation. It never starts if the context is inactive.
+  @discardableResult
+  public func run(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+    guard isActive else { return Task {} }
+    let id = UUID()
+    let task = Task { [weak self] in
+      if !Task.isCancelled {
+        await operation()
+      }
+      self?.tasks[id] = nil
+    }
+    tasks[id] = task
+    return task
+  }
+
+  // MARK: Permissions
+
+  /// Runs a permission prompt on behalf of an active plugin that declared the permission.
+  ///
+  /// The plugin supplies the prompt, for example `AVCaptureDevice.requestAccess(for: .video)`,
+  /// so the host never links privacy-sensitive frameworks.
+  public func requestAccess(
+    to permission: PluginPermission,
+    using prompt: @MainActor () async throws -> Bool
+  ) async throws -> Bool {
+    guard isActive else { throw PluginContextError.inactive }
+    guard manifest.permissions.contains(permission) else {
+      throw PluginContextError.undeclaredPermission(permission)
+    }
+    let isGranted = try await prompt()
+    guard isActive else { throw PluginContextError.inactive }
+    return isGranted
+  }
+
+  // MARK: Preferences
+
+  /// Reads a preference from the plugin's own namespace.
+  public func preference<Value: Decodable>(
+    _ type: Value.Type = Value.self,
+    forKey key: String
+  ) -> Value? {
+    store.value(type, forKey: namespaced(key))
+  }
+
+  /// Writes a preference to the plugin's own namespace.
+  public func setPreference(_ value: some Encodable, forKey key: String) throws {
+    guard isActive else { throw PluginContextError.inactive }
+    try store.setValue(value, forKey: namespaced(key))
+  }
+
+  private func namespaced(_ key: String) -> String {
+    "plugin.\(manifest.id).\(key)"
+  }
+
+  // MARK: Host lifecycle
+
+  var runningTaskCount: Int { tasks.count }
+
+  /// Cancels all tasks and makes the context permanently inert.
+  package func invalidate() {
+    isActive = false
+    for task in tasks.values {
+      task.cancel()
+    }
+    tasks.removeAll()
+  }
+}

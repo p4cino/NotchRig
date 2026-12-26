@@ -1,1 +1,60 @@
-# cmw-ai-apple
+# Notch Hub
+
+A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
+one. No paywall, no account, no telemetry: everything stays on your Mac.
+
+> **Status:** early development. The core and the Timers plugin work; there is no packaged release
+> yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
+
+## What works today
+
+- **Notch and pill window** that follows the active display and works over full-screen apps, in
+  native Liquid Glass or Classic Black.
+- **Simultaneous Live Activities**, ordered by priority and by what you are doing (Smart Context).
+- **Command Palette** for every action of every active plugin.
+- **Focus filter** that limits which activities appear during a macOS Focus.\*
+- **Plugins** you can turn on and off in *Settings › Plugins*. A disabled plugin is not even
+  instantiated: no tasks, no observers, no permission prompts.
+- **Timers plugin**: focus timer, Pomodoro and stopwatch with laps.
+
+\* Appears in System Settings only once the app is packaged as an `.app` bundle.
+
+## Requirements
+
+- Apple silicon (M1 or later)
+- macOS 26 (Tahoe) or macOS 27 (Golden Gate)
+- Xcode 26 or later to build
+
+Intel Macs and earlier versions of macOS are not supported.
+
+## Build and run
+
+```bash
+swift build
+swift test
+swift run NotchHubApp
+```
+
+Look for the icon in the menu bar: it opens the Command Palette and Settings, and quits the app.
+Hover over the notch or pill to expand it, and swipe horizontally to switch plugins.
+
+The SDK, the core logic and the Timers logic are plain Swift, so `swift build` and `swift test`
+also work on Linux with Swift 6.2 or later. The app itself is built only on macOS.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `Sources/NotchPluginSDK` | The `NotchPlugin` protocol and everything a plugin may use |
+| `Sources/NotchCore` | Plugin registry, Live Activities, Command Palette, settings, window |
+| `Sources/PluginTimers` | Timers plugin and reference implementation |
+| `Sources/NotchHubApp` | App entry point; the only place that knows which plugins exist |
+| `Tests/NotchCoreTests` | Unit tests |
+
+## Write a plugin
+
+1. Add an SPM target that depends only on `NotchPluginSDK`.
+2. Implement `NotchPlugin`; `Sources/PluginTimers` is a complete example.
+3. Register it in `AppDelegate.registerPlugins()`.
+
+The rules a plugin must follow are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
