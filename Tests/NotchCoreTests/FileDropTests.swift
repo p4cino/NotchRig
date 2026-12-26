@@ -4,6 +4,10 @@ import Testing
 
 @testable import NotchCore
 
+#if os(macOS)
+  import AppKit
+#endif
+
 @MainActor
 struct FileDropTests {
   private let hub = NotchHub(store: InMemoryStore())
@@ -66,6 +70,111 @@ struct FileDropTests {
     #expect(hub.host.mode == .commandPalette)
     #expect(receiver.drops.isEmpty)
   }
+
+  @Test func dropFrameExistsOnlyWhileAReceiverIsActiveAndPaletteIsClosed() async throws {
+    hub.host.displays = [.macBook]
+    hub.host.pointer = CGPoint(x: 700, y: 500)
+    #expect(hub.presentation?.fileDropFrame == nil)
+
+    try hub.plugins.register(DropPlugin.self) { [receiver] in DropPlugin(log: receiver) }
+    let geometry = try #require(hub.geometry)
+    let compactIdle = geometry.compactFrame(hasActivities: false)
+    #expect(hub.presentation?.fileDropFrame == compactIdle)
+
+    // Expanding keeps the same drop frame so a quick drop that expands mid-drag still lands.
+    hub.host.expand()
+    #expect(hub.presentation?.fileDropFrame == compactIdle)
+
+    // Live Activities widen the compact notch and its drop frame together.
+    hub.activities.publish(.stub("timer"), from: DropPlugin.manifest.id)
+    let compactActive = geometry.compactFrame(hasActivities: true)
+    #expect(hub.presentation?.fileDropFrame == compactActive)
+
+    // The Command Palette refuses file drops, so the drop window disappears while it is open.
+    hub.host.openCommandPalette()
+    #expect(hub.presentation?.fileDropFrame == nil)
+    hub.host.collapse()
+    #expect(hub.presentation?.fileDropFrame == compactActive)
+
+    // Disabling the receiver immediately notifies observers to tear down the drop window, and
+    // switching tabs does not trigger spurious presentation updates.
+    try hub.plugins.register(ProbePlugin.self) { ProbePlugin(probe: Probe()) }
+    var observedDropFrames: [CGRect?] = []
+    let observer = PresentationObserver(hub: hub) { presentation in
+      observedDropFrames.append(presentation?.fileDropFrame)
+    }
+    hub.host.selectedPlugin = DropPlugin.manifest.id
+    await settle()
+    #expect(observedDropFrames == [compactActive])
+
+    hub.plugins.setEnabled(false, for: DropPlugin.manifest.id)
+    await settle()
+    #expect(observedDropFrames == [compactActive, nil])
+
+    hub.plugins.setEnabled(true, for: DropPlugin.manifest.id)
+    await settle()
+    #expect(observedDropFrames == [compactActive, nil, compactActive])
+    withExtendedLifetime(observer) {}
+  }
+
+  @Test func dropFrameStaysInsideVisibleNotchAndOmitsEmptyDisplays() throws {
+    try registerPlugins()
+    let narrow = DisplayMetrics(
+      id: 5,
+      frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+      safeAreaTop: 32,
+      auxiliaryLeftWidth: 107,
+      auxiliaryRightWidth: 108,
+      menuBarHeight: 33,
+      isBuiltIn: true
+    )
+    hub.host.displays = [narrow]
+    hub.activities.publish(.stub("timer"), from: ProbePlugin.manifest.id)
+    hub.host.expand()
+
+    let expanded = try #require(hub.presentation)
+    let dropFrame = try #require(expanded.fileDropFrame)
+    #expect(expanded.frame.contains(dropFrame))
+    #expect(dropFrame.width == expanded.frame.width)
+
+    let tiny = DisplayMetrics(id: 6, frame: CGRect(x: 0, y: 0, width: 10, height: 2))
+    hub.host.displays = [tiny]
+    #expect(hub.presentation?.fileDropFrame == nil)
+  }
+
+  #if os(macOS)
+    @Test func fileDropViewChecksBoundsAndForwardsOptionalClicks() throws {
+      let view = FileDropView()
+      view.frame = CGRect(x: 0, y: 0, width: 100, height: 32)
+
+      #expect(view.registeredDraggedTypes.contains(.fileURL))
+      #expect(view.accepts(CGPoint(x: 0, y: 0)))
+      #expect(view.accepts(CGPoint(x: 100, y: 32)))
+      #expect(!view.accepts(CGPoint(x: 101, y: 16)))
+      #expect(!view.accepts(CGPoint(x: 50, y: -1)))
+
+      #expect(!view.acceptsFirstMouse(for: nil))
+      var clickCount = 0
+      view.onClick = { clickCount += 1 }
+      #expect(view.acceptsFirstMouse(for: nil))
+
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: .leftMouseDown,
+          location: CGPoint(x: 50, y: 16),
+          modifierFlags: [],
+          timestamp: 0,
+          windowNumber: 0,
+          context: nil,
+          eventNumber: 0,
+          clickCount: 1,
+          pressure: 1
+        )
+      )
+      view.mouseDown(with: event)
+      #expect(clickCount == 1)
+    }
+  #endif
 }
 
 @MainActor

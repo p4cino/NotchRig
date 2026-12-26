@@ -217,4 +217,14 @@ struct HoverZonesTests {
     let onUpperDisplay = CGPoint(x: 756, y: DisplayMetrics.macBook.frame.maxY + 4)
     #expect(!zones.retention.containsBoundaryPointer(onUpperDisplay))
   }
+
+  @Test func pillRetentionCoversBottomActivityStrip() {
+    let geometry = NotchGeometry(display: .external)
+    let idle = geometry.hoverZones(hasActivities: false)
+    let active = geometry.hoverZones(hasActivities: true)
+
+    #expect(active.retention.contains(geometry.expandedFrame(hasActivities: true)))
+    #expect(active.retention.minY < idle.retention.minY)
+    #expect(active.retention.maxY == idle.retention.maxY)
+  }
 }

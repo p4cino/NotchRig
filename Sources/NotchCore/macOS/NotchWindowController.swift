@@ -13,8 +13,9 @@
   public final class NotchWindowController: NSObject {
     private let hub: NotchHub
     private let panel = NotchPanel()
-    /// Transparent and never click-through. See `FileDropView`.
-    private let dropPanel = NotchPanel()
+    /// Transparent and never click-through. Created only while an active plugin accepts file drops
+    /// and the Command Palette is closed. See `FileDropView`.
+    private var dropPanel: NotchPanel?
     private let surface: NotchSurfaceView
     private var presentationObserver: PresentationObserver?
     private var eventMonitors: [Any] = []
@@ -41,21 +42,20 @@
         guard hub.host.mode == .expanded else { return }
         hub.selectPlugin(offsetBy: direction == .left ? 1 : -1)
       }
-      let dropView = FileDropView()
-      dropPanel.ignoresMouseEvents = false
-      dropPanel.contentView = dropView
-      for view in [surface, dropView] {
-        view.onPointerActivity = { [weak self] in self?.pointerDidChange() }
-        view.onFileDragEntered = { [weak self] in
-          guard let self, self.hub.fileDragEntered() else { return false }
-          if let presentation = self.hub.presentation {
-            self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
-          }
-          self.updateClickThrough()
-          return true
-        }
-        view.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
+      configureFileDrop(surface)
+    }
+
+    isolated deinit {
+      guard presentationObserver != nil || !eventMonitors.isEmpty || dropPanel != nil else {
+        return
       }
+      presentationObserver = nil
+      NotificationCenter.default.removeObserver(self)
+      NSWorkspace.shared.notificationCenter.removeObserver(self)
+      eventMonitors.forEach(NSEvent.removeMonitor)
+      eventMonitors = []
+      panel.orderOut(nil)
+      tearDownDropPanel()
     }
 
     public func openCommandPalette() {
@@ -87,7 +87,64 @@
     private func orderOut() {
       setIgnoresMouseEvents(true)
       panel.orderOut(nil)
+      tearDownDropPanel()
+    }
+
+    private func configureFileDrop(_ view: FileDropView) {
+      view.onPointerActivity = { [weak self] in self?.pointerDidChange() }
+      view.onFileDragEntered = { [weak self] in
+        guard let self, self.hub.fileDragEntered() else { return false }
+        if let presentation = self.hub.presentation {
+          self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
+        }
+        self.updateClickThrough()
+        return true
+      }
+      view.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
+    }
+
+    private func makeDropPanel() -> NotchPanel {
+      let dropPanel = NotchPanel()
+      let dropView = FileDropView()
+      configureFileDrop(dropView)
+      dropView.onClick = { [weak self] in
+        guard let self else { return }
+        if self.hub.host.mode == .compact {
+          self.hub.host.expand()
+        }
+        self.pointerDidChange()
+      }
+      dropPanel.ignoresMouseEvents = false
+      dropPanel.contentView = dropView
+      self.dropPanel = dropPanel
+      return dropPanel
+    }
+
+    private func updateDropPanel(for presentation: NotchPresentation) {
+      guard let dropFrame = presentation.fileDropFrame else {
+        tearDownDropPanel()
+        return
+      }
+      let dropPanel = self.dropPanel ?? makeDropPanel()
+      dropPanel.sharingType = panel.sharingType
+      if dropPanel.frame != dropFrame {
+        dropPanel.setFrame(dropFrame, display: true)
+      }
+      orderDropPanelBelowPanel()
+    }
+
+    private func orderDropPanelBelowPanel() {
+      guard let dropPanel, panel.isVisible, panel.windowNumber > 0 else { return }
+      dropPanel.order(.below, relativeTo: panel.windowNumber)
+    }
+
+    private func tearDownDropPanel() {
+      guard let dropPanel else { return }
+      self.dropPanel = nil
+      dropPanel.ignoresMouseEvents = true
       dropPanel.orderOut(nil)
+      dropPanel.contentView = nil
+      dropPanel.close()
     }
 
     // MARK: Environment
@@ -110,8 +167,10 @@
       }
 
       let workspaceCenter = NSWorkspace.shared.notificationCenter
+      workspaceCenter.addObserver(
+        self, selector: #selector(applicationDidActivate),
+        name: NSWorkspace.didActivateApplicationNotification, object: nil)
       for name in [
-        NSWorkspace.didActivateApplicationNotification,
         NSWorkspace.activeSpaceDidChangeNotification,
         NSWorkspace.didWakeNotification,
       ] {
@@ -212,10 +271,12 @@
         setIgnoresMouseEvents(false)
         return
       }
+      let presentation = hub.presentation
       let isOverNotch =
-        hub.presentation?.frame.containsBoundaryPointer(NSEvent.mouseLocation) ?? false
+        presentation?.frame.containsBoundaryPointer(NSEvent.mouseLocation) ?? false
       // External drags only need the panel when a plugin can accept dropped files.
-      let acceptsPointer = isOverNotch && (pressedButtons == 0 || hub.fileDropTarget != nil)
+      let acceptsPointer =
+        isOverNotch && (pressedButtons == 0 || presentation?.fileDropFrame != nil)
       setIgnoresMouseEvents(!acceptsPointer)
     }
 
@@ -233,15 +294,22 @@
       pointerDidChange()
     }
 
+    @objc private func applicationDidActivate() {
+      environmentDidChange()
+      pointerDidChange()
+    }
+
     @objc private func workspaceOrScreenDidChange() {
       environmentDidChange()
       pointerDidChange()
+      orderDropPanelBelowPanel()
     }
 
     @objc private func systemWillSleep() {
       isTrackingPanelDrag = false
       openMenusAndPopovers.removeAllObjects()
       hover.stop()
+      setIgnoresMouseEvents(true)
     }
 
     private func environmentDidChange() {
@@ -279,10 +347,7 @@
       }
       surface.interactiveFrame = panel.convertFromScreen(presentation.frame)
       updateKeyboardFocus(presentation.acceptsKeyboard)
-      if dropPanel.frame != presentation.compactFrame {
-        dropPanel.setFrame(presentation.compactFrame, display: true)
-      }
-      dropPanel.order(.below, relativeTo: panel.windowNumber)
+      updateDropPanel(for: presentation)
       pointerDidChange()
     }
 
