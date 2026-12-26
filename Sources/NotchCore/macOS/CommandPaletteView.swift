@@ -76,7 +76,7 @@
           .labelReservedIconWidth(18)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 8)
-          .padding(.vertical, 5)
+          .padding(.vertical, 4.5)
           .background(
             isSelected ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear),
             in: .rect(cornerRadius: 6)
