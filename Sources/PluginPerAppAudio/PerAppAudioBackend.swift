@@ -113,12 +113,21 @@ final class PerAppAudioTapSession {
   }
 }
 
+/// Publishes process object IDs currently tapped by `PluginPerAppAudio` so peer audio plugins in
+/// the same app process (such as `PluginEqualizer`) can exclude them from global taps.
+@MainActor
+protocol PerAppAudioTapExclusionPublisher: AnyObject {
+  func publish(excludedProcessObjectIDs: Set<UInt32>)
+  func stop()
+}
+
 /// Everything `PerAppAudioModel` needs from the operating system.
 struct PerAppAudioServices {
   var makeBackend: @Sendable () -> any PerAppAudioTapBackend
   var access: any PerAppAudioCaptureAccess
   var processes: any PerAppAudioProcessObserver
   var routes: any PerAppAudioRouteObserver
+  var exclusions: any PerAppAudioTapExclusionPublisher
   var open: @MainActor @Sendable (URL) -> Void
   /// Identifies the current build so an ad-hoc rebuild asks for Connect again instead of silently
   /// starting taps against a revoked TCC grant.

@@ -63,7 +63,16 @@
         Label(error.message, systemImage: "exclamationmark.triangle")
           .font(.caption2)
           .foregroundStyle(error == .unsupportedOutputDevice ? .orange : .red)
-      case .notConnected, .connecting, .disabled, .active:
+      case .active:
+        if model.externallyExcludedProcessCount > 0 {
+          Label(
+            "Apps adjusted in Per-App Audio bypass EQ while routed there.",
+            systemImage: "info.circle"
+          )
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+        }
+      case .notConnected, .connecting, .disabled:
         EmptyView()
       }
     }

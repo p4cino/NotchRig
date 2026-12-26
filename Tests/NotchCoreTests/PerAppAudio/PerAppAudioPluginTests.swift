@@ -103,6 +103,7 @@ struct PerAppAudioPluginTests {
     #expect(model.activeTapCount == 1)
     #expect(model.hasActiveTap(for: spotify.bundleID))
     #expect(fixture.recorder.events.contains(.createTap([101, 102])))
+    #expect(fixture.exclusions.published.last == [101, 102])
 
     // Adjusting volume again updates atomic gain state in place without recreating the tap.
     model.setVolume(0.7, for: spotify.bundleID)
@@ -120,6 +121,7 @@ struct PerAppAudioPluginTests {
     model.setVolume(1.0, for: spotify.bundleID)
     #expect(model.activeTapCount == 1)
     #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
+    #expect(fixture.exclusions.published.last == Set(safari.objectIDs))
   }
 
   @Test func processQuitTearsDownTapAndPreservesPreferenceAcrossRelaunch() async throws {
@@ -186,6 +188,8 @@ struct PerAppAudioPluginTests {
     #expect(model.activeTapCount == 0)
     #expect(fixture.processes.activeObservations == 0)
     #expect(fixture.routes.activeObservations == 0)
+    #expect(!fixture.exclusions.stopped)
+    #expect(fixture.exclusions.published.last == [])
     #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
     #expect(abs(model.volume(for: spotify.bundleID) - 0.2) < 1e-6)
   }
@@ -242,6 +246,8 @@ struct PerAppAudioPluginTests {
     #expect(fixture.plugin == nil)
     #expect(fixture.processes.activeObservations == 0)
     #expect(fixture.routes.activeObservations == 0)
+    #expect(fixture.exclusions.stopped)
+    #expect(fixture.exclusions.published.last == [])
     #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
   }
 }

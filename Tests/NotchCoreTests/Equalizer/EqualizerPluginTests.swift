@@ -44,6 +44,7 @@ struct EqualizerPluginTests {
     #expect(fixture.recorder.events.isEmpty)
     #expect(fixture.calls.activeObservations == 0)
     #expect(fixture.routes.activeObservations == 0)
+    #expect(fixture.excludedProcesses.activeObservations == 0)
   }
 
   @Test func connectDeniedAndDisableWhileConnectingAreHandledSafely() async throws {
@@ -238,6 +239,35 @@ struct EqualizerPluginTests {
     #expect(fixture.plugin == nil)
     #expect(fixture.calls.activeObservations == 0)
     #expect(fixture.routes.activeObservations == 0)
+    #expect(fixture.excludedProcesses.activeObservations == 0)
     #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
+  }
+
+  @Test func externallyExcludedProcessesRebuildEQTapAndClearWhenReleased() async throws {
+    let fixture = EqualizerFixture()
+    try fixture.register()
+    let model = try fixture.model
+
+    try await fixture.connect(answering: true)
+    #expect(fixture.recorder.events.contains(.createTap([])))
+    #expect(model.externallyExcludedProcessCount == 0)
+
+    // Per-App Audio starts tapping Spotify (object IDs 101, 102) -> EQ rebuilds excluding them.
+    fixture.recorder.clear()
+    fixture.excludedProcesses.emit([102, 101])
+    #expect(model.externallyExcludedProcessCount == 2)
+    #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
+    #expect(fixture.recorder.events.contains(.createTap([101, 102])))
+
+    // Emitting the same set does NOT trigger a redundant rebuild.
+    fixture.recorder.clear()
+    fixture.excludedProcesses.emit([101, 102])
+    #expect(fixture.recorder.backendsMade == 0)
+
+    // Per-App Audio stops / resets -> EQ rebuilds with empty extra exclusion list.
+    fixture.excludedProcesses.emit([])
+    #expect(model.externallyExcludedProcessCount == 0)
+    #expect(fixture.recorder.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
+    #expect(fixture.recorder.events.contains(.createTap([])))
   }
 }

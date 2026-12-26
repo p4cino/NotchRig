@@ -4,7 +4,7 @@ import Testing
 @testable import PluginAudioOutput
 @testable import PluginEqualizer
 
-struct BiquadEQTests {
+struct EqualizerBiquadEQTests {
   private let sampleRate = 48_000.0
 
   @Test func outputListHidesEqualizerAggregateDevice() {
@@ -200,5 +200,38 @@ struct BiquadEQTests {
       #expect(throws: Never.self) { try s4.start(gains: EqualizerPreset.vocal.gains) }
     }
     #expect(r4.teardownEvents == [.stopIO, .destroyAggregate, .destroyTap])
+  }
+
+  @Test func seqlockNeverExposesTornCoefficientBankUnderConcurrentUpdates() {
+    let bankA = EqualizerPreset.flat.gains
+    let bankB = EqualizerPreset.rock.gains
+    let expectedA = EqualizerBand.all.map {
+      BiquadCoefficients.peaking(
+        frequencyHz: $0.frequencyHz, gainDB: bankA[$0.index], sampleRate: sampleRate)
+    }
+    let expectedB = EqualizerBand.all.map {
+      BiquadCoefficients.peaking(
+        frequencyHz: $0.frequencyHz, gainDB: bankB[$0.index], sampleRate: sampleRate)
+    }
+    let dsp = EqualizerDSPState(gains: bankA, sampleRate: sampleRate)
+
+    let done = DispatchGroup()
+    done.enter()
+    DispatchQueue.global(qos: .userInitiated).async {
+      for i in 0..<20_000 {
+        dsp.updateGains(i.isMultiple(of: 2) ? bankB : bankA)
+      }
+      done.leave()
+    }
+
+    var tornCount = 0
+    for _ in 0..<20_000 {
+      let snapshot = dsp.currentCoefficients()
+      if snapshot != expectedA && snapshot != expectedB {
+        tornCount += 1
+      }
+    }
+    done.wait()
+    #expect(tornCount == 0)
   }
 }

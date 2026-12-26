@@ -9,7 +9,7 @@ import Testing
 
 enum EqualizerTapEvent: Hashable {
   case makeBackend
-  case createTap
+  case createTap([UInt32])
   case readFormat
   case createAggregate
   case startIO
@@ -20,6 +20,8 @@ enum EqualizerTapEvent: Hashable {
   case callCancelled
   case routeObserved
   case routeCancelled
+  case exclusionsObserved
+  case exclusionsCancelled
 }
 
 final class EqualizerTapRecorder: Sendable {
@@ -88,8 +90,10 @@ final class EqualizerFakeTapBackend: EqualizerTapBackend {
     self.recorder = recorder
   }
 
-  func createGlobalTapExcludingSelf() throws(EqualizerError) {
-    recorder.record(.createTap)
+  func createGlobalTapExcludingSelf(additionalExcludedProcessObjectIDs: [UInt32])
+    throws(EqualizerError)
+  {
+    recorder.record(.createTap(additionalExcludedProcessObjectIDs))
     try recorder.checkFailure(.createTap)
   }
 
@@ -274,6 +278,37 @@ final class EqualizerStubPlayerPlugin: NotchPlugin {
 }
 
 @MainActor
+final class EqualizerFakeExcludedProcessObserver: EqualizerExcludedProcessObserver {
+  private var handlers: [(EqualizerFakeObservation, @MainActor (Set<UInt32>) -> Void)] = []
+  private let recorder: EqualizerTapRecorder
+
+  init(recorder: EqualizerTapRecorder) {
+    self.recorder = recorder
+  }
+
+  var activeObservations: Int {
+    handlers.filter { !$0.0.isCancelled }.count
+  }
+
+  func observe(_ onChange: @escaping @MainActor (Set<UInt32>) -> Void)
+    -> any EqualizerObservation
+  {
+    recorder.record(.exclusionsObserved)
+    let observation = EqualizerFakeObservation { [recorder] in
+      recorder.record(.exclusionsCancelled)
+    }
+    handlers.append((observation, onChange))
+    return observation
+  }
+
+  func emit(_ ids: Set<UInt32>) {
+    for (observation, handler) in handlers where !observation.isCancelled {
+      handler(ids)
+    }
+  }
+}
+
+@MainActor
 final class EqualizerFixture {
   let clock = TestClock()
   let store: InMemoryStore
@@ -283,6 +318,7 @@ final class EqualizerFixture {
   let access = EqualizerFakeAccess()
   let calls: EqualizerFakeCallDetector
   let routes: EqualizerFakeRouteObserver
+  let excludedProcesses: EqualizerFakeExcludedProcessObserver
   let spotify = EqualizerStubPlayer(id: "spotify", name: "Spotify")
   let appleMusic = EqualizerStubPlayer(id: "apple-music", name: "Apple Music")
   var openedURLs: [URL] = []
@@ -295,6 +331,7 @@ final class EqualizerFixture {
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     calls = EqualizerFakeCallDetector(recorder: recorder)
     routes = EqualizerFakeRouteObserver(recorder: recorder)
+    excludedProcesses = EqualizerFakeExcludedProcessObserver(recorder: recorder)
   }
 
   var services: EqualizerServices {
@@ -303,6 +340,7 @@ final class EqualizerFixture {
       access: access,
       calls: calls,
       routes: routes,
+      excludedProcesses: excludedProcesses,
       open: { [weak self] url in self?.openedURLs.append(url) },
       buildIdentity: buildIdentity
     )

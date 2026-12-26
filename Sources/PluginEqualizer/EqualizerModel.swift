@@ -34,6 +34,7 @@ final class EqualizerModel {
   private(set) var activePreset = EqualizerPreset.flat
   private(set) var preferences = EqualizerPreferences()
   private(set) var failure: EqualizerError?
+  private(set) var externallyExcludedProcessCount = 0
 
   /// Live lock-free DSP state updated on every preset/band change and shared with the active tap.
   @ObservationIgnored let dsp = EqualizerDSPState()
@@ -44,10 +45,12 @@ final class EqualizerModel {
   @ObservationIgnored private let clock: MediaClock
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var isConnecting = false
+  @ObservationIgnored private var externallyExcludedProcessIDs: Set<UInt32> = []
 
   @ObservationIgnored private var sourceObservation: ActiveSourceObservation?
   @ObservationIgnored private var callObservation: (any EqualizerObservation)?
   @ObservationIgnored private var routeObservation: (any EqualizerObservation)?
+  @ObservationIgnored private var exclusionObservation: (any EqualizerObservation)?
   @ObservationIgnored private var session: EqualizerTapSession?
 
   @ObservationIgnored private var connectTask: Task<Void, Never>?
@@ -273,6 +276,16 @@ final class EqualizerModel {
     }
   }
 
+  private func externallyExcludedChanged(_ objectIDs: Set<UInt32>) {
+    guard !isStopped, objectIDs != externallyExcludedProcessIDs else { return }
+    externallyExcludedProcessIDs = objectIDs
+    externallyExcludedProcessCount = objectIDs.count
+    if let session, session.excludedProcessObjectIDs != objectIDs {
+      closeSession()
+      reconcile()
+    }
+  }
+
   private func reconcile() {
     guard !isStopped else { return }
 
@@ -287,6 +300,11 @@ final class EqualizerModel {
       if routeObservation == nil {
         routeObservation = services.routes.observe { [weak self] in
           self?.outputRouteChanged()
+        }
+      }
+      if exclusionObservation == nil {
+        exclusionObservation = services.excludedProcesses.observe { [weak self] ids in
+          self?.externallyExcludedChanged(ids)
         }
       }
     } else {
@@ -310,7 +328,8 @@ final class EqualizerModel {
   private func openSession() {
     let newSession = EqualizerTapSession(backend: services.makeBackend(), dsp: dsp)
     do {
-      try newSession.start(gains: currentGains)
+      try newSession.start(
+        gains: currentGains, excludedProcessObjectIDs: externallyExcludedProcessIDs)
       session = newSession
       failure = nil
     } catch {
@@ -331,6 +350,10 @@ final class EqualizerModel {
     callObservation = nil
     routeObservation?.cancel()
     routeObservation = nil
+    exclusionObservation?.cancel()
+    exclusionObservation = nil
+    externallyExcludedProcessIDs.removeAll()
+    externallyExcludedProcessCount = 0
   }
 
   // MARK: Persistence, Phase & Commands

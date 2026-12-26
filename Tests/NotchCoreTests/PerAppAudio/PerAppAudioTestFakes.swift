@@ -235,6 +235,22 @@ final class PerAppAudioFakeRouteObserver: PerAppAudioRouteObserver {
   }
 }
 
+final class PerAppAudioFakeExclusionPublisher: PerAppAudioTapExclusionPublisher {
+  var published: [Set<UInt32>] = []
+  var stopped = false
+
+  func publish(excludedProcessObjectIDs: Set<UInt32>) {
+    published.append(excludedProcessObjectIDs)
+  }
+
+  func stop() {
+    stopped = true
+    if let last = published.last, !last.isEmpty {
+      published.append([])
+    }
+  }
+}
+
 @MainActor
 final class PerAppAudioFixture {
   let clock = TestClock()
@@ -244,6 +260,7 @@ final class PerAppAudioFixture {
   let access = PerAppAudioFakeAccess()
   let processes: PerAppAudioFakeProcessObserver
   let routes: PerAppAudioFakeRouteObserver
+  let exclusions = PerAppAudioFakeExclusionPublisher()
   var openedURLs: [URL] = []
   let buildIdentity: String
 
@@ -261,6 +278,7 @@ final class PerAppAudioFixture {
       access: access,
       processes: processes,
       routes: routes,
+      exclusions: exclusions,
       open: { [weak self] url in self?.openedURLs.append(url) },
       buildIdentity: buildIdentity
     )

@@ -28,6 +28,7 @@
         access: CoreAudioEqualizerCaptureAccess(),
         calls: CoreAudioCallActivityDetector(),
         routes: CoreAudioEqualizerRouteObserver(),
+        excludedProcesses: NotificationExcludedProcessObserver(),
         open: { NSWorkspace.shared.open($0) },
         buildIdentity: Self.liveBuildIdentity
       )
@@ -45,13 +46,20 @@
     private var ioProcID: AudioDeviceIOProcID?
     private var tapBufferCount = 1
 
-    func createGlobalTapExcludingSelf() throws(EqualizerError) {
+    func createGlobalTapExcludingSelf(additionalExcludedProcessObjectIDs: [UInt32])
+      throws(EqualizerError)
+    {
       // Fail closed if our own process object ID cannot be resolved: an empty exclude list on a
       // `.mutedWhenTapped` global tap would cause an instant full-scale feedback howl.
       guard let selfObjectID = Self.currentProcessObjectID() else {
         throw .selfProcessUnavailable
       }
-      let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [selfObjectID])
+      // Exclude any process currently re-routed by `PluginPerAppAudio` so those apps are not
+      // emitted twice (once EQ'd at full level, once attenuated/muted by Per-App Audio).
+      let excluded = Array(
+        Set([selfObjectID] + additionalExcludedProcessObjectIDs.map { AudioObjectID($0) })
+      ).sorted()
+      let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
       let uuid = UUID()
       description.uuid = uuid
       description.name = "Notch Hub Equalizer"
@@ -259,7 +267,8 @@
   // MARK: Permission Probe
 
   /// Runs a short-lived `.unmuted` global tap probe on a dedicated serial queue to trigger the
-  /// macOS System Audio Recording prompt without briefly muting system audio.
+  /// macOS System Audio Recording prompt without briefly muting system audio. An empty exclude list
+  /// is safe here because the tap is `.unmuted`, runs no IO proc, and is destroyed immediately.
   struct CoreAudioEqualizerCaptureAccess: EqualizerCaptureAccess {
     private static let queue = DispatchQueue(
       label: "dev.notchhub.equalizer.probe", qos: .userInitiated)
@@ -290,6 +299,9 @@
   /// Detects active microphone usage on the default input device by observing Core Audio
   /// `kAudioDevicePropertyDeviceIsRunningSomewhere` (scoped to input) and input stream
   /// `kAudioStreamPropertyIsActive` (to avoid false positives on duplex headsets playing output).
+  ///
+  /// Note: any active microphone consumer (voice/video call, dictation, Voice Memos) triggers
+  /// bypass, and activity on a non-default input device is not observed.
   @MainActor
   final class CoreAudioCallActivityDetector: CallActivityDetector {
     var isCallActive: Bool {
@@ -569,6 +581,68 @@
     private func received() {
       guard !isCancelled else { return }
       onChange?()
+    }
+  }
+
+  // MARK: Per-App Audio Coexistence
+
+  /// Receives process object IDs currently tapped by `PluginPerAppAudio` in the same app process
+  /// via shared `NotificationCenter` contract (plugins cannot import each other).
+  @MainActor
+  final class NotificationExcludedProcessObserver: EqualizerExcludedProcessObserver {
+    static let excludedChangedNotification = Notification.Name(
+      "dev.notchhub.audio.perAppTappedProcesses")
+    static let requestExcludedNotification = Notification.Name(
+      "dev.notchhub.audio.requestPerAppTappedProcesses")
+
+    func observe(_ onChange: @escaping @MainActor (Set<UInt32>) -> Void)
+      -> any EqualizerObservation
+    {
+      ExcludedProcessNotificationObservation(onChange: onChange)
+    }
+  }
+
+  @MainActor
+  private final class ExcludedProcessNotificationObservation: EqualizerObservation {
+    private var token: (any NSObjectProtocol)?
+    private var onChange: (@MainActor (Set<UInt32>) -> Void)?
+    private var isCancelled = false
+
+    init(onChange: @escaping @MainActor (Set<UInt32>) -> Void) {
+      self.onChange = onChange
+      token = NotificationCenter.default.addObserver(
+        forName: NotificationExcludedProcessObserver.excludedChangedNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] notification in
+        let raw = notification.userInfo?["objectIDs"] as? [UInt32] ?? []
+        let ids = Set(raw)
+        MainActor.assumeIsolated {
+          self?.received(ids)
+        }
+      }
+      // Ask an already-active `PluginPerAppAudio` instance to publish its current tapped set once.
+      NotificationCenter.default.post(
+        name: NotificationExcludedProcessObserver.requestExcludedNotification, object: nil)
+    }
+
+    isolated deinit {
+      cancel()
+    }
+
+    func cancel() {
+      guard !isCancelled else { return }
+      isCancelled = true
+      if let token {
+        NotificationCenter.default.removeObserver(token)
+      }
+      token = nil
+      onChange = nil
+    }
+
+    private func received(_ ids: Set<UInt32>) {
+      guard !isCancelled else { return }
+      onChange?(ids)
     }
   }
 #endif

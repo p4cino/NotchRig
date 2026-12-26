@@ -290,9 +290,21 @@ enum PerAppAudioProcessor {
       }
     }
 
-    // Zero any trailing output frames beyond `frames` so stale hardware buffer data never plays.
+    // Zero any trailing output frames beyond `frames` and any extra channels inside multi-channel
+    // non-interleaved output buffers so stale hardware buffer data never plays.
     for outIndex in 0..<outputBufferCount {
       let out = outputAt(outIndex)
+      if !isOutputInterleaved && out.channels > 1 {
+        for frame in 0..<frames {
+          let base = frame * out.channels
+          for ch in 1..<out.channels {
+            let idx = base + ch
+            if idx < out.samples.count {
+              out.samples[idx] = 0.0
+            }
+          }
+        }
+      }
       let startSample = frames * out.channels
       if startSample < out.samples.count {
         for idx in startSample..<out.samples.count {

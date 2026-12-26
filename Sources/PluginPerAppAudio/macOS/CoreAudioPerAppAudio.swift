@@ -27,6 +27,7 @@
         access: CoreAudioPerAppCaptureAccess(),
         processes: CoreAudioProcessObserver(),
         routes: CoreAudioPerAppRouteObserver(),
+        exclusions: NotificationPerAppAudioExclusionPublisher(),
         open: { NSWorkspace.shared.open($0) },
         buildIdentity: Self.liveBuildIdentity
       )
@@ -235,7 +236,8 @@
   // MARK: Permission Probe
 
   /// Runs a short-lived `.unmuted` global tap probe on a dedicated serial queue to trigger the
-  /// macOS System Audio Recording prompt without briefly muting any app.
+  /// macOS System Audio Recording prompt without briefly muting any app. An empty exclude list is
+  /// safe here because the tap is `.unmuted`, runs no IO proc, and is destroyed immediately.
   struct CoreAudioPerAppCaptureAccess: PerAppAudioCaptureAccess {
     private static let queue = DispatchQueue(
       label: "dev.notchhub.per-app-audio.probe", qos: .userInitiated)
@@ -511,6 +513,70 @@
     private func received() {
       guard !isCancelled else { return }
       onChange?()
+    }
+  }
+
+  // MARK: Equalizer Coexistence
+
+  /// Broadcasts actively tapped process object IDs via `NotificationCenter` so `PluginEqualizer`
+  /// in the same app process excludes them from its global tap (plugins cannot import each other).
+  @MainActor
+  final class NotificationPerAppAudioExclusionPublisher: PerAppAudioTapExclusionPublisher {
+    static let excludedChangedNotification = Notification.Name(
+      "dev.notchhub.audio.perAppTappedProcesses")
+    static let requestExcludedNotification = Notification.Name(
+      "dev.notchhub.audio.requestPerAppTappedProcesses")
+
+    private var lastPublished: Set<UInt32> = []
+    private var requestToken: (any NSObjectProtocol)?
+    private var isStopped = false
+
+    init() {
+      requestToken = NotificationCenter.default.addObserver(
+        forName: Self.requestExcludedNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.repostCurrent()
+        }
+      }
+    }
+
+    isolated deinit {
+      stop()
+    }
+
+    func publish(excludedProcessObjectIDs: Set<UInt32>) {
+      lastPublished = excludedProcessObjectIDs
+      guard !isStopped else { return }
+      post(excludedProcessObjectIDs)
+    }
+
+    func stop() {
+      guard !isStopped else { return }
+      isStopped = true
+      if let requestToken {
+        NotificationCenter.default.removeObserver(requestToken)
+      }
+      requestToken = nil
+      if !lastPublished.isEmpty {
+        lastPublished.removeAll()
+        post([])
+      }
+    }
+
+    private func repostCurrent() {
+      guard !isStopped else { return }
+      post(lastPublished)
+    }
+
+    private func post(_ ids: Set<UInt32>) {
+      NotificationCenter.default.post(
+        name: Self.excludedChangedNotification,
+        object: nil,
+        userInfo: ["objectIDs": ids.sorted()]
+      )
     }
   }
 #endif

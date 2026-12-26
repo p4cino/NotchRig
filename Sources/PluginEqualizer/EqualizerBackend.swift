@@ -23,6 +23,13 @@ protocol EqualizerRouteObserver: AnyObject {
   func observe(_ onChange: @escaping @MainActor () -> Void) -> any EqualizerObservation
 }
 
+/// Observes process object IDs currently tapped and re-routed by `PluginPerAppAudio` inside the
+/// same app process so the global EQ tap excludes them and prevents doubled audio.
+@MainActor
+protocol EqualizerExcludedProcessObserver: AnyObject {
+  func observe(_ onChange: @escaping @MainActor (Set<UInt32>) -> Void) -> any EqualizerObservation
+}
+
 /// Triggers the System Audio Recording prompt. Called only after the user presses Connect.
 protocol EqualizerCaptureAccess: Sendable {
   /// Returns `true` when the probe pipeline could be created. macOS offers no public API to read
@@ -32,8 +39,10 @@ protocol EqualizerCaptureAccess: Sendable {
 
 /// One Core Audio call per method for the global EQ tap session.
 protocol EqualizerTapBackend: AnyObject {
-  /// Creates a global stereo tap excluding Notch Hub's own process to prevent feedback loops.
-  func createGlobalTapExcludingSelf() throws(EqualizerError)
+  /// Creates a global stereo tap excluding Notch Hub's own process (plus any processes currently
+  /// re-routed by `PluginPerAppAudio`) to prevent feedback loops and doubled audio.
+  func createGlobalTapExcludingSelf(additionalExcludedProcessObjectIDs: [UInt32])
+    throws(EqualizerError)
   func readFormat() throws(EqualizerError) -> EqualizerTapFormat
   func createAggregateDevice() throws(EqualizerError)
   func startIO(dsp: EqualizerDSPState) throws(EqualizerError)
@@ -55,6 +64,7 @@ final class EqualizerTapSession {
   private let backend: any EqualizerTapBackend
   private var state = State.idle
   private(set) var negotiatedSampleRate = EqualizerDSP.defaultSampleRate
+  private(set) var excludedProcessObjectIDs: Set<UInt32> = []
 
   init(backend: any EqualizerTapBackend, dsp: EqualizerDSPState) {
     self.backend = backend
@@ -69,13 +79,15 @@ final class EqualizerTapSession {
 
   /// Creates the tap, reads the real tap format, updates DSP coefficients for that exact sample
   /// rate, creates the aggregate device, and starts IO. Any failure rolls back in reverse order.
-  func start(gains: [Double]) throws(EqualizerError) {
+  func start(gains: [Double], excludedProcessObjectIDs: Set<UInt32> = []) throws(EqualizerError) {
     guard state == .idle else { return }
+    self.excludedProcessObjectIDs = excludedProcessObjectIDs
     var hasTap = false
     var hasAggregate = false
     var hasIO = false
     do {
-      try backend.createGlobalTapExcludingSelf()
+      try backend.createGlobalTapExcludingSelf(
+        additionalExcludedProcessObjectIDs: excludedProcessObjectIDs.sorted())
       hasTap = true
       let format = try backend.readFormat()
       negotiatedSampleRate = format.sampleRate
@@ -111,6 +123,7 @@ struct EqualizerServices {
   var access: any EqualizerCaptureAccess
   var calls: any CallActivityDetector
   var routes: any EqualizerRouteObserver
+  var excludedProcesses: any EqualizerExcludedProcessObserver
   var open: @MainActor @Sendable (URL) -> Void
   var buildIdentity: String
 }

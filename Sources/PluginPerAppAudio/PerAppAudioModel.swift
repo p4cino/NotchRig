@@ -39,6 +39,7 @@ final class PerAppAudioModel {
   @ObservationIgnored private var processObservation: (any PerAppAudioObservation)?
   @ObservationIgnored private var routeObservation: (any PerAppAudioObservation)?
   @ObservationIgnored private var sessions: [String: PerAppAudioTapSession] = [:]
+  @ObservationIgnored private var lastPublishedExclusions: Set<UInt32> = []
 
   @ObservationIgnored private var connectTask: Task<Void, Never>?
   @ObservationIgnored private var routeTask: Task<Void, Never>?
@@ -232,6 +233,7 @@ final class PerAppAudioModel {
       session.stop()
     }
     sessions.removeAll()
+    publishExclusionsIfChanged()
   }
 
   private func processesChanged(_ updated: [AudioProcessInfo]) {
@@ -312,6 +314,17 @@ final class PerAppAudioModel {
     }
 
     isOutputUnsupported = unsupportedSeen
+    publishExclusionsIfChanged()
+  }
+
+  private func publishExclusionsIfChanged() {
+    var activeIDs: Set<UInt32> = []
+    for session in sessions.values where session.isRunning {
+      activeIDs.formUnion(session.processObjectIDs)
+    }
+    guard activeIDs != lastPublishedExclusions else { return }
+    lastPublishedExclusions = activeIDs
+    services.exclusions.publish(excludedProcessObjectIDs: activeIDs)
   }
 
   // MARK: Persistence & Commands
@@ -374,5 +387,6 @@ final class PerAppAudioModel {
     connectTask?.cancel()
     connectTask = nil
     stopObserversAndTaps()
+    services.exclusions.stop()
   }
 }

@@ -182,8 +182,8 @@ final class EqualizerDSPState: Sendable {
     bypassedFlag.store(bypassed ? 1 : 0, ordering: .releasing)
   }
 
-  /// Resets DF2T filter delay elements (call when starting a fresh audio session, never on live
-  /// slider drags so coefficient updates remain click-free).
+  /// Resets DF2T filter delay elements. Must only be called before `startIO` (never while the
+  /// real-time IO thread is executing) to avoid racing on delay state or clicking.
   func resetDelays() {
     for index in 0..<Self.delayCount {
       delayState[index].store(0, ordering: .relaxed)
@@ -194,13 +194,16 @@ final class EqualizerDSPState: Sendable {
     // Enter write section: odd generation signals writer in progress.
     let current = generation.load(ordering: .relaxed)
     let odd = (current & ~UInt64(1)) &+ 1
-    generation.store(odd, ordering: .releasing)
+    generation.store(odd, ordering: .relaxed)
+    // Prevent the relaxed staging stores below from reordering before the odd generation store on
+    // weakly-ordered architectures (ARM64).
+    atomicMemoryFence(ordering: .releasing)
 
     for index in 0..<Self.coeffCount {
       stagingCoeffs[index].store(Self.coeffValue(bands, at: index).bitPattern, ordering: .relaxed)
     }
 
-    // Leave write section: even generation publishes complete bank.
+    // Leave write section: even generation publishes complete bank after all staging stores.
     generation.store(odd &+ 1, ordering: .releasing)
   }
 
@@ -366,9 +369,21 @@ final class EqualizerDSPState: Sendable {
       }
     }
 
-    // Zero any trailing output frames beyond `frames` so stale hardware audio never leaks.
+    // Zero any trailing output frames beyond `frames` and any extra channels inside multi-channel
+    // non-interleaved output buffers so stale hardware audio never leaks.
     for outIndex in 0..<outputBufferCount {
       let out = outputAt(outIndex)
+      if !isOutputInterleaved && out.channels > 1 {
+        for frame in 0..<frames {
+          let base = frame * out.channels
+          for ch in 1..<out.channels {
+            let idx = base + ch
+            if idx < out.samples.count {
+              out.samples[idx] = 0.0
+            }
+          }
+        }
+      }
       let startSample = frames * out.channels
       if startSample < out.samples.count {
         for idx in startSample..<out.samples.count {
