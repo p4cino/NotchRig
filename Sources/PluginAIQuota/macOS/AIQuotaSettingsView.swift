@@ -55,12 +55,24 @@
         SecureField(title, text: $key, prompt: Text("Stored in the Keychain"))
           .labelsHidden()
         Button("Save") {
-          model.saveCredential(key, for: provider)
-          key = ""
+          // A rejected paste stays in the field, so the user can see and fix it.
+          if model.saveCredential(key, for: provider) { key = "" }
         }
         .disabled(key.isEmpty)
         Button("Remove", role: .destructive) { model.removeCredential(for: provider) }
           .disabled(!hasKey)
+      }
+    }
+  }
+
+  /// A saved key must stay removable after its provider is turned off.
+  private struct RemoveKeyButton: View {
+    let model: AIQuotaModel
+    let provider: QuotaProviderID
+
+    var body: some View {
+      Button("Remove saved \(provider.title) key", role: .destructive) {
+        model.removeCredential(for: provider)
       }
     }
   }
@@ -70,6 +82,9 @@
 
     var body: some View {
       Toggle("Claude", isOn: $model.configuration.claude.isEnabled)
+      if !model.configuration.claude.isEnabled, model.configuration.claude.hasCredential {
+        RemoveKeyButton(model: model, provider: .claude)
+      }
       if model.configuration.claude.isEnabled {
         KeyField(
           model: model, provider: .claude, title: "Admin API key",
@@ -92,6 +107,9 @@
 
     var body: some View {
       Toggle("GitHub Copilot", isOn: $model.configuration.copilot.isEnabled)
+      if !model.configuration.copilot.isEnabled, model.configuration.copilot.hasCredential {
+        RemoveKeyButton(model: model, provider: .copilot)
+      }
       if model.configuration.copilot.isEnabled {
         TextField(
           "GitHub username", text: $model.configuration.copilot.username,

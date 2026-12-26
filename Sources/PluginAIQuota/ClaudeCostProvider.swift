@@ -48,7 +48,10 @@ struct ClaudeCostProvider: QuotaProvider {
       let report = try Self.parse(data)
       cents += report.cents
       guard report.hasMore else {
-        return reading(cents: cents, month: month, now: now)
+        let spent = max(NSDecimalNumber(decimal: cents / 100).doubleValue, 0)
+        // A decimal that overflowed has no meaningful number.
+        guard spent.isFinite else { throw QuotaError.unreadableResponse }
+        return reading(spent: spent, month: month, now: now)
       }
       guard let next = report.nextPage, Self.isValidPageToken(next) else {
         throw QuotaError.unreadableResponse
@@ -58,8 +61,7 @@ struct ClaudeCostProvider: QuotaProvider {
     throw QuotaError.unreadableResponse
   }
 
-  private func reading(cents: Decimal, month: BillingMonth, now: Date) -> QuotaReading {
-    let spent = max(NSDecimalNumber(decimal: cents / 100).doubleValue, 0)
+  private func reading(spent: Double, month: BillingMonth, now: Date) -> QuotaReading {
     let window = QuotaWindow(
       id: "month", label: "Spend this month", usedFraction: spent / monthlyBudgetUSD,
       resetsAt: month.end,

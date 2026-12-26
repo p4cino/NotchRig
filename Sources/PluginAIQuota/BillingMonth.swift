@@ -32,9 +32,10 @@ func quotaDollars(_ value: Double) -> String {
   return String(format: "$%.2f", rounded)
 }
 
-/// A count or amount without a trailing `.0`.
+/// A count or amount without a trailing `.0`. Never traps: the input may come from a server.
 func quotaNumber(_ value: Double) -> String {
-  value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+  guard value.isFinite else { return "?" }
+  return value == value.rounded() ? String(format: "%.0f", value) : String(format: "%.1f", value)
 }
 
 /// A JSON number, whether the parser produced an `Int` or a `Double`.

@@ -67,7 +67,10 @@ final class AIQuotaModel {
   /// Providers hold their key, so keeping them avoids a Keychain request, and possibly a prompt,
   /// for every poll.
   @ObservationIgnored private var providers: [QuotaProviderID: any QuotaProvider] = [:]
-  @ObservationIgnored private var keychainTask: Task<Void, Never>?
+  /// One chain per provider, so saving a key for one never cancels the work of another.
+  @ObservationIgnored private var keychainTasks: [QuotaProviderID: Task<Void, Never>] = [:]
+  /// A service that said "not before" is not asked sooner, whatever the user presses.
+  @ObservationIgnored private var retryNotBefore: [QuotaProviderID: Date] = [:]
   @ObservationIgnored private var isShutDown = false
 
   init(
@@ -114,15 +117,15 @@ final class AIQuotaModel {
       pollTasks[provider]?.cancel()
     }
     pollTasks = [:]
-    keychainTask?.cancel()
-    keychainTask = nil
+    for task in keychainTasks.values { task.cancel() }
+    keychainTasks = [:]
     providers = [:]
     context.endActivity(key: AIQuotaActivityPlanner.warningKey)
   }
 
   // MARK: Polling
 
-  /// Polls every ready provider now, unless it is already polling.
+  /// Polls every ready provider now, unless it is already polling or has asked to be left alone.
   func refresh() {
     guard !isShutDown else { return }
     let ready = configuration.readyProviders
@@ -131,7 +134,14 @@ final class AIQuotaModel {
       return
     }
     notice = nil
+    let now = clock.now()
     for provider in ready where state(of: provider).status != .loading {
+      if let until = retryNotBefore[provider], until > now {
+        notice =
+          "\(provider.title) is limiting requests. Notch Hub will ask again at "
+          + until.formatted(date: .omitted, time: .shortened) + "."
+        continue
+      }
       startPolling(provider)
     }
   }
@@ -168,6 +178,8 @@ final class AIQuotaModel {
     generations[provider, default: 0] &+= 1
     pollTasks[provider]?.cancel()
     pollTasks[provider] = nil
+    // The request that was cancelled will never report back.
+    if states[provider]?.status == .loading { states[provider]?.status = .idle }
   }
 
   private func isCurrent(_ provider: QuotaProviderID, _ generation: UInt64) -> Bool {
@@ -177,6 +189,12 @@ final class AIQuotaModel {
   /// Returns the seconds to wait, or `nil` to stop polling this provider.
   private func pollOnce(_ provider: QuotaProviderID, _ generation: UInt64) async -> TimeInterval? {
     guard isCurrent(provider, generation) else { return nil }
+    // However this poll was started, a rate limit that was announced still holds.
+    if let until = retryNotBefore[provider] {
+      let wait = until.timeIntervalSince(clock.now())
+      if wait > 0 { return wait }
+      retryNotBefore[provider] = nil
+    }
     states[provider, default: ProviderState()].status = .loading
     do {
       let source = try await currentProvider(provider, generation)
@@ -184,6 +202,7 @@ final class AIQuotaModel {
       try Task.checkCancellation()
       guard isCurrent(provider, generation) else { return nil }
       failures[provider] = 0
+      retryNotBefore[provider] = nil
       apply(reading, from: provider)
       return QuotaPollSchedule.delay(
         after: .success, interval: interval(for: source), now: clock.now())
@@ -208,6 +227,12 @@ final class AIQuotaModel {
     let failure = error as? QuotaError ?? .network
     failures[provider, default: 0] += 1
     states[provider, default: ProviderState()].status = .failed(failure.description)
+    if case .rateLimited(let until) = failure {
+      let now = clock.now()
+      let end = until ?? now.addingTimeInterval(QuotaPollSchedule.unknownRateLimitWait)
+      retryNotBefore[provider] = min(
+        end, now.addingTimeInterval(QuotaPollSchedule.maximumRateLimitWait))
+    }
     switch failure {
     case .unauthorized, .missingCredential, .keychain, .notConfigured:
       // Whatever was shown belongs to a key or a setting that no longer works.
@@ -282,19 +307,23 @@ final class AIQuotaModel {
 
   // MARK: Credentials
 
-  func saveCredential(_ secret: String, for provider: QuotaProviderID) {
+  /// Returns whether the text was accepted for saving, so a form can keep what the user pasted
+  /// when it was not.
+  @discardableResult
+  func saveCredential(_ secret: String, for provider: QuotaProviderID) -> Bool {
     let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let item = Self.keychainItem(for: provider), !secret.isEmpty else { return }
+    guard let item = Self.keychainItem(for: provider), !secret.isEmpty else { return false }
     // Header values may not contain spaces or control characters. This also rejects a pasted
     // `Authorization: Bearer …` line, which would otherwise fail with a confusing error.
     guard secret.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else {
       notice = "That does not look like a key."
-      return
+      return false
     }
     updateKeychain(provider, notice: "The key is saved in the Keychain.", stores: true) {
       keychain in
       try await keychain.setSecret(secret, for: item)
     }
+    return true
   }
 
   func removeCredential(for provider: QuotaProviderID) {
@@ -326,12 +355,13 @@ final class AIQuotaModel {
     stores: Bool,
     _ update: @escaping @Sendable (any KeychainStore) async throws -> Void
   ) {
-    let previous = keychainTask
+    let previous = keychainTasks[provider]
     previous?.cancel()
     stopPolling(provider)
     providers[provider] = nil
-    if state(of: provider).status == .loading { states[provider]?.status = .idle }
-    keychainTask = context.run { [weak self, context, keychain] in
+    // A different key may not share the limit of the old one.
+    retryNotBefore[provider] = nil
+    keychainTasks[provider] = context.run { [weak self, context, keychain] in
       await previous?.value
       guard !Task.isCancelled else { return }
       do {
@@ -396,7 +426,9 @@ final class AIQuotaModel {
       let (before, now) = (old.readiness(of: provider), configuration.readiness(of: provider))
       if now == .ready, before != .ready {
         providers[provider] = nil
-        startPolling(provider)
+        // Finishing a text field (the last letter of a username) must not send a request per key.
+        let isDeliberate = isDeliberateSwitch(provider, from: old)
+        startPolling(provider, after: isDeliberate ? 0 : Self.editDebounce)
       } else if now != .ready, before == .ready {
         stopPolling(provider)
         providers[provider] = nil
@@ -421,6 +453,23 @@ final class AIQuotaModel {
     if configuration.warningThreshold != old.warningThreshold {
       // A new threshold is judged against what is already known, without any request.
       reevaluateAlerts()
+    }
+  }
+
+  /// A toggle or a saved key says "start now"; filling in a text field does not.
+  private func isDeliberateSwitch(_ provider: QuotaProviderID, from old: AIQuotaConfiguration)
+    -> Bool
+  {
+    switch provider {
+    case .claude:
+      old.claude.isEnabled != configuration.claude.isEnabled
+        || old.claude.hasCredential != configuration.claude.hasCredential
+    case .copilot:
+      old.copilot.isEnabled != configuration.copilot.isEnabled
+        || old.copilot.hasCredential != configuration.copilot.hasCredential
+    case .codex:
+      old.codex.isEnabled != configuration.codex.isEnabled
+    case .cursor, .gemini: false
     }
   }
 

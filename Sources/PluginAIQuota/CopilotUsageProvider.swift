@@ -96,6 +96,8 @@ struct CopilotUsageProvider: QuotaProvider {
       }
       total += max(value, 0)
     }
+    // Two huge but finite numbers can still add up to infinity.
+    guard total.isFinite else { throw QuotaError.unreadableResponse }
     return total
   }
 }
