@@ -185,6 +185,8 @@
       backgroundColor = .clear
       isOpaque = false
       hasShadow = true
+      // What the user types here is private, so screen capture does not see it.
+      sharingType = .none
       hidesOnDeactivate = false
       isReleasedWhenClosed = false
       animationBehavior = .none
