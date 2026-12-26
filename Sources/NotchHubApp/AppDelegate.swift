@@ -7,6 +7,7 @@ import PluginAppleMusic
 import PluginBattery
 import PluginCalendar
 import PluginCameraMirror
+import PluginClipboardOCR
 import PluginFileShelf
 import PluginJira
 import PluginKeepAwake
@@ -61,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
       try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
+      try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
       try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
       try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
