@@ -1,0 +1,87 @@
+# Common block for plugin threads
+
+Paste this block, then the task of the issue (for example from [`wave-3.md`](wave-3.md)), into one
+fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
+another issue.
+
+It is rewritten after each wave with what the wave taught. Last updated after Wave 2.
+
+```text
+You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
+arm64, macOS 26+). The issue is authoritative: run `gh issue view <N> --comments` first. Legacy
+`PLG-*` IDs in BACKLOG.md can differ from the issue.
+
+READ FIRST
+- ARCHITECTURE.md (modules, plugin lifecycle §2, concurrency §3, permissions §6) and
+  docs/ORCHESTRATION_PLAN.md.
+- One finished plugin that is close to yours, for the conventions: PluginTimers (reference),
+  PluginAIQuota (settings, Keychain, polling), PluginBluetoothBattery (permission, system source),
+  PluginHardwareAlerts (IOKit observers), PluginAudioWaveform (a resource that must be released).
+
+WHAT YOU MAY TOUCH
+- `Sources/Plugin<Name>/` and `Tests/NotchCoreTests/<Name>/`.
+- ONE line in the right group of `Sources/NotchHubApp/BuiltInPlugins.swift` (registration order is
+  tab order; add yours at the end of its group: everyday, media, developer, system) and its
+  `import`.
+- `Package.swift` finds `Sources/Plugin*` by itself. Edit it only for a dependency beyond
+  `NotchPluginSDK`, as one line in `pluginDependencies`.
+- `Packaging/Info.plist.template` or `Packaging/NotchHub.entitlements` only if the plugin needs a
+  usage description or entitlement that is not there yet (check first), and say so in the PR.
+- Do NOT edit README.md, BACKLOG.md, ARCHITECTURE.md, docs/ORCHESTRATION_PLAN.md,
+  `Tests/NotchCoreTests/Screenshots/` or `docs/screenshots/`. The orchestrator updates them once,
+  when the wave closes, and takes the screenshots. Do NOT add a screenshot test or PNGs of your own.
+  Put what the docs should say, and how the demo should construct your plugin (the internal
+  initializer with fakes), at the end of the PR description under "For the orchestrator".
+
+RULES OF THE CODEBASE
+- Own SPM module that depends only on `NotchPluginSDK` (plus `PluginKeychain` for secrets,
+  `PluginMediaCore` for media, `DevHubCore` for Dev Hub). It never imports `NotchCore` or another
+  plugin. `isEnabledByDefault = true`; the manifest declares every permission it may ever ask for.
+- Decisions are plain Swift that compiles on Linux. Anything that imports AppKit, SwiftUI or a
+  platform framework (SwiftData, EventKit, CoreLocation, IOKit, ...) lives under `macOS/` inside
+  `#if os(macOS)`, behind a protocol the tests replace with a fake. A fake clock replaces every
+  sleep and date.
+- Swift 6 strict concurrency, `ExistentialAny`, warnings are errors, no `@unchecked Sendable`, no
+  `#available` fallbacks, no private API, no private frameworks.
+- `start()` prompts for nothing and does no work that the user did not ask for. A permission is
+  requested through `context.requestAccess` after the user pressed a button. A disabled plugin is not
+  even instantiated: no task, observer, request or prompt.
+- Zero idle polling. Use events and one sleeping task; an armed timer is the exception only when
+  the feature needs it, and it is documented.
+- `stop()` is synchronous and releases every observer, watcher, task, timer, command and Live
+  Activity; nothing arrives afterwards (guard late callbacks with a generation or `isStopped`).
+- The compact notch fits about 4 to 5 Live Activities. Publish one only while there is something to
+  look at, and let it end by itself.
+- Privacy: no telemetry, nothing leaves the Mac unless the feature is the network call and the user
+  configured it. Secrets only in the Keychain. Never log secrets or personal data.
+- Tests: state logic, lifecycle (start/stop leaves nothing behind), disabled behavior, permission
+  denied, edge cases and failure paths, all with fakes and manual clocks (no real hardware, network,
+  Keychain or sleep). New tests go in `Tests/NotchCoreTests/<Name>/` and must not be flaky: run
+  the whole suite at least three times.
+- Multi-module issue: write the contracts and module scaffolding first, give each module to one
+  subagent in its own worktree, then integrate and verify in your own thread.
+
+PLAN, THEN CODE
+1. Write a short plan (modules, protocols, lifecycle, permissions, test list, risks).
+2. Have a fresh agent critique the plan before you code, given only the issue and the plan.
+   Fix what it finds.
+
+VERIFY LOCALLY (GitHub Actions do not start because of an account billing block, so there is no CI)
+- `swift format lint --strict --recursive Sources Tests Package.swift`
+- `swift build -Xswiftc -warnings-as-errors`
+- `swift test -Xswiftc -warnings-as-errors`
+- Merge `origin/main` into your branch and run the three commands again before opening the PR.
+- Have a fresh agent, given only the issue and the code, review it for correctness, lifecycle and
+  security. Fix its findings and ask again until it says `VERDICT: PASS`. Put the verdict in the PR.
+
+PULL REQUEST (title and body in English)
+- `Closes #<N>`; what it does; design decisions; permissions and Info.plist keys; the exact
+  verification output above; the review verdicts.
+- "What could NOT be verified": say plainly what ran only against fakes (real hardware, accounts,
+  browsers, prompts).
+- "For the orchestrator": README/BACKLOG/ARCHITECTURE notes and how to build the plugin for the demo.
+- End the body with `**Author:** @p4cino` and the line
+  `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Commits end with the
+  Co-Authored-By line of your tool.
+- Do not merge it yourself and do not wait for CI.
+```

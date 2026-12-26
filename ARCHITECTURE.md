@@ -20,6 +20,9 @@ graph TD
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App --> PRs[PluginGitPRMonitor]
   App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery]
+  App --> HW[PluginBluetoothBattery, PluginSystemMonitor, PluginHardwareAlerts]
+  App --> Audio[PluginAudioOutput, PluginAudioWaveform]
+  App --> Quota[PluginAIQuota]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
@@ -28,6 +31,7 @@ graph TD
   Call --> SDK
   Clip --> SDK
   Players --> Media[PluginMediaCore]
+  Audio -.->|Waveform only| Media
   Media --> SDK
   Dev --> SDK
   Dev --> DevHubCore
@@ -35,6 +39,10 @@ graph TD
   PRs --> DevHubCore
   DevHubCore --> Keychain[PluginKeychain]
   Sys --> SDK
+  HW --> SDK
+  Audio --> SDK
+  Quota --> SDK
+  Quota --> Keychain
   Future -.-> SDK
   Future -.-> Keychain
 ```
@@ -47,7 +55,7 @@ graph TD
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
 | `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
-| `NotchHubApp` | Startup, the list of built-in plugins and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
+| `NotchHubApp` | Startup, the list of built-in plugins (`BuiltInPlugins.swift`) and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
 
@@ -55,6 +63,13 @@ SPM enforces the arrows: a forbidden import does not compile.
 wrapped in `#if os(macOS)` and only translate between those decisions and AppKit or SwiftUI. For
 example, `NotchPresentation` computes the window's frame, material and corner radius, and
 `NotchWindowController` applies them. The manifest omits `NotchHubApp` on other platforms.
+
+**Adding a plugin touches no shared line.** `Package.swift` makes a target of every folder
+`Sources/Plugin<Name>` that is not a shared library (`PluginKeychain`, `PluginMediaCore`) and links
+it into the app. Only a dependency beyond `NotchPluginSDK` is listed, in `pluginDependencies`.
+`BuiltInPlugins.swift` registers the plugins in four groups (everyday, media, developer, system); the
+order of registration is the order of the tabs, and a new plugin goes at the end of its group.
+Parallel branches that each add a plugin therefore do not conflict.
 
 **Tools version.** `Package.swift` declares tools version 6.2 because `.macOS(.v26)` does not exist
 in earlier manifest APIs. The language mode is still Swift 6. Warnings are errors in every target.
@@ -100,7 +115,10 @@ Only explicit user choices are stored. A plugin the user never touched follows i
 - `@unchecked Sendable` is not used. Introducing it requires a lock and a comment that proves safety.
 - **Nothing polls while idle.** A Live Activity carries dates (`.countdown`, `.elapsed`) that SwiftUI
   animates, so plugins do not publish every second. A running timer is one suspended task; a paused
-  timer or a stopwatch has none.
+  timer or a stopwatch has none. The exceptions are armed alert rules, which need a measurement to
+  fire (System Monitor, every 5 s, only for the rules left on), plugins that poll a service the user
+  configured (Pull Requests, AI Quota, never faster than minutes), and the Bluetooth battery read
+  while an accessory is connected. A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -450,11 +468,86 @@ searches; search folds case and diacritics, including the Polish `ł`.
 - The plugin also receives dropped image files (`FileDropReceiver`), but only while its tab is
   open. See the routing note in [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md).
 
-## 16. Packaging and updates
+## 16. Accessories and hardware
+
+Three plugins read the machine through public APIs only. None of them prompts at `start()`.
+
+- **`PluginBluetoothBattery`** (permission `.bluetooth`). `start()` reads `CBManager.authorization`
+  and never prompts; IOBluetooth is touched only when access is already granted, and the prompt comes
+  from the *Connect Bluetooth* button through `context.requestAccess`. Connect and disconnect arrive
+  as IOBluetooth notifications. The battery comes from the IORegistry (`BatteryPercent` on the HID
+  service) and is read only while an accessory is connected: at once, then after 3 s, 18 s and 78 s
+  (HID services attach late), then every 5 minutes, because nothing announces a change. Devices
+  without such an entry, AirPods among them, show *Battery unavailable*: their levels need private
+  API. Alerts fire once per crossing with a 5-point hysteresis; a connect notice lasts 6 s and a
+  low-battery alert 60 s, and a device that flaps is announced at most once in 30 s.
+- **`PluginSystemMonitor`.** CPU, memory, GPU, network and disk come from `host_processor_info`,
+  `host_statistics64`, `getifaddrs`, `statfs` and the IOKit accelerator statistics, behind a
+  `SystemMetricsProvider`. Sampling is every second only while the view is on screen (it reports
+  `onAppear` and `onDisappear`); otherwise only the enabled overload rules are sampled, every 5 s,
+  and with every rule off and the view closed no task exists. The detector (`OverloadDetector`:
+  threshold, sustained time, hysteresis, cooldown) is plain Swift. A Live Activity exists only while
+  an alert is raised and is never published per sample.
+- **`PluginHardwareAlerts`.** Two checks, each with an observer that exists only while the check is
+  on: a charger that cannot keep up (`AppleSmartBattery` power telemetry against the adapter's rated
+  watts, confirmed by three re-reads) and a USB device connected slower than the best link seen
+  before for the same vendor and product id (a baseline learned locally, no serial stored). It does
+  not judge a device it has never seen at full speed, because the public registry cannot tell a slow
+  cable from a slow device, and it does not read Thunderbolt links. `AlertCenter` allows one alert per
+  kind and device per connection, with a cooldown across replugs.
+
+Every bridge to IOKit or IOBluetooth is released synchronously in `stop()`; late callbacks are
+dropped.
+
+## 17. Audio
+
+- **`PluginAudioOutput`** lists the output devices with their transport and marks the default one; a
+  click, or a Command Palette action, sets the default and system output. CoreAudio property
+  listeners report changes made elsewhere, so there is no polling, no task and no Live Activity. The
+  waveform's own private aggregate device is never listed.
+- **`PluginAudioWaveform`** (permission `.audioCapture`) draws the system audio with a Core Audio
+  Process Tap. `start()` creates nothing. The *System Audio Recording* prompt appears only after the
+  user presses *Connect*; macOS has no public API for the answer, so *Connect* records an opt-in, and
+  if a player is playing but only exact zeros arrive for about 3 s the view says so and offers *Open
+  Settings*. Capture runs only while the plugin is connected, its view is visible and a player is
+  playing (or none is attached); a pause has a 1.5 s grace and hiding the view tears the tap down.
+
+The tap is built to be reused: `ProcessTap.swift` holds the backend protocol and
+`ProcessTapSession`, which always runs `stopIO`, `destroyAggregateDevice` and `destroyTap`, in that
+order, on `stop()`, on a failed start and in `deinit`; `SampleRing.swift` is the hand-over from the
+real-time thread; `macOS/CoreAudioProcessTap.swift` is the only file that calls Core Audio. The IO
+block allocates nothing, takes no lock and uses no Swift concurrency: the ring is an array of
+atomics read through a sequence counter. The aggregate device lists the default output as its clock
+only when that device has no input streams, because an aggregate starts every input stream of its
+sub-devices and would switch on the microphone of AirPods and USB headsets. Nothing here has been
+run against a real tap, so the first run on hardware is still open.
+
+## 18. AI Quota
+
+`PluginAIQuota` shows how much of their limits the user has used and warns near a threshold (80% by
+default). The providers share no API, so each source sits behind a `QuotaProvider`, and only
+providers with a legitimate source ship:
+
+| Provider | Source |
+| --- | --- |
+| GitHub Copilot | The billing usage REST API with a token the user saves |
+| Claude | The Admin API cost report, for API organizations only, as spend against a budget the user sets |
+| Codex | `rollout-*.jsonl` session logs in a folder the user chooses; only the numbers are read |
+| Cursor, Gemini | Not supported: no source for an individual user that does not need a web session or another app's credentials |
+
+Keys live in the Keychain and only in the request header of their own provider's fixed host; the
+request is HTTPS, redirects are refused and the response is capped. `start()` begins one task per
+provider that is both enabled and configured and does nothing else: no Keychain, network or file
+access otherwise. Polling is every 5 minutes at the fastest, with backoff and the server's rate-limit
+headers respected. There is one Live Activity, and it exists only while a limit is over the
+threshold and the user has not seen it. The response shapes come from the public documentation and
+were tested against fixtures, not real accounts.
+
+## 19. Packaging and updates
 
 `Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
-holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, location and
-others), the App Intents metadata and the Sparkle feed. `Scripts/build-dmg.sh` wraps it in a
+holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, system audio
+recording, location and others), the App Intents metadata and the Sparkle feed. `Scripts/build-dmg.sh` wraps it in a
 `.dmg`. The release workflow (tag `v*`) runs the same quality gate as development, then builds,
 signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, a ready Homebrew cask
 (stable releases only) and a rolling appcast.
@@ -469,7 +562,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
   in System Settings shows up.
 
-## 17. Known gaps
+## 20. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -481,10 +574,13 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   with a Focus yet.
 - No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
 - The usage descriptions are in `Packaging/Info.plist.template`, and the entitlements for Apple Events
-  and the camera are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the hardened
-  runtime, so the entitlements only matter for a Developer ID build (`DIST-02`). A plugin that records
-  audio will also need `com.apple.security.device.audio-input` there.
+  the camera and Bluetooth are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the
+  hardened runtime, so the entitlements only matter for a Developer ID build (`DIST-02`). Whether the
+  system audio tap needs another one under the hardened runtime is not known yet.
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
 - Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
   built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
   (`CORE-07`).
+- Bluetooth Battery, Audio Waveform, Hardware Alerts and System Monitor's overload alerts were tested
+  with fakes only. A check with real accessories, a real tap, a weak charger and a slow USB device is
+  still open, and AI Quota has not met a real account.
