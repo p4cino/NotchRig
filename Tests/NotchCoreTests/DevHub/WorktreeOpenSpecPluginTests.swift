@@ -1,0 +1,273 @@
+import DevHubCore
+import Foundation
+import NotchCore
+import NotchPluginSDK
+import Testing
+
+@testable import PluginWorktreeOpenSpec
+
+/// Writes the files a real agent would write.
+@MainActor
+private final class AgentStub: AgentService {
+  let runners = [RunnerDescriptor(id: "claude", name: "Claude Code")]
+  private(set) var tasks: [AgentTask] = []
+  /// Runs instead of the default behavior.
+  var behavior: ((AgentTask) async throws -> Void)?
+
+  func run(_ task: AgentTask) async throws {
+    tasks.append(task)
+    if let behavior { return try await behavior(task) }
+    let isApplying = task.prompt.hasPrefix("/openspec-apply-change")
+    let change = task.directory.appending(path: "openspec/changes/app-1-add-login")
+    try FileManager.default.createDirectory(at: change, withIntermediateDirectories: true)
+    try Data("# Why".utf8).write(to: change.appending(path: "proposal.md"))
+    try Data((isApplying ? "- [x] a" : "- [ ] a").utf8)
+      .write(to: change.appending(path: "tasks.md"))
+  }
+}
+
+@MainActor
+struct WorktreeOpenSpecPluginTests {
+  private let store = InMemoryStore()
+  private let hub: NotchHub
+  private let devHub = DevHub()
+  private let agents = AgentStub()
+  private let repository: TemporaryRepository
+  private let key: IssueKey
+  private let id = WorktreeOpenSpecPlugin.manifest.id
+
+  init() async throws {
+    hub = NotchHub(store: store)
+    repository = try await TemporaryRepository()
+    try repository.installOpenSpec()
+    key = try issueKey("APP-1")
+    devHub.connect(agents: agents)
+    try hub.plugins.register(WorktreeOpenSpecPlugin.self) { [devHub, repository] in
+      WorktreeOpenSpecPlugin(
+        hub: devHub, processes: repository.processes, tools: repository.tools)
+    }
+  }
+
+  private var folder: TemporaryFolder { repository.folder }
+
+  private func activeModel(isMapped: Bool = true) throws -> WorkspaceModel {
+    let plugin = try #require(hub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)
+    let model = try #require(plugin.model)
+    if isMapped { model.configuration.mappings = [repository.mapping()] }
+    return model
+  }
+
+  private func request(_ mode: WorkflowMode) -> WorkRequest {
+    WorkRequest(
+      item: WorkItem(key: key, summary: "Add login"), mode: mode, runner: agents.runners[0])
+  }
+
+  private func run(_ mode: WorkflowMode, with model: WorkspaceModel) async throws {
+    model.start(request(mode))
+    #expect(model.records.first?.isBusy == true)
+    try await waitUntil { model.records.first?.isBusy != true }
+  }
+
+  private func remoteBranches() async throws -> String {
+    try await repository.git("branch", "--list", "feat/*", in: "origin.git")
+  }
+
+  // MARK: Workflow
+
+  @Test func proposeStopsForReviewAndApplyContinues() async throws {
+    let model = try activeModel()
+    try await run(.propose, with: model)
+    let record = try #require(model.records.first)
+    #expect(record.phase == .awaitingReview)
+    #expect(record.proposal?.name == "app-1-add-login")
+    #expect(record.worktree?.branch.rawValue == "feat/APP-1-add-login")
+    #expect(agents.tasks.count == 1)
+    #expect(hub.activities.ranked.first?.activity.content == .text("Review"))
+    #expect(model.status(of: key) == "Ready for review")
+
+    let command = try #require(hub.commands.search("").first)
+    #expect(command.id.key == "apply.APP-1")
+    #expect(hub.commands.perform(command.id))
+    try await waitUntil { model.records.first?.phase == .done }
+    #expect(agents.tasks.count == 2)
+    #expect(agents.tasks.last?.prompt.hasPrefix("/openspec-apply-change app-1-add-login") == true)
+    #expect(model.records.first?.canApply == false)
+    #expect(try await remoteBranches().isEmpty)
+
+    model.acknowledgeResults()
+    #expect(hub.activities.ranked.isEmpty)
+  }
+
+  @Test func proposeAndApplyRunsTheAgentTwiceWithoutPushing() async throws {
+    let model = try activeModel()
+    try await run(.proposeAndApply, with: model)
+    #expect(model.records.first?.phase == .done)
+    #expect(agents.tasks.count == 2)
+    #expect(agents.tasks.allSatisfy { $0.directory.lastPathComponent == "APP-1" })
+    #expect(agents.tasks.allSatisfy { $0.environment == PushGuard.environment })
+    #expect(try await remoteBranches().isEmpty)
+    let log = try String(contentsOfFile: folder.path("openspec.log"), encoding: .utf8)
+    #expect(log == "init --tools claude,cursor,antigravity\n")
+  }
+
+  @Test func pushesOnlyAfterOptingIn() async throws {
+    let model = try activeModel()
+    #expect(!model.configuration.pushesAfterApply)
+    model.configuration.pushesAfterApply = true
+    try await run(.proposeAndApply, with: model)
+    #expect(model.records.first?.phase == .done)
+    #expect(try await remoteBranches().contains("feat/APP-1-add-login"))
+  }
+
+  @Test func stopsWhenTheAgentWroteNoProposal() async throws {
+    let model = try activeModel()
+    agents.behavior = { _ in }
+    try await run(.proposeAndApply, with: model)
+    #expect(agents.tasks.count == 1)
+    let expected = OpenSpecError.missingProposal("app-1-add-login").description
+    #expect(model.records.first?.phase == .failed(expected))
+  }
+
+  @Test func reportsAnOldOpenSpec() async throws {
+    try repository.installOpenSpec(version: "1.3.0")
+    let model = try activeModel()
+    try await run(.propose, with: model)
+    #expect(agents.tasks.isEmpty)
+    #expect(model.records.first?.isFailed == true)
+    // The next refresh must not hide the failure.
+    model.refresh()
+    try await waitUntil { model.records.first?.worktree != nil }
+    #expect(model.records.first?.isFailed == true)
+  }
+
+  @Test func cancelKeepsTheWorktree() async throws {
+    let model = try activeModel()
+    agents.behavior = { _ in try await Task.sleep(for: .seconds(3600)) }
+    model.start(request(.propose))
+    try await waitUntil { model.records.first?.phase == .agentRunning(.propose) }
+    #expect(model.obstacle(to: key) == "APP-1 is already running.")
+    model.cancel(key)
+    try await waitUntil { model.records.first?.phase == .cancelled }
+    #expect(folder.exists("worktrees/APP-1"))
+    #expect(model.obstacle(to: key) == nil)
+  }
+
+  // MARK: Obstacles
+
+  @Test func explainsWhyWorkCannotStart() throws {
+    let model = try activeModel(isMapped: false)
+    #expect(model.obstacle(to: key)?.contains("Connect APP to a repository") == true)
+    var mapping = repository.mapping()
+    mapping.baseBranch = "--evil"
+    model.configuration.mappings = [mapping]
+    #expect(model.obstacle(to: key) == RepoMapping.Problem.invalidBaseBranch.description)
+    model.start(request(.propose))
+    #expect(model.records.isEmpty)
+    model.configuration.mappings = [repository.mapping()]
+    #expect(model.obstacle(to: key) == nil)
+    devHub.disconnectAgents()
+    #expect(model.obstacle(to: key)?.contains("AI Agents") == true)
+  }
+
+  // MARK: Existing worktrees
+
+  @Test func findsWorktreesOfEarlierSessionsAndRemovesThem() async throws {
+    let model = try activeModel()
+    try await run(.propose, with: model)
+    hub.plugins.setEnabled(false, for: id)
+    hub.plugins.setEnabled(true, for: id)
+
+    // The mapping comes from the stored preferences this time.
+    let restored = try activeModel(isMapped: false)
+    #expect(restored.records.isEmpty)
+    restored.refresh()
+    try await waitUntil { !restored.records.isEmpty }
+    #expect(restored.records.first?.phase == .awaitingReview)
+    #expect(restored.applyRunner?.id == "claude")
+
+    restored.remove(key)
+    try await waitUntil { restored.records.first?.changesBlockingRemoval != nil }
+    #expect(restored.records.first?.phase == .awaitingReview)
+    let broken = RepoMapping(
+      projectPrefix: "OTH", localRepoPath: folder.path("missing"),
+      worktreesRoot: folder.path("other-worktrees"))
+    restored.configuration.mappings = [repository.mapping(), repository.mapping(), broken]
+    restored.refresh()
+    try await waitUntil { restored.notice != nil }
+    #expect(restored.records.count == 1)
+    #expect(restored.records.first?.changesBlockingRemoval != nil)
+    restored.configuration.mappings = [repository.mapping()]
+    restored.keepWorktree(key)
+    #expect(restored.records.first?.changesBlockingRemoval == nil)
+    #expect(folder.exists("worktrees/APP-1"))
+
+    restored.remove(key, discardingChanges: true)
+    try await waitUntil { restored.records.isEmpty }
+    #expect(!folder.exists("worktrees/APP-1"))
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(try await repository.git("branch", "--list", "feat/*").contains("feat/APP-1"))
+  }
+
+  @Test func failureWithoutAWorktreeCanBeDismissed() async throws {
+    let model = try activeModel()
+    try folder.write("mine", to: "worktrees/APP-1/file.txt")
+    try await run(.propose, with: model)
+    #expect(model.records.first?.isFailed == true)
+    model.dismiss(key)
+    #expect(model.records.isEmpty)
+    #expect(hub.activities.ranked.isEmpty)
+  }
+
+  // MARK: Lifecycle
+
+  @Test func idlePluginStartsNoProcess() async throws {
+    let processes = ScriptedProcesses()
+    let hub = NotchHub(store: InMemoryStore())
+    let devHub = DevHub()
+    try hub.plugins.register(WorktreeOpenSpecPlugin.self) {
+      WorktreeOpenSpecPlugin(hub: devHub, processes: processes)
+    }
+    await settle()
+    #expect(WorktreeOpenSpecPlugin.manifest.isEnabledByDefault)
+    #expect(devHub.workspaces != nil)
+    #expect(processes.commands.isEmpty)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(hub.commands.search("").isEmpty)
+  }
+
+  @Test func disabledPluginIsNeverCreated() throws {
+    let store = InMemoryStore()
+    let first = NotchHub(store: store)
+    try first.plugins.register(WorktreeOpenSpecPlugin.self) {
+      WorktreeOpenSpecPlugin(hub: DevHub())
+    }
+    first.plugins.setEnabled(false, for: id)
+
+    let second = NotchHub(store: store)
+    try second.plugins.register(WorktreeOpenSpecPlugin.self) {
+      Issue.record("A disabled plugin must not be instantiated.")
+      return WorktreeOpenSpecPlugin(hub: DevHub())
+    }
+    #expect(second.plugins.activePlugin(id) == nil)
+  }
+
+  @Test func disablingStopsWorkAndLeavesNothingBehind() async throws {
+    weak var model: WorkspaceModel?
+    let isStopped = Box<Bool>()
+    agents.behavior = { _ in
+      do { try await Task.sleep(for: .seconds(3600)) } catch { isStopped.set(true) }
+      throw CancellationError()
+    }
+    do {
+      let active = try activeModel()
+      model = active
+      active.start(request(.propose))
+      try await waitUntil { active.records.first?.phase == .agentRunning(.propose) }
+    }
+    hub.plugins.setEnabled(false, for: id)
+    #expect(devHub.workspaces == nil)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(hub.commands.search("").isEmpty)
+    try await waitUntil { isStopped.value == true && model == nil }
+  }
+}

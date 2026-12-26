@@ -1,0 +1,113 @@
+import DevHubCore
+import Foundation
+
+/// Starts one kind of agent and reports what it does.
+protocol AgentRunner: Sendable {
+  /// Finishes after `.finished`, or throws if the agent fails. Cancelling the consuming task stops
+  /// the agent.
+  func events(for run: AgentRun) -> AsyncThrowingStream<AgentEvent, any Error>
+}
+
+/// Everything one execution of an agent needs.
+struct AgentRun: Sendable {
+  let prompt: String
+  let directory: URL
+  let environment: [String: String]
+  /// Called when the agent asks for permission. The agent waits for the answer.
+  let decide: @Sendable (ApprovalRequest) async -> ApprovalDecision
+
+  init(
+    prompt: String,
+    directory: URL,
+    environment: [String: String] = [:],
+    decide: @escaping @Sendable (ApprovalRequest) async -> ApprovalDecision = { _ in .deny }
+  ) {
+    self.prompt = prompt
+    self.directory = directory
+    self.environment = environment
+    self.decide = decide
+  }
+}
+
+enum AgentEvent: Hashable, Sendable {
+  case started(sessionID: String)
+  case message(String)
+  /// `summary` is the command, file or query, if the tool has one.
+  case toolUse(name: String, summary: String)
+  case approvalRequested(ApprovalRequest)
+  /// The agent no longer waits for an answer.
+  case approvalWithdrawn(id: String)
+  case usage(TokenUsage)
+  /// Something went wrong that did not end the run, or the agent wrote to its error output.
+  case diagnostic(String)
+  case finished(AgentResult)
+}
+
+struct ApprovalRequest: Identifiable, Hashable, Sendable {
+  let id: String
+  let toolName: String
+  /// The tool's complete input. The user decides based on it, so it is never shortened.
+  let input: JSONValue
+
+  /// What the tool is about to do, safe to display.
+  var details: String {
+    let text =
+      if let object = input.objectValue, object.count == 1,
+        let command = object["command"]?.stringValue
+      {
+        command
+      } else {
+        input.text(isPretty: true)
+      }
+    return text.sanitizedForDisplay
+  }
+}
+
+enum ApprovalDecision: Hashable, Sendable {
+  case approve
+  case deny
+}
+
+struct TokenUsage: Hashable, Sendable {
+  var input = 0
+  var output = 0
+
+  init(input: Int = 0, output: Int = 0) {
+    self.input = max(0, input)
+    self.output = max(0, output)
+  }
+
+  /// Saturates instead of trapping on untrusted counts from a CLI.
+  var total: Int { Self.saturatingAdd(input, output) }
+
+  static func saturatingAdd(_ lhs: Int, _ rhs: Int) -> Int {
+    let (sum, overflow) = max(0, lhs).addingReportingOverflow(max(0, rhs))
+    return overflow ? .max : sum
+  }
+}
+
+struct AgentResult: Hashable, Sendable {
+  let isSuccess: Bool
+  /// The agent's final answer, or the reason it failed.
+  let text: String
+}
+
+enum AgentError: UserFacingError, Hashable, Sendable {
+  case unknownRunner(String)
+  case missingPromptPlaceholder
+  /// The agent reported a failure.
+  case failed(String)
+  /// The process ended without reporting a result.
+  case endedEarly(status: Int32, message: String)
+
+  var description: String {
+    switch self {
+    case .unknownRunner(let id): "The runner “\(id)” no longer exists."
+    case .missingPromptPlaceholder:
+      "The runner's arguments must contain \(RunnerTemplate.promptPlaceholder)."
+    case .failed(let reason): reason.isEmpty ? "The agent reported a failure." : reason
+    case .endedEarly(let status, let message):
+      message.isEmpty ? "The agent stopped with status \(status)." : message
+    }
+  }
+}

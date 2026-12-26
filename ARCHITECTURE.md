@@ -14,12 +14,15 @@ graph TD
   App --> Timers[PluginTimers]
   App --> Calendar[PluginCalendar]
   App --> Players[PluginSpotify, PluginAppleMusic]
+  App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
   Calendar --> SDK
   Players --> Media[PluginMediaCore]
   Media --> SDK
+  Dev --> SDK
+  Dev --> DevHubCore
   Future -.-> SDK
 ```
 
@@ -29,6 +32,7 @@ graph TD
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
+| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner`, `KeychainStore` | Import any other module |
 | `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
@@ -211,50 +215,43 @@ sign-in exists yet. The Client ID is a preference because it is public in the PK
 
 The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
 
-## 10. Planned extension points
+## 10. Dev Hub
 
-These are designs, not code. They live in plugins or shared plugin libraries, never in the core.
+Three plugins turn a Jira ticket into code. [`docs/DEV_HUB.md`](docs/DEV_HUB.md) covers the setup, the
+Keychain schema and the security invariants.
 
-### `AgentRunner` ([#3](https://github.com/p4cino/cmw-ai-apple/issues/3))
+```mermaid
+graph LR
+  Jira[PluginJira] -- WorkspaceService.start --> Work[PluginWorktreeOpenSpec]
+  Work -- AgentService.run --> Agents[PluginAIAgents]
+```
+
+**Finding each other.** Plugins cannot import one another, so `DevHubCore` defines the protocols
+`WorkspaceService` and `AgentService`. The app creates one `DevHub` object and passes it to the three
+factories. A plugin connects its service in `start()` and disconnects it in `stop()`, so a missing
+service means exactly that its plugin is off. The core is not involved.
+
+**Ownership of work.** `AgentsModel.run` starts the agent with its own plugin's `context.run`, even
+though another plugin asked for it. Disabling either plugin therefore stops the agent.
+
+**Processes.** `ProcessRunner` is the only code that starts programs. It takes an executable and an
+argument array; there is no shell anywhere. Cancelling the consuming task sends `SIGTERM` to the
+program's process group before returning, which also works while the app quits, and `SIGKILL` after a
+grace period. Output is read on one thread per program: the event loop below `readabilityHandler` and
+`DispatchIO` lost data and crashed in tests on Linux.
+
+**Agents.** All CLIs write newline-delimited JSON, but neither the flags nor the event schemas are the
+same. Each format has a decoder that maps it to `AgentEvent`. Unknown events are skipped, and a
+malformed line becomes a diagnostic. Codex (`codex exec --json`) has no decoder yet.
 
 ```swift
 protocol AgentRunner: Sendable {
-  var id: AgentID { get }
   func events(for run: AgentRun) -> AsyncThrowingStream<AgentEvent, any Error>
-}
-
-enum AgentEvent: Sendable {
-  case started(sessionID: String)
-  case message(String)
-  case toolUse(name: String, summary: String)
-  case approvalRequested(ApprovalRequest)
-  case usage(TokenUsage)
-  case finished(AgentResult)
 }
 ```
 
-All runners emit newline-delimited JSON, but neither the flags nor the event schemas are the same:
-
-| Agent | Invocation |
-| --- | --- |
-| Claude Code | `claude -p … --output-format stream-json` |
-| Cursor CLI | `agent -p --output-format stream-json …` |
-| Antigravity CLI | `agy -p … --output-format stream-json` |
-| Codex CLI | `codex exec --json …` (has no `--output-format`) |
-
-So each agent gets an adapter that maps its events to `AgentEvent`, tested against recorded output.
-Unknown events are skipped, not fatal.
-
-Rules for running agents:
-
-- Launch the executable with an argument array, never through a shell. Ticket text is untrusted
-  input: it is one argument and is never interpolated into a command.
-- User-defined command templates are split into arguments *before* placeholders are filled in.
-- Each run gets its own `git worktree`. No push and no Jira transition without explicit opt-in.
-- Cancelling the task interrupts the process, then terminates it after a grace period. `stop()` must
-  not leave orphans.
-- **Propose** runs OpenSpec's `/openspec-propose` and waits for review. **Propose + Apply** continues
-  with `/openspec-apply-change`.
+**Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
+agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
 ## 11. Known gaps
 

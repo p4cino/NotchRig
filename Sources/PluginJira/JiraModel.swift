@@ -1,0 +1,237 @@
+import DevHubCore
+import Foundation
+import NotchPluginSDK
+import Observation
+
+/// The user's tickets and the settings of the **Run** button.
+///
+/// Loads only when the user opens the tab or asks for it; nothing polls in the background.
+@Observable
+@MainActor
+final class JiraModel {
+  enum LoadState: Hashable, Sendable {
+    case idle
+    case loading
+    case loaded(at: Date)
+    case failed(String)
+  }
+
+  static let configurationKey = "configuration"
+  private static let freshness: TimeInterval = 5 * 60
+
+  private(set) var tickets: [JiraTicket] = []
+  private(set) var state = LoadState.idle
+  /// Tickets whose details are being loaded for a run.
+  private(set) var preparing: Set<IssueKey> = []
+  /// Result of the last action that failed, or feedback from Settings.
+  private(set) var notice: String?
+  var configuration: JiraConfiguration {
+    didSet {
+      guard configuration != oldValue else { return }
+      saveConfiguration()
+      if configuration.account != oldValue.account {
+        forgetAccount()
+      }
+    }
+  }
+
+  @ObservationIgnored private let context: PluginContext
+  @ObservationIgnored private let hub: DevHub
+  @ObservationIgnored private let keychain: any KeychainStore
+  @ObservationIgnored private let http: any HTTPClient
+  @ObservationIgnored private var refreshTask: Task<Void, Never>?
+  @ObservationIgnored private var keychainTask: Task<Void, Never>?
+  @ObservationIgnored private var credentialGeneration: UInt64 = 0
+  /// Avoids a Keychain request, and possibly a prompt, for every call.
+  @ObservationIgnored private var cachedToken: String?
+
+  init(
+    context: PluginContext, hub: DevHub, keychain: any KeychainStore, http: any HTTPClient
+  ) {
+    self.context = context
+    self.hub = hub
+    self.keychain = keychain
+    self.http = http
+    configuration = context.preference(forKey: Self.configurationKey) ?? JiraConfiguration()
+    context.setCommands([
+      PluginCommand(
+        key: "refresh", title: "Refresh Jira Tickets", keywords: ["issues", "reload"],
+        systemImage: "arrow.clockwise"
+      ) { [weak self] in self?.refresh() }
+    ])
+  }
+
+  // MARK: Tickets
+
+  /// Loads the list when the tab appears, unless it is recent or not configured yet.
+  func refreshIfNeeded() {
+    guard configuration.account != nil else { return }
+    switch state {
+    case .loading, .failed: return
+    case .loaded(let date) where Date().timeIntervalSince(date) < Self.freshness: return
+    case .idle, .loaded: refresh()
+    }
+  }
+
+  func refresh() {
+    refreshTask?.cancel()
+    state = .loading
+    let jql = configuration.effectiveJQL
+    refreshTask = context.run { [weak self] in
+      do {
+        guard let client = try await self?.makeClient() else { return }
+        let tickets = try await client.search(jql: jql)
+        try Task.checkCancellation()
+        self?.tickets = tickets
+        self?.state = .loaded(at: Date())
+      } catch {
+        // A newer refresh owns the state now.
+        guard !Task.isCancelled else { return }
+        self?.state = .failed(error.userMessage)
+      }
+    }
+  }
+
+  func browseURL(for key: IssueKey) -> URL? {
+    configuration.account?.browseURL(for: key)
+  }
+
+  // MARK: Running
+
+  var runners: [RunnerDescriptor] { hub.agents?.runners ?? [] }
+
+  /// The user's choice, or the first runner while that one is unavailable.
+  var selectedRunner: RunnerDescriptor? {
+    runners.first { $0.id == configuration.runnerID } ?? runners.first
+  }
+
+  /// Why the ticket cannot be run now, or `nil` if it can.
+  func obstacle(to key: IssueKey) -> String? {
+    guard let workspaces = hub.workspaces else {
+      return "Turn on Worktrees & OpenSpec in Settings › Plugins."
+    }
+    guard selectedRunner != nil else { return "Turn on AI Agents in Settings › Plugins." }
+    return preparing.contains(key) ? "Loading the ticket…" : workspaces.obstacle(to: key)
+  }
+
+  func status(of ticket: JiraTicket) -> String {
+    hub.workspaces?.status(of: ticket.key) ?? ticket.status
+  }
+
+  /// Loads the whole ticket and hands it to the workspace plugin.
+  func run(_ ticket: JiraTicket) {
+    let key = ticket.key
+    guard obstacle(to: key) == nil, let runner = selectedRunner else { return }
+    let mode = configuration.mode
+    let transitionName = configuration.transitionName.trimmingCharacters(
+      in: .whitespacesAndNewlines)
+    let transition = configuration.transitionsOnRun && !transitionName.isEmpty
+      ? transitionName : nil
+    notice = nil
+    preparing.insert(key)
+    context.run { [weak self] in
+      defer { self?.preparing.remove(key) }
+      do {
+        guard let client = try await self?.makeClient() else { return }
+        let item = try await client.workItem(for: key)
+        try Task.checkCancellation()
+        guard let self, let workspaces = hub.workspaces else { return }
+        if let obstacle = workspaces.obstacle(to: key) {
+          notice = "\(key): \(obstacle)"
+          return
+        }
+        workspaces.start(WorkRequest(item: item, mode: mode, runner: runner))
+        if let transition {
+          try await client.transition(key, to: transition)
+        }
+      } catch {
+        guard !Task.isCancelled else { return }
+        self?.notice = "\(key): \(error.userMessage)"
+      }
+    }
+  }
+
+  // MARK: Credentials
+
+  func saveToken(_ token: String) {
+    let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !token.isEmpty else { return }
+    updateKeychain(notice: "The token is saved in the Keychain.") { keychain, item in
+      try await keychain.setSecret(token, for: item)
+    }
+  }
+
+  func removeToken() {
+    updateKeychain(notice: "The token is removed.") { keychain, item in
+      try await keychain.removeSecret(for: item)
+    }
+  }
+
+  private func updateKeychain(
+    notice success: String,
+    _ update: @escaping @Sendable (any KeychainStore, KeychainItem) async throws -> Void
+  ) {
+    guard let item = configuration.account?.keychainItem else {
+      notice = JiraError.notConfigured.description
+      return
+    }
+    let previous = keychainTask
+    previous?.cancel()
+    forgetAccount()
+    keychainTask = context.run { [weak self, context, keychain] in
+      await previous?.value
+      guard !Task.isCancelled else { return }
+      do {
+        _ = try await context.requestAccess(to: .keychain) {
+          try await update(keychain, item)
+          return true
+        }
+        guard !Task.isCancelled else { return }
+        self?.credentialGeneration &+= 1
+        self?.cachedToken = nil
+        self?.notice = success
+      } catch {
+        guard !Task.isCancelled else { return }
+        self?.notice = error.userMessage
+      }
+    }
+  }
+
+  private func makeClient() async throws -> JiraClient {
+    guard let account = configuration.account else { throw JiraError.notConfigured }
+    if let cachedToken {
+      return JiraClient(account: account, token: cachedToken, http: http)
+    }
+    let generation = credentialGeneration
+    var token: String?
+    _ = try await context.requestAccess(to: .keychain) { [keychain] in
+      token = try await keychain.secret(for: account.keychainItem)
+      return token != nil
+    }
+    guard let token, !token.isEmpty else { throw JiraError.missingToken }
+    // The account or token may have changed while macOS was asking for permission.
+    if configuration.account == account, credentialGeneration == generation {
+      cachedToken = token
+    }
+    return JiraClient(account: account, token: token, http: http)
+  }
+
+  private func forgetAccount() {
+    refreshTask?.cancel()
+    credentialGeneration &+= 1
+    cachedToken = nil
+    tickets = []
+    state = .idle
+    notice = nil
+  }
+
+  private func saveConfiguration() {
+    do {
+      try context.setPreference(configuration, forKey: Self.configurationKey)
+    } catch PluginContextError.inactive {
+      // A settings view can outlive the plugin by one update; its last write is obsolete.
+    } catch {
+      assertionFailure("JiraConfiguration must always be encodable: \(error)")
+    }
+  }
+}

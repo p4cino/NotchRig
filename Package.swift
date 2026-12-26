@@ -7,6 +7,12 @@ let swiftSettings: [SwiftSetting] = [
   .treatAllWarnings(as: .error),
 ]
 
+/// Built-in plugins. Each is an independent module; shared libraries stay separate from the core.
+let plugins: [Target.Dependency] = [
+  "PluginTimers", "PluginCalendar", "PluginSpotify", "PluginAppleMusic",
+  "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
+]
+
 let package = Package(
   name: "NotchHub",
   platforms: [.macOS(.v26)],
@@ -33,12 +39,19 @@ let package = Package(
       dependencies: ["NotchPluginSDK", "PluginMediaCore"],
       swiftSettings: swiftSettings
     ),
+    .target(name: "DevHubCore", swiftSettings: swiftSettings),
+    .target(
+      name: "PluginJira", dependencies: ["DevHubCore", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
+    .target(
+      name: "PluginWorktreeOpenSpec", dependencies: ["DevHubCore", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
+    .target(
+      name: "PluginAIAgents", dependencies: ["DevHubCore", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
     .testTarget(
       name: "NotchCoreTests",
-      dependencies: [
-        "NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers", "PluginMediaCore",
-        "PluginSpotify", "PluginAppleMusic",
-      ],
+      dependencies: ["DevHubCore", "NotchCore", "NotchPluginSDK", "PluginMediaCore"] + plugins,
       swiftSettings: swiftSettings
     ),
   ]
@@ -51,10 +64,7 @@ let package = Package(
   package.targets.append(
     .executableTarget(
       name: "NotchHubApp",
-      dependencies: [
-        "NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers", "PluginMediaCore",
-        "PluginSpotify", "PluginAppleMusic",
-      ],
+      dependencies: ["DevHubCore", "NotchCore", "NotchPluginSDK", "PluginMediaCore"] + plugins,
       swiftSettings: swiftSettings
     )
   )

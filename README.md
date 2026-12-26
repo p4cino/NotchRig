@@ -3,8 +3,8 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core, Timers, Calendar and media plugins work; there is no
-> packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
+> **Status:** early development. The core, Timers, Calendar, media plugins and the Dev Hub work;
+> there is no packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
 ## What works today
 
@@ -22,6 +22,9 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 - **Spotify and Apple Music plugins**: the current track with artwork and remaining time, playback
   controls, seeking, and switching between the two players. Controls need the Automation permission,
   which macOS asks for when you press *Connect*. Spotify covers are downloaded from Spotify.
+- **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor or Antigravity plan and implement it with
+  OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from the notch. See
+  [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
 
 \* Appears in System Settings only once the app is packaged as an `.app` bundle.
 
@@ -57,6 +60,8 @@ also work on Linux with Swift 6.2 or later. The app itself is built only on macO
 | `Sources/PluginCalendar` | Calendar plugin; the only module that uses EventKit |
 | `Sources/PluginMediaCore` | Playback model, coordinator and player UI shared by the media plugins |
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
+| `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
+| `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
 | `Sources/NotchHubApp` | App entry point; the only place that knows which plugins exist |
 | `Tests/NotchCoreTests` | Unit tests |
 

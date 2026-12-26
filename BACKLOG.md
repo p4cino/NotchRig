@@ -102,6 +102,9 @@ Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → a
 | PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty | P1 | Keychain |
 | PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. Dostawcy nie mają wspólnego API, część danych tylko z lokalnych logów | P2 | zależnie od wyniku |
 
+**Stan:** 🟡 PLG-DEV-00 – PLG-DEV-07. Kod i testy są gotowe; otwarta jest próba na Macu z prawdziwym
+kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
+
 **Zasady bezpieczeństwa**
 
 - Treść zgłoszenia jest niezaufana. Trafia do procesu jako osobny argument, nigdy przez powłokę.
@@ -113,7 +116,12 @@ Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → a
 - Codex nie ma `--output-format stream-json`; odpowiednikiem jest `codex exec --json`. Format zdarzeń
   różni się też między pozostałymi agentami, stąd osobne adaptery.
 - OpenSpec 2.x używa `/openspec-propose` i `/openspec-apply-change` zamiast `/opsx:*` z wersji 1.x
-  i wymaga Node.js 22.20+.
+  i wymaga Node.js 22.20+. `/openspec-propose` zawsze kończy na planie, więc **Propose + Apply** to dwa
+  uruchomienia agenta.
+- Claude Code wymaga `--verbose` przy `stream-json`, a pyta o zgodę tylko wtedy, gdy polecenie dostaje
+  przez standardowe wejście.
+- Antigravity przyjmuje polecenie jako wartość `-p`, więc `agy -p --mode auto …` potraktowałoby
+  `--mode` jako treść polecenia.
 
 ---
 
@@ -219,6 +227,6 @@ Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję
 | 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | 🟡 |
 | 8 | PLG-CAL-01 | 6 | 🟡 |
 | 9 | PLG-FILE-01 | 5 | ⬜ |
-| 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | ⬜ |
+| 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | 🟡 |
 
 **Sprint 2 (kierunek):** PLG-DEV-01 – PLG-DEV-06 oraz CORE-06 i CORE-07.

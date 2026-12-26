@@ -1,11 +1,15 @@
 import AppIntents
 import AppKit
+import DevHubCore
 import NotchCore
+import PluginAIAgents
 import PluginAppleMusic
 import PluginCalendar
+import PluginJira
 import PluginMediaCore
 import PluginSpotify
 import PluginTimers
+import PluginWorktreeOpenSpec
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -40,11 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func registerPlugins() {
+    let devHub = DevHub()
     do {
       try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
       try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
+      try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
+      try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
+      try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
