@@ -25,7 +25,7 @@ final class HoverController {
   private let hub: NotchHub
   private let clock: Clock
   private let samplePointer: @MainActor () -> Pointer
-  private var machine = HoverStateMachine()
+  private var machine: HoverStateMachine
   private var timer: Task<Void, Never>?
   private var timerDeadline: TimeInterval?
 
@@ -33,6 +33,7 @@ final class HoverController {
     self.hub = hub
     self.clock = clock
     samplePointer = pointer
+    machine = HoverStateMachine(configuration: hub.hoverConfiguration)
   }
 
   isolated deinit {
@@ -45,6 +46,7 @@ final class HoverController {
       return
     }
     let pointer = samplePointer()
+    machine.configuration = hub.hoverConfiguration
     let input = HoverStateMachine.Input(
       mode: hub.host.mode,
       pointer: pointer.location,
@@ -61,7 +63,7 @@ final class HoverController {
 
   func stop() {
     schedule(nil)
-    machine = HoverStateMachine()
+    machine = HoverStateMachine(configuration: hub.hoverConfiguration)
   }
 
   private func schedule(_ deadline: TimeInterval?) {

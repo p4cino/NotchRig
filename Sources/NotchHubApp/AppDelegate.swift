@@ -4,25 +4,32 @@ import DevHubCore
 import NotchCore
 import PluginAIAgents
 import PluginAppleMusic
+import PluginBattery
 import PluginCalendar
+import PluginCameraMirror
 import PluginClipboardOCR
 import PluginFileShelf
 import PluginJira
+import PluginKeepAwake
 import PluginMediaCore
+import PluginMicMute
 import PluginSpotify
+import PluginSystemHUD
 import PluginTimers
 import PluginWorktreeOpenSpec
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  let hub = NotchHub(store: UserDefaultsStore())
+  let hub = NotchHub(store: UserDefaultsStore(), launchAtLogin: SystemLaunchAtLoginService())
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
 
   override init() {
     super.init()
+    let hub = hub
     let activities = hub.activities
+    AppDependencyManager.shared.add(dependency: hub)
     AppDependencyManager.shared.add(dependency: activities)
   }
 
@@ -34,6 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     registerPlugins()
     windowController.show()
     Task { await restoreFocusFilter() }
+  }
+
+  func applicationDidBecomeActive(_ notification: Notification) {
+    hub.launchAtLogin.refresh()
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -52,11 +63,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
       try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
+      try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
+      try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
       try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
+      try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
+      try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
+      try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
@@ -65,8 +81,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Applies the filter of a Focus that was already on when the app launched.
   private func restoreFocusFilter() async {
     // Throws when no Focus with a Notch Hub filter is active, which needs no handling.
-    if let intent = try? await NotchFocusFilterIntent.current {
-      hub.activities.focusPolicy = intent.policy
-    }
+    hub.focusPolicy = (try? await NotchFocusFilterIntent.current)?.policy ?? .unrestricted
   }
 }
