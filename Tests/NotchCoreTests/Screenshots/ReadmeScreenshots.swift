@@ -8,6 +8,7 @@
   @testable import PluginAppleMusic
   @testable import PluginJira
   @testable import PluginTimers
+  @testable import PluginYouTubeMusic
 
   /// Lives outside the suite, because a macro cannot refer to the type it is attached to.
   private let folder = ProcessInfo.processInfo.environment["NOTCH_SCREENSHOTS"]
@@ -42,6 +43,12 @@
 
       host.selectedPlugin = AppleMusicPlugin.manifest.id
       try await stage.capture(expanded, to: folder.appending(path: "expanded-media.png"))
+
+      try await demo.playYouTubeMusic()
+      host.selectedPlugin = YouTubeMusicPlugin.manifest.id
+      try await stage.capture(
+        expanded, to: folder.appending(path: "expanded-youtube-music.png"))
+      try await demo.stopYouTubeMusic()
 
       try demo.resetStopwatch()
       try await demo.startAgents()
