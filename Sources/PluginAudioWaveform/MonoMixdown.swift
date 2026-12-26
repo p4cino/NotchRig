@@ -11,11 +11,11 @@ struct MixBuffer {
 /// was read at setup. Called from the IO thread, so it allocates nothing: it reads the buffers
 /// through `buffer(_:)` instead of building an array of them.
 enum MonoMixdown {
-  /// Number of mono frames the buffers hold: the shortest buffer decides.
-  static func frameCount(bufferCount: Int, buffer: (Int) -> MixBuffer) -> Int {
+  /// Number of mono frames the buffers from `first` on hold: the shortest buffer decides.
+  static func frameCount(first: Int = 0, bufferCount: Int, buffer: (Int) -> MixBuffer) -> Int {
     var frames = Int.max
     var channels = 0
-    for index in 0..<bufferCount {
+    for index in first..<max(first, bufferCount) {
       let item = buffer(index)
       guard item.channels > 0 else { continue }
       channels += item.channels
@@ -25,18 +25,25 @@ enum MonoMixdown {
   }
 
   /// Mixes the buffers down to mono and appends the result to `ring`.
-  static func mix(into ring: SampleRing, bufferCount: Int, buffer: (Int) -> MixBuffer) {
+  ///
+  /// Only the last `trailing` buffers are mixed. The aggregate device lists the input streams of its
+  /// sub-device before those of the tap, so on a duplex output device (a headset, a USB interface)
+  /// the leading buffers carry the microphone, which must never reach the waveform.
+  static func mix(
+    into ring: SampleRing, bufferCount: Int, trailing: Int = .max, buffer: (Int) -> MixBuffer
+  ) {
+    let first = max(0, bufferCount - max(0, trailing))
     var totalChannels = 0
-    for index in 0..<bufferCount {
+    for index in first..<max(first, bufferCount) {
       let channels = buffer(index).channels
       if channels > 0 { totalChannels += channels }
     }
-    let frames = frameCount(bufferCount: bufferCount, buffer: buffer)
+    let frames = frameCount(first: first, bufferCount: bufferCount, buffer: buffer)
     guard totalChannels > 0, frames > 0 else { return }
     let scale = 1 / Float(totalChannels)
     ring.write(frameCount: frames) { frame in
       var sum: Float = 0
-      for index in 0..<bufferCount {
+      for index in first..<max(first, bufferCount) {
         let item = buffer(index)
         guard item.channels > 0 else { continue }
         let base = frame * item.channels
@@ -51,7 +58,9 @@ enum MonoMixdown {
   }
 
   /// Convenience over arrays of buffers, for tests and for callers that are not real-time.
-  static func mix(into ring: SampleRing, buffers: UnsafeBufferPointer<MixBuffer>) {
-    mix(into: ring, bufferCount: buffers.count) { buffers[$0] }
+  static func mix(
+    into ring: SampleRing, buffers: UnsafeBufferPointer<MixBuffer>, trailing: Int = .max
+  ) {
+    mix(into: ring, bufferCount: buffers.count, trailing: trailing) { buffers[$0] }
   }
 }

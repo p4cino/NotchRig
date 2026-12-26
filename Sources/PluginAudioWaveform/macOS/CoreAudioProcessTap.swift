@@ -38,6 +38,9 @@
     private var tapUUID: UUID?
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var ioProcID: AudioDeviceIOProcID?
+    /// How many of the buffers at the end of the IO proc's input list belong to the tap: one for an
+    /// interleaved format, one per channel otherwise. Set by `readFormat()`.
+    private var tapBufferCount = 1
 
     func createTap() throws(ProcessTapError) {
       let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
@@ -61,13 +64,15 @@
       var format = AudioStreamBasicDescription()
       var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
       let status = AudioObjectGetPropertyData(tapID, &address, 0, nil, &size, &format)
-      guard status == noErr else { throw .createTapFailed(status) }
+      guard status == noErr else { throw .formatUnavailable(status) }
       // Only the sample type is checked here. The channel layout is read from every buffer the IO
       // proc receives.
       let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
       guard format.mFormatID == kAudioFormatLinearPCM, isFloat, format.mBitsPerChannel == 32,
         format.mChannelsPerFrame > 0
       else { throw .unsupportedFormat }
+      let isInterleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
+      tapBufferCount = isInterleaved ? 1 : Int(format.mChannelsPerFrame)
       return TapFormat(sampleRate: format.mSampleRate, channelCount: Int(format.mChannelsPerFrame))
     }
 
@@ -101,7 +106,7 @@
       // A nil queue makes Core Audio call the block directly on its real-time IO thread
       // (AudioHardware.h, AudioDeviceCreateIOProcIDWithBlock).
       let created = AudioDeviceCreateIOProcIDWithBlock(
-        &procID, aggregateID, nil, Self.makeIOBlock(ring: ring))
+        &procID, aggregateID, nil, Self.makeIOBlock(ring: ring, tapBufferCount: tapBufferCount))
       guard created == noErr, let procID else { throw .startFailed(created) }
       ioProcID = procID
       let started = AudioDeviceStart(aggregateID, procID)
@@ -133,10 +138,12 @@
     /// Real-time rules: the block captures only the ring, allocates nothing, takes no lock, sends no
     /// Objective-C message, logs nothing and never writes the output buffers. Whether the buffers
     /// are interleaved or one per channel is decided from each buffer on every call.
-    private nonisolated static func makeIOBlock(ring: SampleRing) -> AudioDeviceIOBlock {
+    private nonisolated static func makeIOBlock(
+      ring: SampleRing, tapBufferCount: Int
+    ) -> AudioDeviceIOBlock {
       { _, inputData, _, _, _ in
         let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inputData))
-        MonoMixdown.mix(into: ring, bufferCount: list.count) { index in
+        MonoMixdown.mix(into: ring, bufferCount: list.count, trailing: tapBufferCount) { index in
           let buffer = list[index]
           let channels = Int(buffer.mNumberChannels)
           guard let data = buffer.mData, channels > 0 else {
@@ -231,6 +238,11 @@
       {
         self.block = block
       }
+    }
+
+    /// Releasing the observation without cancelling it must not leave the listener behind.
+    isolated deinit {
+      cancel()
     }
 
     func cancel() {

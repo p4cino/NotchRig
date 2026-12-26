@@ -148,7 +148,7 @@ final class FakeAccess: AudioCaptureAccess {
 @MainActor
 final class FakeRoutes: OutputRouteObserver {
   private(set) var observeCount = 0
-  private var handlers: [FakeRouteObservation] = []
+  private var handlers: [WaveformFakeObservation] = []
   private let recorder: TapRecorder
 
   init(recorder: TapRecorder) {
@@ -160,7 +160,7 @@ final class FakeRoutes: OutputRouteObserver {
   func observe(_ onChange: @escaping @MainActor () -> Void) -> any CaptureObservation {
     observeCount += 1
     recorder.record(.routeObserved)
-    let observation = FakeObservation(recorder: recorder, onChange: onChange)
+    let observation = WaveformFakeObservation(recorder: recorder, onChange: onChange)
     handlers.append(observation)
     return observation
   }
@@ -174,7 +174,7 @@ final class FakeRoutes: OutputRouteObserver {
 }
 
 @MainActor
-final class FakeObservation: CaptureObservation {
+final class WaveformFakeObservation: CaptureObservation {
   private let recorder: TapRecorder
   let onChange: @MainActor () -> Void
   private(set) var isCancelled = false
@@ -190,8 +190,6 @@ final class FakeObservation: CaptureObservation {
     recorder.record(.routeCancelled)
   }
 }
-
-typealias FakeRouteObservation = FakeObservation
 
 @MainActor
 final class URLLog {

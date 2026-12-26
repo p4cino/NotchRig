@@ -10,6 +10,8 @@ enum ProcessTapError: Error, Hashable, Sendable {
   case createTapFailed(Int32)
   /// The tap delivers something other than 32-bit float linear PCM.
   case unsupportedFormat
+  /// The tap's format could not be read; the payload is the `OSStatus`.
+  case formatUnavailable(Int32)
   case createAggregateFailed(Int32)
   case startFailed(Int32)
 }

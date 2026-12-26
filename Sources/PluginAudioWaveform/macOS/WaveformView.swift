@@ -75,7 +75,7 @@
       case .hidden:
         "Waveform is paused while hidden."
       case .paused:
-        "Paused. The waveform resumes when playback does."
+        "No supported player is playing. The waveform resumes when one does."
       case .capturing:
         if model.showsSilenceHint {
           "No audio received. Check System Settings › Privacy & Security › Screen & System Audio Recording"
@@ -85,7 +85,7 @@
           "Listening to system audio"
         }
       case .failed:
-        "Audio capture could not start."
+        "Audio capture could not start. It tries again when you reopen the notch."
       }
     }
 

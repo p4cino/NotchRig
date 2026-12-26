@@ -63,6 +63,8 @@ final class WaveformModel {
   @ObservationIgnored private var scratch: [Float] = []
   @ObservationIgnored private var silentTicks = 0
   @ObservationIgnored private var failure: ProcessTapError?
+  /// Set when the output changed while the tap was kept alive only by the pause grace period.
+  @ObservationIgnored private var routeChangedWhileSuspended = false
   /// Present exactly while the gate wants capture, or for the grace period after it stopped
   /// wanting it.
   @ObservationIgnored private var routeObservation: (any CaptureObservation)?
@@ -126,6 +128,12 @@ final class WaveformModel {
       graceTask = nil
       if routeObservation == nil {
         startCapture()
+      } else if routeChangedWhileSuspended {
+        // The output moved while playback was paused inside the grace period, so the old tap is
+        // pinned to a device that is no longer the default.
+        routeChangedWhileSuspended = false
+        closeSession()
+        openSession()
       }
     } else if routeObservation != nil {
       if gate.isConnected && gate.isVisible && !gate.playbackAllows {
@@ -149,6 +157,7 @@ final class WaveformModel {
   /// Tears everything down at once: timers and loop first, then the route observer, then the
   /// tap itself (stopIO, destroy aggregate device, destroy tap).
   private func stopCapture() {
+    routeChangedWhileSuspended = false
     graceTask?.cancel()
     graceTask = nil
     restartTask?.cancel()
@@ -227,7 +236,10 @@ final class WaveformModel {
       }
       guard !Task.isCancelled, let self, !isStopped else { return }
       restartTask = nil
-      guard gate.shouldCapture else { return }
+      guard gate.shouldCapture else {
+        routeChangedWhileSuspended = true
+        return
+      }
       closeSession()
       openSession()
       refresh()

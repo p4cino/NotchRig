@@ -4,7 +4,9 @@ import Testing
 
 struct AudioWaveformMonoMixdownTests {
   /// Mixes the buffers through the real function and returns what the main side would read.
-  private func mixed(_ buffers: [(samples: [Float], channels: Int)]) -> [Float] {
+  private func mixed(
+    _ buffers: [(samples: [Float], channels: Int)], trailing: Int = .max
+  ) -> [Float] {
     let ring = SampleRing()
     var reader = SampleRingReader(ring: ring)
     let pointers = buffers.map { buffer in
@@ -22,7 +24,7 @@ struct AudioWaveformMonoMixdownTests {
         samples: UnsafeBufferPointer(start: pointer, count: buffer.samples.count),
         channels: buffer.channels)
     }
-    views.withUnsafeBufferPointer { MonoMixdown.mix(into: ring, buffers: $0) }
+    views.withUnsafeBufferPointer { MonoMixdown.mix(into: ring, buffers: $0, trailing: trailing) }
     var samples: [Float] = []
     reader.read(into: &samples)
     return samples
@@ -30,6 +32,16 @@ struct AudioWaveformMonoMixdownTests {
 
   @Test func interleavedStereoIsAveraged() {
     #expect(mixed([([1, 0, 0.5, 0.5, -1, 1], 2)]) == [0.5, 0.5, 0])
+  }
+
+  @Test func onlyTheTrailingTapBuffersAreMixedSoAMicrophoneStreamIsIgnored() {
+    // A duplex output device lists its microphone stream before the tap's stream.
+    let microphone: (samples: [Float], channels: Int) = ([1, 1, 1, 1], 1)
+    let tap: (samples: [Float], channels: Int) = ([0.5, -0.5, 0.25, 0.25], 2)
+    #expect(mixed([microphone, tap], trailing: 1) == [0, 0.25])
+    #expect(mixed([tap], trailing: 1) == [0, 0.25])
+    // More trailing buffers than there are buffers mixes them all.
+    #expect(mixed([tap], trailing: 4) == [0, 0.25])
   }
 
   @Test func planarBuffersAreAveragedFrameByFrame() {

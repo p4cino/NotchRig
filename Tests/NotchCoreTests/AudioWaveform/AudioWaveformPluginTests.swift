@@ -430,6 +430,23 @@ struct AudioWaveformPluginTests {
     #expect(model.hasSession)
   }
 
+  @Test func aRouteChangeDuringTheGraceRestartsTheTapWhenPlaybackResumes() async throws {
+    let model = try await fixture.capture()
+    await fixture.pause()
+    await clock.advance(by: 0.5)
+    fixture.routes.fire()
+    await clock.advance(by: 0.3)
+    recorder.clear()
+    #expect(model.hasSession, "paused, but still inside the grace period")
+
+    await fixture.play()
+    #expect(
+      recorder.events == teardown + [
+        .makeBackend, .createTap, .readFormat, .createAggregate, .startIO,
+      ])
+    #expect(model.phase == .capturing)
+  }
+
   @Test func routeChangesWhilePausedPastTheGraceDoNothing() async throws {
     _ = try await fixture.capture()
     await fixture.pause()
