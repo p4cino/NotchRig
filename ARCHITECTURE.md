@@ -14,6 +14,7 @@ graph TD
   App --> Timers[PluginTimers]
   App --> Shelf[PluginFileShelf]
   App --> Calendar[PluginCalendar]
+  App --> Call[PluginCameraMirror, PluginMicMute]
   App --> Players[PluginSpotify, PluginAppleMusic]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App -.-> Future[Other Plugin* modules]
@@ -21,6 +22,7 @@ graph TD
   Timers --> SDK
   Shelf --> SDK
   Calendar --> SDK
+  Call --> SDK
   Players --> Media[PluginMediaCore]
   Media --> SDK
   Dev --> SDK
@@ -306,7 +308,28 @@ protocol AgentRunner: Sendable {
 **Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
 agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
-## 12. Known gaps
+## 12. Call tools
+
+`PluginCameraMirror` and `PluginMicMute` help before and during a call. Each keeps its system
+framework in one file (`AVFoundationCamera.swift`, `CoreAudioMicrophone.swift`) behind a small
+protocol (`CameraSource`, `MicrophoneControl`), so the state logic is tested on Linux with mocks.
+
+- **Camera Mirror never starts by itself.** The session is created and started only when the user
+  presses *Start Mirror*. It is stopped when the preview view disappears (another tab, the notch
+  collapsing), on *Stop*, on an interruption, and in `stop()`. A permission prompt or a start that
+  finishes after the plugin was disabled is discarded and leaves the camera off. The Camera prompt
+  appears only on that first press, through `context.requestAccess`. There is deliberately no
+  palette command that starts the camera, because it could run with no visible preview.
+- **Microphone Mute needs no permission.** It changes a CoreAudio property of the default input
+  device and records nothing, so the manifest declares none. Devices without a mute switch are
+  muted by setting the input volume to zero and restored afterwards. It does not poll: listeners on
+  the default-device property and on the current device report changes, including mutes made in
+  other apps. `stop()` removes every listener. A device muted through its volume keeps volume zero
+  if the plugin is disabled meanwhile, and unmuting later restores full volume instead of the old
+  level, because the level is remembered in memory only. While muted, a Live Activity with an **Unmute**
+  button shows in the compact notch.
+
+## 13. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -315,7 +338,13 @@ agent runs. The proposal on disk, not the agent's answer, decides whether the fi
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
   only after packaging (epic E8).
+- The packaged app needs `NSCameraUsageDescription` and, with the hardened runtime, the
+  `com.apple.security.device.camera` entitlement. Without them macOS terminates the app on the first
+  camera request (`DIST-01`).
 - The packaged app needs `NSAppleEventsUsageDescription` and, with the hardened runtime, the
   `com.apple.security.automation.apple-events` entitlement. Without them macOS denies access to the
   players (`DIST-01`).
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
+- Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
+  built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
+  (`CORE-07`).
