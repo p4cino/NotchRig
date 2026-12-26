@@ -15,18 +15,18 @@
   module extracted from `DevHubCore`, and this orchestration roadmap.
 - **Wave 1 — Core, Media & `.app` Bundle (done):** `#24`, `#32`, `#29`, `#47`
 - **Wave 2 — System, Hardware, Core Audio (stage 1) & Dev Hub Quota (done):** `#44`, `#25`, `#37`, `#30`
-- **Wave 3 (next) — Productivity & Daily Workflow:** `#27`, `#26`, `#31`, `#34` (prompts in [`docs/prompts/wave-3.md`](prompts/wave-3.md))
-- **Wave 4 — Offline Utilities & Audio DSP:** `#46`, `#28`, `#38`, `#35`
+- **Wave 3 — Productivity & Daily Workflow (done):** `#27`, `#26`, `#31`, `#34` (prompts in [`docs/prompts/wave-3.md`](prompts/wave-3.md))
+- **Wave 4 (next) — Offline Utilities & Audio DSP:** `#46`, `#28`, `#38`, `#35`
 - **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing:** `#33`, `#40`, `#36`, `#45`
 - **Wave 6 — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
 
-**Status (26 Dec 2026):** Waves 0, 0.5, 1 and 2 are merged (`#48`–`#62`; the wave-closing PR also
-adds the screenshots, the docs and the prompts of Wave 3). GitHub Actions do not start (the account's
-billing blocks them), so every merge so far was verified locally with the three commands of the
-quality gate below. Fix the billing before relying on CI again. Open from earlier waves: the
-`FileDropReceiver` routing design (note 1 below), and nothing of Wave 2 has met real hardware or a real
-account (see the notes on `#25`, `#30`, `#37` and `#44` in the table).
+**Status (26 Dec 2026):** Waves 0, 0.5, 1, 2 and 3 are merged (`#48`–`#76`; the PRs that close Waves 2
+and 3 also add the screenshots and the docs). GitHub Actions do not start (the account's billing
+blocks them), so every merge so far was verified locally with the three commands of the quality gate
+below. Fix the billing before relying on CI again. Open: the `FileDropReceiver` routing design (note
+1 below), which must be decided before Wave 4 (`#28` is the next receiver), and nothing of Waves 2
+and 3 has met real hardware, a real browser or a real account (see the notes in the table).
 
 ---
 
@@ -46,10 +46,10 @@ account (see the notes on `#25`, `#30`, `#37` and `#44` in the table).
 | `#30` | `[PLG-DEV-05]` AI Quota Tracker | `PluginAIQuota` | 2 | Merged in `#60`. Uses `PluginKeychain`. Closes the Dev Hub epic, with 3 of the 5 providers: Copilot, Claude API organizations and Codex. Cursor and Gemini have no legitimate source. Not tried with real accounts. |
 | `#37` | `[PLG-COMM-01]` Bluetooth Battery | `PluginBluetoothBattery` | 2 | Merged in `#59`. Uses `PluginPermission.bluetooth` (from Wave 0.5). AirPods show no level (public API only). Not tried with real accessories. |
 | `#44` | `[PLG-SYS-02]` System Monitor & Hardware Alerts | `PluginSystemMonitor`, `PluginHardwareAlerts` | 2 | Merged in `#62`. Hardware Alerts detects a weak charger and a USB link slower than the model's best seen; Thunderbolt and a first slow connection are not detectable. Not tried with a real charger or USB device. |
-| `#26` | `[PLG-PROD-03]` Bookmarks | `PluginBookmarks` | 3 | Static AppleScript browser adapters. Target of `#33` voice actions. |
-| `#27` | `[PLG-PROD-01]` Tasks & Weekly Planner | `PluginTasksPlanner` | 3 | SwiftData + `EventKit`. Target of `#33` voice actions. |
-| `#31` | `[PLG-FILE-02]` Downloads Activity | `PluginDownloadsActivity` | 3 | Uses `PluginPermission.downloadsFolder` (from Wave 0.5). |
-| `#34` | `[PLG-COMM-04]` Compact Weather | `PluginWeather` | 3 | Open-Meteo + lazy `CoreLocation` (`PluginPermission.location` from Wave 0.5). |
+| `#26` | `[PLG-PROD-03]` Bookmarks | `PluginBookmarks` | 3 | Merged in `#75`. Four static AppleScripts, validated URLs, JSON library; its Command Palette commands are the contract for `#33`. Not tried with real browsers; no Reminders integration. |
+| `#27` | `[PLG-PROD-01]` Tasks & Weekly Planner | `PluginTasksPlanner` | 3 | Merged in `#76`. SwiftData store behind `TaskStore`, calendar read-only after Connect Calendar, `TaskCapture` entry point for `#33`. Not tried with a real calendar. |
+| `#31` | `[PLG-FILE-02]` Downloads Activity | `PluginDownloadsActivity` | 3 | Merged in `#73`. Watches `~/Downloads` after Connect; adds `NSDownloadsFolderUsageDescription`. Not tried with real browser downloads. |
+| `#34` | `[PLG-COMM-04]` Compact Weather | `PluginWeather` | 3 | Merged in `#74`. Open-Meteo, rounded coordinates, 30-minute refresh while visible; adds the location entitlement. No real request or location fix was made. |
 | `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Adopts `FileDropReceiver` (see routing note below). |
 | `#35` | `[PLG-UTIL-03]` Color Picker/QR, Translate & Shortcuts | `PluginColorPickerQR`, `PluginTranslate`, `PluginShortcuts` | 4 | Uses `PluginPermission.screenRecording`. 3 independent subagents in 1 thread. |
 | `#38` | `[PLG-UTIL-02]` Notch Terminal & Quick Calc | `PluginNotchTerminal`, `PluginQuickCalc` | 4 | Strict security review required for `PluginNotchTerminal` process execution. |

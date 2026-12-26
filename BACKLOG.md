@@ -90,7 +90,7 @@ LRCLIB.
 | PLG-TIME-01 | Timery: Focus, Pomodoro, stoper z okrążeniami ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)). 🟡 Logika, UI, komendy i aktywności gotowe | P0 | – |
 | PLG-TIME-02 | Powiadomienie systemowe i dźwięk po zakończeniu timera, zachowanie timera po restarcie | P1 | Notifications |
 | PLG-FILE-01 | File Shelf: drag & drop, AirDrop, przypięte foldery, Zip/Unzip, czyszczenie ([#4](https://github.com/p4cino/cmw-ai-apple/issues/4)). 🟡 Logika, UI, komendy i aktywność gotowe | P1 | – |
-| PLG-FILE-02 | Postęp pobierania plików w Downloads (FSEvents) | P2 | dostęp do folderu Downloads |
+| PLG-FILE-02 | Postęp pobierania plików w Downloads. ✅ Kod i testy gotowe jako `PluginDownloadsActivity` ([#31](https://github.com/p4cino/cmw-ai-apple/issues/31)): obserwacja folderu przez `DispatchSource`, prawdziwy pasek postępu dla Safari, sam rozmiar dla Chrome, Brave, Arc, Edge i Firefoksa, przeciąganie gotowego pliku z notcha. Folder jest dotykany dopiero po *Connect*. 🟡 Nie sprawdzono z prawdziwymi przeglądarkami | P2 | dostęp do folderu Downloads |
 | PLG-CAM-01 | Lustro z kamery (`PluginCameraMirror`, [#22](https://github.com/p4cino/cmw-ai-apple/issues/22)). Kamera działa tylko, gdy podgląd jest widoczny. 🟡 Kod i testy gotowe, zostaje test z prawdziwą kamerą | P1 | Camera |
 | PLG-CAM-02 | Globalne wyciszanie mikrofonu ze stanem w notchu (`PluginMicMute`, [#22](https://github.com/p4cino/cmw-ai-apple/issues/22), Core Audio). 🟡 Kod i testy gotowe, zostaje test na prawdziwych mikrofonach i skrót globalny (CORE-07) | P1 | – |
 | PLG-HUD-01 | ⚠️ Spike: HUD głośności i jasności w notchu (`PluginSystemHUD`, [#20](https://github.com/p4cino/cmw-ai-apple/issues/20)). 🟡 Kod i testy gotowe (publiczne CoreAudio + IOKit, bez prywatnych API i uprawnień); zostaje weryfikacja na fizycznym MacBooku. Ukrycie systemowego HUD nadal nie ma publicznego API | P2 | – |
@@ -145,8 +145,9 @@ kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
 | PLG-UTIL-01 | Historia schowka z pominięciem menedżerów haseł, wyszukiwaniem, przypinaniem i limitem czasu oraz lokalnym OCR obrazów (Vision) (`PluginClipboardOCR`, [#21](https://github.com/p4cino/cmw-ai-apple/issues/21)). 🟡 Kod i testy gotowe; zostaje próba na Macu z prawdziwym schowkiem | P1 | zgoda na odczyt schowka |
-| PLG-UTIL-02 | Szybkie notatki | P2 | – |
-| PLG-UTIL-03 | Przypomnienia i szybkie dodawanie zadań (EventKit) | P1 | Reminders |
+| PLG-UTIL-02 | Szybkie notatki. ✅ Gotowe jako część `PluginTasksPlanner` ([#27](https://github.com/p4cino/cmw-ai-apple/issues/27)): notatki lokalne w SwiftData | P2 | – |
+| PLG-UTIL-03 | Przypomnienia i szybkie dodawanie zadań. ✅ Zadania lokalne, szybkie dodawanie z notcha i z palety oraz planer tygodnia obok wydarzeń z kalendarza (tylko odczyt) gotowe jako `PluginTasksPlanner` ([#27](https://github.com/p4cino/cmw-ai-apple/issues/27)). ⬜ Integracji z Przypomnieniami Apple (EventKit Reminders) nie ma. 🟡 Nie sprawdzono z prawdziwym kalendarzem | P1 | Calendars |
+| PLG-UTIL-10 | Zakładki z przeglądarki. ✅ Kod i testy gotowe jako `PluginBookmarks` ([#26](https://github.com/p4cino/cmw-ai-apple/issues/26)): zapis aktywnej karty Safari, Chrome, Arc i Brave statycznym AppleScriptem, foldery, tagi, notatki i szybkie wyszukiwanie. 🟡 Nie sprawdzono z prawdziwymi przeglądarkami | P2 | Automation |
 | PLG-UTIL-04 | Uruchamianie Skrótów Apple z palety | P2 | – |
 | PLG-UTIL-05 | Próbnik koloru (`NSColorSampler`), format HEX, RGB i OKLCH | P2 | – |
 | PLG-UTIL-06 | Kalkulator i przeliczanie jednostek w palecie, bez sieci | P2 | – |
@@ -203,7 +204,7 @@ domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
 | PLG-SYS-05 | Ostrzeżenia sprzętowe. ✅ Kod i testy gotowe jako `PluginHardwareAlerts` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): ładowarka za słaba na obciążenie oraz łącze USB wolniejsze niż dotychczas najlepsze dla tego samego modelu. Nie wykrywa pierwszego wolnego połączenia ani degradacji Thunderbolt (brak wiarygodnego źródła w publicznym API). 🟡 Nie sprawdzono z prawdziwą ładowarką i USB | P2 | – |
 | PLG-AUD-01 | ⚠️ Spike: głośność osobno dla aplikacji (Core Audio process taps) | P2 | System Audio Recording |
 | PLG-WELL-01 | Przerwy dla oczu i przypomnienia o ruchu, wstrzymywane na spotkaniach | P2 | – |
-| PLG-WELL-02 | Pogoda. Wymaga wyboru źródła bez klucza i opłat | P3 | Location lub ręczne miasto |
+| PLG-WELL-02 | Pogoda. ✅ Kod i testy gotowe jako `PluginWeather` ([#34](https://github.com/p4cino/cmw-ai-apple/issues/34)): Open-Meteo bez klucza, miasto z wyszukiwarki lub jednorazowa lokalizacja, odświeżanie najwyżej co 30 minut i tylko przy otwartej zakładce. 🟡 Nie wykonano zapytania do prawdziwego Open-Meteo ani do CoreLocation | P3 | Location lub ręczne miasto |
 
 ---
 

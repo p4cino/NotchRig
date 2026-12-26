@@ -3,10 +3,11 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core and 23 plugins work: Timers, File Shelf, Calendar,
-> Clipboard & OCR, Camera Mirror, Mic Mute, the media plugins (Spotify, Apple Music, YouTube Music,
-> Lyrics, Audio Output, Audio Waveform), the Dev Hub, Pull Requests, AI Quota, System HUD, Keep
-> Awake, Battery, Bluetooth Battery, System Monitor and Hardware Alerts. Most of them were tested
+> **Status:** early development. The core and 27 plugins work: Timers, File Shelf, Calendar,
+> Clipboard & OCR, Camera Mirror, Mic Mute, Downloads, Weather, Bookmarks, Tasks & Planner, the
+> media plugins (Spotify, Apple Music, YouTube Music, Lyrics, Audio Output, Audio Waveform), the Dev
+> Hub, Pull Requests, AI Quota, System HUD, Keep Awake, Battery, Bluetooth Battery, System Monitor
+> and Hardware Alerts. Most of them were tested
 > against fakes only, not on every kind of hardware; there is no packaged release yet. See
 > [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
@@ -36,6 +37,10 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 | ![Expanded notch with the sound output devices, their connection type and the default one marked](docs/screenshots/expanded-audio-output.png) | ![Expanded notch with a live waveform of the system audio](docs/screenshots/expanded-audio-waveform.png) |
 | **AI Quota** | **Bluetooth Battery** |
 | ![Expanded notch with the usage of GitHub Copilot, Claude and Codex and a warning for the one near its limit](docs/screenshots/expanded-ai-quota.png) | ![Expanded notch with the battery levels of a mouse, a keyboard, a trackpad and AirPods, and a Low marker on the keyboard](docs/screenshots/expanded-bluetooth.png) |
+| **Downloads** | **Weather** |
+| ![Expanded notch with two downloads in progress, one with a progress bar, and a finished file that can be dragged out](docs/screenshots/expanded-downloads.png) | ![Expanded notch with the current temperature, the condition and the forecast of the next days](docs/screenshots/expanded-weather.png) |
+| **Bookmarks** | **Tasks & Planner** |
+| ![Expanded notch with saved browser tabs, their folders and tags, and a Save Current Tab button](docs/screenshots/expanded-bookmarks.png) | ![Expanded notch with a task inbox, a week of days with their tasks and the meetings of the selected day](docs/screenshots/expanded-tasks.png) |
 | **System Monitor** | **Hardware Alerts** |
 | ![Expanded notch with live CPU, memory, GPU, network and disk graphs](docs/screenshots/expanded-system-monitor.png) | ![Expanded notch with a warning that the charger cannot keep up and another that a USB device is connected at a lower speed, each with a Dismiss button](docs/screenshots/expanded-hardware-alerts.png) |
 
@@ -115,6 +120,22 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Hardware Alerts plugin**: tells you when the charger cannot keep up with what the Mac draws, or
   when a USB device connects at a lower speed than the same model did before. It cannot judge a
   device it has never seen at full speed.
+- **Downloads plugin**: shows the downloads that are running in your Downloads folder as Live
+  Activities, with a real progress bar for Safari and the size so far for Chrome, Brave, Arc, Edge
+  and Firefox. A finished file can be dragged out of the notch into any app or revealed in Finder.
+  It reads only names and sizes, never contents, and touches the folder only after you press
+  *Connect*.
+- **Weather plugin**: the current temperature, the condition and a forecast of the next days from
+  [Open-Meteo](https://open-meteo.com), with no account or key. You pick a city in the plugin's
+  settings; *Use my location* is optional and asks only when you press it. It refreshes at most every
+  30 minutes and only while the tab is open. Open-Meteo is free for non-commercial use.
+- **Bookmarks plugin**: saves the active tab of Safari, Chrome, Arc or Brave with one click or from
+  the Command Palette, sorts it into folders and tags, and finds it again with instant search. The
+  library is a local file and nothing is fetched from the network. macOS asks for the Automation
+  permission of a browser when you press *Connect*.
+- **Tasks & Planner plugin**: local tasks and quick notes, and a week view where you drag a task onto
+  a day, next to that day's meetings. Everything is stored on your Mac; the calendar is read only
+  after you press *Connect Calendar*, and never written to.
 - **Audio Output plugin**: lists the sound output devices and switches the default one with a click
   or from the Command Palette. It follows changes made elsewhere.
 - **Audio Waveform plugin**: a live waveform of the system audio, captured with a Core Audio Process
@@ -176,6 +197,8 @@ feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There 
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
 | `Sources/PluginYouTubeMusic`, `Sources/PluginLyrics` | YouTube Music and Lyrics plugins |
 | `Sources/PluginAudioOutput`, `Sources/PluginAudioWaveform` | Audio plugins; the waveform owns the Core Audio Process Tap |
+| `Sources/PluginDownloadsActivity`, `Sources/PluginWeather` | Download progress and the forecast |
+| `Sources/PluginBookmarks`, `Sources/PluginTasksPlanner` | Browser tabs and tasks; Tasks & Planner is the only module that uses SwiftData |
 | `Sources/PluginSystemHUD`, `Sources/PluginKeepAwake`, `Sources/PluginBattery` | System plugins |
 | `Sources/PluginBluetoothBattery`, `Sources/PluginSystemMonitor`, `Sources/PluginHardwareAlerts` | Accessories, load and hardware warnings |
 | `Sources/PluginKeychain` | Keychain access that every plugin may use |
