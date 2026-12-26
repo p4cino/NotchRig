@@ -210,7 +210,9 @@
     }
 
     @ViewBuilder private var selectedContent: some View {
-      if let entry = visibleEntries.first(where: { $0.id == hub.expandedPlugin }) {
+      if !hub.host.fileDropChoices.isEmpty {
+        FileDropChooserView(hub: hub, choices: hub.host.fileDropChoices)
+      } else if let entry = visibleEntries.first(where: { $0.id == hub.expandedPlugin }) {
         if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
           view.id(entry.id)
         } else {
@@ -270,6 +272,131 @@
       .frame(maxWidth: .infinity)
       .font(.caption.weight(.medium))
       .foregroundStyle(.secondary)
+    }
+  }
+
+  /// Shown while files are dragged over the notch and more than one plugin takes them: a tile per
+  /// plugin, and the files go to the one they are dropped on.
+  private struct FileDropChooserView: View {
+    let hub: NotchHub
+    let choices: [FileDropChoice]
+
+    var body: some View {
+      VStack(spacing: 10) {
+        Text("Drop the files on one of these")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+          ForEach(choices) { choice in
+            FileDropTile(hub: hub, choice: choice)
+          }
+        }
+        .frame(maxHeight: .infinity)
+      }
+      .task { await dismissWhenTheDragIsOver() }
+    }
+
+    /// The tiles are drop targets of their own, so the window's drop view no longer hears when the
+    /// drag is cancelled or released elsewhere. The left button is up once a drag is over; the
+    /// short wait lets a drop on a tile finish first. This runs only while the chooser is shown.
+    private func dismissWhenTheDragIsOver() async {
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(200))
+        guard NSEvent.pressedMouseButtons & 1 == 0 else { continue }
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        hub.fileDragEnded()
+        return
+      }
+    }
+  }
+
+  private struct FileDropTile: View {
+    let hub: NotchHub
+    let choice: FileDropChoice
+    @State private var isTargeted = false
+
+    var body: some View {
+      VStack(spacing: 8) {
+        Image(systemName: choice.systemImage)
+          .font(.system(size: 28))
+        Text(choice.title)
+          .font(.headline)
+          .lineLimit(1)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .fill(isTargeted ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.08))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .strokeBorder(
+            isTargeted ? Color.accentColor : Color.white.opacity(0.2),
+            style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: [6, 4]))
+      )
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel("Drop files on \(choice.title)")
+      .onDrop(
+        of: [.fileURL],
+        delegate: FileDropTileDelegate(hub: hub, id: choice.id, isTargeted: $isTargeted))
+    }
+  }
+
+  private struct FileDropTileDelegate: DropDelegate {
+    let hub: NotchHub
+    let id: PluginID
+    @Binding var isTargeted: Bool
+
+    func validateDrop(info: DropInfo) -> Bool {
+      info.hasItemsConforming(to: [.fileURL])
+    }
+
+    func dropEntered(info: DropInfo) {
+      isTargeted = true
+    }
+
+    func dropExited(info: DropInfo) {
+      isTargeted = false
+    }
+
+    /// Never `.move`: the source could then remove the user's file.
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+      DropProposal(operation: .copy)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+      isTargeted = false
+      let providers = info.itemProviders(for: [.fileURL])
+      guard !providers.isEmpty else { return false }
+      Task { @MainActor [hub, id] in
+        var urls: [URL] = []
+        for provider in providers {
+          if let url = await Self.fileURL(of: provider) { urls.append(url) }
+        }
+        // Never hand over part of a drop: a plugin that takes any number would take the part.
+        guard urls.count == providers.count else {
+          hub.fileDragEnded()
+          return
+        }
+        _ = hub.receiveDroppedFiles(urls, into: id)
+      }
+      return true
+    }
+
+    private static func fileURL(of provider: NSItemProvider) async -> URL? {
+      await withCheckedContinuation { continuation in
+        _ = provider.loadObject(ofClass: URL.self) { (url: URL?, _: (any Error)?) in
+          continuation.resume(returning: Self.normalized(url))
+        }
+      }
+    }
+
+    /// A file URL, never a file reference such as `/.file/id=…`, which has no name extension.
+    private static func normalized(_ url: URL?) -> URL? {
+      guard let url, url.isFileURL else { return nil }
+      let object = url as NSURL
+      return object.isFileReferenceURL() ? object.filePathURL : url
     }
   }
 #endif

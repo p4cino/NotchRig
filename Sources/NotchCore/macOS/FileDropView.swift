@@ -12,8 +12,10 @@
     /// Optional fallback for a click that lands on the drop-target panel before the canvas becomes
     /// interactive. Left `nil` on `NotchSurfaceView`, whose SwiftUI content handles clicks.
     var onClick: (() -> Void)?
-    /// Returns whether the files may be dropped.
-    var onFileDragEntered: () -> Bool = { false }
+    /// Receives the dragged files. Returns whether they may be dropped.
+    var onFileDragEntered: ([URL]) -> Bool = { _ in false }
+    /// The drag ended here, with or without a drop.
+    var onFileDragEnded: () -> Void = {}
     /// Returns whether the files were taken.
     var onFilesDropped: ([URL]) -> Bool = { _ in false }
 
@@ -57,6 +59,7 @@
     }
 
     override func draggingEnded(_ sender: any NSDraggingInfo) {
+      onFileDragEnded()
       onPointerActivity()
     }
 
@@ -65,18 +68,22 @@
         accepts(sender.draggingLocation),
         acceptedDragOperation(for: sender) != nil
       else { return false }
-      let rawURLs =
-        sender.draggingPasteboard.readObjects(
+      return onFilesDropped(Self.fileURLs(of: sender))
+    }
+
+    /// The files of a drag. Reading their URLs reads no file.
+    static func fileURLs(of drag: any NSDraggingInfo) -> [URL] {
+      let raw =
+        drag.draggingPasteboard.readObjects(
           forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
-      let urls = rawURLs.compactMap { $0.isFileReferenceURL() ? $0.filePathURL : $0 as URL }
-      return onFilesDropped(urls)
+      return raw.compactMap { $0.isFileReferenceURL() ? $0.filePathURL : $0 as URL }
     }
 
     private func dragOperation(for sender: any NSDraggingInfo) -> NSDragOperation {
       guard
         accepts(sender.draggingLocation),
         let operation = acceptedDragOperation(for: sender),
-        onFileDragEntered()
+        onFileDragEntered(Self.fileURLs(of: sender))
       else { return [] }
       return operation
     }

@@ -41,6 +41,14 @@ public final class ClipboardOCRPlugin: NotchPlugin, FileDropReceiver {
     model = nil
   }
 
+  /// One image at a time: the recognizer reads one, and other files are not its business.
+  public var fileDropOffer: FileDropOffer {
+    FileDropOffer(
+      title: "Recognize Text", systemImage: "text.viewfinder",
+      accepted: .fileExtensions(ClipboardOCRModel.supportedImageExtensions),
+      maximumFileCount: 1)
+  }
+
   public func receiveDroppedFiles(_ urls: [URL]) {
     model?.ocrDroppedFiles(urls)
   }

@@ -71,31 +71,87 @@ public final class NotchHub {
 
   // MARK: File drops
 
-  /// Plugin that would receive files dropped now: the one in the expanded notch if it accepts
-  /// files, else the first visible active plugin that does.
+  private var lastFileDropReceiver: PluginID?
+
+  private var fileDropRouter: FileDropRouter {
+    FileDropRouter(
+      candidates: visiblePlugins.compactMap { id in
+        (plugins.activePlugin(id) as? any FileDropReceiver).map {
+          FileDropRouter.Candidate(id: id, offer: $0.fileDropOffer)
+        }
+      },
+      // The tab that was open when the drag began. Once the chooser is up, `expandedPlugin` is only a
+      // fallback (the first tab, or the top activity's), not something the user opened.
+      open: host.mode == .expanded && host.fileDropChoices.isEmpty ? expandedPlugin : nil,
+      lastUsed: lastFileDropReceiver)
+  }
+
+  /// Plugin that would receive files dropped now, ignoring what kind of files they are: the one in
+  /// the expanded notch if it accepts files, else the first visible active plugin that does. `nil`
+  /// when there is no receiver. Which plugin takes a particular drop is `fileDragEntered`'s call.
   public var fileDropTarget: PluginID? {
     let receivers = visiblePlugins.filter { plugins.activePlugin($0) is any FileDropReceiver }
     return [expandedPlugin].compactMap(\.self).first(where: receivers.contains) ?? receivers.first
   }
 
-  /// Expands the notch on the plugin that accepts files. Returns `false` if the drag is not
-  /// welcome.
-  public func fileDragEntered() -> Bool {
-    guard host.mode != .commandPalette, let target = fileDropTarget else { return false }
-    host.expand()
-    if host.selectedPlugin != target {
-      host.selectedPlugin = target
+  /// Expands the notch for files being dragged over it. `files` are the dragged files, or empty
+  /// when they are not known. Returns `false` if the drag is not welcome.
+  ///
+  /// With one plugin that takes the files, the notch opens on it. With several, it opens on a
+  /// chooser (`host.fileDropChoices`) and the drop goes to the tile the user drops on.
+  public func fileDragEntered(_ files: [URL] = []) -> Bool {
+    guard host.mode != .commandPalette else { return false }
+    switch fileDropRouter.route(for: files) {
+    case .refuse:
+      host.fileDropChoices = []
+      return false
+    case .direct(let target):
+      host.fileDropChoices = []
+      host.expand()
+      if host.selectedPlugin != target {
+        host.selectedPlugin = target
+      }
+      return true
+    case .choose(let choices):
+      host.expand()
+      if host.fileDropChoices != choices {
+        host.fileDropChoices = choices
+      }
+      return true
     }
-    return true
   }
 
-  /// Returns `false` if no active plugin took the files.
+  /// The drag ended without a drop on a tile, or its drop was handled.
+  public func fileDragEnded() {
+    host.fileDropChoices = []
+  }
+
+  /// Gives dropped files to the plugin that takes them, when only one does. While the user has to
+  /// choose, use `receiveDroppedFiles(_:into:)` instead. Returns `false` if no plugin took the files.
   public func receiveDroppedFiles(_ urls: [URL]) -> Bool {
     guard
       host.mode != .commandPalette,
       !urls.isEmpty,
-      let receiver = fileDropTarget.flatMap(plugins.activePlugin) as? any FileDropReceiver
+      host.fileDropChoices.isEmpty,
+      case .direct(let target) = fileDropRouter.route(for: urls),
+      let receiver = plugins.activePlugin(target) as? any FileDropReceiver
     else { return false }
+    receiver.receiveDroppedFiles(urls)
+    return true
+  }
+
+  /// Gives dropped files to the plugin whose tile they were dropped on. Returns `false`, and gives
+  /// nothing to anyone, if that plugin is not active and visible or does not accept every file.
+  public func receiveDroppedFiles(_ urls: [URL], into id: PluginID) -> Bool {
+    defer { host.fileDropChoices = [] }
+    guard
+      host.mode == .expanded,
+      visiblePlugins.contains(id),
+      fileDropRouter.accepts(urls, into: id),
+      let receiver = plugins.activePlugin(id) as? any FileDropReceiver
+    else { return false }
+    lastFileDropReceiver = id
+    host.selectedPlugin = id
     receiver.receiveDroppedFiles(urls)
     return true
   }
