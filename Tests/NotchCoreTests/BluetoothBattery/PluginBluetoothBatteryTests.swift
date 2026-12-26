@@ -353,10 +353,15 @@ struct PluginBluetoothBatteryTests {
 
     #expect(activities.count == BluetoothBatteryModel.maxVisibleAnnouncements)
 
-    // The crossing that found no room is not lost: it shows once a slot is free.
-    await elapse(61)
+    // The crossing that found no room is not lost: it shows once a slot is free. The clock moves
+    // in steps that land exactly on the polls (3, 18, 78 s) and on the expiry (60 s), because one
+    // big jump would wake them in no particular order.
+    await elapse(3)
+    await elapse(15)
+    #expect(activities.count == BluetoothBatteryModel.maxVisibleAnnouncements)
+    await elapse(42)
     #expect(activities.isEmpty)
-    await elapse(20)
+    await elapse(18)
     #expect(activities.count == 1)
   }
 
