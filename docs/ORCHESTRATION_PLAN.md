@@ -119,3 +119,25 @@ The prompts live in [`docs/prompts/`](prompts/): [`common.md`](prompts/common.md
 thread gets, and one file per wave holds the task of each issue (today
 [`wave-3.md`](prompts/wave-3.md)). Update `common.md` with what the last wave taught before writing
 the next one.
+
+---
+
+## Competitive Review (26 Dec 2026)
+
+Checked against an article that compares seven notch apps (Droppy, Alcove, NotchNook, Vorssaint,
+DynamicLake, Notchy, The Boring Notch). The article is written by the author of one of them, so the
+descriptions of the others and the facts about new hardware are unverified. Most of the features it
+lists are done or planned. What is not:
+
+| Gap | Where it is tracked | Proposed handling |
+| --- | --- | --- |
+| No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Move `#43` ahead of the first release (before Wave 5), and publish a first tag. The most visible gap. |
+| Launcher: search apps, files and settings, snippets, from one shortcut | `PLG-UTIL-09`, with `CORE-07` and `PLG-UTIL-08` | New issue; needs the global shortcut first. |
+| Apple's camera island on the new MacBook Pro | `CORE-12` (spike) | New issue; verify the hardware and its API before any design. |
+| Settings per display | `CORE-13` | New issue, low priority. |
+| iPhone and Android companion | `PLG-COM-08` (spike) | New issue, after `#40`. |
+| "Playing Next" queue | `PLG-MEDIA-08` | New issue, after `PLG-MEDIA-03`. |
+| Music visualizer in the compact notch | `PLG-MEDIA-09` (spike) | Needs an SDK decision; the waveform stays expanded-only until then. |
+
+Not goals: Intel Macs and macOS older than 26 (several competitors support them). These rows exist
+in `BACKLOG.md` only; no GitHub issues were opened for them yet.
