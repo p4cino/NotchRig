@@ -35,6 +35,21 @@ public struct LiveActivity: Hashable, Sendable {
     case elapsed(since: Date)
   }
 
+  /// A button shown next to the content.
+  ///
+  /// It names one of the plugin's own commands instead of holding a closure, so an activity stays
+  /// a comparable value and the button stops working once the command is withdrawn.
+  public struct Action: Hashable, Sendable {
+    public let title: String
+    /// Key of a `PluginCommand` from the same plugin.
+    public let commandKey: String
+
+    public init(title: String, commandKey: String) {
+      self.title = title
+      self.commandKey = commandKey
+    }
+  }
+
   /// Unique within the publishing plugin. Publishing the same key again updates the activity.
   public let key: String
   public var title: String
@@ -43,6 +58,7 @@ public struct LiveActivity: Hashable, Sendable {
   public var content: Content
   public var priority: LiveActivityPriority
   public var relevantContexts: Set<SmartContext>
+  public var action: Action?
 
   public init(
     key: String,
@@ -50,7 +66,8 @@ public struct LiveActivity: Hashable, Sendable {
     systemImage: String,
     content: Content,
     priority: LiveActivityPriority = .standard,
-    relevantContexts: Set<SmartContext> = []
+    relevantContexts: Set<SmartContext> = [],
+    action: Action? = nil
   ) {
     self.key = key
     self.title = title
@@ -58,5 +75,6 @@ public struct LiveActivity: Hashable, Sendable {
     self.content = content
     self.priority = priority
     self.relevantContexts = relevantContexts
+    self.action = action
   }
 }

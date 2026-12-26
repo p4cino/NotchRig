@@ -1,6 +1,7 @@
 import AppIntents
 import AppKit
 import NotchCore
+import PluginCalendar
 import PluginTimers
 
 @MainActor
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private func registerPlugins() {
     do {
       try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
+      try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }

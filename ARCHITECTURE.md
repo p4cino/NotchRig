@@ -12,9 +12,11 @@ telemetry, no account. There are no `#available` fallbacks for older systems.
 graph TD
   App[NotchHubApp] --> Core[NotchCore]
   App --> Timers[PluginTimers]
+  App --> Calendar[PluginCalendar]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
+  Calendar --> SDK
   Future -.-> SDK
 ```
 
@@ -96,6 +98,10 @@ activity never changes its place, so refreshes do not reshuffle the notch.
 Smart Context comes from the frontmost app's bundle identifier, which needs no permission. A Focus
 filter can override it and hide activities below a chosen priority. Critical activities always pass.
 
+An activity can carry one button (`LiveActivity.Action`). It names a command of the same plugin
+rather than holding a closure, so activities stay comparable values and the button dies with the
+command. Because hovering expands the notch, the button is also shown in the expanded header.
+
 ## 5. Window and displays
 
 **Panel.** `NotchPanel` is a borderless, non-activating `NSPanel` at status bar level that joins all
@@ -148,7 +154,20 @@ values fall back to defaults one by one. SwiftData is reserved for plugins with 
 such as the file shelf or clipboard history. Each owns its `ModelContainer`, created in `start()`.
 Credentials go only to the Keychain.
 
-## 8. Planned extension points
+## 8. Calendar plugin
+
+- **EventKit stays in one file.** `EventKitSource` is the only code that imports it. It copies events
+  into `Sendable` values; everything else works on those and is tested on Linux.
+- **One wait, no polling.** `Agenda` is computed for a moment and knows when it changes next: an event
+  enters its lead time, starts or ends. The model sleeps until then, or until midnight, when the
+  week moves on. `EKEventStoreChanged` triggers a reload; bursts are merged.
+- **Two activities.** The meeting in progress and the next one are separate, so back-to-back meetings
+  never hide each other's **Join** button. A meeting without a link disappears once it starts.
+- **Links are untrusted input.** Anyone can send an invitation, so only `MeetingLink` can be opened.
+  It exists only for `https` URLs (`http` is upgraded) on a known provider's host whose path is a
+  meeting. Self-hosted Jitsi and Webex on custom domains are therefore not recognized.
+
+## 9. Planned extension points
 
 These are designs, not code. They live in plugins or shared plugin libraries, never in the core.
 
@@ -213,7 +232,7 @@ Rules for running agents:
 - **Propose** runs OpenSpec's `/openspec-propose` and waits for review. **Propose + Apply** continues
   with `/openspec-apply-change`.
 
-## 9. Known gaps
+## 10. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.

@@ -3,8 +3,8 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core and the Timers plugin work; there is no packaged release
-> yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
+> **Status:** early development. The core and the Timers and Calendar plugins work; there is no
+> packaged release yet. See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
 ## What works today
 
@@ -16,6 +16,9 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 - **Plugins** you can turn on and off in *Settings › Plugins*. A disabled plugin is not even
   instantiated: no tasks, no observers, no permission prompts.
 - **Timers plugin**: focus timer, Pomodoro and stopwatch with laps.
+- **Calendar plugin**: countdown to the next meeting, one-click **Join** (Google Meet, Zoom,
+  Microsoft Teams, Webex, Whereby, Jitsi) and a day and week view. Asks for calendar access only when
+  you click *Connect Calendar*.
 
 \* Appears in System Settings only once the app is packaged as an `.app` bundle.
 
@@ -38,7 +41,7 @@ swift run NotchHubApp
 Look for the icon in the menu bar: it opens the Command Palette and Settings, and quits the app.
 Hover over the notch or pill to expand it, and swipe horizontally to switch plugins.
 
-The SDK, the core logic and the Timers logic are plain Swift, so `swift build` and `swift test`
+The SDK, the core logic and the plugins' logic are plain Swift, so `swift build` and `swift test`
 also work on Linux with Swift 6.2 or later. The app itself is built only on macOS.
 
 ## Project layout
@@ -48,6 +51,7 @@ also work on Linux with Swift 6.2 or later. The app itself is built only on macO
 | `Sources/NotchPluginSDK` | The `NotchPlugin` protocol and everything a plugin may use |
 | `Sources/NotchCore` | Plugin registry, Live Activities, Command Palette, settings, window |
 | `Sources/PluginTimers` | Timers plugin and reference implementation |
+| `Sources/PluginCalendar` | Calendar plugin; the only module that uses EventKit |
 | `Sources/NotchHubApp` | App entry point; the only place that knows which plugins exist |
 | `Tests/NotchCoreTests` | Unit tests |
 

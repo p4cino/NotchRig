@@ -38,7 +38,7 @@ final class TestClock {
     now -= interval
   }
 
-  private func sleep(_ interval: TimeInterval) async throws {
+  func sleep(_ interval: TimeInterval) async throws {
     let id = UUID()
     let deadline = now + interval
     try await withTaskCancellationHandler {

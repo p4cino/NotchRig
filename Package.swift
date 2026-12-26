@@ -16,9 +16,10 @@ let package = Package(
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
     .target(name: "NotchCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "PluginTimers", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(name: "PluginCalendar", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .testTarget(
       name: "NotchCoreTests",
-      dependencies: ["NotchCore", "NotchPluginSDK", "PluginTimers"],
+      dependencies: ["NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers"],
       swiftSettings: swiftSettings
     ),
   ]
@@ -31,7 +32,7 @@ let package = Package(
   package.targets.append(
     .executableTarget(
       name: "NotchHubApp",
-      dependencies: ["NotchCore", "NotchPluginSDK", "PluginTimers"],
+      dependencies: ["NotchCore", "NotchPluginSDK", "PluginCalendar", "PluginTimers"],
       swiftSettings: swiftSettings
     )
   )

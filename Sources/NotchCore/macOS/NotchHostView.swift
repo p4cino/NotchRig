@@ -12,7 +12,8 @@
         case .compact:
           CompactNotchView(
             activities: hub.activities.visible,
-            obscuredWidth: hub.geometry?.obscuredWidth ?? 0
+            obscuredWidth: hub.geometry?.obscuredWidth ?? 0,
+            performAction: { hub.performAction(of: $0) }
           )
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(.rect)
@@ -33,18 +34,19 @@
   private struct CompactNotchView: View {
     let activities: [PublishedActivity]
     let obscuredWidth: CGFloat
+    let performAction: (PublishedActivity) -> Void
 
     var body: some View {
-      if let primary = activities.first?.activity {
+      if let primary = activities.first {
         HStack(spacing: 0) {
-          LiveActivityLabel(activity: primary)
+          content(of: primary)
             .frame(maxWidth: .infinity, alignment: .leading)
           Color.clear.frame(width: obscuredWidth)
           HStack(spacing: 8) {
             let others = activities.dropFirst()
             ForEach(others) { item in
               if others.count == 1 {
-                LiveActivityLabel(activity: item.activity)
+                content(of: item)
               } else {
                 Image(systemName: item.activity.systemImage)
                   .accessibilityLabel(item.activity.title)
@@ -57,15 +59,50 @@
         .padding(.horizontal, 10)
       }
     }
+
+    /// An action replaces the icon, because a wing beside the camera housing cannot fit both.
+    private func content(of item: PublishedActivity) -> some View {
+      HStack(spacing: 6) {
+        LiveActivityLabel(activity: item.activity, showsIcon: item.activity.action == nil)
+        LiveActivityButton(activity: item.activity) { performAction(item) }
+      }
+    }
+  }
+
+  private struct LiveActivityButton: View {
+    let activity: LiveActivity
+    let perform: () -> Void
+
+    var body: some View {
+      if let action = activity.action {
+        // Drawn by hand: a prominent system button turns gray while its window is not key, and the
+        // notch is key only for the Command Palette.
+        Button(action: perform) {
+          Text(action.title)
+            .font(.caption.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(.tint, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("\(action.title), \(activity.title)")
+      }
+    }
   }
 
   private struct LiveActivityLabel: View {
     let activity: LiveActivity
+    var showsIcon = true
 
     var body: some View {
       HStack(spacing: 4) {
-        Image(systemName: activity.systemImage)
-          .accessibilityLabel(activity.title)
+        if showsIcon {
+          Image(systemName: activity.systemImage)
+            .accessibilityLabel(activity.title)
+        }
         content
           .monospacedDigit()
           .lineLimit(1)
@@ -100,6 +137,7 @@
           ForEach(hub.activities.ranked) { item in
             LiveActivityLabel(activity: item.activity)
               .font(.caption)
+            LiveActivityButton(activity: item.activity) { hub.performAction(of: item) }
           }
           Button("Command Palette", systemImage: "magnifyingglass") {
             hub.host.openCommandPalette()

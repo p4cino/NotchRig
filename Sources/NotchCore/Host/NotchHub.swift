@@ -36,6 +36,13 @@ public final class NotchHub {
     host.selectedPlugin = active[min(max(current + offset, 0), active.count - 1)]
   }
 
+  /// Runs the command behind the activity's button. Returns `false` if there is none any more.
+  @discardableResult
+  public func performAction(of item: PublishedActivity) -> Bool {
+    guard let action = item.activity.action else { return false }
+    return commands.perform(ContributionID(plugin: item.id.plugin, key: action.commandKey))
+  }
+
   private var activePlugins: [PluginID] {
     plugins.entries.filter { $0.state == .active }.map(\.id)
   }

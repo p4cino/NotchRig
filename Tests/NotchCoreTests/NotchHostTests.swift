@@ -93,6 +93,30 @@ struct NotchHostTests {
     #expect(hub.host.selectedPlugin == ProbePlugin.manifest.id)
   }
 
+  @Test func activityButtonRunsCommandOfItsPlugin() throws {
+    var ran: [String] = []
+    var activity = LiveActivity.stub("event")
+    activity.action = .init(title: "Join", commandKey: "join")
+    let id = PluginID("test.calendar")
+    hub.activities.publish(activity, from: id)
+    for plugin in [id, PluginID("test.other")] {
+      hub.commands.setCommands(
+        [
+          PluginCommand(key: "join", title: "Join", systemImage: "ant") {
+            ran.append(plugin.rawValue)
+          }
+        ], from: plugin)
+    }
+    let item = try #require(hub.activities.ranked.first)
+
+    #expect(hub.performAction(of: item))
+    #expect(ran == [id.rawValue])
+
+    hub.commands.removeAll(from: id)
+    #expect(!hub.performAction(of: item))
+    #expect(ran.count == 1)
+  }
+
   private func registerTwoPlugins() throws {
     try hub.plugins.register(ProbePlugin.self) { ProbePlugin(probe: Probe()) }
     try hub.plugins.register(OptInPlugin.self) { OptInPlugin() }

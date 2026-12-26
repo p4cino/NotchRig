@@ -68,7 +68,7 @@ fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekr
 
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
-| PLG-CAL-01 | Kalendarz: odliczanie do spotkania, **Join** (Meet, Zoom, Teams, Webex, Whereby, Jitsi), widok dnia i tygodnia ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)) | P1 | Calendars |
+| PLG-CAL-01 | Kalendarz: odliczanie do spotkania, **Join** (Meet, Zoom, Teams, Webex, Whereby, Jitsi), widok dnia i tygodnia ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)). 🟡 Kod gotowy, zostaje test na Macu z prawdziwym kalendarzem | P1 | Calendars |
 | PLG-TIME-01 | Timery: Focus, Pomodoro, stoper z okrążeniami ([#5](https://github.com/p4cino/cmw-ai-apple/issues/5)). 🟡 Logika, UI, komendy i aktywności gotowe | P0 | – |
 | PLG-TIME-02 | Powiadomienie systemowe i dźwięk po zakończeniu timera, zachowanie timera po restarcie | P1 | Notifications |
 | PLG-FILE-01 | File Shelf: drag & drop, AirDrop, przypięte foldery, Zip/Unzip, czyszczenie ([#4](https://github.com/p4cino/cmw-ai-apple/issues/4)) | P1 | – |
@@ -214,7 +214,7 @@ Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję
 | 5 | Weryfikacja na MacBooku z notchem i audyt kodu | 3, 4 | ⬜ |
 | 6 | DIST-01: pakiet `.app`. Bez niego macOS nie pokaże filtra skupienia i nie wyświetli próśb o uprawnienia z opisem | 3 | ⬜ |
 | 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | ⬜ |
-| 8 | PLG-CAL-01 | 6 | ⬜ |
+| 8 | PLG-CAL-01 | 6 | 🟡 |
 | 9 | PLG-FILE-01 | 5 | ⬜ |
 | 10 | PLG-DEV-00: spike Dev Hub, wejście do Sprintu 2 | 1 | ⬜ |
 
