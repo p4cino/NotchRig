@@ -25,6 +25,38 @@ public struct HoverStateMachine: Sendable {
     public static let animation: TimeInterval = 0.4
   }
 
+  /// Runtime hover configuration with sanitized non-negative finite timings.
+  public struct Configuration: Equatable, Sendable {
+    public var opensOnHover: Bool
+    public var enterDwell: TimeInterval {
+      didSet { enterDwell = Self.sanitized(enterDwell, fallback: Timing.enterDwell) }
+    }
+    public var exitGrace: TimeInterval {
+      didSet { exitGrace = Self.sanitized(exitGrace, fallback: Timing.exitGrace) }
+    }
+    public var animation: TimeInterval {
+      didSet { animation = Self.sanitized(animation, fallback: Timing.animation) }
+    }
+
+    public static let `default` = Self()
+
+    public init(
+      opensOnHover: Bool = true,
+      enterDwell: TimeInterval = Timing.enterDwell,
+      exitGrace: TimeInterval = Timing.exitGrace,
+      animation: TimeInterval = Timing.animation
+    ) {
+      self.opensOnHover = opensOnHover
+      self.enterDwell = Self.sanitized(enterDwell, fallback: Timing.enterDwell)
+      self.exitGrace = Self.sanitized(exitGrace, fallback: Timing.exitGrace)
+      self.animation = Self.sanitized(animation, fallback: Timing.animation)
+    }
+
+    private static func sanitized(_ value: TimeInterval, fallback: TimeInterval) -> TimeInterval {
+      value.isFinite ? max(0, value) : fallback
+    }
+  }
+
   public struct Input: Sendable {
     public var mode: NotchHostModel.Mode
     public var pointer: CGPoint
@@ -61,12 +93,15 @@ public struct HoverStateMachine: Sendable {
 
   /// When to call `update` again even if the pointer does not move, or `nil` if there is no need.
   public private(set) var deadline: TimeInterval?
+  public var configuration: Configuration
 
   private var mode = NotchHostModel.Mode.compact
   private var phase = Phase.resting
   private var settlesAt: TimeInterval = 0
 
-  public init() {}
+  public init(configuration: Configuration = .default) {
+    self.configuration = configuration
+  }
 
   /// Returns what must happen now. The caller must apply it before the next update.
   public mutating func update(_ input: Input, at now: TimeInterval) -> Action? {
@@ -85,6 +120,10 @@ public struct HoverStateMachine: Sendable {
   }
 
   private mutating func updateCompact(_ input: Input, at now: TimeInterval) -> Action? {
+    guard configuration.opensOnHover else {
+      rest()
+      return nil
+    }
     guard input.zones.activation.containsBoundaryPointer(input.pointer) else {
       rest()
       return nil
@@ -94,7 +133,7 @@ public struct HoverStateMachine: Sendable {
       rest()
       return nil
     }
-    guard isDue(startingWith: now + Timing.enterDwell, at: now) else { return nil }
+    guard isDue(startingWith: now + configuration.enterDwell, at: now) else { return nil }
     changeMode(to: .expanded, phase: .resting, at: now)
     return .open
   }
@@ -106,12 +145,14 @@ public struct HoverStateMachine: Sendable {
     }
     guard !input.isInteracting else {
       // The end of a drag that belongs to another app is not always reported, so look again.
-      let recheck = deadline.flatMap { $0 > now ? $0 : nil } ?? now + Timing.exitGrace
+      let recheck = deadline.flatMap { $0 > now ? $0 : nil } ?? now + configuration.exitGrace
       phase = .resting
       deadline = recheck
       return nil
     }
-    guard isDue(startingWith: max(now + Timing.exitGrace, settlesAt), at: now) else { return nil }
+    guard isDue(startingWith: max(now + configuration.exitGrace, settlesAt), at: now) else {
+      return nil
+    }
     changeMode(to: .compact, phase: .resting, at: now)
     return .close
   }
@@ -120,6 +161,9 @@ public struct HoverStateMachine: Sendable {
   private mutating func isDue(startingWith end: TimeInterval, at now: TimeInterval) -> Bool {
     if case .pending(let until) = phase {
       return now >= until
+    }
+    if now >= end {
+      return true
     }
     phase = .pending(until: end)
     deadline = end
@@ -138,7 +182,7 @@ public struct HoverStateMachine: Sendable {
   ) {
     mode = newMode
     phase = newPhase
-    settlesAt = now + Timing.animation
+    settlesAt = now + configuration.animation
     deadline = nil
   }
 }

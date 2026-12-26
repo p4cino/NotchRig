@@ -182,6 +182,85 @@ struct HoverStateMachineTests {
     move(to: Self.housing, after: Timing.enterDwell)
     #expect(actions == [.open])
   }
+
+  // MARK: Configuration
+
+  @Test mutating func clickOnlyDisablesHoverOpenAndCancelsPendingDwell() {
+    machine.configuration = HoverStateMachine.Configuration(
+      opensOnHover: false,
+      exitGrace: 0.5
+    )
+    move(to: Self.housing)
+    move(to: Self.housing, after: 10)
+    #expect(actions.isEmpty)
+    #expect(machine.deadline == nil)
+
+    // Toggling hover off mid-dwell cancels the pending open.
+    machine.configuration.opensOnHover = true
+    move(to: Self.housing)
+    #expect(machine.deadline == now + Timing.enterDwell)
+    machine.configuration.opensOnHover = false
+    move(to: Self.housing, after: Timing.enterDwell)
+    #expect(actions.isEmpty)
+    #expect(machine.deadline == nil)
+
+    // An expanded notch still closes on pointer exit after the configured exit grace.
+    mode = .expanded
+    move(to: Self.content)
+    move(to: Self.desktop, after: Timing.animation)
+    #expect(machine.deadline == now + 0.5)
+    move(to: Self.desktop, after: 0.49)
+    #expect(actions.isEmpty)
+    move(to: Self.desktop, after: 0.02)
+    #expect(actions == [.close])
+  }
+
+  @Test mutating func zeroEnterDwellOpensImmediatelyWithoutDeadline() {
+    machine.configuration = HoverStateMachine.Configuration(enterDwell: 0)
+    move(to: Self.housing)
+    #expect(actions == [.open])
+    #expect(machine.deadline == nil)
+  }
+
+  @Test mutating func customEnterDwellAndExitGraceAreRespected() {
+    machine.configuration = HoverStateMachine.Configuration(
+      enterDwell: 0.35,
+      exitGrace: 0.6
+    )
+    move(to: Self.housing)
+    #expect(machine.deadline == now + 0.35)
+    move(to: Self.housing, after: 0.34)
+    #expect(actions.isEmpty)
+    move(to: Self.housing, after: 0.02)
+    #expect(actions == [.open])
+
+    move(to: Self.desktop, after: Timing.animation)
+    #expect(machine.deadline == now + 0.6)
+    move(to: Self.desktop, after: 0.59)
+    #expect(actions == [.open])
+    move(to: Self.desktop, after: 0.02)
+    #expect(actions == [.open, .close])
+  }
+
+  @Test func configurationSanitizesNegativeAndNonFiniteTimings() {
+    let negative = HoverStateMachine.Configuration(
+      enterDwell: -0.5,
+      exitGrace: -1.0,
+      animation: -2.0
+    )
+    #expect(negative.enterDwell == 0)
+    #expect(negative.exitGrace == 0)
+    #expect(negative.animation == 0)
+
+    let nonFinite = HoverStateMachine.Configuration(
+      enterDwell: .nan,
+      exitGrace: .infinity,
+      animation: -.infinity
+    )
+    #expect(nonFinite.enterDwell == Timing.enterDwell)
+    #expect(nonFinite.exitGrace == Timing.exitGrace)
+    #expect(nonFinite.animation == Timing.animation)
+  }
 }
 
 struct HoverZonesTests {

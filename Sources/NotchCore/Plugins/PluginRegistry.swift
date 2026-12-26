@@ -104,7 +104,7 @@ public final class PluginRegistry {
     let plugin = make()
     let context = PluginContext(
       manifest: manifest,
-      host: ActivePluginHost(activities: activities, commands: commands),
+      host: ActivePluginHost(manifest: manifest, activities: activities, commands: commands),
       store: store
     )
     do {
@@ -144,16 +144,22 @@ public final class PluginRegistry {
 /// Routes calls from a plugin's context to the core services.
 @MainActor
 private final class ActivePluginHost: PluginHost {
+  private let manifest: PluginManifest
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
 
-  init(activities: LiveActivityCoordinator, commands: CommandPaletteRegistry) {
+  init(
+    manifest: PluginManifest,
+    activities: LiveActivityCoordinator,
+    commands: CommandPaletteRegistry
+  ) {
+    self.manifest = manifest
     self.activities = activities
     self.commands = commands
   }
 
   func publish(_ activity: LiveActivity, from plugin: PluginID) {
-    activities.publish(activity, from: plugin)
+    activities.publish(activity, from: plugin, category: manifest.category)
   }
 
   func endActivity(key: String, from plugin: PluginID) {

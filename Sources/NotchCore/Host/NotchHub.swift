@@ -8,9 +8,13 @@ public final class NotchHub {
   public let activities: LiveActivityCoordinator
   public let commands: CommandPaletteRegistry
   public let plugins: PluginRegistry
+  public let launchAtLogin: LaunchAtLoginController
   public let host = NotchHostModel()
 
-  public init(store: any KeyValueStore) {
+  public init(
+    store: any KeyValueStore,
+    launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService()
+  ) {
     settings = NotchSettings(store: store)
     activities = LiveActivityCoordinator(settings: settings)
     commands = CommandPaletteRegistry()
@@ -20,29 +24,57 @@ public final class NotchHub {
       commands: commands,
       store: store
     )
+    self.launchAtLogin = LaunchAtLoginController(service: launchAtLogin)
+  }
+
+  /// Active Focus filter controlling plugin visibility and Live Activity filtering without
+  /// modifying persisted `pluginOverrides`.
+  public var focusPolicy: FocusFilterPolicy {
+    get { activities.focusPolicy }
+    set { activities.focusPolicy = newValue }
+  }
+
+  /// Active plugins visible under the current Focus filter, in registration order.
+  public var visiblePluginEntries: [PluginRegistry.Entry] {
+    let policy = activities.focusPolicy
+    return plugins.entries.filter { $0.state == .active && policy.allows($0.manifest) }
+  }
+
+  /// Identifiers of active plugins visible under the current Focus filter.
+  public var visiblePlugins: [PluginID] {
+    visiblePluginEntries.map(\.id)
+  }
+
+  /// Current hover behavior derived from persisted user preferences.
+  public var hoverConfiguration: HoverStateMachine.Configuration {
+    HoverStateMachine.Configuration(
+      opensOnHover: settings.values.triggerMode == .hoverAndClick,
+      enterDwell: settings.values.hoverOpenDelay,
+      exitGrace: settings.values.hoverCloseDelay
+    )
   }
 
   /// Plugin shown in the expanded notch: the user's choice, else the publisher of the top Live
-  /// Activity, else the first active plugin.
+  /// Activity, else the first visible active plugin.
   public var expandedPlugin: PluginID? {
-    let active = activePlugins
+    let visible = visiblePlugins
     let candidates = [host.selectedPlugin, activities.ranked.first?.id.plugin]
-    return candidates.compactMap(\.self).first(where: active.contains) ?? active.first
+    return candidates.compactMap(\.self).first(where: visible.contains) ?? visible.first
   }
 
   /// Moves the selection by `offset` tabs and stops at either end.
   public func selectPlugin(offsetBy offset: Int) {
-    let active = activePlugins
-    guard let current = expandedPlugin.flatMap(active.firstIndex) else { return }
-    host.selectedPlugin = active[min(max(current + offset, 0), active.count - 1)]
+    let visible = visiblePlugins
+    guard let current = expandedPlugin.flatMap(visible.firstIndex) else { return }
+    host.selectedPlugin = visible[min(max(current + offset, 0), visible.count - 1)]
   }
 
   // MARK: File drops
 
   /// Plugin that would receive files dropped now: the one in the expanded notch if it accepts
-  /// files, else the first active plugin that does.
+  /// files, else the first visible active plugin that does.
   public var fileDropTarget: PluginID? {
-    let receivers = activePlugins.filter { plugins.activePlugin($0) is any FileDropReceiver }
+    let receivers = visiblePlugins.filter { plugins.activePlugin($0) is any FileDropReceiver }
     return [expandedPlugin].compactMap(\.self).first(where: receivers.contains) ?? receivers.first
   }
 
@@ -75,14 +107,11 @@ public final class NotchHub {
     return commands.perform(ContributionID(plugin: item.id.plugin, key: action.commandKey))
   }
 
-  private var activePlugins: [PluginID] {
-    plugins.entries.filter { $0.state == .active }.map(\.id)
-  }
-
-  /// Whether any active plugin accepts dropped files. Reads only `plugins.entries`, so
-  /// `PresentationObserver` does not re-evaluate when the user switches tabs.
+  /// Whether any visible active plugin accepts dropped files. Reads only `plugins.entries` and
+  /// `activities.focusPolicy`, so `PresentationObserver` does not re-evaluate when the user
+  /// switches tabs.
   private var hasFileDropTarget: Bool {
-    activePlugins.contains { plugins.activePlugin($0) is any FileDropReceiver }
+    visiblePlugins.contains { plugins.activePlugin($0) is any FileDropReceiver }
   }
 
   /// Geometry of the display that hosts the notch, or `nil` while no display is connected.
