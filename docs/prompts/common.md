@@ -52,6 +52,10 @@ RULES OF THE CODEBASE
   Activity; nothing arrives afterwards (guard late callbacks with a generation or `isStopped`).
 - The compact notch fits about 4 to 5 Live Activities. Publish one only while there is something to
   look at, and let it end by itself.
+- A plugin that takes dropped files adopts `FileDropReceiver` and declares a `FileDropOffer` as narrow
+  as its real input (the extensions it can read, the most files it takes). The core offers it a drop
+  only if it takes every file, and lets the user pick when several plugins qualify. `.anything` is
+  for a shelf, not for a converter or an uploader.
 - Privacy: no telemetry, nothing leaves the Mac unless the feature is the network call and the user
   configured it. Secrets only in the Keychain. Never log secrets or personal data.
 - Adding a `Sources/Plugin<Name>/` folder: SwiftPM caches the manifest by its content, so the new

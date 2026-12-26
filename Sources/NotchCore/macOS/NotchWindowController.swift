@@ -93,8 +93,8 @@
 
     private func configureFileDrop(_ view: FileDropView) {
       view.onPointerActivity = { [weak self] in self?.pointerDidChange() }
-      view.onFileDragEntered = { [weak self] in
-        guard let self, self.hub.fileDragEntered() else { return false }
+      view.onFileDragEntered = { [weak self] files in
+        guard let self, self.hub.fileDragEntered(files) else { return false }
         if let presentation = self.hub.presentation {
           self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
         }
@@ -102,6 +102,7 @@
         return true
       }
       view.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
+      view.onFileDragEnded = { [hub] in hub.fileDragEnded() }
     }
 
     private func makeDropPanel() -> NotchPanel {

@@ -198,11 +198,24 @@ avoided because they turn gray in a window that is not key.
 [reported as visible](https://github.com/tauri-apps/tauri/issues/14200) to ScreenCaptureKit on
 macOS 15, and Accessibility clients can read its text. Never promise that it hides secrets.
 
-**File drops.** A plugin that adopts `FileDropReceiver` accepts files dropped anywhere on the notch.
-Dragging files over the notch expands it and selects that plugin: the open one if it accepts files,
-else the first active one that does. Without such a plugin the drag is refused and nothing expands.
-The core passes the URLs on and knows nothing else about them. It never answers a drag with "move",
-because the source might then delete the original.
+**File drops.** A plugin that adopts `FileDropReceiver` accepts files dropped anywhere on the notch,
+and says which ones through `fileDropOffer`: a title and an icon for its tile, the name extensions it
+takes (or anything), and the most files it takes at once. By default it takes anything. Dragging
+files over the notch asks the pure `FileDropRouter` where they go. A plugin qualifies only if it
+takes **every** file of the drag, so a mixed drop goes only to a plugin that takes anything. Then:
+
+- no plugin qualifies: the drag is refused and nothing expands;
+- the plugin whose tab is open qualifies: it keeps the drop, as before;
+- exactly one qualifies: the notch opens on it and it gets the files;
+- several qualify: the notch shows a tile for each (`host.fileDropChoices`), the one used last
+  first, and the files go to the tile they are dropped on. A drop that is not on a tile is refused,
+  because some receivers send files out of the Mac, and `receiveDroppedFiles(_:into:)` checks the
+  offer again before it hands anything over.
+
+The tiles are SwiftUI drop targets that only ever answer "copy". The chooser disappears when the
+drag ends, the notch collapses or the Command Palette opens. The core reads the URLs of a drag but no
+file, and knows nothing else about them. It never answers a drag with "move", because the source
+might then delete the original.
 
 ## 6. Permissions
 
@@ -468,8 +481,8 @@ searches; search folds case and diacritics, including the Polish `ł`.
   on their pixel count.
 - **Everything is injectable** through `ClipboardServices` (pasteboard, storage, image processor,
   text recognizer, clock), so the tests and the README screenshots never touch the real clipboard.
-- The plugin also receives dropped image files (`FileDropReceiver`), but only while its tab is
-  open. See the routing note in [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md).
+- The plugin also takes one dropped image file (`FileDropReceiver`, as "Recognize Text"), by the rules
+  of file drops in §5.
 
 ## 16. Accessories and hardware
 

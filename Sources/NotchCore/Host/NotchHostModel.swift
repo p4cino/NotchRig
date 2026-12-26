@@ -18,6 +18,9 @@ public final class NotchHostModel {
   public var displays: [DisplayMetrics] = []
   /// Last known pointer location in global coordinates. It identifies the active display.
   public var pointer = CGPoint.zero
+  /// The plugins the user may drop the files being dragged onto, while there is more than one.
+  /// Empty otherwise.
+  public internal(set) var fileDropChoices: [FileDropChoice] = []
 
   public init() {}
 
@@ -38,10 +41,12 @@ public final class NotchHostModel {
 
   public func openCommandPalette() {
     mode = .commandPalette
+    fileDropChoices = []
   }
 
   public func collapse() {
     mode = .compact
     selectedPlugin = nil
+    fileDropChoices = []
   }
 }

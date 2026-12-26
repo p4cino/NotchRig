@@ -24,9 +24,9 @@
 **Status (26 Dec 2026):** Waves 0, 0.5, 1, 2 and 3 are merged (`#48`–`#76`; the PRs that close Waves 2
 and 3 also add the screenshots and the docs). GitHub Actions do not start (the account's billing
 blocks them), so every merge so far was verified locally with the three commands of the quality gate
-below. Fix the billing before relying on CI again. Open: the `FileDropReceiver` routing design (note
-1 below), which must be decided before Wave 4 (`#28` is the next receiver), and nothing of Waves 2
-and 3 has met real hardware, a real browser or a real account (see the notes in the table).
+below. Fix the billing before relying on CI again. Open: nothing of Waves 2 and 3 has met real
+hardware, a real browser or a real account (see the notes in the table), and the file-drop chooser
+(note 1 below) has not been tried with a real drag.
 
 ---
 
@@ -67,12 +67,14 @@ and 3 has met real hardware, a real browser or a real account (see the notes in 
 
 ## Key Architectural Sequencing Notes
 
-1. **Multi-plugin `FileDropReceiver` routing (not done in Wave 1, decide before Wave 4):** Once `#21` (`PluginClipboardOCR`),
-   `#28` (`PluginFileConverter`), `#40` (`PluginLANShare`), and `#45` (`PluginCloudUpload`) ship
-   alongside `PluginFileShelf`, five active plugins can accept dropped files. Today `NotchHub`
-   selects the open plugin if it accepts files, else the first active one (`PluginFileShelf`).
-   `PluginClipboardOCR` already is a second receiver, so it gets files only while its tab is open.
-   Plan a chooser or priority routing design before Wave 4.
+1. **Multi-plugin `FileDropReceiver` routing (decided and built before Wave 4):** `#28`
+   (`PluginFileConverter`), `#40` (`PluginLANShare`) and `#45` (`PluginCloudUpload`) will join
+   `PluginFileShelf` and `PluginClipboardOCR` as receivers. Each declares a `FileDropOffer` (tile title
+   and icon, accepted name extensions, maximum number of files). A plugin is offered a drop only if it
+   takes every file; the open tab keeps the drop; one qualifying plugin gets it; several make the
+   notch show a tile for each, and the files go to the tile they are dropped on (see ARCHITECTURE §5).
+   A new receiver must declare an offer that is as narrow as its real input; `#28` must not take
+   `anything`.
 2. **Core Audio Process Tap sequencing (`#25` → `#46`):** Land `PluginAudioWaveform` (`#25`) in
    Wave 2 to validate macOS 26+ Process Tap setup, suspension, and teardown before building
    `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4.
