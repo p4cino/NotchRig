@@ -55,6 +55,11 @@ struct QuotaWindow: Hashable, Sendable, Identifiable {
   }
 
   var percent: Int { Int((usedFraction * 100).rounded()) }
+
+  func renamed(id: String) -> QuotaWindow {
+    QuotaWindow(
+      id: id, label: label, usedFraction: usedFraction, resetsAt: resetsAt, detail: detail)
+  }
 }
 
 /// Everything one successful poll learned about one provider.

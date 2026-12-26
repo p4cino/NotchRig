@@ -88,6 +88,14 @@ struct RolloutParserTests {
     #expect(limits.windows.map(\.percent) == [33])
   }
 
+  @Test func windowsOfTheSameLengthKeepDistinctIds() throws {
+    let text = event(
+      primary: absolute(10, minutes: 10080, resetsAt: 1_798_030_000),
+      secondary: absolute(90, minutes: 10080, resetsAt: 1_798_030_000))
+    let limits = try #require(RolloutParser.latestLimits(in: text, modifiedAt: fileDate))
+    #expect(limits.windows.map(\.id) == ["weekly-primary", "weekly-secondary"])
+  }
+
   @Test func eventsWithoutRateLimitsYieldNothing() {
     let text = #"{"type":"event_msg","payload":{"type":"agent_message","message":"hello"}}"#
     #expect(RolloutParser.latestLimits(in: text, modifiedAt: fileDate) == nil)

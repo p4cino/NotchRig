@@ -53,8 +53,13 @@ enum RolloutParser {
     // Relative resets are counted from the event, not from now: a stale event must keep
     // reporting the same end however often it is read.
     let at = timestamp(object["timestamp"]) ?? modifiedAt
-    let windows = ["primary", "secondary"].compactMap { name in
+    var windows = ["primary", "secondary"].compactMap { name in
       (limits[name] as? [String: Any]).flatMap { window(named: name, $0, at: at) }
+    }
+    // Two windows of the same length would share an id, and with it one alert and one row.
+    if windows.count == 2, windows[0].id == windows[1].id {
+      windows[0] = windows[0].renamed(id: "\(windows[0].id)-primary")
+      windows[1] = windows[1].renamed(id: "\(windows[1].id)-secondary")
     }
     guard !windows.isEmpty else { return nil }
     return Limits(at: at, windows: windows)

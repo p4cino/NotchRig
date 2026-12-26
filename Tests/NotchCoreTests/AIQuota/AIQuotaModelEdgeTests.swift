@@ -44,12 +44,8 @@ struct QuotaNumberTests {
       #"{"data":[{"results":[{"amount":"1e300","currency":"USD"}]}],"has_more":false}"#
     let provider = ClaudeCostProvider(
       http: StubQuotaHTTPClient(json: body), credential: "k", monthlyBudgetUSD: 100)
-    do {
-      let reading = try await provider.fetch(now: quotaNow)
-      // If a decimal accepts it, the reading must at least be finite and bounded.
-      #expect(reading.windows.allSatisfy { $0.usedFraction.isFinite })
-    } catch {
-      #expect(error as? QuotaError == .unreadableResponse)
+    await #expect(throws: QuotaError.unreadableResponse) {
+      try await provider.fetch(now: quotaNow)
     }
   }
 }
