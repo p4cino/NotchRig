@@ -1,12 +1,23 @@
 #if os(macOS)
   import AppKit
   import DevHubCore
+  import NotchPluginSDK
   import SwiftUI
   import Testing
 
   @testable import NotchCore
   @testable import PluginAppleMusic
+  @testable import PluginBattery
+  @testable import PluginCalendar
+  @testable import PluginCameraMirror
+  @testable import PluginClipboardOCR
+  @testable import PluginFileShelf
+  @testable import PluginGitPRMonitor
   @testable import PluginJira
+  @testable import PluginKeepAwake
+  @testable import PluginLyrics
+  @testable import PluginMicMute
+  @testable import PluginSystemHUD
   @testable import PluginTimers
   @testable import PluginYouTubeMusic
 
@@ -36,28 +47,59 @@
       try await stage.capture(
         CGSize(width: 520, height: 96), to: folder.appending(path: "compact-notch.png"))
 
-      try demo.startStopwatch()
-      host.expand()
-      host.selectedPlugin = TimersPlugin.manifest.id
-      try await stage.capture(expanded, to: folder.appending(path: "expanded-timers.png"))
+      func shoot(_ plugin: PluginManifest, as name: String) async throws {
+        host.selectedPlugin = plugin.id
+        try await stage.capture(expanded, to: folder.appending(path: "\(name).png"))
+      }
 
-      host.selectedPlugin = AppleMusicPlugin.manifest.id
-      try await stage.capture(expanded, to: folder.appending(path: "expanded-media.png"))
+      // More than four activities do not fit beside the camera housing, so each state that adds
+      // one is undone before the next screenshot.
+      host.expand()
+      demo.muteMicrophone()
+      try await shoot(MicMutePlugin.manifest, as: "expanded-mic-mute")
+      demo.unmuteMicrophone()
+
+      try demo.startStopwatch()
+      try await shoot(TimersPlugin.manifest, as: "expanded-timers")
+      try demo.resetStopwatch()
+
+      try demo.stageFiles()
+      try await shoot(FileShelfPlugin.manifest, as: "expanded-shelf")
+      try demo.clearShelf()
+
+      try await shoot(CalendarPlugin.manifest, as: "expanded-calendar")
+      try await shoot(ClipboardOCRPlugin.manifest, as: "expanded-clipboard")
+      try await shoot(CameraMirrorPlugin.manifest, as: "expanded-camera")
+      try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
 
       try await demo.playYouTubeMusic()
-      host.selectedPlugin = YouTubeMusicPlugin.manifest.id
-      try await stage.capture(
-        expanded, to: folder.appending(path: "expanded-youtube-music.png"))
+      try await shoot(YouTubeMusicPlugin.manifest, as: "expanded-youtube-music")
       try await demo.stopYouTubeMusic()
 
-      try demo.resetStopwatch()
+      try await demo.showLyrics()
+      try await shoot(LyricsPlugin.manifest, as: "expanded-lyrics")
+      try demo.hideLyricsActivity()
+
+      try await demo.connectPullRequests()
+      try await shoot(GitPRMonitorPlugin.manifest, as: "expanded-pull-requests")
+      try demo.disconnectPullRequests()
+
+      try await shoot(SystemHUDPlugin.manifest, as: "expanded-system-hud")
+      try demo.startKeepAwake()
+      try await shoot(KeepAwakePlugin.manifest, as: "expanded-keep-awake")
+      try demo.stopKeepAwake()
+      try demo.showBatteryInNotch()
+      try await shoot(BatteryPlugin.manifest, as: "expanded-battery")
+
       try await demo.startAgents()
-      host.selectedPlugin = JiraPlugin.manifest.id
-      try await stage.capture(expanded, to: folder.appending(path: "expanded-devhub.png"))
+      try await shoot(JiraPlugin.manifest, as: "expanded-devhub")
 
       host.openCommandPalette()
       try await stage.capture(
         expanded, typing: "app", to: folder.appending(path: "command-palette.png"))
+
+      try await stage.captureSettings(tab: 0, to: folder.appending(path: "settings-general.png"))
+      try await stage.captureSettings(tab: 1, to: folder.appending(path: "settings-plugins.png"))
     }
   }
 
@@ -139,6 +181,41 @@
           environment: [:]))
       let image = try #require(NSBitmapImageRep(data: Data(contentsOf: file)))
       #expect(image.pixelsWide == Int(size.width) * 2)
+    }
+
+    /// Saves the Settings window, opened on the tab at `index`, without its shadow. The notch is
+    /// hidden meanwhile, so that it does not show through the top of the window.
+    func captureSettings(tab index: Int, to file: URL) async throws {
+      panel.orderOut(nil)
+      defer { panel.orderFrontRegardless() }
+      let window = NSWindow(
+        contentViewController: NSHostingController(rootView: SettingsView(hub: hub)))
+      window.styleMask = [.titled, .closable]
+      window.title = "Notch Hub Settings"
+      window.isReleasedWhenClosed = false
+      window.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 3)
+      window.setFrameTopLeftPoint(
+        NSPoint(x: screen.frame.midX - window.frame.width / 2, y: screen.frame.maxY - 80))
+      window.orderFrontRegardless()
+      defer { window.orderOut(nil) }
+      if index > 0 {
+        let tabs = try #require(Self.tabView(in: window.contentView))
+        tabs.selectTabViewItem(at: index)
+      }
+      try await Task.sleep(for: Self.settlingTime)
+      try await ProcessRunner().output(
+        of: ProcessCommand(
+          executable: URL(filePath: "/usr/sbin/screencapture"),
+          arguments: [
+            "-x", "-o", "-l", "\(window.windowNumber)", file.path(percentEncoded: false),
+          ],
+          environment: [:]))
+    }
+
+    private static func tabView(in view: NSView?) -> NSTabView? {
+      guard let view else { return nil }
+      if let tabs = view as? NSTabView { return tabs }
+      return view.subviews.lazy.compactMap { tabView(in: $0) }.first
     }
 
     /// Gives AppKit the event loop that `swift test` lacks, until the process exits. Asking for
