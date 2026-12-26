@@ -41,6 +41,10 @@ dist/
 .env.*
 !.env.example
 
+# Python bytecode (release scripts)
+__pycache__/
+*.pyc
+
 # Editors
 .vscode/
 .idea/

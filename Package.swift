@@ -76,11 +76,20 @@ let package = Package(
 // The app target is AppKit/SwiftUI only; leaving it out elsewhere keeps `swift build` and
 // `swift test` green on Linux without a stub entry point.
 #if os(macOS)
+  package.dependencies.append(
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
+  )
   package.products.append(.executable(name: "NotchHubApp", targets: ["NotchHubApp"]))
   package.targets.append(
     .executableTarget(
       name: "NotchHubApp",
-      dependencies: ["DevHubCore", "NotchCore", "NotchPluginSDK", "PluginMediaCore"] + plugins,
+      dependencies: [
+        "DevHubCore",
+        "NotchCore",
+        "NotchPluginSDK",
+        "PluginMediaCore",
+        .product(name: "Sparkle", package: "Sparkle"),
+      ] + plugins,
       swiftSettings: swiftSettings
     )
   )
