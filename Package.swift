@@ -12,8 +12,8 @@ let plugins: [Target.Dependency] = [
   "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginClipboardOCR", "PluginSpotify",
   "PluginAppleMusic", "PluginYouTubeMusic", "PluginLyrics", "PluginJira", "PluginWorktreeOpenSpec",
   "PluginAIAgents", "PluginCameraMirror", "PluginMicMute", "PluginSystemHUD", "PluginKeepAwake",
-  "PluginBattery", "PluginGitPRMonitor", "PluginBluetoothBattery", "PluginAudioOutput",
-  "PluginAudioWaveform",
+  "PluginBattery", "PluginGitPRMonitor", "PluginBluetoothBattery", "PluginAIQuota",
+  "PluginSystemMonitor", "PluginHardwareAlerts", "PluginAudioOutput", "PluginAudioWaveform",
 ]
 
 let package = Package(
@@ -42,6 +42,10 @@ let package = Package(
     .target(
       name: "PluginBluetoothBattery", dependencies: ["NotchPluginSDK"],
       swiftSettings: swiftSettings),
+    .target(
+      name: "PluginSystemMonitor", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "PluginHardwareAlerts", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore",
       dependencies: ["NotchPluginSDK"],
@@ -87,6 +91,9 @@ let package = Package(
       swiftSettings: swiftSettings),
     .target(
       name: "PluginGitPRMonitor", dependencies: ["DevHubCore", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
+    .target(
+      name: "PluginAIQuota", dependencies: ["NotchPluginSDK", "PluginKeychain"],
       swiftSettings: swiftSettings),
     .testTarget(
       name: "NotchCoreTests",
