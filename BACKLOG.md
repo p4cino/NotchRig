@@ -82,9 +82,9 @@ Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i
 | PLG-FILE-02 | Postęp pobierania plików w Downloads (FSEvents) | P2 | dostęp do folderu Downloads |
 | PLG-CAM-01 | Lustro z kamery (`PluginCameraMirror`, [#22](https://github.com/p4cino/cmw-ai-apple/issues/22)). Kamera działa tylko, gdy podgląd jest widoczny. 🟡 Kod i testy gotowe, zostaje test z prawdziwą kamerą | P1 | Camera |
 | PLG-CAM-02 | Globalne wyciszanie mikrofonu ze stanem w notchu (`PluginMicMute`, [#22](https://github.com/p4cino/cmw-ai-apple/issues/22), Core Audio). 🟡 Kod i testy gotowe, zostaje test na prawdziwych mikrofonach i skrót globalny (CORE-07) | P1 | – |
-| PLG-HUD-01 | ⚠️ Spike: HUD głośności i jasności zamiast systemowego. Ukrycie systemowego HUD nie ma publicznego API | P2 | Accessibility |
-| PLG-PWR-01 | Keep Awake z limitem czasu (asercje IOKit, zwalniane w `stop()`) | P1 | – |
-| PLG-PWR-02 | Bateria: poziom, moc ładowania i rozładowania w watach (IOKit) | P1 | – |
+| PLG-HUD-01 | ⚠️ Spike: HUD głośności i jasności w notchu (`PluginSystemHUD`, [#20](https://github.com/p4cino/cmw-ai-apple/issues/20)). 🟡 Kod i testy gotowe (publiczne CoreAudio + IOKit, bez prywatnych API i uprawnień); zostaje weryfikacja na fizycznym MacBooku. Ukrycie systemowego HUD nadal nie ma publicznego API | P2 | – |
+| PLG-PWR-01 | Keep Awake z limitem czasu (`PluginKeepAwake`, [#20](https://github.com/p4cino/cmw-ai-apple/issues/20)): asercje IOKit i `ProcessInfo`, zwalniane synchronicznie w `stop()`. 🟡 Kod i testy gotowe; zostaje weryfikacja na Macu | P1 | – |
+| PLG-PWR-02 | Bateria (`PluginBattery`, [#20](https://github.com/p4cino/cmw-ai-apple/issues/20)): poziom, stan ładowania, tryb niskiego zużycia i moc w watach (IOKit). 🟡 Kod i testy gotowe; zostaje weryfikacja na Macu | P1 | – |
 
 ---
 

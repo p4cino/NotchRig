@@ -17,6 +17,7 @@ graph TD
   App --> Call[PluginCameraMirror, PluginMicMute]
   App --> Players[PluginSpotify, PluginAppleMusic]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
+  App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
@@ -28,6 +29,7 @@ graph TD
   Dev --> SDK
   Dev --> DevHubCore
   DevHubCore --> Keychain[PluginKeychain]
+  Sys --> SDK
   Future -.-> SDK
   Future -.-> Keychain
 ```
@@ -332,7 +334,31 @@ protocol (`CameraSource`, `MicrophoneControl`), so the state logic is tested on 
   level, because the level is remembered in memory only. While muted, a Live Activity with an **Unmute**
   button shows in the compact notch.
 
-## 13. Known gaps
+## 13. System plugins
+
+Three independent plugins (`PluginSystemHUD`, `PluginKeepAwake`, `PluginBattery`) expose system
+controls and status without requesting macOS permissions or polling while idle:
+
+- **`PluginSystemHUD`** observes CoreAudio default output volume/mute via
+  `AudioObjectAddPropertyListenerBlock` and public IOKit display brightness: `IODisplayConnect`
+  is tried first (read/write), falling back to read-only `AppleARMBacklight`, while
+  `AppleARMBacklight` is observed via `IOServiceAddInterestNotification`. It does not load private
+  frameworks (`DisplayServices`, `CoreBrightness`) or open `IOHIDManager`, so keyboard backlight is
+  reported as unavailable on hardware that exposes no public IORegistry control. Transient overlays
+  auto-dismiss via a single sleeping task.
+- **`PluginKeepAwake`** creates `IOPMAssertionCreateWithName` (`PreventUserIdleDisplaySleep` /
+  `PreventUserIdleSystemSleep`) paired with `ProcessInfo.beginActivity`. Switching presets or modes
+  acquires the new assertion before releasing the previous one. Indefinite sessions hold no task;
+  timed sessions hold one skew-safe expiration task.
+- **`PluginBattery`** reads `IOPSCopyPowerSourcesInfo` and optional `AppleSmartBattery` wattage,
+  and observes changes via `IOPSNotificationCreateRunLoopSource`,
+  `NSProcessInfoPowerStateDidChange`, and `NSWorkspace.didWakeNotification`.
+
+Each macOS bridge removes its CoreAudio listener blocks, detaches and invalidates its
+`CFRunLoopSource`, releases IOKit objects and power assertions, and unregisters notification
+observers synchronously in `stop()` (and again defensively in `isolated deinit`).
+
+## 14. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.

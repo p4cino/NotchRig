@@ -4,13 +4,16 @@ import DevHubCore
 import NotchCore
 import PluginAIAgents
 import PluginAppleMusic
+import PluginBattery
 import PluginCalendar
 import PluginCameraMirror
 import PluginFileShelf
 import PluginJira
+import PluginKeepAwake
 import PluginMediaCore
 import PluginMicMute
 import PluginSpotify
+import PluginSystemHUD
 import PluginTimers
 import PluginWorktreeOpenSpec
 
@@ -59,6 +62,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
+      try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
+      try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
+      try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
