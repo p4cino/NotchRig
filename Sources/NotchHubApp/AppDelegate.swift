@@ -11,6 +11,7 @@ import PluginMediaCore
 import PluginSpotify
 import PluginTimers
 import PluginWorktreeOpenSpec
+import PluginYouTubeMusic
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -52,6 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
       try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
+      try hub.plugins.register(YouTubeMusicPlugin.self) { [hub, media] in
+        YouTubeMusicPlugin(media: media) {
+          MiniPlayerHostAppearance(
+            surface: hub.settings.values.theme == .liquidGlass ? .liquidGlass : .classicBlack,
+            isHiddenFromScreenCapture: hub.settings.values.isHiddenFromScreenCapture
+          )
+        }
+      }
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
