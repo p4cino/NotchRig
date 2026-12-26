@@ -125,7 +125,8 @@ final class JiraModel {
     let mode = configuration.mode
     let transitionName = configuration.transitionName.trimmingCharacters(
       in: .whitespacesAndNewlines)
-    let transition = configuration.transitionsOnRun && !transitionName.isEmpty
+    let transition =
+      configuration.transitionsOnRun && !transitionName.isEmpty
       ? transitionName : nil
     notice = nil
     preparing.insert(key)

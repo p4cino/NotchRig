@@ -2,6 +2,7 @@ import DevHubCore
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import Synchronization
 import Testing
 
 @testable import PluginWorktreeOpenSpec
@@ -208,6 +209,50 @@ struct WorktreeOpenSpecPluginTests {
     #expect(try await repository.git("branch", "--list", "feat/*").contains("feat/APP-1"))
   }
 
+  @Test func removingAWorktreeSupersedesAStaleRefreshAndClearsItsCommand() async throws {
+    let otherRepository = try await TemporaryRepository()
+    let otherRepoDirectory = otherRepository.folder.url.appending(path: "repo")
+    let pausingProcesses = PausingWorktreeListProcesses(
+      wrapping: repository.processes, pausingListIn: otherRepoDirectory)
+    let localHub = NotchHub(store: InMemoryStore())
+    let localDevHub = DevHub()
+    localDevHub.connect(agents: agents)
+    try localHub.plugins.register(WorktreeOpenSpecPlugin.self) { [localDevHub, repository] in
+      WorktreeOpenSpecPlugin(
+        hub: localDevHub, processes: pausingProcesses, tools: repository.tools)
+    }
+    let plugin = try #require(localHub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)
+    let model = try #require(plugin.model)
+    let otherMapping = RepoMapping(
+      projectPrefix: "OTH",
+      localRepoPath: otherRepository.folder.path("repo"),
+      worktreesRoot: otherRepository.folder.path("worktrees"))
+    model.configuration.mappings = [repository.mapping(), otherMapping]
+
+    try await run(.propose, with: model)
+    #expect(model.records.map(\.key) == [key])
+
+    // Start a refresh that enumerates APP-1 on disk, then pauses on the second repository.
+    pausingProcesses.arm()
+    model.refresh()
+    try await waitUntil { pausingProcesses.pauseCount == 1 }
+
+    // Removing APP-1 must cancel that stale refresh, clear Cancel APP-1 immediately, and start a
+    // fresh refresh whose results exclude APP-1.
+    model.remove(key, discardingChanges: true)
+    try await waitUntil { model.records.isEmpty }
+    try await waitUntil { pausingProcesses.pauseCount == 2 }
+    #expect(localHub.commands.search("").isEmpty)
+    #expect(localHub.activities.ranked.isEmpty)
+
+    pausingProcesses.releaseAll()
+    try await waitUntil { pausingProcesses.completedCount == 1 }
+    await settle()
+    #expect(model.records.isEmpty)
+    #expect(!folder.exists("worktrees/APP-1"))
+    #expect(localHub.commands.search("").isEmpty)
+  }
+
   @Test func failureWithoutAWorktreeCanBeDismissed() async throws {
     let model = try activeModel()
     try folder.write("mine", to: "worktrees/APP-1/file.txt")
@@ -269,5 +314,86 @@ struct WorktreeOpenSpecPluginTests {
     #expect(hub.activities.ranked.isEmpty)
     #expect(hub.commands.search("").isEmpty)
     try await waitUntil { isStopped.value == true && model == nil }
+  }
+}
+
+/// Pauses `git worktree list` in a specific repository so tests can deterministically interleave
+/// worktree removal with an in-flight refresh that already saw the removed worktree.
+private final class PausingWorktreeListProcesses: ProcessRunning {
+  private struct State {
+    var armed = false
+    var pauses = 0
+    var completed = 0
+    var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+  }
+
+  private let underlying: any ProcessRunning
+  private let pausedDirectory: String
+  private let state = Mutex(State())
+
+  init(wrapping underlying: any ProcessRunning, pausingListIn directory: URL) {
+    self.underlying = underlying
+    pausedDirectory = GitCommands.path(directory.standardizedFileURL)
+  }
+
+  var pauseCount: Int { state.withLock { $0.pauses } }
+  var completedCount: Int { state.withLock { $0.completed } }
+
+  func arm() {
+    state.withLock { $0.armed = true }
+  }
+
+  func releaseAll() {
+    let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+      state.armed = false
+      let pending = Array(state.waiters.values)
+      state.waiters.removeAll()
+      return pending
+    }
+    for waiter in waiters { waiter.resume() }
+  }
+
+  func events(
+    of command: ProcessCommand, input: AsyncStream<Data>?
+  ) -> AsyncThrowingStream<ProcessEvent, any Error> {
+    let shouldPause =
+      command.executable.lastPathComponent == "git"
+      && command.arguments.starts(with: ["worktree", "list"])
+      && command.directory.map { GitCommands.path($0.standardizedFileURL) } == pausedDirectory
+      && state.withLock { $0.armed }
+    guard shouldPause else { return underlying.events(of: command, input: input) }
+
+    return AsyncThrowingStream { continuation in
+      let waiterID = UUID()
+      let task = Task {
+        await withTaskCancellationHandler {
+          await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+            let shouldResumeNow = state.withLock { state -> Bool in
+              guard state.armed, !Task.isCancelled else { return true }
+              state.pauses += 1
+              state.waiters[waiterID] = waiter
+              return false
+            }
+            if shouldResumeNow { waiter.resume() }
+          }
+        } onCancel: {
+          state.withLock { $0.waiters.removeValue(forKey: waiterID) }?.resume()
+        }
+        guard !Task.isCancelled else {
+          continuation.finish(throwing: CancellationError())
+          return
+        }
+        do {
+          for try await event in underlying.events(of: command, input: input) {
+            continuation.yield(event)
+          }
+          state.withLock { $0.completed += 1 }
+          continuation.finish()
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+      continuation.onTermination = { _ in task.cancel() }
+    }
   }
 }

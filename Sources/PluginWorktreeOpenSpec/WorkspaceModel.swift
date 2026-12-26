@@ -124,6 +124,8 @@ final class WorkspaceModel: WorkspaceService {
           worktree, from: mapping, discardingChanges: discardingChanges)
         model.records.removeAll { $0.key == key }
         model.refreshCommands()
+        // Also replaces a refresh that may have seen the worktree before it was removed.
+        model.refresh()
       } catch WorktreeError.uncommittedChanges(let count) {
         model.update(key) {
           $0.phase = previous
@@ -251,6 +253,7 @@ final class WorkspaceModel: WorkspaceService {
     var seenKeys: Set<IssueKey> = []
     var problem: String?
     for mapping in configuration.mappings {
+      guard !Task.isCancelled else { return }
       do {
         let mapping = try mapping.validated()
         for worktree in try await git.worktrees(in: mapping)
@@ -263,6 +266,7 @@ final class WorkspaceModel: WorkspaceService {
               worktree: worktree, proposal: proposal))
         }
       } catch {
+        guard !Task.isCancelled else { return }
         problem = "\(mapping.projectPrefix): \(error.userMessage)"
       }
     }

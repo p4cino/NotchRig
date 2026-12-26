@@ -60,4 +60,12 @@ func settle() async {
   for _ in 0..<20 {
     await Task.yield()
   }
+  for _ in 0..<3 {
+    // Yielding alone cannot wait for a job that hops through the thread pool, which other tests
+    // running in parallel may keep busy.
+    try? await Task.sleep(for: .milliseconds(1))
+    for _ in 0..<20 {
+      await Task.yield()
+    }
+  }
 }

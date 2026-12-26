@@ -11,6 +11,7 @@ final class AgentsModel: AgentService {
 
   static let configurationKey = "configuration"
   static let maximumFinishedRuns = 5
+  private static let maximumWithdrawnApprovals = 256
 
   /// Newest first.
   private(set) var runs: [AgentRunRecord] = []
@@ -31,8 +32,11 @@ final class AgentsModel: AgentService {
   @ObservationIgnored private let makeRunner: MakeRunner
   @ObservationIgnored private var jobs: [AgentRunRecord.ID: Task<Void, Never>] = [:]
   /// Keyed per run so concurrent agents that reuse a request ID cannot interfere with each other.
-  @ObservationIgnored private var pending: [ApprovalKey: CheckedContinuation<ApprovalDecision, Never>] =
-    [:]
+  @ObservationIgnored private var pending:
+    [ApprovalKey: CheckedContinuation<ApprovalDecision, Never>] =
+      [:]
+  /// Withdrawals that arrived on the event stream before `decision(on:in:)` acquired the main actor.
+  @ObservationIgnored private var withdrawn: [ApprovalKey] = []
 
   init(context: PluginContext, makeRunner: @escaping MakeRunner) {
     self.context = context
@@ -94,12 +98,21 @@ final class AgentsModel: AgentService {
 
   private func apply(_ event: AgentEvent, to id: AgentRunRecord.ID) {
     if case .approvalWithdrawn(let requestID) = event {
-      resolve(ApprovalKey(runID: id, requestID: requestID), .deny)
+      let key = ApprovalKey(runID: id, requestID: requestID)
+      if pending[key] != nil {
+        resolve(key, .deny)
+      } else if !withdrawn.contains(key) {
+        if withdrawn.count >= Self.maximumWithdrawnApprovals {
+          withdrawn.removeFirst()
+        }
+        withdrawn.append(key)
+      }
     }
     update(id) { $0.apply(event) }
   }
 
   private func finish(_ id: AgentRunRecord.ID, _ failure: (any Error)?) {
+    withdrawn.removeAll { $0.runID == id }
     for key in pending.keys where key.runID == id {
       pending.removeValue(forKey: key)?.resume(returning: .deny)
     }
@@ -159,8 +172,14 @@ final class AgentsModel: AgentService {
     on request: ApprovalRequest, in id: AgentRunRecord.ID
   ) async -> ApprovalDecision {
     let key = ApprovalKey(runID: id, requestID: request.id)
+    if let index = withdrawn.firstIndex(of: key) {
+      withdrawn.remove(at: index)
+      return .deny
+    }
     // A repeated ID in the same run would strand the first continuation.
-    guard pending[key] == nil else { return .deny }
+    guard runs.first(where: { $0.id == id })?.isRunning == true, pending[key] == nil else {
+      return .deny
+    }
     return await withTaskCancellationHandler {
       if Task.isCancelled { return .deny }
       return await withCheckedContinuation { continuation in

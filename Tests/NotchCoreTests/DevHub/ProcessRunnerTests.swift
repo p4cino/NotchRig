@@ -184,6 +184,7 @@ struct ProcessRunnerTests {
     let folder = try TemporaryFolder()
     try folder.write("#!/bin/sh\n", to: "bin/git", isExecutable: true)
     try folder.write("text", to: "bin/not-executable")
+    #expect(try folder.names(in: "bin") == ["git", "not-executable"])
     let tools = ToolEnvironment(
       extraDirectories: [folder.path("bin")], inherited: ["PATH": "relative:.:/usr/bin"])
     #expect(try tools.locate("git").path(percentEncoded: false) == folder.path("bin/git"))

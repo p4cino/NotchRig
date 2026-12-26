@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 /// A real folder that disappears together with the test.
 final class TemporaryFolder: Sendable {
@@ -23,11 +24,22 @@ final class TemporaryFolder: Sendable {
     let file = url.appending(path: relativePath)
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data(text.utf8).write(to: file)
-    if isExecutable {
-      try FileManager.default.setAttributes(
-        [.posixPermissions: 0o755], ofItemAtPath: path(relativePath))
-    }
+    guard isExecutable else { return try Data(text.utf8).write(to: file) }
+
+    // Linux refuses to start a file that any process has open for writing. A process forked by a
+    // parallel test could inherit such a descriptor from here, but not from a separate `install`.
+    let source = file.appendingPathExtension("source.\(UUID().uuidString)")
+    try Data(text.utf8).write(to: source)
+    defer { try? FileManager.default.removeItem(at: source) }
+    // Not `waitUntilExit`: it runs a nested run loop, which would run other tests' main-actor jobs
+    // out of turn.
+    let exited = DispatchSemaphore(value: 0)
+    let install = try Process.run(
+      URL(filePath: "/usr/bin/install"),
+      arguments: ["-m", "755", "--", source.path(percentEncoded: false), path(relativePath)]
+    ) { _ in exited.signal() }
+    exited.wait()
+    try #require(install.terminationReason == .exit && install.terminationStatus == 0)
   }
 
   func exists(_ relativePath: String) -> Bool {

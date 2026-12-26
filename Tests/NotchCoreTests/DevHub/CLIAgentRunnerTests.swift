@@ -145,6 +145,25 @@ struct CLIAgentRunnerTests {
     #expect(answer?["response"] == expected)
   }
 
+  @Test func approvalShowsEveryField() {
+    let request = ApprovalRequest(
+      id: "r", toolName: "deploy", input: ["command": "make \"x\"", "target": "production"])
+    #expect(request.details == "make \"x\"\n\n{\n  \"target\" : \"production\"\n}")
+    let write = ApprovalRequest(id: "r", toolName: "Write", input: ["file_path": "/etc/\u{202E}x"])
+    #expect(write.details == "{\n  \"file_path\" : \"/etc/x\"\n}")
+    let emptyCommand = ApprovalRequest(
+      id: "r", toolName: "deploy", input: ["command": "", "target": "production"])
+    #expect(
+      emptyCommand.details == "{\n  \"command\" : \"\",\n  \"target\" : \"production\"\n}")
+    let invisibleCommand = ApprovalRequest(
+      id: "r", toolName: "deploy", input: ["command": "\u{202E}", "target": "production"])
+    #expect(
+      invisibleCommand.details == "{\n  \"command\" : \"\",\n  \"target\" : \"production\"\n}")
+    let arrayCommand = ApprovalRequest(
+      id: "r", toolName: "Exec", input: ["command": ["make", "test"]])
+    #expect(arrayCommand.details == "{\n  \"command\" : [\n    \"make\",\n    \"test\"\n  ]\n}")
+  }
+
   @Test func refusesQuestionsWithoutAskingTheUser() async throws {
     let processes = ScriptedProcesses(
       [permissionRequest("AskUserQuestion")] + success, awaitedInputLines: 2)

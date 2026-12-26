@@ -95,39 +95,68 @@ struct AIAgentsPluginTests {
   }
 
   @Test func withdrawnApprovalIsDropped() async throws {
+    let (withdraw, triggerWithdraw) = AsyncStream<Void>.makeStream()
     let model = try start { run, emit in
       async let decision = run.decide(Self.request)
-      try await Task.sleep(for: .milliseconds(50))
+      for await _ in withdraw { break }
       emit(.approvalWithdrawn(id: "r1"))
       #expect(await decision == .deny)
     }
-    try await model.run(task())
+    let runTask = Task { try await model.run(task()) }
+    try await waitUntil { model.nextApproval != nil }
+    triggerWithdraw.yield()
+    triggerWithdraw.finish()
+    try await runTask.value
+    #expect(model.nextApproval == nil)
+  }
+
+  @Test func approvalWithdrawnBeforeDecisionIsDeniedImmediately() async throws {
+    let (ask, triggerAsk) = AsyncStream<Void>.makeStream()
+    let model = try start { run, emit in
+      emit(.approvalWithdrawn(id: "r1"))
+      emit(.started(sessionID: "s"))
+      for await _ in ask { break }
+      #expect(await run.decide(Self.request) == .deny)
+    }
+    let runTask = Task { try await model.run(task()) }
+    try await waitUntil { model.runs.first?.currentStep == "Working" }
+    triggerAsk.yield()
+    triggerAsk.finish()
+    try await runTask.value
     #expect(model.nextApproval == nil)
   }
 
   @Test func concurrentRunsIsolateIdenticalApprovalIDs() async throws {
     let firstAnswer = Box<ApprovalDecision>()
     let secondAnswer = Box<ApprovalDecision>()
+    let (withdrawSecond, triggerWithdrawSecond) = AsyncStream<Void>.makeStream()
     let model = try start { run, emit in
       if run.prompt == "first" {
         firstAnswer.set(await run.decide(Self.request))
       } else {
         async let decision = run.decide(Self.request)
-        try await Task.sleep(for: .milliseconds(50))
+        for await _ in withdrawSecond { break }
         emit(.approvalWithdrawn(id: Self.request.id))
         secondAnswer.set(await decision)
       }
     }
     let firstTask = Task {
       try await model.run(
-        AgentTask(title: "APP-1", runnerID: "claude", prompt: "first", directory: URL(filePath: "/tmp")))
+        AgentTask(
+          title: "APP-1", runnerID: "claude", prompt: "first", directory: URL(filePath: "/tmp")))
     }
     try await waitUntil { model.nextApproval?.run.title == "APP-1" }
 
     let secondTask = Task {
       try await model.run(
-        AgentTask(title: "APP-2", runnerID: "claude", prompt: "second", directory: URL(filePath: "/tmp")))
+        AgentTask(
+          title: "APP-2", runnerID: "claude", prompt: "second", directory: URL(filePath: "/tmp")))
     }
+    try await waitUntil {
+      model.runs.first { $0.title == "APP-2" }?.approvals.isEmpty == false
+    }
+    triggerWithdrawSecond.yield()
+    triggerWithdrawSecond.finish()
     try await secondTask.value
     #expect(secondAnswer.value == .deny)
     // Withdrawing r1 in APP-2 must not withdraw APP-1's r1.
@@ -172,19 +201,22 @@ struct AIAgentsPluginTests {
   }
 
   @Test func disablingStopsTheAgentAndLeavesNothingBehind() async throws {
+    let isStarted = Box<Bool>()
     let isStopped = Box<Bool>()
     weak var model: AgentsModel?
     let run: Task<Void, any Error>
     do {
       let active = try start { _, emit in
         emit(.started(sessionID: "s"))
+        isStarted.set(true)
         do { try await Self.forever() } catch { isStopped.set(true) }
         throw CancellationError()
       }
       model = active
       let agentTask = task()
       run = Task { [weak active] in try await active?.run(agentTask) }
-      try await waitUntil { active.runs.first?.isRunning == true }
+      // The run is listed before the agent starts, and an agent disabled by then never does.
+      try await waitUntil { isStarted.value == true }
     }
     hub.plugins.setEnabled(false, for: id)
     #expect(devHub.agents == nil)

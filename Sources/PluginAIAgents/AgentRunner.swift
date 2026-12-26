@@ -49,17 +49,23 @@ struct ApprovalRequest: Identifiable, Hashable, Sendable {
   /// The tool's complete input. The user decides based on it, so it is never shortened.
   let input: JSONValue
 
-  /// What the tool is about to do, safe to display.
+  /// What the tool is about to do, safe to display. A command comes first and unescaped, but no
+  /// other field is left out: a tool could take a target or a flag next to it.
   var details: String {
-    let text =
-      if let object = input.objectValue, object.count == 1,
-        let command = object["command"]?.stringValue
-      {
-        command
-      } else {
-        input.text(isPretty: true)
-      }
-    return text.sanitizedForDisplay
+    guard
+      var others = input.objectValue,
+      let rawCommand = others.removeValue(forKey: "command")?.stringValue
+    else {
+      return input.text(isPretty: true).sanitizedForDisplay
+    }
+    let command = rawCommand.sanitizedForDisplay
+    guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return input.text(isPretty: true).sanitizedForDisplay
+    }
+    let rest =
+      others.isEmpty
+      ? "" : "\n\n\(JSONValue.object(others).text(isPretty: true).sanitizedForDisplay)"
+    return command + rest
   }
 }
 
