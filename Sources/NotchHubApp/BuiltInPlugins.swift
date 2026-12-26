@@ -11,6 +11,7 @@ import PluginBookmarks
 import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
+import PluginColorPickerQR
 import PluginDownloadsActivity
 import PluginFileShelf
 import PluginGitPRMonitor
@@ -20,11 +21,13 @@ import PluginKeepAwake
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
+import PluginShortcuts
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTasksPlanner
 import PluginTimers
+import PluginTranslate
 import PluginWeather
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
@@ -65,6 +68,9 @@ struct BuiltInPlugins {
     try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
+    try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
+    try hub.plugins.register(TranslatePlugin.self) { TranslatePlugin() }
+    try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
   }
 
   /// Players, lyrics and audio.

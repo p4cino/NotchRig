@@ -1,0 +1,192 @@
+#if os(macOS)
+  import AppKit
+  import CoreGraphics
+  import Foundation
+  import ScreenCaptureKit
+  import Synchronization
+  import Vision
+
+  @MainActor
+  final class MacColorPickerQRPasteboardWriter: ColorPickerQRPasteboardWriter {
+    func copy(_ text: String) {
+      let pasteboard = NSPasteboard.general
+      pasteboard.clearContents()
+      pasteboard.setString(text, forType: .string)
+    }
+  }
+
+  @MainActor
+  final class MacColorSampler: ColorSampler {
+    func pickColor() async -> ColorValue? {
+      await withCheckedContinuation { continuation in
+        let sampler = NSColorSampler()
+        sampler.show { picked in
+          guard let srgb = picked?.usingColorSpace(.sRGB) else {
+            continuation.resume(returning: nil)
+            return
+          }
+          continuation.resume(
+            returning: ColorValue(
+              red: Double(srgb.redComponent),
+              green: Double(srgb.greenComponent),
+              blue: Double(srgb.blueComponent),
+              alpha: Double(srgb.alphaComponent)
+            )
+          )
+        }
+      }
+    }
+  }
+
+  /// Note: macOS `CGRequestScreenCaptureAccess()` returns immediately without waiting for
+  /// the user to toggle the switch in System Settings.
+  @MainActor
+  final class MacScreenCapturePermissionPrompt: ScreenCapturePermissionPrompt {
+    func requestAccess() async -> Bool {
+      if CGPreflightScreenCaptureAccess() {
+        return true
+      }
+      return CGRequestScreenCaptureAccess()
+    }
+  }
+
+  @MainActor
+  final class MacColorPickerQRURLOpener: ColorPickerQRURLOpener {
+    func open(_ url: URL) -> Bool {
+      NSWorkspace.shared.open(url)
+    }
+  }
+
+  /// Captures active displays via `ScreenCaptureKit` (excluding Notch Hub itself) and runs
+  /// offline `Vision` QR barcode detection.
+  struct MacScreenQRScanner: ScreenQRScanner {
+    private static let maxCaptureWidth = 2560
+
+    enum ScanError: LocalizedError {
+      case noDisplaysFound
+      case captureFailed(String)
+
+      var errorDescription: String? {
+        switch self {
+        case .noDisplaysFound: "No active displays found."
+        case .captureFailed(let message): "Screen capture failed: \(message)"
+        }
+      }
+    }
+
+    func scanScreen() async throws -> [String] {
+      try Task.checkCancellation()
+      let content = try await SCShareableContent.excludingDesktopWindows(
+        false, onScreenWindowsOnly: true)
+      guard !content.displays.isEmpty else {
+        throw ScanError.noDisplaysFound
+      }
+
+      let currentPID = ProcessInfo.processInfo.processIdentifier
+      let excludedApps = content.applications.filter { $0.processID == currentPID }
+
+      var discovered: [String] = []
+      var seen: Set<String> = []
+
+      for display in content.displays {
+        try Task.checkCancellation()
+        let filter = SCContentFilter(
+          display: display,
+          excludingApplications: excludedApps,
+          exceptingWindows: []
+        )
+        let config = SCScreenshotConfiguration()
+        config.showsCursor = false
+        config.displayIntent = .local
+        config.dynamicRange = .sdr
+        let width = max(1, Int(display.width))
+        let height = max(1, Int(display.height))
+        if width > Self.maxCaptureWidth {
+          let scale = Double(Self.maxCaptureWidth) / Double(width)
+          config.width = Self.maxCaptureWidth
+          config.height = max(1, Int((Double(height) * scale).rounded()))
+        } else {
+          config.width = width
+          config.height = height
+        }
+
+        let image = try await Self.captureImage(filter: filter, configuration: config)
+        try Task.checkCancellation()
+        let payloads = try await Self.detectQRCodes(in: image)
+        for payload in payloads where !payload.isEmpty && seen.insert(payload).inserted {
+          discovered.append(payload)
+        }
+      }
+
+      return discovered
+    }
+
+    private nonisolated static func captureImage(
+      filter: SCContentFilter,
+      configuration: SCScreenshotConfiguration
+    ) async throws -> CGImage {
+      try await withCheckedThrowingContinuation { continuation in
+        SCScreenshotManager.captureScreenshot(
+          contentFilter: filter,
+          configuration: configuration
+        ) { output, error in
+          if let error {
+            continuation.resume(throwing: error)
+          } else if let image = output?.sdrImage {
+            continuation.resume(returning: image)
+          } else {
+            continuation.resume(throwing: ScanError.captureFailed("Empty screenshot."))
+          }
+        }
+      }
+    }
+
+    private nonisolated static func detectQRCodes(in cgImage: CGImage) async throws -> [String] {
+      let cancellation = ColorPickerQRCancellationFlag()
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { continuation in
+          DispatchQueue.global(qos: .userInitiated).async {
+            if cancellation.isCancelled {
+              continuation.resume(throwing: CancellationError())
+              return
+            }
+            let request = VNDetectBarcodesRequest()
+            request.symbologies = [.qr]
+            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
+            do {
+              try handler.perform([request])
+            } catch {
+              if cancellation.isCancelled {
+                continuation.resume(throwing: CancellationError())
+              } else {
+                continuation.resume(throwing: error)
+              }
+              return
+            }
+            if cancellation.isCancelled {
+              continuation.resume(throwing: CancellationError())
+              return
+            }
+            let results = request.results ?? []
+            let strings = results.compactMap { $0.payloadStringValue }
+            continuation.resume(returning: strings)
+          }
+        }
+      } onCancel: {
+        cancellation.cancel()
+      }
+    }
+  }
+
+  private final class ColorPickerQRCancellationFlag: Sendable {
+    private let cancelled = Mutex(false)
+
+    var isCancelled: Bool {
+      cancelled.withLock { $0 }
+    }
+
+    func cancel() {
+      cancelled.withLock { $0 = true }
+    }
+  }
+#endif
