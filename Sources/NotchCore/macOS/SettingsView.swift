@@ -130,12 +130,17 @@
       case .accessibility: "Accessibility"
       case .audioCapture: "System Audio Recording"
       case .automation: "Automation"
+      case .bluetooth: "Bluetooth"
       case .calendars: "Calendars"
       case .camera: "Camera"
+      case .downloadsFolder: "Downloads Folder"
       case .keychain: "Keychain"
+      case .localNetwork: "Local Network"
+      case .location: "Location"
       case .microphone: "Microphone"
       case .notifications: "Notifications"
       case .reminders: "Reminders"
+      case .screenRecording: "Screen Recording"
       case .speechRecognition: "Speech Recognition"
       }
     }

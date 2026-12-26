@@ -6,6 +6,10 @@ użytkownika. Wyłącznie Apple Silicon (`arm64`) i macOS 26.0+.
 Szczegóły techniczne opisuje [`ARCHITECTURE.md`](ARCHITECTURE.md). Zakres i kryteria akceptacji
 zadań, które mają issue na GitHubie, są rozstrzygane w issue.
 
+> **Uwaga (mapowanie fal i ID):** część identyfikatorów `PLG-*` w tabelach poniżej rozjechała się z
+> tytułami otwartych GitHub Issues (`#20`–`#47`). Autorytatywnym źródłem zakresu, ID oraz kolejności
+> realizacji jest [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md) oraz same issue.
+
 ## Legenda
 
 - **Priorytet:** P0 = fundament, P1 = główna wartość produktu, P2 = rozszerzenie, P3 = opcjonalne.

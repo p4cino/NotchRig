@@ -19,12 +19,17 @@ public enum PluginPermission: String, CaseIterable, Codable, Sendable {
   case accessibility
   case audioCapture
   case automation
+  case bluetooth
   case calendars
   case camera
+  case downloadsFolder
   case keychain
+  case localNetwork
+  case location
   case microphone
   case notifications
   case reminders
+  case screenRecording
   case speechRecognition
 }
 
