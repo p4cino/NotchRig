@@ -67,12 +67,21 @@ enum OpenMeteo {
     return text
   }
 
+  private static let unreserved = CharacterSet(
+    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+  private static func encode(_ value: String) -> String {
+    value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
+  }
+
   private static func url(host: String, path: String, items: [(String, String)]) -> URL {
     var components = URLComponents()
     components.scheme = "https"
     components.host = host
     components.path = path
-    components.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
+    // `URLComponents` leaves "+" alone, and servers read it as a space: encode everything that is
+    // not unreserved ourselves.
+    components.percentEncodedQuery = items.map { "\($0.0)=\(encode($0.1))" }.joined(separator: "&")
     // The components are built from constants and encoded values, so this cannot fail.
     return components.url ?? URL(fileURLWithPath: "/")
   }

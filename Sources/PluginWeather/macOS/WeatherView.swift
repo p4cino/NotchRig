@@ -92,23 +92,27 @@
             .foregroundStyle(.secondary)
           Button("Cancel", action: model.cancelLocating)
             .controlSize(.small)
-        case .denied:
-          Button("Open Location Settings", action: model.openLocationSettings)
-            .controlSize(.small)
-          Text("Location access was refused.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        case .restricted:
-          Text("Location is switched off or restricted on this Mac.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        case .failed, .idle:
+        case .denied, .restricted, .failed, .idle:
+          // Always offered, so that a later change in System Settings can be tried again.
           Button("Use my location", systemImage: "location", action: model.useMyLocation)
             .controlSize(.small)
-          if model.locationStatus == .failed {
+          switch model.locationStatus {
+          case .denied:
+            Button("Open Location Settings", action: model.openLocationSettings)
+              .controlSize(.small)
+            Text("Location access was refused.")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          case .restricted:
+            Text("Location is switched off or restricted on this Mac.")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          case .failed:
             Text("The location could not be read.")
               .font(.caption)
               .foregroundStyle(.secondary)
+          case .idle, .locating:
+            EmptyView()
           }
         }
       }

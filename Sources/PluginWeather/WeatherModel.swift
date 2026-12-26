@@ -216,6 +216,8 @@ final class WeatherModel {
         OpenMeteo.forecastURL(for: place.coordinate), session: session, now: attemptTime)
       outcome = .success(forecast)
     } catch is CancellationError {
+      // Not ours when the loop is still current: the transfer was cancelled from outside.
+      if isCurrentLoop(generation) { isFetching = false }
       return
     } catch let error as WeatherError {
       outcome = .failure(error)
@@ -276,6 +278,10 @@ final class WeatherModel {
       outcome = .success(
         try await Self.loadPlaces(url, session: session, now: clock.now()))
     } catch is CancellationError {
+      if !isStopped, generation == searchGeneration, !Task.isCancelled {
+        searchTask = nil
+        search = .idle
+      }
       return
     } catch let error as WeatherError {
       outcome = .failure(error)

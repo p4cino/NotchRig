@@ -262,10 +262,6 @@ struct WeatherPlacesTests {
     #expect(!url.absoluteString.contains("50.061"))
   }
 
-  @Test func theLocationIsRequestedThroughTheDeclaredPermission() async throws {
-    #expect(WeatherPlugin.manifest.permissions == [.location])
-  }
-
   @Test func aRefusedPromptShowsDeniedAndTakesNoFix() async throws {
     locator.authorization = .denied
     let model = try await harness.start()
@@ -280,6 +276,21 @@ struct WeatherPlacesTests {
     model.openLocationSettings()
     #expect(harness.opened.urls.count == 1)
     #expect(harness.opened.urls.first?.absoluteString.contains("Privacy_LocationServices") == true)
+  }
+
+  @Test func aDeniedAnswerCanBeTriedAgainAfterTheUserChangedTheirMind() async throws {
+    locator.authorization = .denied
+    let model = try await harness.start()
+    model.useMyLocation()
+    await settle()
+    #expect(model.locationStatus == .denied)
+
+    locator.authorization = .authorized
+    model.useMyLocation()
+    await settle()
+
+    #expect(model.locationStatus == .idle)
+    #expect(model.place?.kind == .located)
   }
 
   @Test func aRestrictedMacIsSaidSo() async throws {

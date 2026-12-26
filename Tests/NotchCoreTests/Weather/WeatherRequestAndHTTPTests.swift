@@ -92,6 +92,13 @@ struct WeatherRequestTests {
     #expect(Set(query.keys) == ["name", "count", "language", "format"])
   }
 
+  @Test func aPlusSignInACityNameIsNotReadAsASpace() throws {
+    let url = try #require(OpenMeteo.geocodingURL(query: "A+B é"))
+
+    #expect(url.absoluteString.contains("name=A%2BB%20%C3%A9&"))
+    #expect(try items(url)["name"] == "A+B é")
+  }
+
   @Test func tooShortAndTooLongSearchesAreNotSent() {
     #expect(OpenMeteo.geocodingURL(query: "") == nil)
     #expect(OpenMeteo.geocodingURL(query: " a ") == nil)

@@ -93,6 +93,13 @@ struct TemperatureUnitTests {
     #expect(TemperatureFormat.degrees(36.6, unit: .fahrenheit) == 98)
   }
 
+  @Test func damagedValuesDoNotTrapTheConversion() {
+    #expect(TemperatureFormat.degrees(1e300, unit: .celsius) == 1000)
+    #expect(TemperatureFormat.degrees(-1e300, unit: .fahrenheit) == -1000)
+    #expect(TemperatureFormat.degrees(.nan, unit: .celsius) == 0)
+    #expect(TemperatureFormat.degrees(.infinity, unit: .celsius) == 0)
+  }
+
   @Test func neverShowsMinusZero() {
     #expect(TemperatureFormat.text(-0.2, unit: .celsius) == "0°")
     #expect(TemperatureFormat.text(-0.0, unit: .celsius) == "0°")

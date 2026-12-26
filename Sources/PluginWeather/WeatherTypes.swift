@@ -235,7 +235,9 @@ enum TemperatureFormat {
   /// Whole degrees, rounded half away from zero. Never "-0".
   static func degrees(_ celsius: Double, unit: TemperatureUnit) -> Int {
     let value = unit == .celsius ? celsius : celsius * 9 / 5 + 32
-    return Int(value.rounded(.toNearestOrAwayFromZero))
+    // A damaged stored value must not trap the conversion.
+    guard value.isFinite else { return 0 }
+    return Int(min(max(value, -1000), 1000).rounded(.toNearestOrAwayFromZero))
   }
 
   /// "21°", or an em dash when there is no value.
