@@ -15,7 +15,8 @@ graph TD
   App --> Shelf[PluginFileShelf]
   App --> Calendar[PluginCalendar]
   App --> Call[PluginCameraMirror, PluginMicMute]
-  App --> Players[PluginSpotify, PluginAppleMusic]
+  App --> Players[PluginSpotify, PluginAppleMusic, PluginYouTubeMusic, PluginLyrics]
+  App --> Clip[PluginClipboardOCR]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App --> PRs[PluginGitPRMonitor]
   App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery]
@@ -25,6 +26,7 @@ graph TD
   Shelf --> SDK
   Calendar --> SDK
   Call --> SDK
+  Clip --> SDK
   Players --> Media[PluginMediaCore]
   Media --> SDK
   Dev --> SDK
@@ -45,7 +47,7 @@ graph TD
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
 | `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
-| `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
+| `NotchHubApp` | Startup, the list of built-in plugins and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
 
@@ -278,6 +280,28 @@ sign-in exists yet. The Client ID is a preference because it is public in the PK
 
 The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
 
+**`PluginYouTubeMusic`** is a provider like the others, with two sources behind one source ID:
+
+- The direct provider reads the YouTube Music tab in Safari or Chrome through Automation, after the
+  user presses *Connect*. An optional floating mini-player follows the host's theme and its
+  screen-capture privacy setting without importing `NotchCore`.
+- The fallback is an optional [`mediaremote-adapter`](https://github.com/ungive/mediaremote-adapter)
+  that the user installs and points to in the plugin's settings. Nothing is downloaded or run
+  until then. A composite provider is attached to the coordinator, so the two sources cannot
+  overwrite each other's commands or end the plugin's Live Activity early.
+
+**`PluginLyrics`** observes the coordinator's active source and looks the track up in LRCLIB.
+
+- **No polling.** While synchronized lyrics play, at most one sleeping task waits for the next line,
+  adjusted for the playback rate. Paused, idle and unsynchronized lyrics have no timer.
+- **One network host.** Requests go to LRCLIB over HTTPS only, with enforced host, transport and
+  size limits. The title, artist, album and duration leave the Mac, so the settings say so. Nothing is requested
+  while the plugin is off, because `stop()` cancels every task.
+- **Cache.** A bounded in-memory LRU cache with an optional copy on disk. Cached files are opened
+  without following links and are rejected when they were tampered with.
+- **Surfaces.** The expanded tab, a Live Activity with the current line, an optional strip, and a
+  pop-out window. Clicking a line seeks the player.
+
 ## 11. Dev Hub
 
 Three plugins turn a Jira ticket into code. [`docs/DEV_HUB.md`](docs/DEV_HUB.md) covers the setup, the
@@ -408,7 +432,44 @@ graph LR
 
 GitLab needs another `PullRequestProvider` and a way to choose it; nothing else changes.
 
-## 15. Known gaps
+## 15. Clipboard & OCR
+
+`PluginClipboardOCR` keeps a local clipboard history and recognizes text in images, offline. The
+history is a pure value type (`ClipboardHistoryStore`) that deduplicates, applies retention, pins and
+searches; search folds case and diacritics, including the Polish `ł`.
+
+- **Metadata first.** The plugin reads only the pasteboard's change count and types until
+  `ClipboardPrivacyFilter` has decided that the copy is not a secret or a transient item, for
+  example from a password manager. Only then does it read the payload.
+- **Polling is adaptive.** It follows app activation and system sleep and wake, and is off while the
+  plugin is off or capture is paused.
+- **OCR** uses Vision on the device, with a language preset. Images have limits on their size and
+  on their pixel count.
+- **Everything is injectable** through `ClipboardServices` (pasteboard, storage, image processor,
+  text recognizer, clock), so the tests and the README screenshots never touch the real clipboard.
+- The plugin also receives dropped image files (`FileDropReceiver`), but only while its tab is
+  open. See the routing note in [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md).
+
+## 16. Packaging and updates
+
+`Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
+holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, location and
+others), the App Intents metadata and the Sparkle feed. `Scripts/build-dmg.sh` wraps it in a
+`.dmg`. The release workflow (tag `v*`) runs the same quality gate as development, then builds,
+signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, a ready Homebrew cask
+(stable releases only) and a rolling appcast.
+
+- **Sparkle lives only in `NotchHubApp`.** `NotchCore` shows the settings tab through a view the app
+  passes in, so the core still imports no updater. Profiling is off, and there are two channels,
+  Stable and Beta, chosen in *Settings › Updates*.
+- **Signing is ad-hoc.** There is no Developer ID signature or notarization yet (`DIST-02`), so
+  Gatekeeper asks on the first launch. A build signed with an identity gets the hardened runtime.
+- **Launch at login** uses `SMAppService.mainApp` behind a `LaunchAtLoginService` protocol, so the
+  logic is tested on Linux. It works only from an installed app bundle, and macOS may ask for
+  approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
+  in System Settings shows up.
+
+## 17. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -416,13 +477,13 @@ GitLab needs another `PullRequestProvider` and a way to choose it; nothing else 
   does this without Notch Hub too. The files can still be dropped on the notch.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
-  only after packaging (epic E8).
-- The packaged app needs `NSCameraUsageDescription` and, with the hardened runtime, the
-  `com.apple.security.device.camera` entitlement. Without them macOS terminates the app on the first
-  camera request (`DIST-01`).
-- The packaged app needs `NSAppleEventsUsageDescription` and, with the hardened runtime, the
-  `com.apple.security.automation.apple-events` entitlement. Without them macOS denies access to the
-  players (`DIST-01`).
+  only in a packaged app (`Scripts/build-app.sh`), and the packaged app has not been tried on a Mac
+  with a Focus yet.
+- No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
+- The usage descriptions are in `Packaging/Info.plist.template`, and the Apple Events entitlement is in
+  `Packaging/NotchHub.entitlements`. The camera entitlement `com.apple.security.device.camera` is
+  not there yet. Ad-hoc builds do not use the hardened runtime, so they work, but a Developer ID
+  build (`DIST-02`) would be terminated by macOS on the first camera request without it.
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
 - Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
   built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet

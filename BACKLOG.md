@@ -38,13 +38,18 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-02 | Wygląd Liquid Glass i Classic Black przełączany na żywo, ukrywanie przed przechwytywaniem ekranu ([#1](https://github.com/p4cino/cmw-ai-apple/issues/1)) | P0 | 🟡 |
 | CORE-03 | `NotchPlugin`, `PluginRegistry`, *Settings › Plugins*, zerowy narzut wyłączonej wtyczki ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
 | CORE-04 | `LiveActivityCoordinator`: 1–3 aktywności naraz, Smart Context ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
-| CORE-05 | `CommandPaletteRegistry`, host ustawień, filtr skupienia (App Intents) | P0 | 🟡 |
+| CORE-05 | `CommandPaletteRegistry`, host ustawień, filtr skupienia (App Intents, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P0 | 🟡 |
 | CORE-06 | Własna kolejność priorytetów ustawiana przez użytkownika | P1 | ⬜ |
 | CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | ⬜ |
-| CORE-08 | Uruchamianie przy logowaniu (`SMAppService`) | P1 | ⬜ |
+| CORE-08 | Uruchamianie przy logowaniu (`SMAppService`, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P1 | 🟡 |
 | CORE-09 | Lokalizacja PL i EN (String Catalogs) | P1 | ⬜ |
 | CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia | P2 | ⬜ |
 | CORE-11 | Onboarding: pierwsze uruchomienie i wybór wtyczek, bez próśb o uprawnienia | P2 | ⬜ |
+
+Wraz z #24 doszły ustawienia ogólne: wybór ekranu, wyzwalacz notcha (najechanie i klik) i jego
+opóźnienia, uruchamianie przy logowaniu oraz filtr skupienia zastosowany od razu, bez restartu.
+Filtr skupienia i `SMAppService` da się sprawdzić tylko w spakowanym `.app` (DIST-01), więc CORE-05
+i CORE-08 zostają 🟡 do próby na Macu.
 
 Na runnerach CI z macOS 26 i 27 sprawdzono tryb pigułki, zmianę motywu na żywo, ukrywanie przed
 `screencapture` i zużycie CPU w spoczynku (< 0,2%). Do domknięcia CORE-01 i CORE-02 zostaje test na
@@ -59,13 +64,15 @@ fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekr
 | PLG-MEDIA-01 | `MediaProvider` i współdzielona biblioteka `PluginMediaCore`: stan, okładka, czas, przewijanie, wybór źródła ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | – |
 | PLG-MEDIA-02 | `PluginSpotify` i `PluginAppleMusic`, dwie niezależne wtyczki ([#6](https://github.com/p4cino/cmw-ai-apple/issues/6)) | P1 | Automation |
 | PLG-MEDIA-03 | Kolejka Spotify przez OAuth PKCE z Client ID użytkownika. Gotowe są tylko interfejsy i pole Client ID; brakuje logowania, zapisu w Keychain i samej kolejki | P2 | Keychain |
-| PLG-MEDIA-04 | ⚠️ Spike: `PluginYouTubeMusic`. Brak oficjalnego API; kandydaci to lokalne API klienta desktopowego i adapter MediaRemote | P2 | zależnie od wyniku |
-| PLG-MEDIA-05 | Zsynchronizowane teksty z LRCLIB, z lokalnym cache. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
+| PLG-MEDIA-04 | `PluginYouTubeMusic` ([#32](https://github.com/p4cino/cmw-ai-apple/issues/32)): utwór z YouTube Music w Safari lub Chrome przez Automation, z miniodtwarzaczem. Opcjonalny fallback to `mediaremote-adapter`, który użytkownik instaluje sam | P2 | Automation |
+| PLG-MEDIA-05 | `PluginLyrics` ([#29](https://github.com/p4cino/cmw-ai-apple/issues/29)): zsynchronizowane teksty z LRCLIB po HTTPS, z lokalnym cache; klik w linię przewija utwór. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
 | PLG-MEDIA-06 | Waveform z Core Audio process tap, z animacją zastępczą bez zgody | P2 | System Audio Recording |
 | PLG-MEDIA-07 | Przełączanie wyjścia audio i AirPods (Core Audio) | P1 | – |
 
-Kod PLG-MEDIA-01 i PLG-MEDIA-02 jest gotowy. Do domknięcia zostają: test na Macu z zalogowanym
-Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i audyt kodu wymagane w #6.
+Kod PLG-MEDIA-01, PLG-MEDIA-02, PLG-MEDIA-04 i PLG-MEDIA-05 jest gotowy. Do domknięcia zostają: test
+na Macu z zalogowanym Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i
+audyt kodu wymagane w #6, a dla YouTube Music i tekstów próba z prawdziwą przeglądarką i prawdziwym
+LRCLIB.
 
 **Ryzyko:** od macOS 15.4 prywatny MediaRemote jest ograniczony, więc nie może być fundamentem.
 
@@ -133,7 +140,7 @@ kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV
 
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
-| PLG-UTIL-01 | Historia schowka (SwiftData), z pominięciem menedżerów haseł i limitem czasu | P1 | zgoda na odczyt schowka |
+| PLG-UTIL-01 | Historia schowka z pominięciem menedżerów haseł, wyszukiwaniem, przypinaniem i limitem czasu oraz lokalnym OCR obrazów (Vision) (`PluginClipboardOCR`, [#21](https://github.com/p4cino/cmw-ai-apple/issues/21)). 🟡 Kod i testy gotowe; zostaje próba na Macu z prawdziwym schowkiem | P1 | zgoda na odczyt schowka |
 | PLG-UTIL-02 | Szybkie notatki | P2 | – |
 | PLG-UTIL-03 | Przypomnienia i szybkie dodawanie zadań (EventKit) | P1 | Reminders |
 | PLG-UTIL-04 | Uruchamianie Skrótów Apple z palety | P2 | – |
@@ -197,14 +204,17 @@ domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
 
 | ID | Zadanie | Prio |
 | --- | --- | --- |
-| DIST-01 | Budowa pakietu `.app` (`arm64`) z `Info.plist`, opisami uprawnień i metadanymi App Intents | P0 |
-| DIST-02 | Podpis Developer ID, hardened runtime i notaryzacja w CI | P1 |
-| DIST-03 | Obraz `.dmg` publikowany w GitHub Releases | P1 |
-| DIST-04 | Homebrew Cask | P1 |
-| DIST-05 | Aktualizacje przez Sparkle 2 z podpisem EdDSA, bez profilowania systemu | P1 |
+| DIST-01 | Budowa pakietu `.app` (`arm64`) z `Info.plist`, opisami uprawnień i metadanymi App Intents (`Scripts/build-app.sh`, [#47](https://github.com/p4cino/cmw-ai-apple/issues/47)). 🟡 Gotowe, zostaje próba na Macu | P0 |
+| DIST-02 | Podpis Developer ID, hardened runtime i notaryzacja w CI ([#43](https://github.com/p4cino/cmw-ai-apple/issues/43)). ⬜ Dziś podpis ad-hoc | P1 |
+| DIST-03 | Obraz `.dmg` publikowany w GitHub Releases (`Scripts/build-dmg.sh`, `release.yml`, [#47](https://github.com/p4cino/cmw-ai-apple/issues/47)). 🟡 Pipeline gotowy | P1 |
+| DIST-04 | Homebrew Cask. 🟡 Szablon w repo i wersja generowana przez pipeline; tap trzeba założyć ręcznie (`Packaging/Homebrew/README.md`) | P1 |
+| DIST-05 | Aktualizacje przez Sparkle 2 z podpisem EdDSA, kanały Stable i Beta, bez profilowania systemu. 🟡 Zakładka *Updates* w ustawieniach; przed pierwszym wydaniem potrzebny sekret `SPARKLE_EDDSA_PRIVATE_KEY` | P1 |
 | SDK-01 | Stabilne, wersjonowane API `NotchPluginSDK` z dokumentacją DocC i szablonem wtyczki | P1 |
 | SDK-02 | ⚠️ Spike: ładowanie zewnętrznych wtyczek. Osobny proces (ExtensionKit) czy bundle w procesie aplikacji | P2 |
 | SDK-03 | Katalog wtyczek społeczności jako repozytorium Git, bez serwera | P3 |
+
+Pipeline wydania (tag `v*`) jest gotowy, ale nie ma jeszcze żadnego wydania ani tagu, więc `brew
+install --cask` i pobranie `.dmg` nie działają. Buildy są podpisane ad-hoc i niezanotaryzowane.
 
 **Do decyzji**
 
@@ -227,7 +237,7 @@ Cel: działający rdzeń i pierwsze wtyczki, które dowodzą, że nową funkcję
 | 3 | CORE-01 i CORE-02: okno i wygląd | 2 | 🟡 |
 | 4 | PLG-TIME-01: timery jako wtyczka referencyjna | 1, 2 | 🟡 |
 | 5 | Weryfikacja na MacBooku z notchem i audyt kodu | 3, 4 | ⬜ |
-| 6 | DIST-01: pakiet `.app`. Bez niego macOS nie pokaże filtra skupienia i nie wyświetli próśb o uprawnienia z opisem | 3 | ⬜ |
+| 6 | DIST-01: pakiet `.app`. Bez niego macOS nie pokaże filtra skupienia i nie wyświetli próśb o uprawnienia z opisem | 3 | 🟡 |
 | 7 | PLG-MEDIA-01, potem PLG-MEDIA-02 | 5, 6 | 🟡 |
 | 8 | PLG-CAL-01 | 6 | 🟡 |
 | 9 | PLG-FILE-01 | 5 | 🟡 |
