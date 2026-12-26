@@ -5,6 +5,7 @@ import NotchCore
 import PluginAIAgents
 import PluginAppleMusic
 import PluginCalendar
+import PluginFileShelf
 import PluginJira
 import PluginMediaCore
 import PluginSpotify
@@ -47,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let devHub = DevHub()
     do {
       try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
+      try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
       try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
       try hub.plugins.register(SpotifyPlugin.self) { [media] in SpotifyPlugin(media: media) }
       try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }

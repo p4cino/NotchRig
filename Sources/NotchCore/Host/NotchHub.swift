@@ -1,3 +1,4 @@
+import Foundation
 import NotchPluginSDK
 
 /// Composition root of the core. The app creates one and registers its plugins with it.
@@ -34,6 +35,37 @@ public final class NotchHub {
     let active = activePlugins
     guard let current = expandedPlugin.flatMap(active.firstIndex) else { return }
     host.selectedPlugin = active[min(max(current + offset, 0), active.count - 1)]
+  }
+
+  // MARK: File drops
+
+  /// Plugin that would receive files dropped now: the one in the expanded notch if it accepts
+  /// files, else the first active plugin that does.
+  public var fileDropTarget: PluginID? {
+    let receivers = activePlugins.filter { plugins.activePlugin($0) is any FileDropReceiver }
+    return [expandedPlugin].compactMap(\.self).first(where: receivers.contains) ?? receivers.first
+  }
+
+  /// Expands the notch on the plugin that accepts files. Returns `false` if the drag is not
+  /// welcome.
+  public func fileDragEntered() -> Bool {
+    guard host.mode != .commandPalette, let target = fileDropTarget else { return false }
+    host.expand()
+    if host.selectedPlugin != target {
+      host.selectedPlugin = target
+    }
+    return true
+  }
+
+  /// Returns `false` if no active plugin took the files.
+  public func receiveDroppedFiles(_ urls: [URL]) -> Bool {
+    guard
+      host.mode != .commandPalette,
+      !urls.isEmpty,
+      let receiver = fileDropTarget.flatMap(plugins.activePlugin) as? any FileDropReceiver
+    else { return false }
+    receiver.receiveDroppedFiles(urls)
+    return true
   }
 
   /// Runs the command behind the activity's button. Returns `false` if there is none any more.

@@ -2,41 +2,6 @@ import DevHubCore
 import Foundation
 import Testing
 
-/// A folder that is deleted together with this object.
-final class TemporaryFolder: Sendable {
-  let url: URL
-
-  init() throws {
-    // Resolved, because the temporary directory of macOS is behind a symbolic link.
-    url = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-      .appending(path: "notch-hub-\(UUID().uuidString)", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-  }
-
-  deinit {
-    try? FileManager.default.removeItem(at: url)
-  }
-
-  func path(_ relativePath: String) -> String {
-    url.appending(path: relativePath).path(percentEncoded: false)
-  }
-
-  func write(_ text: String, to relativePath: String, isExecutable: Bool = false) throws {
-    let file = url.appending(path: relativePath)
-    try FileManager.default.createDirectory(
-      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data(text.utf8).write(to: file)
-    if isExecutable {
-      try FileManager.default.setAttributes(
-        [.posixPermissions: 0o755], ofItemAtPath: path(relativePath))
-    }
-  }
-
-  func exists(_ relativePath: String) -> Bool {
-    FileManager.default.fileExists(atPath: path(relativePath))
-  }
-}
-
 /// A clone of a local bare “origin”, isolated from the developer's own Git configuration.
 struct TemporaryRepository {
   let folder: TemporaryFolder

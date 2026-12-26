@@ -12,12 +12,14 @@ telemetry, no account. There are no `#available` fallbacks for older systems.
 graph TD
   App[NotchHubApp] --> Core[NotchCore]
   App --> Timers[PluginTimers]
+  App --> Shelf[PluginFileShelf]
   App --> Calendar[PluginCalendar]
   App --> Players[PluginSpotify, PluginAppleMusic]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
+  Shelf --> SDK
   Calendar --> SDK
   Players --> Media[PluginMediaCore]
   Media --> SDK
@@ -43,7 +45,7 @@ example, `NotchPresentation` computes the window's frame, material and corner ra
 `NotchWindowController` applies them. The manifest omits `NotchHubApp` on other platforms.
 
 **Tools version.** `Package.swift` declares tools version 6.2 because `.macOS(.v26)` does not exist
-in earlier manifest APIs. The language mode is still Swift 6.
+in earlier manifest APIs. The language mode is still Swift 6. Warnings are errors in every target.
 
 ## 2. Plugin lifecycle
 
@@ -138,6 +140,12 @@ compact notch is black in both themes, because glass would reveal the outline of
 [reported as visible](https://github.com/tauri-apps/tauri/issues/14200) to ScreenCaptureKit on
 macOS 15, and Accessibility clients can read its text. Never promise that it hides secrets.
 
+**File drops.** A plugin that adopts `FileDropReceiver` accepts files dropped anywhere on the notch.
+Dragging files over the notch expands it and selects that plugin: the open one if it accepts files,
+else the first active one that does. Without such a plugin the drag is refused and nothing expands.
+The core passes the URLs on and knows nothing else about them. It never answers a drag with "move",
+because the source might then delete the original.
+
 ## 6. Permissions
 
 1. The manifest declares every permission the plugin may ever request. Settings shows the list.
@@ -159,7 +167,7 @@ by a sandbox. Untrusted external plugins need process isolation (epic E8).
 
 Preferences are small `Codable` values in `UserDefaults`, namespaced per plugin. Unknown or damaged
 values fall back to defaults one by one. SwiftData is reserved for plugins with real collections,
-such as the file shelf or clipboard history. Each owns its `ModelContainer`, created in `start()`.
+such as clipboard history. Each owns its `ModelContainer`, created in `start()`.
 Credentials go only to the Keychain.
 
 ## 8. Calendar plugin
@@ -175,7 +183,27 @@ Credentials go only to the Keychain.
   It exists only for `https` URLs (`http` is upgraded) on a known provider's host whose path is a
   meeting. Self-hosted Jitsi and Webex on custom domains are therefore not recognized.
 
-## 9. Media
+## 9. File Shelf plugin
+
+The shelf keeps references to files, never copies, and forgets them on quit. Only the paths of pinned
+folders are stored. Nothing watches the files: their state is read when the shelf appears and before
+they are used. Dragging a file out writes its original URL to the pasteboard through AppKit, because
+SwiftUI's `onDrag` would hand over a copy made in `~/Library/Caches`.
+
+Archives are handled by `/usr/bin/zip` and `/usr/bin/unzip`, launched with an argument array and an
+environment of their own. The rules:
+
+- Work happens in a private folder on the destination's volume. Only a finished result is moved to
+  the user's folder, under a name that is still free.
+- Before extraction, the central directory is parsed directly. Absolute names, "..", entries below a
+  symbolic link, encrypted entries and ambiguous archives are rejected.
+- After extraction, every symbolic link must stay inside the extracted folder. Folders whose
+  permissions prevent checking this are rejected.
+- The quarantine mark of a downloaded archive is copied to its contents, so Gatekeeper still works.
+- Cancelling the job or disabling the plugin kills the tool at once with `SIGKILL`. A child process
+  inherits blocked signals from a concurrency thread, so it would never receive `SIGTERM`.
+
+## 10. Media
 
 ```mermaid
 graph LR
@@ -215,7 +243,7 @@ sign-in exists yet. The Client ID is a preference because it is public in the PK
 
 The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
 
-## 10. Dev Hub
+## 11. Dev Hub
 
 Three plugins turn a Jira ticket into code. [`docs/DEV_HUB.md`](docs/DEV_HUB.md) covers the setup, the
 Keychain schema and the security invariants.
@@ -253,9 +281,12 @@ protocol AgentRunner: Sendable {
 **Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
 agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
-## 11. Known gaps
+## 12. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
+- The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
+- On macOS 27, holding a drag at the top edge of the screen also opens Mission Control. The system
+  does this without Notch Hub too. The files can still be dropped on the notch.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
 - `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
   only after packaging (epic E8).

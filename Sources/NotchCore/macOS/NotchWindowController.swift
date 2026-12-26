@@ -33,6 +33,9 @@
         guard hub.host.mode == .expanded else { return }
         hub.selectPlugin(offsetBy: direction == .left ? 1 : -1)
       }
+      surface.onFileDragEntered = { [hub] in hub.fileDragEntered() }
+      surface.onFileDragExited = { [host = hub.host] in host.pointerExited() }
+      surface.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
     }
 
     public func openCommandPalette() {
