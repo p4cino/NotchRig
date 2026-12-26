@@ -5,7 +5,7 @@
   @testable import PluginNotchTerminal
 
   @Suite("NotchTerminalMacProcessRunner")
-  struct MacTerminalProcessRunnerTests {
+  struct NotchTerminalMacProcessRunnerTests {
     private var defaultEnv: [String: String] {
       TerminalEnvironment.sanitizedEnvironment(from: ["HOME": "/tmp", "PATH": "/usr/bin:/bin"])
     }
@@ -70,10 +70,6 @@
     @Test("killImmediately() kills process group including grandchild holding stdout open")
     func killImmediatelyKillsGrandchild() async throws {
       let runner = MacTerminalProcessRunner()
-      let marker = FileManager.default.temporaryDirectory
-        .appending(path: "notch-term-grandchild-\(UUID().uuidString)")
-      defer { try? FileManager.default.removeItem(at: marker) }
-
       let spec = TerminalProcessSpec(
         executable: "/bin/sh",
         arguments: ["-c", "sleep 30 & echo started; wait"],
@@ -107,6 +103,25 @@
       let result = await handle.waitForCompletion()
       #expect(result.exitCode == 0)
       #expect(result.output.contains("hello"))
+    }
+
+    @Test("Uncancelled leader exiting while background child holds stdout finishes promptly")
+    func leaderExitWithBackgroundPipeHolderFinishesPromptly() async throws {
+      let runner = MacTerminalProcessRunner()
+      let spec = TerminalProcessSpec(
+        executable: "/bin/sh",
+        arguments: ["-c", "echo done; sleep 5 &"],
+        workingDirectory: "/tmp",
+        environment: defaultEnv,
+        usedShellMode: true
+      )
+      let started = ContinuousClock.now
+      let handle = try runner.launch(spec)
+      let result = await handle.waitForCompletion()
+      let elapsed = started.duration(to: .now)
+      #expect(result.exitCode == 0)
+      #expect(result.output.contains("done"))
+      #expect(elapsed < .seconds(2))
     }
   }
 #endif

@@ -4,7 +4,7 @@ import Testing
 @testable import PluginNotchTerminal
 
 @Suite("NotchTerminalOutput")
-struct TerminalOutputTests {
+struct NotchTerminalOutputTests {
   @Test("Tail ring buffer caps at 256 KiB and skips orphaned UTF-8 continuation bytes")
   func tailRingAndUTF8Boundary() {
     var buffer = TerminalOutputBuffer(capacity: 5)

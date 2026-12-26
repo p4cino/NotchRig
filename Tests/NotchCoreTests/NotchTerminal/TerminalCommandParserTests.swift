@@ -4,7 +4,7 @@ import Testing
 @testable import PluginNotchTerminal
 
 @Suite("NotchTerminalCommandParser")
-struct TerminalCommandParserTests {
+struct NotchTerminalCommandParserTests {
   @Test("Tokenizes direct argv without shell interpolation")
   func directArgvLiteralOperators() throws {
     let tokens = try TerminalCommandParser.tokenize("echo hello; rm -rf / && $(id) `whoami`")

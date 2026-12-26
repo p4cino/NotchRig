@@ -8,10 +8,10 @@
   /// - Guarantees the child leads its own process group (`POSIX_SPAWN_SETPGROUP`, `pgroup = 0`).
   /// - Resets blocked signals (`POSIX_SPAWN_SETSIGMASK`) and default dispositions
   ///   (`POSIX_SPAWN_SETSIGDEF`) so tools like `yes | head` receive `SIGPIPE` normally.
-  /// - Uses `POSIX_SPAWN_CLOEXEC_DEFAULT` and explicit `FD_CLOEXEC` on parent pipe fds.
+  /// - Uses `POSIX_SPAWN_CLOEXEC_DEFAULT` and explicit `FD_CLOEXEC` + `O_NONBLOCK` on pipe fds.
   /// - Reads combined stdout/stderr on a dedicated thread via `poll()` with a wake pipe.
-  /// - Uses `waitid(WEXITED | WNOWAIT)` before updating `Mutex` state and calling `waitpid`,
-  ///   eliminating PID-reuse races when signaling `-pgid`.
+  /// - Uses `waitid(WEXITED | WNOWAIT)` to send any final group `SIGKILL` and transition `Mutex`
+  ///   lifecycle state to `.reaping` **before** calling `waitpid`, eliminating PID-reuse races.
   struct MacTerminalProcessRunner: TerminalProcessRunner {
     let gracePeriod: DispatchTimeInterval
 
@@ -28,6 +28,8 @@
     private enum Lifecycle: Sendable {
       case running(pid: pid_t)
       case terminating(pid: pid_t, isImmediateKill: Bool)
+      /// Leader has exited (`WNOWAIT`) and is being reaped by `waitpid`; never signal again.
+      case reaping
       case exited(exitCode: Int32)
     }
 
@@ -35,6 +37,7 @@
       var lifecycle: Lifecycle
       var buffer = TerminalOutputBuffer()
       var wasCancelled = false
+      var immediateKillRequested = false
       var leaderExited = false
       var readerFinished = false
     }
@@ -83,32 +86,26 @@
         close(writeFD)
         throw TerminalLaunchError.pipeFailed(errnoCode: code)
       }
-      let wakeReadFD = wakePipe[0]
-      let wakeWriteFD = wakePipe[1]
+      var wakeReadFD = wakePipe[0]
+      var wakeWriteFD = wakePipe[1]
 
       // Ensure parent descriptors never leak into unrelated child processes.
       setCloseOnExec(readFD)
       setCloseOnExec(writeFD)
       setCloseOnExec(wakeReadFD)
       setCloseOnExec(wakeWriteFD)
+
+      // Move all descriptors above STDERR_FILENO in case fds 0..2 were closed by LaunchServices.
+      readFD = moveAboveStdStreams(readFD)
+      writeFD = moveAboveStdStreams(writeFD)
+      wakeReadFD = moveAboveStdStreams(wakeReadFD)
+      wakeWriteFD = moveAboveStdStreams(wakeWriteFD)
+
+      // Non-blocking reads guarantee wake/drain paths can never hang the reader thread.
+      setNonBlocking(readFD)
+      setNonBlocking(wakeReadFD)
       // Never kill the host process with SIGPIPE if the reader closes wakeReadFD before wakeReader().
       _ = fcntl(wakeWriteFD, F_SETNOSIGPIPE, 1)
-
-      // Ensure writeFD won't collide with stdin/stdout/stderr during dup2.
-      if writeFD <= STDERR_FILENO {
-        let moved = fcntl(writeFD, F_DUPFD_CLOEXEC, STDERR_FILENO + 1)
-        if moved >= 0 {
-          close(writeFD)
-          writeFD = moved
-        }
-      }
-      if readFD <= STDERR_FILENO {
-        let moved = fcntl(readFD, F_DUPFD_CLOEXEC, STDERR_FILENO + 1)
-        if moved >= 0 {
-          close(readFD)
-          readFD = moved
-        }
-      }
 
       var fileActions: posix_spawn_file_actions_t?
       posix_spawn_file_actions_init(&fileActions)
@@ -121,8 +118,15 @@
       posix_spawn_file_actions_addclose(&fileActions, writeFD)
       posix_spawn_file_actions_addclose(&fileActions, wakeReadFD)
       posix_spawn_file_actions_addclose(&fileActions, wakeWriteFD)
-      spec.workingDirectory.withCString { cwd in
-        _ = posix_spawn_file_actions_addchdir(&fileActions, cwd)
+      let chdirStatus = spec.workingDirectory.withCString { cwd in
+        posix_spawn_file_actions_addchdir(&fileActions, cwd)
+      }
+      guard chdirStatus == 0 else {
+        close(readFD)
+        close(writeFD)
+        close(wakeReadFD)
+        close(wakeWriteFD)
+        throw TerminalLaunchError.spawnFailed(errnoCode: chdirStatus)
       }
 
       var attrs: posix_spawnattr_t?
@@ -225,10 +229,11 @@
         switch s.lifecycle {
         case .running(let pid), .terminating(let pid, _):
           s.wasCancelled = true
+          s.immediateKillRequested = true
           s.lifecycle = .terminating(pid: pid, isImmediateKill: true)
           Self.signalGroup(SIGKILL, pid: pid)
           return true
-        case .exited:
+        case .reaping, .exited:
           return false
         }
       }
@@ -264,6 +269,7 @@
         guard let handle else { return }
         let didKill = handle.state.withLock { s -> Bool in
           guard case .terminating(let pid, _) = s.lifecycle else { return false }
+          s.immediateKillRequested = true
           Self.signalGroup(SIGKILL, pid: pid)
           return true
         }
@@ -274,6 +280,7 @@
     }
 
     private nonisolated static func signalGroup(_ sig: Int32, pid: pid_t) {
+      guard pid > 1 else { return }
       // Child was spawned with POSIX_SPAWN_SETPGROUP (pgroup = 0), so -pid targets its group.
       if kill(-pid, sig) != 0, errno == ESRCH {
         return
@@ -285,6 +292,21 @@
       if current >= 0 {
         _ = fcntl(fd, F_SETFD, current | FD_CLOEXEC)
       }
+    }
+
+    private nonisolated static func setNonBlocking(_ fd: Int32) {
+      let current = fcntl(fd, F_GETFL)
+      if current >= 0 {
+        _ = fcntl(fd, F_SETFL, current | O_NONBLOCK)
+      }
+    }
+
+    private nonisolated static func moveAboveStdStreams(_ fd: Int32) -> Int32 {
+      guard fd <= STDERR_FILENO else { return fd }
+      let moved = fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1)
+      guard moved >= 0 else { return fd }
+      close(fd)
+      return moved
     }
 
     // MARK: Reader & Wait threads
@@ -337,13 +359,14 @@
           if !shouldUseShortDrain && hasPendingSnapshot, let handle {
             hasPendingSnapshot = false
             lastEmitTime = DispatchTime.now().uptimeNanoseconds
-            let snapshot = handle.state.withLock { s in
-              TerminalOutputSnapshot(
-                output: s.buffer.sanitizedString(),
-                wasTruncated: s.buffer.wasTruncated
-              )
+            let rawCopy = handle.state.withLock { s in
+              (s.buffer, s.buffer.wasTruncated)
             }
-            handle.snapshotContinuation.yield(snapshot)
+            handle.snapshotContinuation.yield(
+              TerminalOutputSnapshot(
+                output: rawCopy.0.sanitizedString(),
+                wasTruncated: rawCopy.1
+              ))
             continue
           }
           // Leader exited and drain window elapsed; stop waiting on orphaned pipe holders.
@@ -351,105 +374,163 @@
         }
 
         if (fds[0].revents & Int16(POLLIN | POLLHUP | POLLERR)) != 0 {
-          let count = buffer.withUnsafeMutableBytes { raw in
-            read(readFD, raw.baseAddress, raw.count)
-          }
-          if count > 0, let handle {
-            let chunk = Data(buffer[..<count])
-            let snapshot: TerminalOutputSnapshot? = handle.state.withLock { s in
-              s.buffer.append(chunk)
-              let nowNs = DispatchTime.now().uptimeNanoseconds
-              if lastEmitTime == 0 || nowNs &- lastEmitTime >= emitIntervalNs {
-                lastEmitTime = nowNs
-                hasPendingSnapshot = false
-                return TerminalOutputSnapshot(
-                  output: s.buffer.sanitizedString(),
-                  wasTruncated: s.buffer.wasTruncated
-                )
+          let readOutcome = drainAvailable(fd: readFD, into: &buffer, handle: handle)
+          if readOutcome.receivedBytes, let handle {
+            let nowNs = DispatchTime.now().uptimeNanoseconds
+            if lastEmitTime == 0 || nowNs &- lastEmitTime >= emitIntervalNs {
+              lastEmitTime = nowNs
+              hasPendingSnapshot = false
+              let rawCopy = handle.state.withLock { s in
+                (s.buffer, s.buffer.wasTruncated)
               }
+              handle.snapshotContinuation.yield(
+                TerminalOutputSnapshot(
+                  output: rawCopy.0.sanitizedString(),
+                  wasTruncated: rawCopy.1
+                ))
+            } else {
               hasPendingSnapshot = true
-              return nil
             }
-            if let snapshot {
-              handle.snapshotContinuation.yield(snapshot)
-            }
-            continue
-          } else if count == 0 {
+          }
+          if readOutcome.reachedEOF {
             break
-          } else if errno == EINTR {
-            continue
-          } else {
+          }
+          if !readOutcome.receivedBytes && (fds[0].revents & Int16(POLLHUP | POLLERR)) != 0 {
             break
           }
         }
 
         if (fds[1].revents & Int16(POLLIN | POLLHUP | POLLERR)) != 0 {
-          // Drain briefly any bytes already sitting in readFD before exiting.
-          var drain = [UInt8](repeating: 0, count: 8192)
-          let count = drain.withUnsafeMutableBytes { raw in
-            read(readFD, raw.baseAddress, raw.count)
+          drainWakePipe(fd: wakeReadFD)
+          guard let handle else { break }
+          let immediateKill = handle.state.withLock { $0.immediateKillRequested }
+          if immediateKill {
+            _ = drainAvailable(fd: readFD, into: &buffer, handle: handle)
+            break
           }
-          if count > 0, let handle {
-            handle.state.withLock { $0.buffer.append(Data(drain[..<count])) }
-          }
-          break
+          // Normal leader exit: loop back so poll() applies the 250 ms short-drain timeout.
+          continue
         }
       }
 
       guard let handle else { return }
-      let finalSnapshot = handle.state.withLock { s in
+      let rawFinal = handle.state.withLock { s -> (TerminalOutputBuffer, Bool) in
         s.readerFinished = true
-        return TerminalOutputSnapshot(
-          output: s.buffer.sanitizedString(),
-          wasTruncated: s.buffer.wasTruncated
-        )
+        return (s.buffer, s.buffer.wasTruncated)
       }
-      handle.snapshotContinuation.yield(finalSnapshot)
+      handle.snapshotContinuation.yield(
+        TerminalOutputSnapshot(
+          output: rawFinal.0.sanitizedString(),
+          wasTruncated: rawFinal.1
+        ))
       handle.snapshotContinuation.finish()
       handle.finishIfReady()
+    }
+
+    private struct DrainOutcome {
+      var receivedBytes = false
+      var reachedEOF = false
+    }
+
+    private nonisolated static func drainAvailable(
+      fd: Int32,
+      into buffer: inout [UInt8],
+      handle: MacTerminalProcessHandle?
+    ) -> DrainOutcome {
+      var outcome = DrainOutcome()
+      while true {
+        let count = buffer.withUnsafeMutableBytes { raw in
+          read(fd, raw.baseAddress, raw.count)
+        }
+        if count > 0 {
+          outcome.receivedBytes = true
+          if let handle {
+            let chunk = Data(buffer[..<count])
+            handle.state.withLock { $0.buffer.append(chunk) }
+          }
+          continue
+        }
+        if count == 0 {
+          outcome.reachedEOF = true
+          break
+        }
+        if errno == EINTR {
+          continue
+        }
+        // EAGAIN / EWOULDBLOCK or unexpected error: stop draining for this poll cycle.
+        if errno != EAGAIN && errno != EWOULDBLOCK {
+          outcome.reachedEOF = true
+        }
+        break
+      }
+      return outcome
+    }
+
+    private nonisolated static func drainWakePipe(fd: Int32) {
+      var scratch = [UInt8](repeating: 0, count: 64)
+      while true {
+        let count = scratch.withUnsafeMutableBytes { raw in
+          read(fd, raw.baseAddress, raw.count)
+        }
+        if count > 0 { continue }
+        if count < 0 && errno == EINTR { continue }
+        break
+      }
     }
 
     private nonisolated static func waitLoop(pid: pid_t, handle: MacTerminalProcessHandle?) {
       // Wait WITHOUT reaping first (WNOWAIT) so our Mutex prevents PID-reuse races.
       var siginfo = siginfo_t()
+      var waitIDStatus: Int32 = -1
       while true {
-        let result = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-        if result == 0 { break }
+        waitIDStatus = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
+        if waitIDStatus == 0 { break }
         if errno == EINTR { continue }
         break
       }
 
-      let exitCode: Int32
-      if let handle {
-        // Ensure any surviving descendants in a cancelled/killed process group are terminated
-        // while the leader's PID still reserves the process group ID.
-        let killGroup = handle.state.withLock { s -> Bool in
-          if case .terminating = s.lifecycle {
-            return true
-          }
-          return false
+      guard let handle else {
+        if waitIDStatus == 0 {
+          var status: Int32 = 0
+          _ = waitpid(pid, &status, 0)
         }
-        if killGroup {
-          signalGroup(SIGKILL, pid: pid)
-        }
+        return
+      }
 
-        var status: Int32 = 0
-        while true {
-          let reaped = waitpid(pid, &status, 0)
-          if reaped == pid || (reaped < 0 && errno != EINTR) { break }
-        }
-        exitCode = decodeExitCode(status)
-
+      if waitIDStatus != 0 {
+        // Leader could not be waited with WNOWAIT (e.g. ECHILD): never signal pid again.
         handle.state.withLock { s in
-          s.lifecycle = .exited(exitCode: exitCode)
+          s.lifecycle = .exited(exitCode: -1)
           s.leaderExited = true
         }
         handle.wakeReader()
         handle.finishIfReady()
-      } else {
-        var status: Int32 = 0
-        _ = waitpid(pid, &status, 0)
+        return
       }
+
+      // While the unreaped zombie still reserves `pid`, kill any surviving descendants in a
+      // terminated group and transition to `.reaping` so no concurrent caller can signal a
+      // reused PID after `waitpid` returns.
+      handle.state.withLock { s in
+        if case .terminating = s.lifecycle {
+          signalGroup(SIGKILL, pid: pid)
+        }
+        s.lifecycle = .reaping
+      }
+
+      var status: Int32 = 0
+      while true {
+        let reaped = waitpid(pid, &status, 0)
+        if reaped == pid || (reaped < 0 && errno != EINTR) { break }
+      }
+      let exitCode = decodeExitCode(status)
+
+      handle.state.withLock { s in
+        s.lifecycle = .exited(exitCode: exitCode)
+        s.leaderExited = true
+      }
+      handle.wakeReader()
+      handle.finishIfReady()
     }
 
     private nonisolated static func decodeExitCode(_ status: Int32) -> Int32 {
@@ -467,33 +548,35 @@
     }
 
     private func finishIfReady() {
-      let result: TerminalProcessResult? = state.withLock { s in
+      let rawResult: (Int32, TerminalOutputBuffer, Bool, Bool)? = state.withLock { s in
         guard s.leaderExited, s.readerFinished else { return nil }
         guard case .exited(let exitCode) = s.lifecycle else { return nil }
-        return TerminalProcessResult(
-          exitCode: exitCode,
-          output: s.buffer.sanitizedString(),
-          wasTruncated: s.buffer.wasTruncated,
-          wasCancelled: s.wasCancelled,
-          timedOut: false
-        )
+        return (exitCode, s.buffer, s.buffer.wasTruncated, s.wasCancelled)
       }
-      if let result {
-        completionContinuation.yield(result)
+      if let rawResult {
+        completionContinuation.yield(
+          TerminalProcessResult(
+            exitCode: rawResult.0,
+            output: rawResult.1.sanitizedString(),
+            wasTruncated: rawResult.2,
+            wasCancelled: rawResult.3,
+            timedOut: false
+          ))
         completionContinuation.finish()
       }
     }
 
     private func snapshotResult(exitCode: Int32) -> TerminalProcessResult {
-      state.withLock { s in
-        TerminalProcessResult(
-          exitCode: exitCode,
-          output: s.buffer.sanitizedString(),
-          wasTruncated: s.buffer.wasTruncated,
-          wasCancelled: s.wasCancelled,
-          timedOut: false
-        )
+      let raw = state.withLock { s in
+        (s.buffer, s.buffer.wasTruncated, s.wasCancelled)
       }
+      return TerminalProcessResult(
+        exitCode: exitCode,
+        output: raw.0.sanitizedString(),
+        wasTruncated: raw.1,
+        wasCancelled: raw.2,
+        timedOut: false
+      )
     }
   }
 #endif

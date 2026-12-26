@@ -4,7 +4,7 @@ import Testing
 @testable import PluginQuickCalc
 
 @Suite("QuickCalcUnitConverter")
-struct UnitConverterTests {
+struct QuickCalcUnitConverterTests {
   @Test("Converts all 8 unit families accurately")
   func allEightFamilies() throws {
     // Length (including `in` ambiguity!)
@@ -12,6 +12,8 @@ struct UnitConverterTests {
     #expect(abs(inches.value - 254.0) < 1e-9)
     let toInches = try #require(try UnitConverter.parseAndConvert("10 cm in in"))
     #expect(abs(toInches.value - (10.0 / 2.54)) < 1e-9)
+    let fromInInCm = try #require(try UnitConverter.parseAndConvert("10 in in cm"))
+    #expect(abs(fromInInCm.value - 25.4) < 1e-9)
     let noSpace = try #require(try UnitConverter.parseAndConvert("10km -> mi"))
     #expect(abs(noSpace.value - 6.213711922) < 1e-6)
     let sci = try #require(try UnitConverter.parseAndConvert("1e3 m to km"))
@@ -26,6 +28,8 @@ struct UnitConverterTests {
     #expect(abs(tempF.value - 212.0) < 1e-9)
     let tempK = try #require(try UnitConverter.parseAndConvert("0 c to k"))
     #expect(abs(tempK.value - 273.15) < 1e-9)
+    let absZeroF = try #require(try UnitConverter.parseAndConvert("-459.67 f to k"))
+    #expect(absZeroF.value == 0)
 
     // Volume (US)
     let gal = try #require(try UnitConverter.parseAndConvert("1 gal to L"))

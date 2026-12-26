@@ -40,7 +40,9 @@ struct TerminalEnvironment: Sendable {
       guard !entry.isEmpty,
         entry.hasPrefix("/"),
         !entry.contains(":"),
-        !entry.utf8.contains(0)
+        !entry.utf8.contains(0),
+        !entry.contains("\n"),
+        !entry.contains("\r")
       else { return false }
       return seenPathEntries.insert(entry).inserted
     }

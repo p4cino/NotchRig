@@ -111,6 +111,12 @@
               .textSelection(.enabled)
           }
           .frame(maxHeight: 140)
+          if let status = model.statusMessage {
+            Text(status)
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+              .lineLimit(2)
+          }
         } else if model.isRunning {
           Text("Running…")
             .font(.caption)

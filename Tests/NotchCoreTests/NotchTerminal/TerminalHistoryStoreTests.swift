@@ -5,7 +5,7 @@ import Testing
 
 @Suite("NotchTerminalHistoryStore")
 @MainActor
-struct TerminalHistoryStoreTests {
+struct NotchTerminalHistoryStoreTests {
   private func makeTempDir() throws -> URL {
     let dir = FileManager.default.temporaryDirectory
       .appending(path: "notch-terminal-test-\(UUID().uuidString)", directoryHint: .isDirectory)

@@ -4,7 +4,7 @@ import Testing
 @testable import PluginQuickCalc
 
 @Suite("QuickCalcMathEvaluator")
-struct MathEvaluatorTests {
+struct QuickCalcMathEvaluatorTests {
   @Test("Evaluates operator precedence, right-associative power, and unary minus")
   func precedenceAndUnary() throws {
     #expect(try MathEvaluator.evaluate("2 + 3 * 4").value == 14)

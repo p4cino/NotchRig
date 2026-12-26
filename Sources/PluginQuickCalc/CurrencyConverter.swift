@@ -285,51 +285,44 @@ struct FrankfurterRateSession: Sendable {
     return true
   }
 
-  /// Validates the Frankfurter JSON response strictly. Rejects partial payloads so live and stale
+  /// Validates the Frankfurter JSON response strictly using pure Swift `JSONDecoder` (Linux-safe,
+  /// rejects JSON booleans for both `amount` and rates). Rejects partial payloads so live and stale
   /// rates are never silently mixed.
+  private struct FrankfurterPayload: Decodable {
+    let amount: Double
+    let base: String
+    let date: String
+    let rates: [String: Double]
+  }
+
   static func parseRates(from data: Data) throws(CurrencyError) -> CurrencyRates {
     guard data.count <= maximumResponseBytes else { throw .responseTooLarge }
 
-    let object: [String: Any]
+    let payload: FrankfurterPayload
     do {
-      guard let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        throw CurrencyError.invalidResponse
-      }
-      object = parsed
+      payload = try JSONDecoder().decode(FrankfurterPayload.self, from: data)
     } catch {
       throw .invalidResponse
     }
 
-    guard let base = object["base"] as? String, base == "EUR" else {
+    guard payload.base == "EUR" else { throw .invalidResponse }
+    guard payload.amount.isFinite, abs(payload.amount - 1.0) < 1e-9 else {
       throw .invalidResponse
     }
-    if let amount = object["amount"] as? NSNumber {
-      guard abs(amount.doubleValue - 1.0) < 1e-9 else { throw .invalidResponse }
-    } else {
-      throw .invalidResponse
-    }
-    guard let dateString = object["date"] as? String, isValidISODate(dateString) else {
-      throw .invalidResponse
-    }
-    guard let rawRates = object["rates"] as? [String: Any] else {
-      throw .invalidResponse
-    }
+    guard isValidISODate(payload.date) else { throw .invalidResponse }
 
     var validated: [CurrencyCode: Double] = [.eur: 1.0]
     for code in CurrencyCode.nonBaseCodes {
-      guard let number = rawRates[code.rawValue] as? NSNumber,
-        CFBooleanGetTypeID() != CFGetTypeID(number)
-      else {
+      guard let value = payload.rates[code.rawValue] else {
         throw .invalidResponse
       }
-      let value = number.doubleValue
       guard CurrencyRates.isValidRate(value) else {
         throw .invalidRate(code)
       }
       validated[code] = value
     }
 
-    return CurrencyRates(ratesPerEUR: validated, dateLabel: dateString, source: .manualRefresh)
+    return CurrencyRates(ratesPerEUR: validated, dateLabel: payload.date, source: .manualRefresh)
   }
 
   private static func isValidISODate(_ text: String) -> Bool {

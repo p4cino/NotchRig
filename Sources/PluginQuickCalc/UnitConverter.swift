@@ -149,20 +149,24 @@ enum UnitConverter {
     }
 
     guard baseValue.isFinite else { throw .notFinite }
-    if source.category == .temperature && baseValue < -1e-9 {
-      throw .belowAbsoluteZero
+    let clampedBase: Double
+    if source.category == .temperature {
+      guard baseValue >= -1e-9 else { throw .belowAbsoluteZero }
+      clampedBase = max(0, baseValue)
+    } else {
+      clampedBase = baseValue
     }
 
     let result: Double
     switch target.transform {
     case .linear(let factor):
-      result = baseValue / factor
+      result = clampedBase / factor
     case .celsius:
-      result = baseValue - 273.15
+      result = clampedBase - 273.15
     case .fahrenheit:
-      result = (baseValue - 273.15) * (9.0 / 5.0) + 32.0
+      result = (clampedBase - 273.15) * (9.0 / 5.0) + 32.0
     case .kelvin:
-      result = baseValue
+      result = clampedBase
     }
 
     guard result.isFinite else { throw .notFinite }
@@ -524,49 +528,48 @@ enum ConversionQueryParser {
     let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed.utf8.count <= 128 else { return nil }
 
-    let (left, right): (String, String)
     if let range = trimmed.range(of: "->") {
-      left = String(trimmed[..<range.lowerBound])
-      right = String(trimmed[range.upperBound...])
-    } else if let range = findKeyword(in: trimmed, keyword: "to") {
-      left = String(trimmed[..<range.lowerBound])
-      right = String(trimmed[range.upperBound...])
-    } else if let range = findKeyword(in: trimmed, keyword: "in") {
-      left = String(trimmed[..<range.lowerBound])
-      right = String(trimmed[range.upperBound...])
-    } else {
-      return nil
+      return makeParts(
+        left: String(trimmed[..<range.lowerBound]),
+        right: String(trimmed[range.upperBound...])
+      )
     }
+    if let parts = firstValidKeywordSplit(in: trimmed, keyword: "to") {
+      return parts
+    }
+    return firstValidKeywordSplit(in: trimmed, keyword: "in")
+  }
 
+  private static func makeParts(left: String, right: String) -> Parts? {
     let leftTrimmed = left.trimmingCharacters(in: .whitespacesAndNewlines)
     let toToken = right.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !leftTrimmed.isEmpty, !toToken.isEmpty else { return nil }
-
     guard let (value, fromToken) = parseValueAndUnit(leftTrimmed), !fromToken.isEmpty else {
       return nil
     }
     return Parts(value: value, fromToken: fromToken, toToken: toToken)
   }
 
-  private static func findKeyword(in text: String, keyword: String) -> Range<String.Index>? {
-    let lower = text.lowercased()
-    var searchStart = lower.startIndex
-    while searchStart < lower.endIndex,
-      let match = lower.range(of: keyword, range: searchStart..<lower.endIndex)
+  /// Tries every whitespace-delimited occurrence of `keyword` so ambiguous queries like
+  /// `"10 in in cm"` match the separator `" in "` rather than the source unit `"in"`.
+  private static func firstValidKeywordSplit(in text: String, keyword: String) -> Parts? {
+    var searchStart = text.startIndex
+    while searchStart < text.endIndex,
+      let match = text.range(
+        of: keyword, options: .caseInsensitive, range: searchStart..<text.endIndex)
     {
       let hasLeadingSpace =
-        match.lowerBound > lower.startIndex
-        && lower[lower.index(before: match.lowerBound)].isWhitespace
+        match.lowerBound > text.startIndex
+        && text[text.index(before: match.lowerBound)].isWhitespace
       let hasTrailingSpace =
-        match.upperBound < lower.endIndex
-        && lower[match.upperBound].isWhitespace
+        match.upperBound < text.endIndex
+        && text[match.upperBound].isWhitespace
       if hasLeadingSpace && hasTrailingSpace {
-        // Convert range back to original string indices safely (ASCII keyword).
-        let startOffset = lower.distance(from: lower.startIndex, to: match.lowerBound)
-        let endOffset = lower.distance(from: lower.startIndex, to: match.upperBound)
-        let origStart = text.index(text.startIndex, offsetBy: startOffset)
-        let origEnd = text.index(text.startIndex, offsetBy: endOffset)
-        return origStart..<origEnd
+        let left = String(text[..<match.lowerBound])
+        let right = String(text[match.upperBound...])
+        if let parts = makeParts(left: left, right: right) {
+          return parts
+        }
       }
       searchStart = match.upperBound
     }

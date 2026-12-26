@@ -8,7 +8,7 @@ import Testing
 #endif
 
 @Suite("QuickCalcCurrencyConverter")
-struct CurrencyConverterTests {
+struct QuickCalcCurrencyConverterTests {
   @Test("Converts offline using bundled static reference rates")
   func offlineConversion() throws {
     let result = try #require(
@@ -83,6 +83,28 @@ struct CurrencyConverterTests {
     client.setHandler { _, _ in
       QuickCalcFakeHTTPClient.jsonResponse(
         body: #"{"amount":1.0,"base":"EUR","date":"2026-12-20","rates":{"USD":1.10}}"#)
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Boolean amount must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body:
+          #"{"amount":true,"base":"EUR","date":"2026-12-20","rates":{"USD":1.10,"GBP":0.84,"PLN":4.25,"JPY":165.0,"CHF":0.95,"CAD":1.50,"AUD":1.66}}"#
+      )
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Boolean rate value must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body:
+          #"{"amount":1.0,"base":"EUR","date":"2026-12-20","rates":{"USD":true,"GBP":0.84,"PLN":4.25,"JPY":165.0,"CHF":0.95,"CAD":1.50,"AUD":1.66}}"#
+      )
     }
     await #expect(throws: CurrencyError.invalidResponse) {
       try await session.fetchLatestRates()

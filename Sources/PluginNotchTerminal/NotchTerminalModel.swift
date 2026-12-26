@@ -86,13 +86,14 @@ final class NotchTerminalModel {
   func presentCommandInput() {
     guard !isStopped else { return }
     statusMessage = nil
+    let shellModeAtPresent = settings.values.shellModeEnabled
     services.presenter.present(
-      shellModeEnabled: settings.values.shellModeEnabled,
+      shellModeEnabled: shellModeAtPresent,
       hideFromScreenCapture: settings.values.hideInputFromScreenCapture,
       workingDirectory: effectiveWorkingDirectory
     ) { [weak self] rawCommand in
       guard let self else { return "Plugin is no longer active." }
-      return self.runCommand(rawCommand, expectedShellMode: self.settings.values.shellModeEnabled)
+      return self.runCommand(rawCommand, expectedShellMode: shellModeAtPresent)
     }
   }
 
