@@ -31,10 +31,11 @@
     /// Every mode is laid out at its final size and only revealed by the growing outline, so nothing
     /// reflows while the notch is animated.
     private func content(_ geometry: NotchGeometry) -> some View {
-      ZStack(alignment: .top) {
+      let activities = hub.activities.visible
+      let expandedSize = geometry.expandedFrame(hasActivities: !activities.isEmpty).size
+      return ZStack(alignment: .top) {
         switch hub.host.mode {
         case .compact:
-          let activities = hub.activities.visible
           CompactNotchView(
             activities: activities,
             obscuredWidth: geometry.obscuredWidth,
@@ -46,12 +47,12 @@
           .transition(.opacity)
         case .expanded:
           ExpandedNotchView(hub: hub, geometry: geometry)
-            .frame(size: geometry.expandedFrame.size)
+            .frame(size: expandedSize)
             .transition(.expandedNotch)
         case .commandPalette:
           CommandPaletteView(hub: hub)
             .padding(.top, geometry.obscuredHeight)
-            .frame(size: geometry.expandedFrame.size)
+            .frame(size: expandedSize)
             .transition(.expandedNotch)
         }
       }
@@ -180,9 +181,6 @@
         if geometry.style == .notch {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: geometry.obscuredWidth)
             .frame(height: geometry.obscuredHeight)
-        } else if !activities.isEmpty {
-          ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
-            .frame(height: 20)
         }
         HStack(spacing: 8) {
           PluginTabBar(entries: activeEntries, selection: hub.expandedPlugin) {
@@ -196,6 +194,11 @@
         }
         selectedContent
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Below the content rather than above it: a new activity must not move anything.
+        if geometry.style == .pill, !activities.isEmpty {
+          ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
+            .frame(height: 18)
+        }
       }
       .buttonStyle(.notch)
       .padding(.top, geometry.style == .notch ? 0 : 12)
@@ -224,7 +227,7 @@
     }
   }
 
-  /// Live Activities in the expanded notch, on both sides of the camera housing.
+  /// Live Activities of the expanded notch, on both sides of the camera housing.
   private struct ActivityStrip: View {
     let hub: NotchHub
     let activities: [PublishedActivity]
@@ -232,21 +235,22 @@
 
     var body: some View {
       HStack(spacing: 0) {
-        row(activities.prefix(1))
-          .defaultScrollAnchor(.leading)
+        ActivityRow(hub: hub, activities: activities.prefix(1), alignment: .leading)
         Color.clear.frame(width: obscuredWidth)
-        row(activities.dropFirst())
-          .defaultScrollAnchor(.trailing)
+        ActivityRow(hub: hub, activities: activities.dropFirst(), alignment: .trailing)
       }
-      .font(.caption.weight(.medium))
-      .foregroundStyle(.secondary)
-      .controlSize(.small)
     }
+  }
 
-    private func row(_ items: ArraySlice<PublishedActivity>) -> some View {
+  private struct ActivityRow: View {
+    let hub: NotchHub
+    let activities: ArraySlice<PublishedActivity>
+    let alignment: UnitPoint
+
+    var body: some View {
       FadingScrollRow {
         HStack(spacing: 12) {
-          ForEach(items) { item in
+          ForEach(activities) { item in
             HStack(spacing: 6) {
               LiveActivityLabel(activity: item.activity)
               LiveActivityButton(activity: item.activity) { hub.performAction(of: item) }
@@ -256,7 +260,10 @@
         .fixedSize(horizontal: true, vertical: false)
         .frame(maxHeight: .infinity)
       }
+      .defaultScrollAnchor(alignment)
       .frame(maxWidth: .infinity)
+      .font(.caption.weight(.medium))
+      .foregroundStyle(.secondary)
     }
   }
 #endif

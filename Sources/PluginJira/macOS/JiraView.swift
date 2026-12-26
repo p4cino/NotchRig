@@ -30,6 +30,7 @@
         Picker("Runner", selection: runner) {
           ForEach(model.runners) { Text($0.name).tag(Optional($0.id)) }
         }
+        Spacer(minLength: 0)
         Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
           .labelStyle(.iconOnly)
           .disabled(model.state == .loading)

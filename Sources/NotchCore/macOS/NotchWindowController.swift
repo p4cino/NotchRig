@@ -13,6 +13,8 @@
   public final class NotchWindowController: NSObject {
     private let hub: NotchHub
     private let panel = NotchPanel()
+    /// Transparent and never click-through. See `FileDropView`.
+    private let dropPanel = NotchPanel()
     private let surface: NotchSurfaceView
     private var presentationObserver: PresentationObserver?
     private var eventMonitors: [Any] = []
@@ -35,20 +37,25 @@
           host.collapse()
         }
       }
-      surface.onPointerActivity = { [weak self] in self?.pointerDidChange() }
       surface.onSwipe = { [hub] direction in
         guard hub.host.mode == .expanded else { return }
         hub.selectPlugin(offsetBy: direction == .left ? 1 : -1)
       }
-      surface.onFileDragEntered = { [weak self] in
-        guard let self, self.hub.fileDragEntered() else { return false }
-        if let presentation = self.hub.presentation {
-          self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
+      let dropView = FileDropView()
+      dropPanel.ignoresMouseEvents = false
+      dropPanel.contentView = dropView
+      for view in [surface, dropView] {
+        view.onPointerActivity = { [weak self] in self?.pointerDidChange() }
+        view.onFileDragEntered = { [weak self] in
+          guard let self, self.hub.fileDragEntered() else { return false }
+          if let presentation = self.hub.presentation {
+            self.surface.interactiveFrame = self.panel.convertFromScreen(presentation.frame)
+          }
+          self.updateClickThrough()
+          return true
         }
-        self.updateClickThrough()
-        return true
+        view.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
       }
-      surface.onFilesDropped = { [hub] in hub.receiveDroppedFiles($0) }
     }
 
     public func openCommandPalette() {
@@ -74,8 +81,13 @@
       openMenusAndPopovers.removeAllObjects()
       isTrackingPanelDrag = false
       hover.stop()
+      orderOut()
+    }
+
+    private func orderOut() {
       setIgnoresMouseEvents(true)
       panel.orderOut(nil)
+      dropPanel.orderOut(nil)
     }
 
     // MARK: Environment
@@ -251,8 +263,7 @@
       guard let presentation else {
         panel.acceptsKeyboard = false
         isTrackingPanelDrag = false
-        setIgnoresMouseEvents(true)
-        panel.orderOut(nil)
+        orderOut()
         hover.stop()
         return
       }
@@ -268,6 +279,10 @@
       }
       surface.interactiveFrame = panel.convertFromScreen(presentation.frame)
       updateKeyboardFocus(presentation.acceptsKeyboard)
+      if dropPanel.frame != presentation.compactFrame {
+        dropPanel.setFrame(presentation.compactFrame, display: true)
+      }
+      dropPanel.order(.below, relativeTo: panel.windowNumber)
       pointerDidChange()
     }
 

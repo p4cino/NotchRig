@@ -121,7 +121,9 @@ returns the keyboard to the app the user came from.
 The panel is a transparent canvas with room for every state. Its frame depends only on the display, so
 opening and closing never resizes a window: SwiftUI animates the outline inside the canvas, while each
 mode is laid out once at its final size. `ignoresMouseEvents` is on whenever the pointer is outside the
-visible notch, so the rest of the canvas is click-through.
+visible notch, so the rest of the canvas is click-through. A second, invisible panel with the frame of
+the compact notch lies behind the canvas and never lets events through. It catches files dropped before
+the canvas has turned interactive.
 
 **Hover.** `HoverStateMachine` decides when hovering opens and closes the notch. It compares the
 pointer's position with zones computed from the display, never with enter and exit events, which AppKit

@@ -23,7 +23,7 @@
         Divider()
         resultList(results, activeSelection: activeSelection)
       }
-      .padding(16)
+      .padding([.top, .horizontal], 16)
       .onExitCommand { hub.host.collapse() }
       .onAppear { isQueryFocused = true }
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
@@ -54,6 +54,9 @@
               }
             }
           }
+          .scrollIndicators(.never)
+          // Rows run to the edge of the notch, so that a cut-off one shows there is more to scroll.
+          .contentMargins(.bottom, 16, for: .scrollContent)
           .onChange(of: activeSelection) {
             if results.indices.contains(activeSelection) {
               scroll.scrollTo(results[activeSelection].id)
@@ -70,9 +73,10 @@
     ) -> some View {
       Button(action: action) {
         Label(result.command.title, systemImage: result.command.systemImage)
+          .labelReservedIconWidth(18)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 8)
-          .padding(.vertical, 5)
+          .padding(.vertical, 4.5)
           .background(
             isSelected ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear),
             in: .rect(cornerRadius: 6)

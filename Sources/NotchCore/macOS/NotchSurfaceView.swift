@@ -6,14 +6,8 @@
   ///
   /// The view fills the whole canvas, which is larger than the visible notch. Outside
   /// `interactiveFrame` it lets everything through.
-  final class NotchSurfaceView: NSView {
-    /// The pointer moved. Where it is must be read from `NSEvent.mouseLocation`.
-    var onPointerActivity: () -> Void = {}
+  final class NotchSurfaceView: FileDropView {
     var onSwipe: (SwipeRecognizer.Direction) -> Void = { _ in }
-    /// Returns whether the files may be dropped.
-    var onFileDragEntered: () -> Bool = { false }
-    /// Returns whether the files were taken.
-    var onFilesDropped: ([URL]) -> Bool = { _ in false }
 
     /// Frame of the visible notch in window coordinates.
     var interactiveFrame = CGRect.zero
@@ -21,7 +15,7 @@
     private var swipeRecognizer = SwipeRecognizer()
 
     init(content: NSView) {
-      super.init(frame: .zero)
+      super.init()
       // The notch is dark in every theme, like the bezel it grows out of.
       appearance = NSAppearance(named: .darkAqua)
       content.frame = bounds
@@ -35,7 +29,6 @@
           owner: self
         )
       )
-      registerForDraggedTypes([.fileURL])
     }
 
     @available(*, unavailable)
@@ -47,6 +40,10 @@
       let location = convert(point, from: superview)
       guard interactiveFrame.containsBoundaryPointer(convert(location, to: nil)) else { return nil }
       return super.hitTest(point)
+    }
+
+    override func accepts(_ location: CGPoint) -> Bool {
+      interactiveFrame.containsBoundaryPointer(location)
     }
 
     override func mouseEntered(with event: NSEvent) {
@@ -75,59 +72,6 @@
       default:
         break
       }
-    }
-
-    // MARK: File drags
-
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-      dragOperation(for: sender)
-    }
-
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-      dragOperation(for: sender)
-    }
-
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-      onPointerActivity()
-    }
-
-    override func draggingEnded(_ sender: any NSDraggingInfo) {
-      onPointerActivity()
-    }
-
-    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-      guard
-        interactiveFrame.containsBoundaryPointer(sender.draggingLocation),
-        !startedInThisApp(sender)
-      else { return false }
-      let urls = sender.draggingPasteboard.readObjects(
-        forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-      return onFilesDropped(urls as? [URL] ?? [])
-    }
-
-    private func dragOperation(for sender: any NSDraggingInfo) -> NSDragOperation {
-      guard
-        interactiveFrame.containsBoundaryPointer(sender.draggingLocation),
-        let operation = acceptedDragOperation(for: sender),
-        onFileDragEntered()
-      else { return [] }
-      return operation
-    }
-
-    private func acceptedDragOperation(for sender: any NSDraggingInfo) -> NSDragOperation? {
-      guard
-        !startedInThisApp(sender),
-        sender.draggingPasteboard.canReadObject(
-          forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-      else { return nil }
-      let offered = sender.draggingSourceOperationMask
-      // Never answer `.move` or `.delete`: the source could then remove the user's file.
-      return [NSDragOperation.copy, .link, .generic].first(where: offered.contains)
-    }
-
-    /// A file dragged out of the notch must not return to it.
-    private func startedInThisApp(_ drag: any NSDraggingInfo) -> Bool {
-      drag.draggingSource != nil
     }
   }
 
