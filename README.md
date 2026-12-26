@@ -47,6 +47,8 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Simultaneous Live Activities**, ordered by priority and by what you are doing (Smart Context).
 - **Command Palette** for every action of every active plugin.
 - **Focus filter** that limits which activities appear during a macOS Focus.\*
+- **Settings** with *General* (display, notch trigger, launch at login), *Plugins* and *Updates*.
+  Launch at login and updates work only in the packaged app.
 - **Plugins** you can turn on and off in *Settings › Plugins*. A disabled plugin is not even
   instantiated: no tasks, no observers, no permission prompts.
 - **Timers plugin**: focus timer, Pomodoro and stopwatch with laps.
@@ -91,7 +93,7 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Battery plugin**: charge level, power source, time remaining and Low Power Mode, in the notch
   always or only while charging or low.
 
-\* Appears in System Settings only once the app is packaged as an `.app` bundle.
+\* Appears in System Settings only in the packaged app; see [Build the app](#build-the-app).
 
 ## Requirements
 
@@ -114,6 +116,21 @@ Hover over the notch or pill to expand it, and swipe horizontally to switch plug
 
 The SDK, the core logic and the plugins' logic are plain Swift, so `swift build` and `swift test`
 also work on Linux with Swift 6.2 or later and the `zip` and `unzip` packages. The app itself is built only on macOS.
+
+## Build the app
+
+`swift run` is enough to try the notch, but the Focus filter, *Launch at login* and updates need an
+`.app` bundle:
+
+```bash
+Scripts/build-app.sh --version 0.1.0     # dist/NotchHub.app
+Scripts/build-dmg.sh --app dist/NotchHub.app --version 0.1.0
+```
+
+Builds are signed ad-hoc and not notarized, so macOS asks before the first launch: open the app with
+a right click and *Open*, or use *Open Anyway* in *System Settings › Privacy & Security*. Pushing a
+tag `v*` runs the release workflow, which publishes the `.dmg`, a Homebrew cask and the Sparkle
+feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There is no release yet.
 
 ## Project layout
 

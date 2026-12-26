@@ -9,17 +9,22 @@
 
 ## Wave Overview
 
-- **Wave 0 (in flight):** `#20`, `#21`, `#22`, `#23`
-- **Wave 0.5 Prep (this PR):** lint baseline cleanup, new `PluginPermission` cases (`.bluetooth`,
+- **Wave 0 (done):** `#20`, `#21`, `#22`, `#23`
+- **Wave 0.5 Prep (done, `#48`):** lint baseline cleanup, new `PluginPermission` cases (`.bluetooth`,
   `.downloadsFolder`, `.localNetwork`, `.location`, `.screenRecording`), shared `PluginKeychain`
   module extracted from `DevHubCore`, and this orchestration roadmap.
-- **Wave 1 — Core, Media & `.app` Bundle:** `#24`, `#32`, `#29`, `#47`
-- **Wave 2 — System, Hardware, Core Audio (stage 1) & Dev Hub Quota:** `#44`, `#25`, `#37`, `#30`
+- **Wave 1 — Core, Media & `.app` Bundle (done):** `#24`, `#32`, `#29`, `#47`
+- **Wave 2 (next) — System, Hardware, Core Audio (stage 1) & Dev Hub Quota:** `#44`, `#25`, `#37`, `#30`
 - **Wave 3 — Productivity & Daily Workflow:** `#27`, `#26`, `#31`, `#34`
 - **Wave 4 — Offline Utilities & Audio DSP:** `#46`, `#28`, `#38`, `#35`
 - **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing:** `#33`, `#40`, `#36`, `#45`
 - **Wave 6 — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
+
+**Status (26 Dec 2026):** Waves 0, 0.5 and 1 are merged (`#48`–`#57`). GitHub Actions do not start
+(the account's billing blocks them), so every merge so far was verified locally with the three
+commands of the quality gate below. Fix the billing before relying on CI again. Wave 1 left one
+item open: the `FileDropReceiver` routing design (note 1 below).
 
 ---
 
@@ -27,14 +32,14 @@
 
 | Issue | Title / ID | Modules | Wave | Key Dependencies / Notes |
 | --- | --- | --- | --- | --- |
-| `#20` | `[PLG-SYS-01]` System Utility Trio | `PluginSystemHUD`, `PluginKeepAwake`, `PluginBattery` | 0 | In flight (`t3/plg-sys-01-notch-plugin`). |
-| `#21` | `[PLG-PROD-02]` Clipboard & OCR | `PluginClipboardOCR` | 0 | In flight (retargeted inside `t3/plg-sys-02-notch-plugin-module` after run 1 stopped). |
-| `#22` | `[PLG-CALL-01]` Camera & Mic Mute | `PluginCameraMirror`, `PluginMicMute` | 0 | In flight (`t3/plg-call-01-notch-plugin`); establishes call-state patterns used by `#46`. |
-| `#23` | `[PLG-DEV-04]` PR & CI Monitor | `PluginGitPRMonitor` | 0 | In flight (`t3/plg-dev-04-notch-plugin`); uses `DevHubCore` (compatible via re-export). |
-| `#24` | `[CORE-06]` Focus, Login & General Settings | `NotchCore` | 1 | Unlocks `#39`. Pairs cleanly with `.app` packaging from `#47` for App Intents / `SMAppService`. |
-| `#29` | `[PLG-MEDIA-03]` Synced Live Lyrics | `PluginLyrics` | 1 | Builds on `MediaCoordinator`. Merge `#32` before `#29` if both touch `PluginMediaCore`. |
-| `#32` | `[PLG-MEDIA-02b]` YouTube Music & Adapter | `PluginYouTubeMusic` | 1 | Adds new `MediaProvider` on `PluginMediaCore`. |
-| `#47` | `[DIST-01]` `arm64` `.app`, `.dmg`, Cask & Sparkle | Release scripts / CI / App bundle | 1 | Required `.app` bundle + `Info.plist` + App Intents metadata to test `#24` & permissions; `.dmg`/Cask/Sparkle finalized in release pipeline. |
+| `#20` | `[PLG-SYS-01]` System Utility Trio | `PluginSystemHUD`, `PluginKeepAwake`, `PluginBattery` | 0 | Merged in `#49`. |
+| `#21` | `[PLG-PROD-02]` Clipboard & OCR | `PluginClipboardOCR` | 0 | Merged in `#52` (the thread was retargeted from `#44` to `#21` after run 1 stopped). |
+| `#22` | `[PLG-CALL-01]` Camera & Mic Mute | `PluginCameraMirror`, `PluginMicMute` | 0 | Merged in `#50`; establishes call-state patterns used by `#46`. |
+| `#23` | `[PLG-DEV-04]` PR & CI Monitor | `PluginGitPRMonitor` | 0 | Merged in `#54`; uses `DevHubCore` (compatible via re-export). |
+| `#24` | `[CORE-06]` Focus, Login & General Settings | `NotchCore` | 1 | Merged in `#51`. Unlocks `#39`. Pairs cleanly with `.app` packaging from `#47` for App Intents / `SMAppService`. |
+| `#29` | `[PLG-MEDIA-03]` Synced Live Lyrics | `PluginLyrics` | 1 | Merged in `#55`. Builds on `MediaCoordinator`. |
+| `#32` | `[PLG-MEDIA-02b]` YouTube Music & Adapter | `PluginYouTubeMusic` | 1 | Merged in `#56`. Adds new `MediaProvider` on `PluginMediaCore`. |
+| `#47` | `[DIST-01]` `arm64` `.app`, `.dmg`, Cask & Sparkle | Release scripts / CI / App bundle | 1 | Merged in `#53`. `.app` bundle + `Info.plist` + App Intents metadata, `.dmg`, Cask template and Sparkle in the release pipeline. No release tag exists yet. |
 | `#25` | `[PLG-MEDIA-04]` Waveform & Output Switcher | `PluginAudioWaveform`, `PluginAudioOutput` | 2 | Establishes macOS 26+ Core Audio Process Tap pattern before `#46`. |
 | `#30` | `[PLG-DEV-05]` AI Quota Tracker | `PluginAIQuota` | 2 | Uses `PluginKeychain`. Closes the Dev Hub epic. |
 | `#37` | `[PLG-COMM-01]` Bluetooth Battery | `PluginBluetoothBattery` | 2 | Uses `PluginPermission.bluetooth` (from Wave 0.5). |
@@ -60,19 +65,22 @@
 
 ## Key Architectural Sequencing Notes
 
-1. **Multi-plugin `FileDropReceiver` routing (address in Wave 1):** Once `#21` (`PluginClipboardOCR`),
+1. **Multi-plugin `FileDropReceiver` routing (not done in Wave 1, decide before Wave 4):** Once `#21` (`PluginClipboardOCR`),
    `#28` (`PluginFileConverter`), `#40` (`PluginLANShare`), and `#45` (`PluginCloudUpload`) ship
    alongside `PluginFileShelf`, five active plugins can accept dropped files. Today `NotchHub`
-   selects the open plugin if it accepts files, else the first active one (`PluginFileShelf`). Plan a
-   chooser or priority routing design before Wave 4.
+   selects the open plugin if it accepts files, else the first active one (`PluginFileShelf`).
+   `PluginClipboardOCR` already is a second receiver, so it gets files only while its tab is open.
+   Plan a chooser or priority routing design before Wave 4.
 2. **Core Audio Process Tap sequencing (`#25` → `#46`):** Land `PluginAudioWaveform` (`#25`) in
    Wave 2 to validate macOS 26+ Process Tap setup, suspension, and teardown before building
    `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4.
 3. **Shared `PluginKeychain`:** Non-DevHub plugins (`#30 PluginAIQuota`, `#45 PluginCloudUpload`, and
    future `SpotifyTokenStore`) import `PluginKeychain` directly rather than `DevHubCore`. Neither
    `NotchCore` nor `NotchPluginSDK` may ever depend on `PluginKeychain` or import `Security`.
-4. **Wave 0 merge order:** Rebase and merge Wave 0 sequentially as `#22` → `#23` → `#20` → `#21`
-   (after Wave 0.5 Prep lands on `main`).
+4. **Merge order inside a wave:** Wave 0 was merged sequentially after Wave 0.5 Prep landed, each
+   branch by merging `main` into it. Three of them (`#49`, `#52`, `#54`) needed a conflict resolution
+   in `Package.swift` and `AppDelegate.swift`, so check `main` locally after each merge while CI is
+   unavailable.
 
 ---
 
