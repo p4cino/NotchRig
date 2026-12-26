@@ -105,7 +105,7 @@ struct HoverControllerTests {
     #expect(presentations.count == 11)
     #expect(presentations.last == idle)
     #expect(Set(presentations.map(\.canvas)).count == 1)
-    #expect(Set(presentations.map(\.compactFrame)).count == 1)
+    #expect(presentations.allSatisfy { $0.fileDropFrame == nil })
     for presentation in presentations {
       #expect(presentation.canvas.contains(presentation.frame))
     }

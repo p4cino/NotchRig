@@ -79,6 +79,12 @@ public final class NotchHub {
     plugins.entries.filter { $0.state == .active }.map(\.id)
   }
 
+  /// Whether any active plugin accepts dropped files. Reads only `plugins.entries`, so
+  /// `PresentationObserver` does not re-evaluate when the user switches tabs.
+  private var hasFileDropTarget: Bool {
+    activePlugins.contains { plugins.activePlugin($0) is any FileDropReceiver }
+  }
+
   /// Geometry of the display that hosts the notch, or `nil` while no display is connected.
   public var geometry: NotchGeometry? {
     settings.values.displayPolicy
@@ -97,6 +103,7 @@ public final class NotchHub {
         geometry: $0,
         mode: host.mode,
         hasActivities: !activities.visible.isEmpty,
+        hasFileDropTarget: hasFileDropTarget,
         settings: settings.values
       )
     }

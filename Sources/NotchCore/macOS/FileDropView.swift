@@ -9,6 +9,9 @@
   class FileDropView: NSView {
     /// The pointer may have moved. Where it is must be read from `NSEvent.mouseLocation`.
     var onPointerActivity: () -> Void = {}
+    /// Optional fallback for a click that lands on the drop-target panel before the canvas becomes
+    /// interactive. Left `nil` on `NotchSurfaceView`, whose SwiftUI content handles clicks.
+    var onClick: (() -> Void)?
     /// Returns whether the files may be dropped.
     var onFileDragEntered: () -> Bool = { false }
     /// Returns whether the files were taken.
@@ -24,8 +27,22 @@
       fatalError("FileDropView is created in code only")
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+      onClick != nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+      if let onClick {
+        onClick()
+      } else {
+        super.mouseDown(with: event)
+      }
+    }
+
     /// Whether files may be dropped at this point of the window.
-    func accepts(_ location: CGPoint) -> Bool { true }
+    func accepts(_ location: CGPoint) -> Bool {
+      bounds.containsBoundaryPointer(convert(location, from: nil))
+    }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
       dragOperation(for: sender)
@@ -44,10 +61,15 @@
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-      guard accepts(sender.draggingLocation), !startedInThisApp(sender) else { return false }
-      let urls = sender.draggingPasteboard.readObjects(
-        forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-      return onFilesDropped(urls as? [URL] ?? [])
+      guard
+        accepts(sender.draggingLocation),
+        acceptedDragOperation(for: sender) != nil
+      else { return false }
+      let rawURLs =
+        sender.draggingPasteboard.readObjects(
+          forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
+      let urls = rawURLs.compactMap { $0.isFileReferenceURL() ? $0.filePathURL : $0 as URL }
+      return onFilesDropped(urls)
     }
 
     private func dragOperation(for sender: any NSDraggingInfo) -> NSDragOperation {

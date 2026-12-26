@@ -15,8 +15,9 @@ public struct NotchPresentation: Hashable, Sendable {
 
   /// Frame of the transparent window. It depends only on the display.
   public let canvas: CGRect
-  /// Frame the notch has while compact, whatever the mode.
-  public let compactFrame: CGRect
+  /// Frame of the invisible drop-target window behind the compact notch, or `nil` when no active
+  /// plugin accepts files or the Command Palette is open.
+  public let fileDropFrame: CGRect?
   /// Frame of the visible notch inside `canvas`, in global coordinates.
   public let frame: CGRect
   public let surface: NotchSurface
@@ -36,14 +37,19 @@ public struct NotchPresentation: Hashable, Sendable {
     geometry: NotchGeometry,
     mode: NotchHostModel.Mode,
     hasActivities: Bool,
+    hasFileDropTarget: Bool = false,
     settings: NotchSettings.Values
   ) {
     let isCompact = mode == .compact
     let isNotch = geometry.style == .notch
 
     canvas = geometry.canvasFrame
-    compactFrame = geometry.compactFrame(hasActivities: hasActivities)
-    frame = isCompact ? compactFrame : geometry.expandedFrame(hasActivities: hasActivities)
+    let compact = geometry.compactFrame(hasActivities: hasActivities)
+    frame = isCompact ? compact : geometry.expandedFrame(hasActivities: hasActivities)
+    let dropRect = compact.intersection(frame)
+    fileDropFrame =
+      hasFileDropTarget && mode != .commandPalette && !dropRect.isNull && !dropRect.isEmpty
+      ? dropRect : nil
     // A compact notch is always black, since any other material would reveal the outline of the
     // camera housing.
     surface = settings.theme == .liquidGlass && !(isNotch && isCompact) ? .glass : .black
