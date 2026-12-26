@@ -9,6 +9,7 @@ import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
 import PluginFileShelf
+import PluginGitPRMonitor
 import PluginJira
 import PluginKeepAwake
 import PluginMediaCore
@@ -74,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
+      try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
