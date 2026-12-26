@@ -43,4 +43,14 @@ public final class HardwareAlertsPlugin: NotchPlugin {
     model?.stop()
     model = nil
   }
+
+  #if os(macOS)
+    public func makeExpandedView() -> AnyView? {
+      model.map { AnyView(HardwareAlertsView(model: $0)) }
+    }
+
+    public func makeSettingsView() -> AnyView? {
+      model.map { AnyView(HardwareAlertsSettingsView(model: $0)) }
+    }
+  #endif
 }
