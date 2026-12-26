@@ -17,8 +17,25 @@ public final class AudioOutputPlugin: NotchPlugin {
     permissions: []
   )
 
-  // SCAFFOLD: the model, the CoreAudio provider and the views are added by the module's owner.
-  public func start(context: PluginContext) {}
+  private(set) var model: AudioOutputModel?
+  private let provider: any AudioOutputProvider
 
-  public func stop() {}
+  init(provider: any AudioOutputProvider) {
+    self.provider = provider
+  }
+
+  public func start(context: PluginContext) {
+    model = AudioOutputModel(context: context, provider: provider)
+  }
+
+  public func stop() {
+    model?.shutDown()
+    model = nil
+  }
+
+  #if os(macOS)
+    public func makeExpandedView() -> AnyView? {
+      model.map { AnyView(AudioOutputView(model: $0)) }
+    }
+  #endif
 }
