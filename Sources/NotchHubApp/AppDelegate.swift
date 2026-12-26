@@ -3,6 +3,7 @@ import AppKit
 import DevHubCore
 import NotchCore
 import PluginAIAgents
+import PluginAIQuota
 import PluginAppleMusic
 import PluginBattery
 import PluginBluetoothBattery
@@ -94,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
       try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
+      try hub.plugins.register(AIQuotaPlugin.self) { AIQuotaPlugin() }
       try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
       try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
     } catch {
