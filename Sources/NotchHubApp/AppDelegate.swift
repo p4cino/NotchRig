@@ -3,6 +3,7 @@ import AppKit
 import DevHubCore
 import NotchCore
 import PluginAIAgents
+import PluginAIQuota
 import PluginAppleMusic
 import PluginBattery
 import PluginCalendar
@@ -90,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
+      try hub.plugins.register(AIQuotaPlugin.self) { AIQuotaPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
