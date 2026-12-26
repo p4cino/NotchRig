@@ -1,0 +1,147 @@
+#if os(macOS)
+  import NotchPluginSDK
+  import SwiftUI
+
+  struct VoiceCaptureView: View {
+    let model: VoiceCaptureModel
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 10) {
+        header
+        contentCard
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .notchCard()
+    }
+
+    private var header: some View {
+      HStack(spacing: 8) {
+        Label("Voice Capture", systemImage: "mic")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.secondary)
+        Spacer(minLength: 8)
+        Text(badgeText)
+          .font(.caption2.weight(.medium))
+          .foregroundStyle(.secondary)
+      }
+    }
+
+    private var badgeText: String {
+      let lang = model.preferences.language.title
+      let engine = model.preferences.engine == .appleSpeech ? "Apple Speech" : "whisper.cpp"
+      if model.isHotkeyRegistered {
+        return "\(engine) · \(lang) · ⌥ Space"
+      }
+      return "\(engine) · \(lang)"
+    }
+
+    @ViewBuilder private var contentCard: some View {
+      switch model.phase {
+      case .idle:
+        idleContent
+      case .listening(let partial):
+        listeningContent(partial: partial)
+      case .transcribing:
+        HStack(spacing: 10) {
+          ProgressView()
+            .controlSize(.small)
+          Text("Processing offline…")
+            .font(.subheadline)
+          Spacer()
+          Button("Cancel", systemImage: "xmark", action: model.cancel)
+        }
+      case .awaitingConfirmation(let intent, let expiresAt):
+        confirmationContent(intent: intent, expiresAt: expiresAt)
+      case .executing(let intent):
+        HStack(spacing: 10) {
+          ProgressView()
+            .controlSize(.small)
+          Text("Saving \(intent.kind.displayTitle)…")
+            .font(.subheadline)
+        }
+      case .completed(let message):
+        HStack(spacing: 10) {
+          Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(.green)
+          Text(message)
+            .font(.subheadline)
+            .lineLimit(2)
+          Spacer()
+          Button("New", systemImage: "mic.fill", action: model.beginCapture)
+            .buttonStyle(.notchProminent)
+        }
+      case .failed(let error):
+        VStack(alignment: .leading, spacing: 8) {
+          Label(error.userMessage, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .lineLimit(3)
+          Button("Try Again", systemImage: "mic.fill", action: model.beginCapture)
+            .buttonStyle(.notchProminent)
+        }
+      }
+    }
+
+    private var idleContent: some View {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Speak a command in Polish or English. Audio stays on this Mac.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(2)
+        HStack(spacing: 8) {
+          Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
+            .buttonStyle(.notchProminent)
+          if model.hotkeyConflict {
+            Text("⌥ Space conflict")
+              .font(.caption2)
+              .foregroundStyle(.orange)
+          }
+        }
+      }
+    }
+
+    private func listeningContent(partial: String) -> some View {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 8) {
+          Image(systemName: "waveform")
+            .foregroundStyle(.red)
+          Text(partial.isEmpty ? "Listening…" : partial)
+            .font(.subheadline)
+            .lineLimit(2)
+        }
+        HStack(spacing: 8) {
+          Button("Done", systemImage: "stop.circle.fill", action: model.finishListening)
+            .buttonStyle(.notchProminent)
+          Button("Cancel", systemImage: "xmark", action: model.cancel)
+        }
+      }
+    }
+
+    private func confirmationContent(intent: VoiceIntent, expiresAt: Date) -> some View {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 6) {
+          Image(systemName: intent.kind.systemImage)
+          Text("Confirm \(intent.kind.displayTitle)")
+            .font(.subheadline.weight(.semibold))
+          Spacer()
+          Text(timerInterval: Date()...max(Date(), expiresAt), countsDown: true)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+        Text(intent.title)
+          .font(.callout)
+          .lineLimit(2)
+        if let date = intent.date {
+          Text("\(date, style: .date) · \(date, style: .time)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        HStack(spacing: 8) {
+          Button("Confirm", systemImage: "checkmark", action: model.confirm)
+            .buttonStyle(.notchProminent)
+          Button("Cancel", systemImage: "xmark", action: model.cancel)
+        }
+      }
+    }
+  }
+#endif
