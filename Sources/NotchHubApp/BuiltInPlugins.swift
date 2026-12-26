@@ -10,8 +10,11 @@ import PluginBluetoothBattery
 import PluginBookmarks
 import PluginCalendar
 import PluginCameraMirror
+import PluginCleaningLock
 import PluginClipboardOCR
+import PluginCloudUpload
 import PluginDownloadsActivity
+import PluginEyeBreak
 import PluginFileShelf
 import PluginGitPRMonitor
 import PluginHardwareAlerts
@@ -26,6 +29,7 @@ import PluginSystemMonitor
 import PluginTasksPlanner
 import PluginTimers
 import PluginWeather
+import PluginWindowSnapping
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
 
@@ -65,6 +69,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
+    try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
   }
 
   /// Players, lyrics and audio.
@@ -105,5 +110,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
     try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
     try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
+    try hub.plugins.register(CleaningLockPlugin.self) { CleaningLockPlugin() }
+    try hub.plugins.register(EyeBreakPlugin.self) { EyeBreakPlugin() }
+    try hub.plugins.register(WindowSnappingPlugin.self) { WindowSnappingPlugin() }
   }
 }

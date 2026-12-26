@@ -17,6 +17,7 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAIQuota": ["PluginKeychain"],
   "PluginAppleMusic": ["PluginMediaCore"],
   "PluginAudioWaveform": ["PluginMediaCore"],
+  "PluginCloudUpload": ["PluginKeychain"],
   "PluginGitPRMonitor": ["DevHubCore"],
   "PluginJira": ["DevHubCore"],
   "PluginLyrics": ["PluginMediaCore"],
