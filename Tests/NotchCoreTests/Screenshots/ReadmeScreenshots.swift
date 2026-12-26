@@ -139,13 +139,10 @@
       let display = CGMainDisplayID()
       let options = [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary
       let modes = CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
-      for mode in modes {
-        print("mode \(mode.width)x\(mode.height) px \(mode.pixelWidth)x\(mode.pixelHeight)")
-      }
       let mode = try #require(
         modes.filter { $0.pixelWidth == 2 * $0.width && $0.width >= 800 }
           .max { $0.width < $1.width },
-        "The display has no Retina mode")
+        "No Retina mode among \(modes.map { "\($0.width)x\($0.height)@\($0.pixelWidth)" })")
       #expect(CGDisplaySetDisplayMode(display, mode, nil) == .success)
     }
   }
