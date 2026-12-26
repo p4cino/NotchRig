@@ -262,11 +262,20 @@ final class BookmarksModel {
       let access = await services.automation.automationAccess(for: browser, askingUser: false)
       guard isAlive else { return }
       switch access {
-      case .granted: connection = .ready(browser)
+      case .granted:
+        connection = .ready(browser)
+        clearConnectionFailure()
       case .denied: connection = .denied(browser)
       case .undetermined: connection = .needsConnection(browser)
       }
     }
+  }
+
+  /// Once the browser can be read, a "not allowed" message from an earlier save is out of date.
+  private func clearConnectionFailure() {
+    guard case .failed(let failure) = captureState, failure.isConnectionProblem else { return }
+    captureState = .idle
+    refreshCommands()
   }
 
   private func updateConnection(after failure: BookmarkFailure) {
@@ -310,11 +319,8 @@ final class BookmarksModel {
     guard isAlive else { return }
     await updateConnection()
     guard isAlive else { return }
-    if case .ready = connection, case .failed(let failure) = captureState,
-      failure.isMissingConnection
-    {
-      captureState = .idle
-      refreshCommands()
+    if case .ready = connection {
+      clearConnectionFailure()
     }
     // A connect from the palette closes the palette, so say how it ended.
     guard origin == .palette else { return }
@@ -504,5 +510,12 @@ extension BookmarkFailure {
   fileprivate var isMissingConnection: Bool {
     if case .needsConnection = self { return true }
     return false
+  }
+
+  fileprivate var isConnectionProblem: Bool {
+    switch self {
+    case .needsConnection, .automationDenied: true
+    default: false
+    }
   }
 }

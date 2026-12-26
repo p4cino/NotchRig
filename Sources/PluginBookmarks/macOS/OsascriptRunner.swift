@@ -143,6 +143,10 @@
           } catch {
             throw BrowserScriptFailure.launchFailed
           }
+          // A stop that arrived while the process was being launched found nothing to kill.
+          if state.withLock({ $0.reason }) != nil {
+            kill(parts.process.processIdentifier, SIGKILL)
+          }
         }
       } catch {
         closeWriteEnds()

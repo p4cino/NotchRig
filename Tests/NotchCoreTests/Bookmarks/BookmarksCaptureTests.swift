@@ -310,6 +310,27 @@ struct BookmarksCaptureTests {
     #expect(BookmarksPlugin.manifest.permissions == [.automation])
   }
 
+  @Test func anOutOfDateMessageGoesWhenThePermissionIsGrantedInSystemSettings() async throws {
+    let model = try fixture.model()
+    automation.showPage("https://example.com/", title: "t")
+    automation.access[.safari] = .denied
+    await save(model)
+    #expect(failure(model) == .automationDenied(.safari))
+
+    automation.access[.safari] = .granted  // the user flipped the switch in System Settings
+    model.refreshConnection()
+    await settle()
+
+    #expect(model.connection == .ready(.safari))
+    #expect(model.captureState == .idle)
+    // Another kind of failure is not a permission message and stays.
+    automation.answers[.safari] = .success("no-window\n")
+    await save(model)
+    model.refreshConnection()
+    await settle()
+    #expect(failure(model) == .noWindow(.safari))
+  }
+
   @Test func refreshingTheStateNeverPrompts() async throws {
     let model = try fixture.model()
     automation.showPage("https://example.com/", title: "Page")
