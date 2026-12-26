@@ -14,17 +14,19 @@
   `.downloadsFolder`, `.localNetwork`, `.location`, `.screenRecording`), shared `PluginKeychain`
   module extracted from `DevHubCore`, and this orchestration roadmap.
 - **Wave 1 — Core, Media & `.app` Bundle (done):** `#24`, `#32`, `#29`, `#47`
-- **Wave 2 (next) — System, Hardware, Core Audio (stage 1) & Dev Hub Quota:** `#44`, `#25`, `#37`, `#30`
-- **Wave 3 — Productivity & Daily Workflow:** `#27`, `#26`, `#31`, `#34`
+- **Wave 2 — System, Hardware, Core Audio (stage 1) & Dev Hub Quota (done):** `#44`, `#25`, `#37`, `#30`
+- **Wave 3 (next) — Productivity & Daily Workflow:** `#27`, `#26`, `#31`, `#34` (prompts in [`docs/prompts/wave-3.md`](prompts/wave-3.md))
 - **Wave 4 — Offline Utilities & Audio DSP:** `#46`, `#28`, `#38`, `#35`
 - **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing:** `#33`, `#40`, `#36`, `#45`
 - **Wave 6 — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
 
-**Status (26 Dec 2026):** Waves 0, 0.5 and 1 are merged (`#48`–`#57`). GitHub Actions do not start
-(the account's billing blocks them), so every merge so far was verified locally with the three
-commands of the quality gate below. Fix the billing before relying on CI again. Wave 1 left one
-item open: the `FileDropReceiver` routing design (note 1 below).
+**Status (26 Dec 2026):** Waves 0, 0.5, 1 and 2 are merged (`#48`–`#62`; the wave-closing PR also
+adds the screenshots, the docs and the prompts of Wave 3). GitHub Actions do not start (the account's
+billing blocks them), so every merge so far was verified locally with the three commands of the
+quality gate below. Fix the billing before relying on CI again. Open from earlier waves: the
+`FileDropReceiver` routing design (note 1 below), and nothing of Wave 2 has met real hardware or a real
+account (see the notes on `#25`, `#30`, `#37` and `#44` in the table).
 
 ---
 
@@ -40,10 +42,10 @@ item open: the `FileDropReceiver` routing design (note 1 below).
 | `#29` | `[PLG-MEDIA-03]` Synced Live Lyrics | `PluginLyrics` | 1 | Merged in `#55`. Builds on `MediaCoordinator`. |
 | `#32` | `[PLG-MEDIA-02b]` YouTube Music & Adapter | `PluginYouTubeMusic` | 1 | Merged in `#56`. Adds new `MediaProvider` on `PluginMediaCore`. |
 | `#47` | `[DIST-01]` `arm64` `.app`, `.dmg`, Cask & Sparkle | Release scripts / CI / App bundle | 1 | Merged in `#53`. `.app` bundle + `Info.plist` + App Intents metadata, `.dmg`, Cask template and Sparkle in the release pipeline. No release tag exists yet. |
-| `#25` | `[PLG-MEDIA-04]` Waveform & Output Switcher | `PluginAudioWaveform`, `PluginAudioOutput` | 2 | Establishes macOS 26+ Core Audio Process Tap pattern before `#46`. |
-| `#30` | `[PLG-DEV-05]` AI Quota Tracker | `PluginAIQuota` | 2 | Uses `PluginKeychain`. Closes the Dev Hub epic. |
-| `#37` | `[PLG-COMM-01]` Bluetooth Battery | `PluginBluetoothBattery` | 2 | Uses `PluginPermission.bluetooth` (from Wave 0.5). |
-| `#44` | `[PLG-SYS-02]` System Monitor & Hardware Alerts | `PluginSystemMonitor`, `PluginHardwareAlerts` | 2 | **Not in Wave 0** (previous thread run switched to `#21`). Spawn 2 subagents inside 1 thread. |
+| `#25` | `[PLG-MEDIA-04]` Waveform & Output Switcher | `PluginAudioWaveform`, `PluginAudioOutput` | 2 | Merged in `#61`. Establishes the Process Tap pattern (`ProcessTap.swift`, `SampleRing.swift`, `macOS/CoreAudioProcessTap.swift`) that `#46` reuses; no shared module yet. No real tap has been run. |
+| `#30` | `[PLG-DEV-05]` AI Quota Tracker | `PluginAIQuota` | 2 | Merged in `#60`. Uses `PluginKeychain`. Closes the Dev Hub epic, with 3 of the 5 providers: Copilot, Claude API organizations and Codex. Cursor and Gemini have no legitimate source. Not tried with real accounts. |
+| `#37` | `[PLG-COMM-01]` Bluetooth Battery | `PluginBluetoothBattery` | 2 | Merged in `#59`. Uses `PluginPermission.bluetooth` (from Wave 0.5). AirPods show no level (public API only). Not tried with real accessories. |
+| `#44` | `[PLG-SYS-02]` System Monitor & Hardware Alerts | `PluginSystemMonitor`, `PluginHardwareAlerts` | 2 | Merged in `#62`. Hardware Alerts detects a weak charger and a USB link slower than the model's best seen; Thunderbolt and a first slow connection are not detectable. Not tried with a real charger or USB device. |
 | `#26` | `[PLG-PROD-03]` Bookmarks | `PluginBookmarks` | 3 | Static AppleScript browser adapters. Target of `#33` voice actions. |
 | `#27` | `[PLG-PROD-01]` Tasks & Weekly Planner | `PluginTasksPlanner` | 3 | SwiftData + `EventKit`. Target of `#33` voice actions. |
 | `#31` | `[PLG-FILE-02]` Downloads Activity | `PluginDownloadsActivity` | 3 | Uses `PluginPermission.downloadsFolder` (from Wave 0.5). |
@@ -78,9 +80,10 @@ item open: the `FileDropReceiver` routing design (note 1 below).
    future `SpotifyTokenStore`) import `PluginKeychain` directly rather than `DevHubCore`. Neither
    `NotchCore` nor `NotchPluginSDK` may ever depend on `PluginKeychain` or import `Security`.
 4. **Merge order inside a wave:** Wave 0 was merged sequentially after Wave 0.5 Prep landed, each
-   branch by merging `main` into it. Three of them (`#49`, `#52`, `#54`) needed a conflict resolution
-   in `Package.swift` and `AppDelegate.swift`, so check `main` locally after each merge while CI is
-   unavailable.
+   branch by merging `main` into it. Wave 0 and Wave 2 PRs needed a hand-made conflict resolution in
+   `Package.swift` and `AppDelegate.swift` every time, so the wave-closing PR of Wave 2 removed the
+   cause: `Package.swift` discovers `Sources/Plugin*` by itself, and `BuiltInPlugins.swift` registers
+   the plugins in four groups. Still check `main` locally after each merge while CI is unavailable.
 
 ---
 
@@ -92,9 +95,11 @@ item open: the `FileDropReceiver` routing design (note 1 below).
 3. **Always cite the issue number:** Pass `gh issue view <N>` explicitly in the prompt instead of
    relying on `PLG-*` labels alone.
 4. **Minimize merge conflicts inside a wave:** Feature PRs edit only their own `Sources/Plugin*`,
-   `Tests/NotchCoreTests/*`, and minimal registration lines in `Package.swift` and
-   `Sources/NotchHubApp/AppDelegate.swift`. Update `BACKLOG.md`, `ARCHITECTURE.md`, and `README.md`
-   once when closing a wave.
+   `Tests/NotchCoreTests/<Plugin>/`, one registration line in `Sources/NotchHubApp/BuiltInPlugins.swift`
+   and, only when the plugin needs a dependency beyond the SDK, one line in `pluginDependencies` in
+   `Package.swift`. Demo data, screenshots and the docs (`DemoHub.swift`, `ReadmeScreenshots.swift`,
+   `README.md`, `BACKLOG.md`, `ARCHITECTURE.md`, this plan) are updated once, in the PR that closes the
+   wave.
 5. **Multi-plugin issues (`#44`, `#25`, `#35`, `#38`, `#45`, `#46`):** Define contracts and module
    scaffolding first, spawn one lightweight subagent per plugin module in isolated worktrees, then
    wire integration and run full verification in the parent thread.
@@ -108,29 +113,9 @@ item open: the `FileDropReceiver` routing design (note 1 below).
 
 ---
 
-## Reusable Wave Thread Prompt Template
+## Wave Thread Prompts
 
-```text
-Implement GitHub Issue #<N> (run `gh issue view <N> --comments` first — the issue is authoritative
-over any legacy PLG-* ID in BACKLOG.md).
-
-Context:
-- Read ARCHITECTURE.md, docs/ORCHESTRATION_PLAN.md, and relevant existing plugins for conventions.
-- Work strictly on arm64 / macOS 26+ / Swift 6 (strict concurrency, ExistentialAny, warnings as errors, zero legacy #available fallbacks).
-- Use `PluginKeychain` directly if the plugin stores secrets (do not import DevHubCore unless it is a Dev Hub plugin).
-- Only touch your plugin module(s), your tests, and the minimal lines in Package.swift and Sources/NotchHubApp/AppDelegate.swift. Do not edit BACKLOG.md, ARCHITECTURE.md, or README.md unless required by the issue.
-
-Quality & Lifecycle Requirements:
-- Separate SPM module(s) implementing NotchPlugin (isEnabledByDefault = true), registered in AppDelegate.
-- Zero idle polling and zero permission prompts in start() or when disabled.
-- stop() synchronously releases observers, watchers, assertions, audio taps, listeners, and subprocesses.
-- Unit tests covering state logic, start/stop lifecycle cleanup, disabled behavior, and edge cases.
-- Multi-plugin issues: scaffold contracts first, delegate each module to a subagent in an isolated worktree, then integrate.
-
-Verification before PR:
-- `swift format lint --strict --recursive Sources Tests Package.swift`
-- `swift build -Xswiftc -warnings-as-errors`
-- `swift test -Xswiftc -warnings-as-errors`
-- Independent second-model code & security review (`VERDICT: PASS`) before merge.
-- PR title/body and GitHub comments in English, including `**Author:** @p4cino`.
-```
+The prompts live in [`docs/prompts/`](prompts/): [`common.md`](prompts/common.md) is the block every
+thread gets, and one file per wave holds the task of each issue (today
+[`wave-3.md`](prompts/wave-3.md)). Update `common.md` with what the last wave taught before writing
+the next one.

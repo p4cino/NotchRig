@@ -3,9 +3,11 @@
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry: everything stays on your Mac.
 
-> **Status:** early development. The core, Timers, File Shelf, Calendar, Clipboard & OCR, Camera
-> Mirror, Mic Mute, media plugins (Spotify, Apple Music, YouTube Music, Lyrics), the Dev Hub, Pull
-> Requests, System HUD, Keep Awake and Battery work; there is no packaged release yet. See
+> **Status:** early development. The core and 23 plugins work: Timers, File Shelf, Calendar,
+> Clipboard & OCR, Camera Mirror, Mic Mute, the media plugins (Spotify, Apple Music, YouTube Music,
+> Lyrics, Audio Output, Audio Waveform), the Dev Hub, Pull Requests, AI Quota, System HUD, Keep
+> Awake, Battery, Bluetooth Battery, System Monitor and Hardware Alerts. Most of them were tested
+> against fakes only, not on every kind of hardware; there is no packaged release yet. See
 > [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
 ## Screenshots
@@ -30,6 +32,12 @@ one. No paywall, no account, no telemetry: everything stays on your Mac.
 | ![Expanded notch with Jira tickets, one of them being implemented by an agent](docs/screenshots/expanded-devhub.png) | ![Expanded notch with the volume, brightness and keyboard backlight levels](docs/screenshots/expanded-system-hud.png) |
 | **Keep Awake** | **Battery** |
 | ![Expanded notch with a one hour Keep Awake countdown and its presets](docs/screenshots/expanded-keep-awake.png) | ![Expanded notch with the battery at 78 percent, the power source and the time remaining](docs/screenshots/expanded-battery.png) |
+| **Audio Output** | **Audio Waveform** |
+| ![Expanded notch with the sound output devices, their connection type and the default one marked](docs/screenshots/expanded-audio-output.png) | ![Expanded notch with a live waveform of the system audio](docs/screenshots/expanded-audio-waveform.png) |
+| **AI Quota** | **Bluetooth Battery** |
+| ![Expanded notch with the usage of GitHub Copilot, Claude and Codex and a warning for the one near its limit](docs/screenshots/expanded-ai-quota.png) | ![Expanded notch with the battery levels of a mouse, a keyboard, a trackpad and AirPods, and a Low marker on the keyboard](docs/screenshots/expanded-bluetooth.png) |
+| **System Monitor** | **Hardware Alerts** |
+| ![Expanded notch with live CPU, memory, GPU, network and disk graphs](docs/screenshots/expanded-system-monitor.png) | ![Expanded notch with a warning that the charger cannot keep up and another that a USB device is connected at a lower speed, each with a Dismiss button](docs/screenshots/expanded-hardware-alerts.png) |
 
 | **Command Palette** | **Settings** | **Plugins** |
 | --- | --- | --- |
@@ -92,6 +100,26 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   turn it off, with the display on or without it. The countdown shows in the notch.
 - **Battery plugin**: charge level, power source, time remaining and Low Power Mode, in the notch
   always or only while charging or low.
+- **Bluetooth Battery plugin**: a short notice when headphones, a mouse, a keyboard, a trackpad or a
+  game controller connect, the battery level of each, and a one-time alert when one drops below a
+  threshold (20% by default). Levels come from public APIs, so accessories that publish none, such
+  as AirPods, show *Battery unavailable*. macOS asks for Bluetooth access when you press *Connect
+  Bluetooth*.
+- **AI Quota plugin**: how much of your limits you have used, with a warning in the notch near the
+  threshold. It supports GitHub Copilot and Claude API organizations (with a key you save in the
+  Keychain) and Codex (read from the session logs in a folder you choose). Cursor and Gemini are not
+  supported: they have no legitimate source for an individual user.
+- **System Monitor plugin**: CPU, memory, GPU, network and disk as live graphs, and an optional alert
+  when one stays above a threshold (CPU is on by default). It samples every second only while you
+  look at it and uses public APIs only.
+- **Hardware Alerts plugin**: tells you when the charger cannot keep up with what the Mac draws, or
+  when a USB device connects at a lower speed than the same model did before. It cannot judge a
+  device it has never seen at full speed.
+- **Audio Output plugin**: lists the sound output devices and switches the default one with a click
+  or from the Command Palette. It follows changes made elsewhere.
+- **Audio Waveform plugin**: a live waveform of the system audio, captured with a Core Audio Process
+  Tap only while it is on screen and something is playing. macOS asks for *System Audio Recording*
+  access when you press *Connect*.
 
 \* Appears in System Settings only in the packaged app; see [Build the app](#build-the-app).
 
@@ -147,18 +175,22 @@ feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There 
 | `Sources/PluginMediaCore` | Playback model, coordinator and player UI shared by the media plugins |
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
 | `Sources/PluginYouTubeMusic`, `Sources/PluginLyrics` | YouTube Music and Lyrics plugins |
+| `Sources/PluginAudioOutput`, `Sources/PluginAudioWaveform` | Audio plugins; the waveform owns the Core Audio Process Tap |
 | `Sources/PluginSystemHUD`, `Sources/PluginKeepAwake`, `Sources/PluginBattery` | System plugins |
+| `Sources/PluginBluetoothBattery`, `Sources/PluginSystemMonitor`, `Sources/PluginHardwareAlerts` | Accessories, load and hardware warnings |
 | `Sources/PluginKeychain` | Keychain access that every plugin may use |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
 | `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs, CI status and review requests |
-| `Sources/NotchHubApp` | App entry point; the only place that knows which plugins exist |
+| `Sources/PluginAIQuota` | AI Quota plugin: usage of Copilot, Claude API organizations and Codex |
+| `Sources/NotchHubApp` | App entry point; `BuiltInPlugins.swift` is the only place that knows which plugins exist |
 | `Tests/NotchCoreTests` | Unit tests |
 
 ## Write a plugin
 
-1. Add an SPM target that depends only on `NotchPluginSDK`.
+1. Add a directory `Sources/Plugin<Name>` that depends only on `NotchPluginSDK`. `Package.swift`
+   finds it by itself; it needs an entry only for a dependency beyond the SDK.
 2. Implement `NotchPlugin`; `Sources/PluginTimers` is a complete example.
-3. Register it in `AppDelegate.registerPlugins()`.
+3. Register it in `Sources/NotchHubApp/BuiltInPlugins.swift`, at the end of the group of its kind.
 
 The rules a plugin must follow are in [`ARCHITECTURE.md`](ARCHITECTURE.md).

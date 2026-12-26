@@ -7,13 +7,18 @@
 
   @testable import NotchCore
   @testable import PluginAIAgents
+  @testable import PluginAIQuota
   @testable import PluginAppleMusic
+  @testable import PluginAudioOutput
+  @testable import PluginAudioWaveform
   @testable import PluginBattery
+  @testable import PluginBluetoothBattery
   @testable import PluginCalendar
   @testable import PluginCameraMirror
   @testable import PluginClipboardOCR
   @testable import PluginFileShelf
   @testable import PluginGitPRMonitor
+  @testable import PluginHardwareAlerts
   @testable import PluginJira
   @testable import PluginKeepAwake
   @testable import PluginLyrics
@@ -21,6 +26,7 @@
   @testable import PluginMicMute
   @testable import PluginSpotify
   @testable import PluginSystemHUD
+  @testable import PluginSystemMonitor
   @testable import PluginTimers
   @testable import PluginYouTubeMusic
   @testable import PluginWorktreeOpenSpec
@@ -29,22 +35,30 @@
   /// world behind them (calendar, player, Jira, agent) is replaced.
   @MainActor
   final class DemoHub {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub: NotchHub
 
+    private let store = InMemoryStore()
     private let clock = OffsetClock()
     private let youTubeBridge = DemoYouTubeMusicBridge()
     private let microphone = MockMicrophone(state: .live)
     private let lyricsTransport = DemoLyricsTransport()
     private let documents = DemoDocuments()
+    private let bluetooth = FakeBluetoothSource()
+    private let bluetoothBattery = FakeBatteryReader()
+    private let bluetoothClock = TestClock()
+    private let hardware = FakeHardwareEventSource()
+    private let hardwareClock = ManualAlertClock()
     private var media: MediaCoordinator?
     private let repository: TemporaryRepository
 
     init() async throws {
+      hub = NotchHub(store: store)
       repository = try await TemporaryRepository()
       try repository.installOpenSpec()
-      try registerEverydayPlugins()
-      try registerDevHub()
-      try registerSystemPlugins()
+      try registerEveryday()
+      try registerMedia()
+      try registerDeveloper()
+      try registerSystem()
       // The battery is always in the notch by default, which would crowd the compact screenshot.
       try plugin(BatteryPlugin.self).model?.preferences.visibility = .whenChargingOrLow
       try await waitUntil { self.hub.activities.ranked.count == 2 }
@@ -176,13 +190,76 @@
       try #require(plugin(LyricsPlugin.self).model).preferences.showsLiveActivity = false
     }
 
+    /// A mouse, a keyboard that is nearly flat, a trackpad and AirPods that connect just now.
+    func connectBluetoothAccessories() async throws {
+      for (device, level) in [(BluetoothPeripheral.mouse, 82), (.keyboard, 15), (.trackpad, 64)] {
+        bluetoothBattery.readings[device.address] = level
+        bluetooth.connect(device)
+      }
+      bluetooth.connect(.airPods)
+      await settle()
+      // Past the brief connect activity, which would otherwise crowd the notch.
+      await bluetoothClock.advance(by: 60)
+    }
+
+    func disconnectBluetoothAccessories() async {
+      for device in [BluetoothPeripheral.mouse, .keyboard, .trackpad, .airPods] {
+        bluetooth.disconnect(device)
+      }
+      await settle()
+      await bluetoothClock.advance(by: 60)
+    }
+
+    /// Claude is close to its budget, Copilot and Codex are fine.
+    func configureAIQuota() async throws {
+      let model = try #require(plugin(AIQuotaPlugin.self).model)
+      var configuration = AIQuotaConfiguration()
+      configuration.claude.isEnabled = true
+      configuration.claude.hasCredential = true
+      configuration.claude.monthlyBudgetUSD = 100
+      configuration.copilot.isEnabled = true
+      configuration.copilot.hasCredential = true
+      configuration.copilot.username = "octocat"
+      configuration.copilot.monthlyAllowance = 10
+      configuration.codex.isEnabled = true
+      configuration.codex.logDirectory = "/tmp/codex-sessions"
+      model.configuration = configuration
+      try await waitUntil { model.states.values.filter { $0.reading != nil }.count == 3 }
+    }
+
+    func clearAIQuota() throws {
+      try #require(plugin(AIQuotaPlugin.self).model).configuration = AIQuotaConfiguration()
+    }
+
+    /// The SSD of the baseline now arrives slowly, and the charger cannot keep up.
+    func plugInSlowCable() async throws {
+      hardware.charger = Fixture.underpowered
+      hardware.emit(.powerSourceChanged)
+      hardware.emit(.usbArrived(Fixture.usb(2, speed: .high)))
+      // The plugin settles and confirms before it alerts, so the clock has to run on.
+      for _ in 0..<3 {
+        await settle()
+        await hardwareClock.advance(by: 60)
+      }
+    }
+
+    func dismissHardwareAlerts() throws {
+      try #require(plugin(HardwareAlertsPlugin.self).model).dismissAll()
+    }
+
+    func connectWaveform() async throws {
+      let model = try #require(plugin(AudioWaveformPlugin.self).model)
+      model.connect()
+      try await waitUntil { model.isConnected }
+    }
+
     private func plugin<Plugin: NotchPlugin>(_ type: Plugin.Type) throws -> Plugin {
       try #require(hub.plugins.activePlugin(type.manifest.id) as? Plugin)
     }
 
     // MARK: Plugins, in the order of the app
 
-    private func registerEverydayPlugins() throws {
+    private func registerEveryday() throws {
       let clock = clock
       let time = TimeSource(
         now: { clock.now }, sleep: { try await Task.sleep(for: .seconds($0)) })
@@ -207,7 +284,9 @@
       }
       let microphone = microphone
       try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: microphone) }
+    }
 
+    private func registerMedia() throws {
       let cover = try Self.coverPNG()
       let media = MediaCoordinator { _ in cover }
       self.media = media
@@ -231,9 +310,20 @@
         LyricsPlugin(
           media: media, transport: lyricsTransport, cacheDirectory: nil, clock: .system)
       }
+      try hub.plugins.register(AudioOutputPlugin.self) {
+        AudioOutputPlugin(provider: FakeAudioOutputProvider(state: .typical))
+      }
+      try hub.plugins.register(AudioWaveformPlugin.self) {
+        AudioWaveformPlugin(
+          media: media,
+          services: WaveformServices(
+            makeBackend: { DemoTapBackend() }, access: DemoCaptureAccess(), routes: DemoRoutes(),
+            open: { _ in }, buildIdentity: "demo"),
+          clock: .system)
+      }
     }
 
-    private func registerDevHub() throws {
+    private func registerDeveloper() throws {
       let devHub = DevHub()
       let account = KeychainItem(
         service: "dev.notchhub.jira", account: "me@example.com@example.atlassian.net")
@@ -249,15 +339,25 @@
       try hub.plugins.register(AIAgentsPlugin.self) {
         AIAgentsPlugin(hub: devHub) { _, _ in ScriptedAgent(behavior: Self.work) }
       }
-    }
-
-    private func registerSystemPlugins() throws {
       let token = PRMonitorModel.keychainItem
       try hub.plugins.register(GitPRMonitorPlugin.self) {
         GitPRMonitorPlugin(
           keychain: InMemoryKeychain([token: "demo"]),
           makeProvider: { _, _ in DemoPullRequests() }, clock: .system, opener: { _ in })
       }
+      let quotaKeychain = InMemoryKeychain(
+        Dictionary(
+          uniqueKeysWithValues: [QuotaProviderID.claude, .copilot].map {
+            (AIQuotaModel.keychainItem(for: $0)!, "demo")
+          }))
+      try hub.plugins.register(AIQuotaPlugin.self) {
+        AIQuotaPlugin(
+          keychain: quotaKeychain, makeProvider: { id, _, _ in Self.quota(for: id) },
+          clock: .system)
+      }
+    }
+
+    private func registerSystem() throws {
       try hub.plugins.register(SystemHUDPlugin.self) {
         SystemHUDPlugin(provider: DemoSystemHUD(), time: .system)
       }
@@ -265,9 +365,41 @@
         KeepAwakePlugin(driver: DemoSleepAssertionDriver(), time: .system)
       }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin(provider: DemoBattery()) }
+      let bluetooth = bluetooth
+      let bluetoothBattery = bluetoothBattery
+      let bluetoothClock = bluetoothClock
+      try hub.plugins.register(BluetoothBatteryPlugin.self) {
+        BluetoothBatteryPlugin(
+          source: bluetooth, battery: bluetoothBattery,
+          clock: BluetoothClock(
+            now: { bluetoothClock.now }, sleep: { try await bluetoothClock.sleep($0) }),
+          open: { _ in })
+      }
+      try hub.plugins.register(SystemMonitorPlugin.self) {
+        SystemMonitorPlugin(provider: DemoMetrics(), clock: demoMonitorClock())
+      }
+      hardware.attached = [Fixture.usb(1, speed: .superSpeed)]
+      let hardware = hardware
+      let hardwareClock = hardwareClock
+      try hub.plugins.register(HardwareAlertsPlugin.self) {
+        HardwareAlertsPlugin(source: hardware, clock: hardwareClock.alertClock)
+      }
     }
 
     // MARK: The outside world
+
+    private nonisolated static func quota(for id: QuotaProviderID) -> (any QuotaProvider)? {
+      switch id {
+      case .claude:
+        DemoQuotaProvider(id: id, windows: [("Monthly budget", 86, 9 * 24)])
+      case .copilot:
+        DemoQuotaProvider(id: id, windows: [("Premium requests", 41, 9 * 24)])
+      case .codex:
+        DemoQuotaProvider(id: id, windows: [("5 hours", 23, 3), ("Weekly", 58, 4 * 24)])
+      default:
+        nil
+      }
+    }
 
     /// Clipboard history of a day of work. The pasteboard itself is empty and never read.
     private static func clipboardServices() -> ClipboardServices {

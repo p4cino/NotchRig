@@ -6,18 +6,24 @@
   import Testing
 
   @testable import NotchCore
+  @testable import PluginAIQuota
   @testable import PluginAppleMusic
+  @testable import PluginAudioOutput
+  @testable import PluginAudioWaveform
   @testable import PluginBattery
+  @testable import PluginBluetoothBattery
   @testable import PluginCalendar
   @testable import PluginCameraMirror
   @testable import PluginClipboardOCR
   @testable import PluginFileShelf
   @testable import PluginGitPRMonitor
+  @testable import PluginHardwareAlerts
   @testable import PluginJira
   @testable import PluginKeepAwake
   @testable import PluginLyrics
   @testable import PluginMicMute
   @testable import PluginSystemHUD
+  @testable import PluginSystemMonitor
   @testable import PluginTimers
   @testable import PluginYouTubeMusic
 
@@ -80,9 +86,17 @@
       try await shoot(LyricsPlugin.manifest, as: "expanded-lyrics")
       try demo.hideLyricsActivity()
 
+      try await shoot(AudioOutputPlugin.manifest, as: "expanded-audio-output")
+      try await demo.connectWaveform()
+      try await shoot(AudioWaveformPlugin.manifest, as: "expanded-audio-waveform")
+
       try await demo.connectPullRequests()
       try await shoot(GitPRMonitorPlugin.manifest, as: "expanded-pull-requests")
       try demo.disconnectPullRequests()
+
+      try await demo.configureAIQuota()
+      try await shoot(AIQuotaPlugin.manifest, as: "expanded-ai-quota")
+      try demo.clearAIQuota()
 
       try await shoot(SystemHUDPlugin.manifest, as: "expanded-system-hud")
       try demo.startKeepAwake()
@@ -90,6 +104,16 @@
       try demo.stopKeepAwake()
       try demo.showBatteryInNotch()
       try await shoot(BatteryPlugin.manifest, as: "expanded-battery")
+
+      try await demo.connectBluetoothAccessories()
+      try await shoot(BluetoothBatteryPlugin.manifest, as: "expanded-bluetooth")
+      await demo.disconnectBluetoothAccessories()
+
+      try await shoot(SystemMonitorPlugin.manifest, as: "expanded-system-monitor")
+
+      try await demo.plugInSlowCable()
+      try await shoot(HardwareAlertsPlugin.manifest, as: "expanded-hardware-alerts")
+      try demo.dismissHardwareAlerts()
 
       try await demo.startAgents()
       try await shoot(JiraPlugin.manifest, as: "expanded-devhub")

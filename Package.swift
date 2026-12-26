@@ -1,4 +1,5 @@
 // swift-tools-version: 6.2
+import Foundation
 import PackageDescription
 
 let swiftSettings: [SwiftSetting] = [
@@ -7,14 +8,44 @@ let swiftSettings: [SwiftSetting] = [
   .treatAllWarnings(as: .error),
 ]
 
-/// Built-in plugins. Each is an independent module; shared libraries stay separate from the core.
-let plugins: [Target.Dependency] = [
-  "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginClipboardOCR", "PluginSpotify",
-  "PluginAppleMusic", "PluginYouTubeMusic", "PluginLyrics", "PluginJira", "PluginWorktreeOpenSpec",
-  "PluginAIAgents", "PluginCameraMirror", "PluginMicMute", "PluginSystemHUD", "PluginKeepAwake",
-  "PluginBattery", "PluginGitPRMonitor", "PluginBluetoothBattery", "PluginAIQuota",
-  "PluginSystemMonitor", "PluginHardwareAlerts", "PluginAudioOutput", "PluginAudioWaveform",
+/// Shared libraries whose names start with "Plugin" but that are not plugins.
+let pluginLibraries: Set<String> = ["PluginKeychain", "PluginMediaCore"]
+
+/// What a plugin needs beyond `NotchPluginSDK`. A plugin that needs nothing else is not listed.
+let pluginDependencies: [String: [Target.Dependency]] = [
+  "PluginAIAgents": ["DevHubCore"],
+  "PluginAIQuota": ["PluginKeychain"],
+  "PluginAppleMusic": ["PluginMediaCore"],
+  "PluginAudioWaveform": ["PluginMediaCore"],
+  "PluginGitPRMonitor": ["DevHubCore"],
+  "PluginJira": ["DevHubCore"],
+  "PluginLyrics": ["PluginMediaCore"],
+  "PluginSpotify": ["PluginMediaCore"],
+  "PluginWorktreeOpenSpec": ["DevHubCore"],
+  "PluginYouTubeMusic": ["PluginMediaCore"],
 ]
+
+/// Built-in plugins: every folder `Sources/Plugin<Name>` that is not a shared library. Adding a
+/// plugin therefore needs no edit here, which keeps parallel branches from conflicting in this file.
+/// Each plugin is an independent module; shared libraries stay separate from the core.
+let pluginNames: [String] = {
+  let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appending(path: "Sources", directoryHint: .isDirectory)
+  let names =
+    (try? FileManager.default.contentsOfDirectory(atPath: sources.path))?
+    .filter { $0.hasPrefix("Plugin") && !pluginLibraries.contains($0) }
+    .sorted() ?? []
+  precondition(!names.isEmpty, "No plugin folders found in \(sources.path)")
+  return names
+}()
+
+let plugins: [Target.Dependency] = pluginNames.map { .byName(name: $0) }
+
+let pluginTargets: [Target] = pluginNames.map { name in
+  .target(
+    name: name, dependencies: ["NotchPluginSDK"] + (pluginDependencies[name] ?? []),
+    swiftSettings: swiftSettings)
+}
 
 let package = Package(
   name: "NotchHub",
@@ -25,83 +56,18 @@ let package = Package(
   targets: [
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
     .target(name: "NotchCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginFileShelf", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(name: "PluginTimers", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(name: "PluginCalendar", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginClipboardOCR", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginCameraMirror", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(name: "PluginMicMute", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginSystemHUD", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginKeepAwake", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(name: "PluginBattery", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginBluetoothBattery", dependencies: ["NotchPluginSDK"],
-      swiftSettings: swiftSettings),
-    .target(
-      name: "PluginSystemMonitor", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginHardwareAlerts", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginMediaCore",
-      dependencies: ["NotchPluginSDK"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "PluginSpotify",
-      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "PluginAppleMusic",
-      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "PluginYouTubeMusic",
-      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "PluginLyrics",
-      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "PluginAudioOutput", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginAudioWaveform",
-      dependencies: ["NotchPluginSDK", "PluginMediaCore"],
-      swiftSettings: swiftSettings
-    ),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
+    .target(
+      name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginJira", dependencies: ["DevHubCore", "NotchPluginSDK"],
-      swiftSettings: swiftSettings),
-    .target(
-      name: "PluginWorktreeOpenSpec", dependencies: ["DevHubCore", "NotchPluginSDK"],
-      swiftSettings: swiftSettings),
-    .target(
-      name: "PluginAIAgents", dependencies: ["DevHubCore", "NotchPluginSDK"],
-      swiftSettings: swiftSettings),
-    .target(
-      name: "PluginGitPRMonitor", dependencies: ["DevHubCore", "NotchPluginSDK"],
-      swiftSettings: swiftSettings),
-    .target(
-      name: "PluginAIQuota", dependencies: ["NotchPluginSDK", "PluginKeychain"],
-      swiftSettings: swiftSettings),
+  ] + pluginTargets + [
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
         "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginKeychain", "PluginMediaCore",
       ] + plugins,
       swiftSettings: swiftSettings
-    ),
+    )
   ]
 )
 

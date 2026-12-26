@@ -66,10 +66,10 @@ fizycznym MacBooku: położenie przy notchu, przełączanie ekranów, pełny ekr
 | PLG-MEDIA-03 | Kolejka Spotify przez OAuth PKCE z Client ID użytkownika. Gotowe są tylko interfejsy i pole Client ID; brakuje logowania, zapisu w Keychain i samej kolejki | P2 | Keychain |
 | PLG-MEDIA-04 | `PluginYouTubeMusic` ([#32](https://github.com/p4cino/cmw-ai-apple/issues/32)): utwór z YouTube Music w Safari lub Chrome przez Automation, z miniodtwarzaczem. Opcjonalny fallback to `mediaremote-adapter`, który użytkownik instaluje sam | P2 | Automation |
 | PLG-MEDIA-05 | `PluginLyrics` ([#29](https://github.com/p4cino/cmw-ai-apple/issues/29)): zsynchronizowane teksty z LRCLIB po HTTPS, z lokalnym cache; klik w linię przewija utwór. Wysyła tytuł i wykonawcę, więc wymaga jasnej informacji | P2 | – |
-| PLG-MEDIA-06 | Waveform z Core Audio process tap, z animacją zastępczą bez zgody | P2 | System Audio Recording |
-| PLG-MEDIA-07 | Przełączanie wyjścia audio i AirPods (Core Audio) | P1 | – |
+| PLG-MEDIA-06 | Waveform z Core Audio process tap. ✅ Kod i testy gotowe jako `PluginAudioWaveform` ([#25](https://github.com/p4cino/cmw-ai-apple/issues/25)): tap tylko gdy widok jest na ekranie i coś gra, prośba o zgodę dopiero po *Connect*, bez animacji zastępczej (bez dźwięku pokazuje podpowiedź). 🟡 Nie sprawdzono na prawdziwym tapie i prawdziwym wyjściu audio | P2 | System Audio Recording |
+| PLG-MEDIA-07 | Przełączanie wyjścia audio (Core Audio). ✅ Kod i testy gotowe jako `PluginAudioOutput` ([#25](https://github.com/p4cino/cmw-ai-apple/issues/25)): lista urządzeń z rodzajem połączenia, przełączenie jednym kliknięciem lub z palety, śledzi zmiany z zewnątrz bez odpytywania. 🟡 Nie sprawdzono z prawdziwymi AirPods, USB i HDMI | P1 | – |
 
-Kod PLG-MEDIA-01, PLG-MEDIA-02, PLG-MEDIA-04 i PLG-MEDIA-05 jest gotowy. Do domknięcia zostają: test
+Kod PLG-MEDIA-01, PLG-MEDIA-02, PLG-MEDIA-04, PLG-MEDIA-05, PLG-MEDIA-06 i PLG-MEDIA-07 jest gotowy. Do domknięcia zostają: test
 na Macu z zalogowanym Spotify i prawdziwą biblioteką Music oraz niezależny przegląd architektury i
 audyt kodu wymagane w #6, a dla YouTube Music i tekstów próba z prawdziwą przeglądarką i prawdziwym
 LRCLIB.
@@ -111,7 +111,7 @@ Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → a
 | PLG-DEV-06 | Zatwierdzanie akcji agenta w notchu (**Approve / Deny**), priorytet krytyczny | P1 | – |
 | PLG-DEV-07 | Edytowalne szablony poleceń, by dodać agenta bez zmian w kodzie | P2 | – |
 | PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty. 🟡 Kod i testy gotowe jako `PluginGitPRMonitor` (GitHub; issue [#23](https://github.com/p4cino/cmw-ai-apple/issues/23), tam oznaczone jako „PLG-DEV-04”). Zostaje próba z prawdziwym kontem i dostawca GitLab | P1 | Keychain |
-| PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. Dostawcy nie mają wspólnego API, część danych tylko z lokalnych logów | P2 | zależnie od wyniku |
+| PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. ✅ Zamknięty jako `PluginAIQuota` ([#30](https://github.com/p4cino/cmw-ai-apple/issues/30)) z trzema dostawcami: GitHub Copilot (API billingowe, klucz użytkownika), Claude (tylko organizacje API, wydatki wobec budżetu) i Codex (lokalne logi `rollout-*.jsonl`). Cursor i Gemini nie mają legalnego źródła dla zwykłego użytkownika i są oznaczone jako nieobsługiwane. 🟡 Odpowiedzi dostawców sprawdzono tylko na fixture'ach, nie na prawdziwych kontach | P2 | Keychain |
 
 **Stan:** 🟡 PLG-DEV-00 – PLG-DEV-07. Kod i testy są gotowe; otwarta jest próba na Macu z prawdziwym
 kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
@@ -190,10 +190,11 @@ domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
 
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
-| PLG-SYS-01 | Monitor CPU, GPU, RAM, sieci i dysku. Próbkuje tylko, gdy jest widoczny | P2 | – |
+| PLG-SYS-01 | Monitor CPU, GPU, RAM, sieci i dysku. ✅ Kod i testy gotowe jako `PluginSystemMonitor` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): próbkowanie co 1 s tylko przy widocznym widoku, w tle co 5 s i tylko gdy włączona jest reguła alertu (domyślnie CPU 90% przez 60 s) | P2 | – |
 | PLG-SYS-02 | ⚠️ Spike: temperatury i wentylatory. Czujniki Apple Silicon są nieudokumentowane | P3 | – |
-| PLG-SYS-03 | Bateria i połączenie urządzeń Bluetooth | P2 | Bluetooth |
+| PLG-SYS-03 | Bateria i połączenie urządzeń Bluetooth. ✅ Kod i testy gotowe jako `PluginBluetoothBattery` ([#37](https://github.com/p4cino/cmw-ai-apple/issues/37)): powiadomienie o połączeniu, poziomy baterii i jednorazowy alert niskiego poziomu. Poziom baterii tylko dla akcesoriów z publicznym wpisem HID, AirPods pokazują „Battery unavailable”. 🟡 Nie sprawdzono z prawdziwymi akcesoriami | P2 | Bluetooth |
 | PLG-SYS-04 | Podłączenie dysków i bezpieczne wysuwanie | P2 | – |
+| PLG-SYS-05 | Ostrzeżenia sprzętowe. ✅ Kod i testy gotowe jako `PluginHardwareAlerts` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): ładowarka za słaba na obciążenie oraz łącze USB wolniejsze niż dotychczas najlepsze dla tego samego modelu. Nie wykrywa pierwszego wolnego połączenia ani degradacji Thunderbolt (brak wiarygodnego źródła w publicznym API). 🟡 Nie sprawdzono z prawdziwą ładowarką i USB | P2 | – |
 | PLG-AUD-01 | ⚠️ Spike: głośność osobno dla aplikacji (Core Audio process taps) | P2 | System Audio Recording |
 | PLG-WELL-01 | Przerwy dla oczu i przypomnienia o ruchu, wstrzymywane na spotkaniach | P2 | – |
 | PLG-WELL-02 | Pogoda. Wymaga wyboru źródła bez klucza i opłat | P3 | Location lub ręczne miasto |
