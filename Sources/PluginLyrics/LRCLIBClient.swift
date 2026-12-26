@@ -196,11 +196,12 @@ struct LRCLIBClient: Sendable {
         score += 30
       }
 
-      if !normalizedArtist.isEmpty,
-        let recordArtist = record.artistName?.sanitizedLyricText.lowercased(),
-        recordArtist == normalizedArtist
-      {
-        score += 20
+      if !normalizedArtist.isEmpty {
+        // A same-titled song by an unrelated artist is a different song.
+        guard let recordArtist = record.artistName?.sanitizedLyricText.lowercased(),
+          recordArtist.contains(normalizedArtist) || normalizedArtist.contains(recordArtist)
+        else { continue }
+        if recordArtist == normalizedArtist { score += 20 }
       }
 
       if !normalizedAlbum.isEmpty,

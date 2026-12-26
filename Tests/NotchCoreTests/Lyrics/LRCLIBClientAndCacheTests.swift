@@ -639,6 +639,17 @@ struct LRCLIBClientAndCacheTests {
       return
     }
     #expect(synced.lines.map(\.text) == ["Right song"])
+    let otherArtist = LRCLIBRecord(
+      id: 3,
+      trackName: "Aurora",
+      artistName: "Someone Else",
+      albumName: nil,
+      duration: 400,
+      instrumental: false,
+      plainLyrics: "Wrong artist",
+      syncedLyrics: nil
+    )
+    #expect(LRCLIBClient.selectBestMatch(from: [otherArtist], for: query) == .notFound)
     #expect(LRCLIBClient.normalizedTitleKey("Song - 2011 Remaster") == "song")
     #expect(LRCLIBClient.normalizedTitleKey("(Intro)") == "(intro)")
   }
