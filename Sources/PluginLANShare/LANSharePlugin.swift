@@ -20,7 +20,7 @@ public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
     summary: "Share a dropped file over local Wi-Fi via a temporary QR code and token-gated URL.",
     category: .productivity,
     systemImage: "qrcode",
-    isEnabledByDefault: true,
+    isEnabledByDefault: false,
     permissions: [.localNetwork]
   )
 

@@ -150,7 +150,7 @@ struct LANShareModelTests {
   func manifestAndDropOffer() {
     let manifest = LANSharePlugin.manifest
     #expect(manifest.permissions == [.localNetwork])
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
 
     let harness = makeHarness()
     let offer = harness.plugin.fileDropOffer

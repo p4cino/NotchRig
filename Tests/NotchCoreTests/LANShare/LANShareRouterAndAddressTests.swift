@@ -110,6 +110,21 @@ struct LANShareRouterAndAddressTests {
     )
   }
 
+  @Test("Host check fails closed when the bound port is not known yet")
+  func hostCheckFailsClosedWithoutPort() {
+    let request = LANShareHTTPRequest(
+      method: "GET",
+      target: "/download/\(token)",
+      version: "HTTP/1.1",
+      headers: ["host": "192.168.1.5:55555"]
+    )
+    #expect(
+      LANShareRouter.route(
+        request: request, expectedToken: token, expectedHost: "192.168.1.5", expectedPort: nil
+      ) == .notFound
+    )
+  }
+
   @Test("Connection gate caps concurrent slots at 4 and releases idempotently")
   func connectionGateCap() {
     var gate = LANShareConnectionGate(maxConcurrent: 4)

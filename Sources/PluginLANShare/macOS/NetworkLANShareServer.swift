@@ -107,6 +107,18 @@
         stop()
         callback?(.listenerFailed(sessionID: sessionID, reason: error.localizedDescription))
 
+      case .waiting(let error):
+        // The listener cannot start (Local Network permission denied or pending, firewall, no
+        // network). Fail visibly instead of showing "Starting…" until the share times out.
+        let callback = onEvent
+        stop()
+        callback?(
+          .listenerFailed(
+            sessionID: sessionID,
+            reason:
+              "Cannot listen on the local network (\(error.localizedDescription)). Check Local Network access in System Settings."
+          ))
+
       case .cancelled:
         break
 

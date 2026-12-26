@@ -20,8 +20,9 @@ public enum LANShareRouter {
     expectedHost: String? = nil,
     expectedPort: UInt16? = nil
   ) -> LANShareRouteDecision {
-    if let expectedHost, let expectedPort {
-      guard
+    if let expectedHost {
+      // Fail closed: a Host check was requested, so the port must be known too.
+      guard let expectedPort,
         isValidHost(request.headers["host"], expectedIP: expectedHost, expectedPort: expectedPort)
       else {
         return .notFound
