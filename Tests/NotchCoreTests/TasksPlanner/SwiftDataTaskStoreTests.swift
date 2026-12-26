@@ -156,8 +156,8 @@
       #expect((attributes[.posixPermissions] as? Int) == 0o700)
     }
 
-    @Test func theDefaultFolderIsInApplicationSupport() {
-      let path = SwiftDataTaskStore.defaultDirectory().path
+    @Test func theDefaultFolderIsInApplicationSupport() throws {
+      let path = try SwiftDataTaskStore.defaultDirectory().path
       #expect(path.hasSuffix("/Library/Application Support/NotchHub/PluginTasksPlanner"))
     }
 
@@ -168,6 +168,25 @@
       #expect(
         TasksPlannerMigrationPlan.schemas.count == TasksPlannerMigrationPlan.stages.count + 1)
       #expect(TasksPlannerMigrationPlan.schemas.first is TasksPlannerSchemaV1.Type)
+    }
+
+    @Test func versionOneStoresExactlyTheseAttributes() {
+      // Changing any of these in place would break the stores of users who already have data.
+      // A change belongs in a new schema version with a migration stage.
+      let schema = Schema(versionedSchema: TasksPlannerSchemaV1.self)
+      var found: [String: Set<String>] = [:]
+      for entity in schema.entities {
+        found[entity.name] = Set(
+          entity.attributes.map { "\($0.name): \(String(describing: $0.valueType))" })
+      }
+      #expect(
+        found == [
+          "TaskRecord": [
+            "id: UUID", "title: String", "createdAt: Date", "dayKey: Optional<Int>",
+            "completedAt: Optional<Date>", "position: Double",
+          ],
+          "NoteRecord": ["id: UUID", "text: String", "createdAt: Date", "updatedAt: Date"],
+        ])
     }
 
     @Test func identifiersAreUniqueSoASaveCanNeverDuplicateAnItem() throws {

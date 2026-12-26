@@ -54,11 +54,8 @@ struct TasksPlannerLifecycleTests {
     try await fixture.appear()
 
     #expect(fixture.storesOpened == 1)
-    // The authorization is read, which never prompts, and nothing else is asked of the calendar.
-    #expect(fixture.source.accessReads == 1)
-    #expect(fixture.source.prompts == 0)
-    #expect(fixture.source.reads.isEmpty)
-    #expect(fixture.source.observers.isEmpty)
+    // The calendar is not touched at all until the user presses Connect Calendar.
+    #expect(!fixture.source.touched)
     #expect(fixture.clock.sleeperCount == 1)
     #expect(fixture.clock.timeObserverCount == 1)
   }
@@ -281,6 +278,12 @@ struct TasksPlannerLifecycleTests {
     #expect(throws: TaskCaptureError.tooLong) {
       try capture.addNote(text: String(repeating: "x", count: PlannerLimits.noteLength + 1))
     }
+    #expect(throws: TaskCaptureError.invalidDay) {
+      try capture.addTask(title: "x", scheduledOn: .distantFuture)
+    }
+    #expect(throws: TaskCaptureError.invalidDay) {
+      try capture.addTask(title: "x", scheduledOn: .distantPast)
+    }
     fixture.storeOpenFails = true
     #expect(throws: TaskCaptureError.storageUnavailable) {
       try capture.addTask(title: "x", scheduledOn: nil)
@@ -358,10 +361,15 @@ struct TasksPlannerLifecycleTests {
 
   @Test func nothingInTheModuleSyncsToACloud() throws {
     let files = try swiftFiles()
+    var configurations = 0
     for file in files {
       #expect(!file.text.contains("import CloudKit"), "\(file.name) imports CloudKit")
-      #expect(!file.text.contains(".private("), "\(file.name) configures a CloudKit database")
-      #expect(!file.text.contains(".automatic"), "\(file.name) lets SwiftData choose CloudKit")
+      // Every place that configures a store says `.none`, the only value that never syncs.
+      for part in file.text.components(separatedBy: "cloudKitDatabase:").dropFirst() {
+        configurations += 1
+        #expect(part.hasPrefix(" .none"), "\(file.name) configures CloudKit")
+      }
     }
+    #expect(configurations == 1)
   }
 }

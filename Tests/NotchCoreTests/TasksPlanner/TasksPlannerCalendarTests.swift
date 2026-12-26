@@ -30,12 +30,54 @@ struct TasksPlannerCalendarTests {
     model.showNextWeek()
     await settle()
 
-    #expect(model.access == .undetermined)
+    #expect(!model.isCalendarConnected)
     #expect(model.events.isEmpty)
+    // Not even the authorization is read before the user connects.
+    #expect(!fixture.source.touched)
+  }
+
+  @Test func accessGrantedForAnotherFeatureIsNotUsedUntilTheUserConnects() async throws {
+    let fixture = PlannerFixture(access: .granted, connected: false)
+    fixture.source.stored = [event("standup", fixture.clock.calendar, 14, 9)]
+    let model = try await fixture.appear()
+    #expect(!fixture.source.touched)
+    #expect(model.events.isEmpty)
+
+    model.connectCalendar()
+    await settle()
     #expect(fixture.source.prompts == 0)
-    #expect(fixture.source.reads.isEmpty)
-    #expect(fixture.source.observers.isEmpty)
-    #expect(fixture.source.accessReads == 1)
+    #expect(model.isCalendarConnected)
+    #expect(model.events.map(\.title) == ["standup"])
+    #expect(fixture.source.observers.count == 1)
+  }
+
+  @Test func theConnectionIsRememberedAcrossRestartsOfThePlugin() async throws {
+    let fixture = PlannerFixture(access: .undetermined)
+    fixture.source.stored = [event("standup", fixture.clock.calendar, 14, 9)]
+    let first = try await fixture.appear()
+    first.connectCalendar()
+    await settle()
+    #expect(fixture.source.prompts == 1)
+
+    fixture.hub.plugins.setEnabled(false, for: fixture.id)
+    fixture.hub.plugins.setEnabled(true, for: fixture.id)
+    let second = try fixture.model()
+    #expect(second.isCalendarConnected)
+    second.plannerDidAppear()
+    await settle()
+    // The planner reads again without another press or another prompt.
+    #expect(fixture.source.prompts == 1)
+    #expect(second.events.map(\.title) == ["standup"])
+  }
+
+  @Test func refusingDoesNotCountAsConnecting() async throws {
+    let fixture = PlannerFixture(access: .undetermined)
+    fixture.source.answersPrompt = { false }
+    let model = try await fixture.appear()
+    model.connectCalendar()
+    await settle()
+    #expect(!model.isCalendarConnected)
+    #expect(model.access == .denied)
   }
 
   @Test func connectingPromptsOnceAndLoadsTheWeek() async throws {
@@ -68,11 +110,20 @@ struct TasksPlannerCalendarTests {
     let model = try await fixture.appear()
     try model.addTask(title: "task", on: PlannerDay(2026, 1, 14))
 
+    let events = model.events
+    let reads = fixture.source.reads.count
     #expect(model.events(on: PlannerDay(2026, 1, 14)).map(\.title) == ["standup"])
     #expect(model.board.tasks(on: PlannerDay(2026, 1, 14)).map(\.title) == ["task"])
-    // Tasks never turn into events and events never turn into tasks.
+
+    // Working with tasks leaves the events exactly as they were, and reads nothing.
+    let id = try #require(model.tasks.first?.id)
+    try model.schedule(id, on: PlannerDay(2026, 1, 15))
+    try model.setDone(id, true)
+    try model.deleteTask(id)
+    #expect(model.events == events)
+    #expect(fixture.source.reads.count == reads)
     #expect(fixture.source.prompts == 0)
-    #expect(model.tasks.count == 1)
+    #expect(model.tasks.isEmpty)
   }
 
   @Test func anAlreadyGrantedAccessLoadsWithoutAPrompt() async throws {
@@ -108,9 +159,10 @@ struct TasksPlannerCalendarTests {
   @Test func accessThatWasDeniedBeforeNeverPrompts() async throws {
     let fixture = PlannerFixture(access: .denied)
     let model = try await fixture.appear()
-    #expect(model.access == .denied)
+    #expect(!fixture.source.touched)
     model.connectCalendar()
     await settle()
+    #expect(model.access == .denied)
     #expect(fixture.source.prompts == 0)
     #expect(fixture.opened.count == 1)
     #expect(fixture.source.reads.isEmpty)

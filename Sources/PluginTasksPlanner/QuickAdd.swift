@@ -39,6 +39,7 @@ extension PlannerError {
     case .tooLong: "That is too long."
     case .limitReached: "There is no room for more items."
     case .notFound: "That item no longer exists."
+    case .invalidDay: "That day can't be shown."
     case .storageUnavailable: "Couldn't save to the local database."
     case .notRunning: "Tasks & Planner is switched off."
     }

@@ -5,11 +5,12 @@ import Observation
 /// Tasks, notes and the week around them.
 ///
 /// **Nothing runs while the planner is not on screen.** `start()` only registers two commands. The
-/// database opens when something first needs it, and EventKit is touched only after the planner has
-/// appeared (to read the authorization, which never prompts) or the user pressed Connect Calendar
-/// (the only thing that prompts). While the planner is visible there is one task that sleeps until
-/// the next midnight, one that waits for clock, time-zone and region changes, and, with access, one
-/// that waits for calendar changes. Leaving the planner or `stop()` cancels all of them.
+/// database opens when something first needs it. EventKit is not touched at all until the user has
+/// pressed Connect Calendar in the planner, which is the only thing that can prompt; from then on
+/// the planner reads the authorization when it appears, and events while access is granted. While
+/// the planner is visible there is one task that sleeps until the next midnight, one that waits for
+/// clock, time-zone and region changes, and, once connected, one that waits for calendar changes.
+/// Leaving the planner or `stop()` cancels all of them.
 ///
 /// Every change is saved first and applied to the in-memory state afterwards, so what the user sees
 /// is never ahead of what is stored.
@@ -26,6 +27,8 @@ final class TasksPlannerModel {
   /// Syncing an account posts a burst of change notifications; this turns it into one reload.
   static let changeDelay: TimeInterval = 0.5
 
+  static let connectedKey = "calendarConnected"
+
   private static let privacySettings = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
 
@@ -39,7 +42,10 @@ final class TasksPlannerModel {
   private(set) var weekOffset = 0
   /// What the user picked in the week, or `nil` for today (or the first day of another week).
   private var selection: PlannerDay?
+  /// What the planner last learned about the authorization. Unknown until the user connects.
   private(set) var access = PlannerEventAccess.undetermined
+  /// The user pressed Connect Calendar in the planner, so the planner may read events.
+  private(set) var isCalendarConnected: Bool
   /// The events of `week`. Empty without access.
   private(set) var events: [PlannerEvent] = []
 
@@ -71,6 +77,7 @@ final class TasksPlannerModel {
     self.source = source
     self.presenter = presenter
     self.environment = environment
+    isCalendarConnected = context.preference(Bool.self, forKey: Self.connectedKey) ?? false
     let calendar = environment.gregorian
     let today = PlannerDay(environment.now(), in: calendar)
     self.today = today
@@ -118,11 +125,15 @@ final class TasksPlannerModel {
   func plannerDidAppear() {
     guard !isStopped else { return }
     isPlannerVisible = true
+    lastError = nil
     loadIfNeeded()
     refreshClock()
     armDayTimer()
     observeTimeChanges()
-    reconcileCalendar()
+    if isCalendarConnected {
+      refreshAccess()
+      applyAccess()
+    }
   }
 
   /// The planner left the screen. Cancels everything that waits.
@@ -145,7 +156,15 @@ final class TasksPlannerModel {
     guard storage == .notLoaded, !isStopped else { return }
     do {
       let store = try makeStore()
-      tasks = try store.loadTasks()
+      let calendar = environment.gregorian
+      // A damaged day would hide its task, so it is shown in the inbox until the user moves it.
+      tasks = try store.loadTasks().map { task in
+        var task = task
+        if let day = task.scheduledDay, !day.isValid(in: calendar) {
+          task.scheduledDay = nil
+        }
+        return task
+      }
       notes = try store.loadNotes()
       self.store = store
       storage = .ready
@@ -182,14 +201,23 @@ final class TasksPlannerModel {
     }
   }
 
-  /// Runs a user action and keeps the reason if it fails, for the view to show.
-  func attempt(_ action: () throws -> Void) {
+  /// Runs a user action and keeps the reason if it fails, for the view to show. Returns whether it
+  /// succeeded.
+  @discardableResult
+  func attempt(_ action: () throws -> Void) -> Bool {
     do {
       try action()
       lastError = nil
+      return true
     } catch {
       lastError = (error as? PlannerError ?? .storageUnavailable).message
+      return false
     }
+  }
+
+  /// Like `attempt`, for a form that stays open and shows why: the reason, or `nil` on success.
+  func reason(of action: () throws -> Void) -> String? {
+    attempt(action) ? nil : lastError
   }
 
   // MARK: Tasks
@@ -197,6 +225,7 @@ final class TasksPlannerModel {
   @discardableResult
   func addTask(title raw: String, on day: PlannerDay? = nil) throws -> UUID {
     let title = try PlannerInput.title(raw)
+    if let day, !day.isValid(in: calendar) { throw PlannerError.invalidDay }
     let store = try writableStore()
     guard tasks.count < PlannerLimits.itemCount else { throw PlannerError.limitReached }
     let task = PlannerTask(
@@ -226,8 +255,7 @@ final class TasksPlannerModel {
 
   /// Puts the task on `day`, or back in the inbox for `nil`, after the tasks already there.
   func schedule(_ id: UUID, on day: PlannerDay?) throws {
-    let calendar = calendar
-    if let day, !day.isValid(in: calendar) { throw PlannerError.notFound }
+    if let day, !day.isValid(in: calendar) { throw PlannerError.invalidDay }
     guard let task = tasks.first(where: { $0.id == id }) else { throw PlannerError.notFound }
     guard task.scheduledDay != day else { return }
     let position = board.endPosition(of: day)
@@ -248,8 +276,10 @@ final class TasksPlannerModel {
     try deleteTasks([id])
   }
 
-  func clearCompleted() throws {
-    try deleteTasks(Set(tasks.filter(\.isDone).map(\.id)))
+  /// Deletes the finished tasks that were never scheduled, which are the ones the inbox lists under
+  /// Done. Finished tasks on a day stay, as a record of what was done.
+  func clearDoneInbox() throws {
+    try deleteTasks(Set(board.doneInbox.map(\.id)))
   }
 
   private func deleteTasks(_ ids: Set<UUID>) throws {
@@ -424,14 +454,15 @@ final class TasksPlannerModel {
   // MARK: Calendar events (read-only)
 
   /// Responds to the user pressing Connect Calendar: prompts, or opens System Settings if macOS
-  /// would no longer show a prompt. The only caller of the prompt.
+  /// would no longer show a prompt. The only caller of the prompt, and the first thing that touches
+  /// EventKit.
   func connectCalendar() {
     guard !isStopped else { return }
-    reconcileCalendar()
+    refreshAccess()
     switch access {
     case .undetermined: requestAccess()
     case .denied: Self.privacySettings.map(environment.open)
-    case .granted: break
+    case .granted: connectionSucceeded()
     }
   }
 
@@ -445,15 +476,32 @@ final class TasksPlannerModel {
       }
       guard !Task.isCancelled, let self else { return }
       isRequestingAccess = false
-      reconcileCalendar(granted: isGranted)
+      refreshAccess(granted: isGranted)
+      if access == .granted {
+        connectionSucceeded()
+      } else {
+        applyAccess()
+      }
     }
   }
 
-  /// Reads the authorization (never prompts) and starts or stops reading events to match.
-  private func reconcileCalendar(granted: Bool? = nil) {
-    guard !isStopped else { return }
+  /// Remembers that the user connected the calendar, so that later launches read it again without
+  /// another press.
+  private func connectionSucceeded() {
+    isCalendarConnected = true
+    // Writing fails only if the plugin was switched off meanwhile, when this no longer matters.
+    try? context.setPreference(true, forKey: Self.connectedKey)
+    applyAccess()
+  }
+
+  private func refreshAccess(granted: Bool? = nil) {
     access = granted == true ? .granted : source.access
-    if access == .granted {
+  }
+
+  /// Starts or stops reading events to match the authorization.
+  private func applyAccess() {
+    guard !isStopped else { return }
+    if access == .granted && isCalendarConnected {
       if isPlannerVisible {
         observeCalendarChanges()
         loadEvents()
@@ -475,7 +523,7 @@ final class TasksPlannerModel {
   }
 
   private func loadEvents(after delay: TimeInterval = 0) {
-    guard access == .granted, isPlannerVisible, !isStopped else { return }
+    guard access == .granted, isCalendarConnected, isPlannerVisible, !isStopped else { return }
     loadGeneration += 1
     let generation = loadGeneration
     let interval = week.interval

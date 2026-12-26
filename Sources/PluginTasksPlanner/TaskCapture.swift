@@ -6,6 +6,8 @@ public enum TaskCaptureError: Error, Equatable, Sendable {
   case empty
   case tooLong
   case limitReached
+  /// `scheduledOn` is too far in the past or future to be shown in the planner.
+  case invalidDay
   /// The local database could not be opened or written.
   case storageUnavailable
   /// The plugin is switched off.
@@ -36,6 +38,7 @@ extension TaskCaptureError {
     case .empty: self = .empty
     case .tooLong: self = .tooLong
     case .limitReached: self = .limitReached
+    case .invalidDay: self = .invalidDay
     case .notRunning: self = .notRunning
     // Not found cannot happen while adding.
     case .storageUnavailable, .notFound: self = .storageUnavailable

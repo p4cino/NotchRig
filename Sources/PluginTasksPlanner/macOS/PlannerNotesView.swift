@@ -49,7 +49,8 @@
       .popover(isPresented: $isEditing, arrowEdge: .bottom) {
         TextEditForm(
           initialText: note.text,
-          onSave: { text in model.attempt { try model.updateNote(note.id, text: text) } },
+          isMultiline: true,
+          onSave: { text in model.reason { try model.updateNote(note.id, text: text) } },
           onDone: { isEditing = false }
         )
         .padding(12)

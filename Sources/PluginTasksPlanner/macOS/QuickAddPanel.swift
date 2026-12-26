@@ -34,11 +34,11 @@
           .pickerStyle(.segmented)
           .labelsHidden()
         }
-        if let message {
-          Text(message)
-            .font(.caption)
-            .foregroundStyle(.red)
-        }
+        // Always there, so that a message never changes the size of the popover or the panel.
+        Text(message ?? " ")
+          .font(.caption)
+          .foregroundStyle(.red)
+          .lineLimit(1)
       }
       .onAppear { isFocused = true }
       .onChange(of: text) { message = nil }
@@ -56,37 +56,65 @@
     }
   }
 
-  /// A small text field for changing the title of a task or the text of a note.
+  /// A small editor for the title of a task or the text of a note. It stays open, with the reason,
+  /// when the change is refused, so that what was typed is not lost.
   struct TextEditForm: View {
     let initialText: String
-    let onSave: (String) -> Void
-    var onDone: () -> Void = {}
+    var isMultiline = false
+    /// Returns why the change was refused, or `nil` if it was saved.
+    let onSave: (String) -> String?
+    let onDone: () -> Void
 
     @State private var text: String
+    @State private var message: String?
     @FocusState private var isFocused: Bool
 
-    init(initialText: String, onSave: @escaping (String) -> Void, onDone: @escaping () -> Void) {
+    init(
+      initialText: String,
+      isMultiline: Bool = false,
+      onSave: @escaping (String) -> String?,
+      onDone: @escaping () -> Void
+    ) {
       self.initialText = initialText
+      self.isMultiline = isMultiline
       self.onSave = onSave
       self.onDone = onDone
       _text = State(initialValue: initialText)
     }
 
     var body: some View {
-      HStack(spacing: 8) {
-        TextField("Text", text: $text)
-          .textFieldStyle(.plain)
-          .focused($isFocused)
-          .onSubmit(save)
-        Button("Save", action: save)
-          .keyboardShortcut(.defaultAction)
+      VStack(alignment: .trailing, spacing: 6) {
+        if isMultiline {
+          TextEditor(text: $text)
+            .font(.body)
+            .focused($isFocused)
+            .frame(height: 96)
+        } else {
+          TextField("Text", text: $text)
+            .textFieldStyle(.plain)
+            .focused($isFocused)
+            .onSubmit(save)
+        }
+        HStack {
+          Text(message ?? " ")
+            .font(.caption)
+            .foregroundStyle(.red)
+            .lineLimit(1)
+          Spacer(minLength: 8)
+          Button("Save", action: save)
+            .keyboardShortcut(.defaultAction)
+        }
       }
       .onAppear { isFocused = true }
+      .onChange(of: text) { message = nil }
     }
 
     private func save() {
-      onSave(text)
-      onDone()
+      if let reason = onSave(text) {
+        message = reason
+      } else {
+        onDone()
+      }
     }
   }
 

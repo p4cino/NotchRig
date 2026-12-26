@@ -25,6 +25,11 @@ enum PlannerLimits {
   static let titleLength = 500
   static let noteLength = 10_000
   static let itemCount = 10_000
+  /// Input longer than this many UTF-8 bytes is refused before it is measured in characters.
+  static let titleBytes = titleLength * 4 + 1_000
+  static let noteBytes = noteLength * 4 + 1_000
+  /// Days outside these years are refused: they could never be shown.
+  static let years = 1900...2200
 }
 
 enum PlannerError: Error, Equatable {
@@ -32,6 +37,8 @@ enum PlannerError: Error, Equatable {
   case tooLong
   case limitReached
   case notFound
+  /// A day that does not exist, or is too far away to be shown.
+  case invalidDay
   /// The task database could not be opened or written. The detail is never shown, because it can
   /// contain a path.
   case storageUnavailable
@@ -42,6 +49,7 @@ enum PlannerError: Error, Equatable {
 enum PlannerInput {
   /// A task title is one line: line breaks become spaces.
   static func title(_ raw: String) throws(PlannerError) -> String {
+    guard raw.utf8.count <= PlannerLimits.titleBytes else { throw .tooLong }
     let single = raw.split(whereSeparator: \.isNewline).joined(separator: " ")
     let title = single.trimmingCharacters(in: .whitespaces)
     guard !title.isEmpty else { throw .empty }
@@ -50,6 +58,7 @@ enum PlannerInput {
   }
 
   static func note(_ raw: String) throws(PlannerError) -> String {
+    guard raw.utf8.count <= PlannerLimits.noteBytes else { throw .tooLong }
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { throw .empty }
     guard text.count <= PlannerLimits.noteLength else { throw .tooLong }

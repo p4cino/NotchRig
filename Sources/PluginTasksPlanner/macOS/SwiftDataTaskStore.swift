@@ -97,10 +97,13 @@
       context.autosaveEnabled = false
     }
 
-    static func defaultDirectory() -> URL {
-      let base =
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+    /// Fails rather than falling back to a temporary folder, which the system may empty.
+    static func defaultDirectory() throws -> URL {
+      guard
+        let base = FileManager.default.urls(
+          for: .applicationSupportDirectory, in: .userDomainMask
+        ).first
+      else { throw CocoaError(.fileNoSuchFile) }
       return
         base
         .appending(path: "NotchHub", directoryHint: .isDirectory)
@@ -126,11 +129,12 @@
     }
 
     func deleteTasks(_ ids: Set<UUID>) throws {
+      let identifiers = Array(ids)
       try commit {
-        for id in ids {
-          for record in try context.fetch(taskDescriptor(id)) {
-            context.delete(record)
-          }
+        let doomed = FetchDescriptor<TaskRecord>(
+          predicate: #Predicate { identifiers.contains($0.id) })
+        for record in try context.fetch(doomed) {
+          context.delete(record)
         }
       }
     }

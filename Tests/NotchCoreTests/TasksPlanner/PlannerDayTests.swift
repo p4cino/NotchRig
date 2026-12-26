@@ -62,11 +62,15 @@ struct PlannerDayTests {
   @Test func shiftingByWeeksMovesBySevenDays() {
     let calendar = Calendar.planner(firstWeekday: 2)
     let week = PlannerWeek(containing: PlannerDay(2026, 1, 14), calendar: calendar)
-    let next = week.shifted(byWeeks: 1, calendar: calendar)
-    #expect(next.days.first == PlannerDay(2026, 1, 19))
-    #expect(next.shifted(byWeeks: -1, calendar: calendar) == week)
-    #expect(week.shifted(byWeeks: -3, calendar: calendar).days.first == PlannerDay(2025, 12, 22))
-    #expect(week.shifted(byWeeks: 52, calendar: calendar).days.first == PlannerDay(2027, 1, 11))
+    func shifted(_ weeks: Int) -> PlannerWeek {
+      PlannerWeek(
+        containing: week.days[0].adding(days: 7 * weeks, in: calendar), calendar: calendar)
+    }
+    #expect(shifted(1).days.first == PlannerDay(2026, 1, 19))
+    #expect(shifted(-3).days.first == PlannerDay(2025, 12, 22))
+    #expect(shifted(52).days.first == PlannerDay(2027, 1, 11))
+    // Neighbouring weeks share a boundary: no moment is missing and none is counted twice.
+    #expect(shifted(1).interval.start == week.interval.end)
   }
 
   // MARK: Daylight-saving time
@@ -99,7 +103,7 @@ struct PlannerDayTests {
     #expect(week.days.first == PlannerDay(2026, 3, 23))
     #expect(week.days.last == PlannerDay(2026, 3, 29))
     #expect(week.days[6].interval(in: calendar).duration == 23 * 3600)
-    let next = week.shifted(byWeeks: 1, calendar: calendar)
+    let next = PlannerWeek(containing: PlannerDay(2026, 3, 30), calendar: calendar)
     #expect(next.days.first == PlannerDay(2026, 3, 30))
     #expect(next.interval.start == week.interval.end)
   }

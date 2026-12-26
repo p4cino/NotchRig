@@ -99,22 +99,20 @@
       }
     }
 
-    /// The only way to ask for calendar access. Without it the planner shows tasks alone.
+    /// The only way to connect the calendar, and the first thing that touches it. Without it the
+    /// planner shows tasks alone.
     @ViewBuilder private var calendarButton: some View {
-      switch model.access {
-      case .granted:
-        EmptyView()
-      case .undetermined:
-        Button(
-          "Connect Calendar", systemImage: "calendar.badge.plus", action: model.connectCalendar
-        )
-        .help("Show your calendar events next to your tasks. Events are only read.")
-      case .denied:
+      if model.isCalendarConnected && model.access == .denied {
         Button(
           "Calendar Access…", systemImage: "calendar.badge.exclamationmark",
           action: model.connectCalendar
         )
         .help("Calendar access is off. Open System Settings to allow it.")
+      } else if !model.isCalendarConnected || model.access == .undetermined {
+        Button(
+          "Connect Calendar", systemImage: "calendar.badge.plus", action: model.connectCalendar
+        )
+        .help("Show your calendar events next to your tasks. Events are only read.")
       }
     }
   }

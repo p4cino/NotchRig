@@ -250,7 +250,9 @@ final class FakeQuickAddPresenter: QuickAddPresenting {
 @MainActor
 final class PlannerFixture {
   let clock: PlannerTestClock
-  let hub = NotchHub(store: InMemoryStore())
+  /// The preferences of every plugin, which outlive one start of the plugin as they do in the app.
+  let preferences = InMemoryStore()
+  let hub: NotchHub
   let store: FakeTaskStore
   let source: MockPlannerEventSource
   let presenter = FakeQuickAddPresenter()
@@ -266,11 +268,19 @@ final class PlannerFixture {
     now: Date? = nil,
     calendar: Calendar = .planner(firstWeekday: 2),
     access: PlannerEventAccess = .undetermined,
+    /// Whether the user has already pressed Connect Calendar in an earlier session. Defaults to
+    /// whether access is granted, so that tests of loading events need not press the button.
+    connected: Bool? = nil,
     store: FakeTaskStore = FakeTaskStore()
   ) {
     self.clock = PlannerTestClock(now ?? calendar.moment(2026, 1, 14, 12), calendar: calendar)
     self.store = store
     self.source = MockPlannerEventSource(access: access)
+    hub = NotchHub(store: preferences)
+    if connected ?? (access == .granted) {
+      try? preferences.setValue(
+        true, forKey: "plugin.\(TasksPlannerPlugin.manifest.id).\(TasksPlannerModel.connectedKey)")
+    }
   }
 
   /// Registers the plugin, which starts it unless the user switched it off.

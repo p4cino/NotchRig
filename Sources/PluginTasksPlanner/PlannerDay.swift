@@ -6,7 +6,7 @@ import Foundation
 /// Tuesday when the Mac changes time zone or a daylight-saving change makes the day 23 or 25 hours
 /// long. The components are always Gregorian (see `PlannerEnvironment.gregorian`), so the persisted
 /// `dayKey` means the same thing whatever calendar the user's region prefers.
-struct PlannerDay: Hashable, Comparable, Codable, Sendable {
+struct PlannerDay: Hashable, Comparable, Sendable {
   let year: Int
   let month: Int
   let day: Int
@@ -44,9 +44,9 @@ extension PlannerDay {
     return calendar.startOfDay(for: calendar.date(from: parts) ?? .distantPast)
   }
 
-  /// Whether the components name a real day, which `February 30` does not.
+  /// Whether the components name a real day that the planner can show. `February 30` is not one.
   func isValid(in calendar: Calendar) -> Bool {
-    PlannerDay(start(in: calendar), in: calendar) == self
+    PlannerLimits.years.contains(year) && PlannerDay(start(in: calendar), in: calendar) == self
   }
 
   func adding(days: Int, in calendar: Calendar) -> PlannerDay {
@@ -106,10 +106,6 @@ struct PlannerWeek: Hashable, Sendable {
     interval = DateInterval(
       start: first.start(in: calendar),
       end: days[Self.dayCount - 1].interval(in: calendar).end)
-  }
-
-  func shifted(byWeeks weeks: Int, calendar: Calendar) -> Self {
-    Self(containing: days[0].adding(days: weeks * Self.dayCount, in: calendar), calendar: calendar)
   }
 
   func contains(_ day: PlannerDay) -> Bool {

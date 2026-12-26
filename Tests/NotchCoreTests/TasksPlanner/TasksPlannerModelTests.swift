@@ -100,18 +100,31 @@ struct TasksPlannerModelTests {
     #expect(model.tasks.map(\.title) == ["renamed"])
   }
 
-  @Test func clearsCompletedTasksOnly() async throws {
+  @Test func clearsOnlyTheFinishedTasksThatTheInboxShows() async throws {
     let fixture = PlannerFixture()
     let model = try await fixture.appear()
-    let finished = try model.addTask(title: "finished", on: today)
-    let open = try model.addTask(title: "open", on: today)
-    try model.setDone(finished, true)
+    let doneInInbox = try model.addTask(title: "done in the inbox")
+    let doneOnADay = try model.addTask(title: "done on a day", on: today)
+    let open = try model.addTask(title: "open")
+    try model.setDone(doneInInbox, true)
+    try model.setDone(doneOnADay, true)
 
-    try model.clearCompleted()
-    #expect(model.tasks.map(\.id) == [open])
-    #expect(Set(fixture.store.tasks.keys) == [open])
+    try model.clearDoneInbox()
+    // Finished tasks on a day are a record of the day, and the Done list does not show them.
+    #expect(Set(model.tasks.map(\.id)) == [doneOnADay, open])
+    #expect(Set(fixture.store.tasks.keys) == [doneOnADay, open])
     // Nothing to clear is not an error.
-    try model.clearCompleted()
+    try model.clearDoneInbox()
+  }
+
+  @Test func formsGetTheReasonAChangeWasRefused() async throws {
+    let model = try await PlannerFixture().appear()
+    let id = try model.addTask(title: "task")
+    #expect(model.reason { try model.rename(id, to: "new title") } == nil)
+    #expect(model.reason { try model.rename(id, to: "  ") } == PlannerError.empty.message)
+    #expect(model.tasks[0].title == "new title")
+    #expect(model.attempt { try model.rename(id, to: "again") })
+    #expect(!model.attempt { try model.rename(UUID(), to: "x") })
   }
 
   // MARK: Scheduling
@@ -186,8 +199,12 @@ struct TasksPlannerModelTests {
     let model = try await PlannerFixture().appear()
     let id = try model.addTask(title: "task")
     #expect(throws: PlannerError.notFound) { try model.schedule(UUID(), on: today) }
-    #expect(throws: PlannerError.notFound) { try model.schedule(id, on: PlannerDay(2026, 2, 30)) }
-    #expect(model.tasks[0].scheduledDay == nil)
+    #expect(throws: PlannerError.invalidDay) { try model.schedule(id, on: PlannerDay(2026, 2, 30)) }
+    #expect(throws: PlannerError.invalidDay) { try model.schedule(id, on: PlannerDay(9999, 1, 1)) }
+    #expect(throws: PlannerError.invalidDay) {
+      try model.addTask(title: "x", on: PlannerDay(1800, 1, 1))
+    }
+    #expect(model.tasks.map(\.scheduledDay) == [nil])
   }
 
   @Test func tasksFromEarlierDaysAreOverdueUntilMoved() async throws {
@@ -206,6 +223,17 @@ struct TasksPlannerModelTests {
     try model.moveToTop(b)
     #expect(model.board.inbox.map(\.title) == ["b", "a", "c"])
     #expect(throws: PlannerError.notFound) { try model.moveToTop(UUID()) }
+  }
+
+  @Test func refusesInputThatIsFarTooLargeWithoutMeasuringIt() async throws {
+    let model = try await PlannerFixture().appear()
+    let padding = String(repeating: " ", count: PlannerLimits.titleBytes)
+    #expect(throws: PlannerError.tooLong) { try model.addTask(title: padding + "x") }
+    let noteBytes = String(repeating: " ", count: PlannerLimits.noteBytes)
+    #expect(throws: PlannerError.tooLong) { try model.addNote(text: noteBytes + "x") }
+    // Characters of several bytes are still allowed up to the limit.
+    let long = String(repeating: "😀", count: PlannerLimits.titleLength)
+    #expect(try model.addTask(title: long) != UUID())
   }
 
   // MARK: Notes
@@ -273,6 +301,17 @@ struct TasksPlannerModelTests {
     #expect(model.storage == .ready)
     #expect(model.tasks == [task])
     #expect(model.notes == [note])
+  }
+
+  @Test func aTaskWithADamagedDayIsShownInTheInboxInsteadOfVanishing() async throws {
+    let damaged = PlannerTask.stub("damaged", day: PlannerDay(2026, 14, 99))
+    let fine = PlannerTask.stub("fine", day: today)
+    let fixture = PlannerFixture(store: FakeTaskStore(tasks: [damaged, fine]))
+    let model = try await fixture.appear()
+    #expect(model.board.inbox.map(\.title) == ["damaged"])
+    #expect(model.board.tasks(on: today).map(\.title) == ["fine"])
+    // Nothing is rewritten until the user changes the task.
+    #expect(fixture.store.saves == 0)
   }
 
   @Test func aStoreThatWillNotOpenIsReportedAndCanBeRetried() async throws {

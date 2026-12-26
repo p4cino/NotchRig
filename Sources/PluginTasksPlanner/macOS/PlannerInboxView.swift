@@ -56,7 +56,7 @@
             .foregroundStyle(.secondary)
           Spacer()
           if showsDone {
-            Button("Clear") { model.attempt(model.clearCompleted) }
+            Button("Clear Done") { model.attempt(model.clearDoneInbox) }
               .buttonStyle(.plain)
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -101,7 +101,7 @@
       .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
         TextEditForm(
           initialText: task.title,
-          onSave: { text in model.attempt { try model.rename(task.id, to: text) } },
+          onSave: { text in model.reason { try model.rename(task.id, to: text) } },
           onDone: { isRenaming = false }
         )
         .padding(12)
