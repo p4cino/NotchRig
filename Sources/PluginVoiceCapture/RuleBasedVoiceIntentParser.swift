@@ -371,17 +371,32 @@ public struct RuleBasedVoiceIntentParser: VoiceIntentParser, Sendable {
         let foldedFiller = VoiceTextSanitizer.foldForMatching(filler)
         if folded.hasPrefix(foldedFiller) {
           let dropCount = filler.count
-          if dropCount <= result.count {
-            let start = result.index(result.startIndex, offsetBy: dropCount)
-            result = String(result[start...]).trimmingCharacters(
-              in: CharacterSet(charactersIn: " :,-"))
-            changed = true
-            break
+          guard dropCount <= result.count else { continue }
+          let start = result.index(result.startIndex, offsetBy: dropCount)
+          let rest = String(result[start...]).trimmingCharacters(
+            in: CharacterSet(charactersIn: " :,-"))
+          // Preserve Polish time prepositions ("o 14:30", "na 15:00", "o noon/południe") so
+          // VoiceRelativeDateParser still sees them.
+          if (foldedFiller == "o " || foldedFiller == "na ") && startsWithClockToken(rest) {
+            continue
           }
+          result = rest
+          changed = true
+          break
         }
       }
     }
     return result
+  }
+
+  private static func startsWithClockToken(_ text: String) -> Bool {
+    guard let first = text.split(whereSeparator: { $0.isWhitespace }).first else { return false }
+    let folded = VoiceTextSanitizer.foldForMatching(
+      first.trimmingCharacters(in: CharacterSet(charactersIn: ",.;!?")))
+    if folded == "noon" || folded == "midnight" || folded == "poludnie" || folded == "polnoc" {
+      return true
+    }
+    return folded.first?.isNumber == true
   }
 
   private static func cleanActionTitle(_ text: String, fallback: String) -> String {

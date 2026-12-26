@@ -91,6 +91,26 @@ struct VoiceCaptureIntentParserTests {
     )
     #expect(pojutrze.kind == .calendarEvent)
     #expect(pojutrze.date == makeDate(day: 12, hour: 9, minute: 0, calendar: cal))
+
+    let leadingTimeReminder = try parser.parseSync(
+      "Przypomnij mi o 14:30 kupić mleko",
+      language: .polish,
+      now: now,
+      calendar: cal
+    )
+    #expect(leadingTimeReminder.kind == .reminder)
+    #expect(leadingTimeReminder.date == makeDate(day: 10, hour: 14, minute: 30, calendar: cal))
+    #expect(leadingTimeReminder.title == "kupić mleko")
+
+    let leadingTimeEvent = try parser.parseSync(
+      "Spotkanie o 15:00 z Anną",
+      language: .polish,
+      now: now,
+      calendar: cal
+    )
+    #expect(leadingTimeEvent.kind == .calendarEvent)
+    #expect(leadingTimeEvent.date == makeDate(day: 10, hour: 15, minute: 0, calendar: cal))
+    #expect(leadingTimeEvent.requiresConfirmation)
   }
 
   @Test func parsesPolishTaskNoteTimerBookmarkKeepAwake() throws {

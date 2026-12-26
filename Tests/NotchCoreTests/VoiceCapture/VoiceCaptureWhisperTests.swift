@@ -129,6 +129,25 @@ struct VoiceCaptureWhisperTests {
       #expect(text == "hello; $(whoami)")
     }
 
+    @Test func processRunnerPreservesFullStdoutOnRepeatedFastExitsAndLargeOutput() async throws {
+      let runner = WhisperProcessRunner()
+      // Repeated fast-exit check locks down the wakePipe vs EOF drain race.
+      for i in 0..<20 {
+        let marker = "voice-fast-exit-\(i)"
+        let out = try await runner.run(argv: ["/bin/echo", marker])
+        let text = String(decoding: out.stdout, as: UTF8.self).trimmingCharacters(in: .newlines)
+        #expect(out.exitCode == 0)
+        #expect(text == marker)
+      }
+
+      // Multi-chunk (>16 KiB) stdout check via /usr/bin/printf (direct argv, no shell).
+      let payload = String(repeating: "a", count: 24_000)
+      let largeOut = try await runner.run(argv: ["/usr/bin/printf", "%s", payload])
+      #expect(largeOut.exitCode == 0)
+      #expect(largeOut.stdout.count == payload.utf8.count)
+      #expect(String(decoding: largeOut.stdout, as: UTF8.self) == payload)
+    }
+
     @Test func processRunnerKillsProcessGroupOnImmediateStop() async {
       let runner = WhisperProcessRunner()
       let task = Task {

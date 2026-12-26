@@ -43,33 +43,35 @@
       }
 
       func killGroup(reason: StopReason) {
-        let targetPGID: pid_t? = state.withLock { s in
+        state.withLock { s in
           if s.stopReason == nil { s.stopReason = reason }
-          guard s.processState == .running else { return nil }
-          return s.pid
+          // Signal inside the lock while the leader is still `.running` so the wait thread
+          // cannot reap it via `waitpid` and recycle the PGID before `kill(-pid, SIGKILL)`.
+          if s.processState == .running, s.pid > 1 {
+            kill(-s.pid, SIGKILL)
+          }
+          if s.wakeWriteFD >= 0 {
+            var byte: UInt8 = 1
+            _ = write(s.wakeWriteFD, &byte, 1)
+          }
         }
-        if let targetPGID, targetPGID > 0 {
-          kill(-targetPGID, SIGKILL)
-        }
-        wakeReader()
       }
 
       func wakeReader() {
-        let fd = state.withLock { $0.wakeWriteFD }
-        if fd >= 0 {
-          var byte: UInt8 = 1
-          _ = write(fd, &byte, 1)
+        state.withLock { s in
+          if s.wakeWriteFD >= 0 {
+            var byte: UInt8 = 1
+            _ = write(s.wakeWriteFD, &byte, 1)
+          }
         }
       }
 
       func closeWakeWrite() {
-        let fd = state.withLock { s -> Int32 in
-          let f = s.wakeWriteFD
-          s.wakeWriteFD = -1
-          return f
-        }
-        if fd >= 0 {
-          close(fd)
+        state.withLock { s in
+          if s.wakeWriteFD >= 0 {
+            close(s.wakeWriteFD)
+            s.wakeWriteFD = -1
+          }
         }
       }
     }
@@ -119,6 +121,7 @@
       Self.setNonBlocking(stdoutPipe[0])
       Self.setNonBlocking(stderrPipe[0])
       Self.setNonBlocking(wakePipe[0])
+      Self.setNonBlocking(wakePipe[1])
 
       let devNull = open("/dev/null", O_RDONLY | O_CLOEXEC)
       guard devNull >= 0 else {
@@ -126,6 +129,16 @@
         Self.closePair(stderrPipe)
         Self.closePair(wakePipe)
         throw VoiceCaptureError.whisperFailed(code: -1)
+      }
+
+      do {
+        try Task.checkCancellation()
+      } catch {
+        close(devNull)
+        Self.closePair(stdoutPipe)
+        Self.closePair(stderrPipe)
+        Self.closePair(wakePipe)
+        throw error
       }
 
       let pid: pid_t
@@ -160,10 +173,10 @@
 
       defer {
         proc.killGroup(reason: .cancelled)
-        proc.closeWakeWrite()
         activeProcess.withLock { current in
           if current === proc { current = nil }
         }
+        proc.closeWakeWrite()
       }
 
       let watchdog = Task {
@@ -284,6 +297,7 @@
           var outData = Data()
           var errData = Data()
           var buffer = [UInt8](repeating: 0, count: 8192)
+          var postExitDeadline: ContinuousClock.Instant?
 
           while outOpen || errOpen {
             var fds: [pollfd] = []
@@ -302,8 +316,9 @@
             wakeIdx = fds.count
             fds.append(pollfd(fd: wakeReadFD, events: Int16(POLLIN), revents: 0))
 
+            let pollTimeoutMs: Int32 = postExitDeadline == nil ? 200 : 25
             let ready = fds.withUnsafeMutableBufferPointer { ptr in
-              poll(ptr.baseAddress, nfds_t(ptr.count), 200)
+              poll(ptr.baseAddress, nfds_t(ptr.count), pollTimeoutMs)
             }
             if ready < 0 {
               if errno == EINTR { continue }
@@ -312,36 +327,64 @@
 
             if wakeIdx >= 0, (fds[wakeIdx].revents & Int16(POLLIN)) != 0 {
               var drain = [UInt8](repeating: 0, count: 64)
-              _ = read(wakeReadFD, &drain, drain.count)
-              // Check if killed/reaped.
-              if proc.state.withLock({ $0.stopReason != nil || $0.processState == .reaped }) {
-                break
-              }
+              while read(wakeReadFD, &drain, drain.count) > 0 {}
             }
 
-            if outIdx >= 0, fds[outIdx].revents != 0 {
-              let n = read(stdoutReadFD, &buffer, buffer.count)
-              if n > 0 {
-                if outData.count + n > maxStdoutBytes {
-                  proc.killGroup(reason: .outputTooLarge)
+            let (stopReason, isReaped) = proc.state.withLock {
+              ($0.stopReason, $0.processState == .reaped)
+            }
+            if stopReason != nil {
+              break
+            }
+            if isReaped, postExitDeadline == nil {
+              postExitDeadline = ContinuousClock.now.advanced(by: .milliseconds(250))
+            }
+
+            if outOpen, outIdx >= 0, fds[outIdx].revents != 0 || isReaped {
+              while outOpen {
+                let n = read(stdoutReadFD, &buffer, buffer.count)
+                if n > 0 {
+                  if outData.count + n > maxStdoutBytes {
+                    proc.killGroup(reason: .outputTooLarge)
+                    outOpen = false
+                    errOpen = false
+                    break
+                  }
+                  outData.append(contentsOf: buffer[0..<n])
+                } else if n == 0 {
+                  outOpen = false
+                } else if errno == EINTR {
+                  continue
+                } else if errno == EAGAIN || errno == EWOULDBLOCK {
                   break
+                } else {
+                  outOpen = false
                 }
-                outData.append(contentsOf: buffer[0..<n])
-              } else if n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR) {
-                outOpen = false
               }
             }
 
-            if errIdx >= 0, fds[errIdx].revents != 0 {
-              let n = read(stderrReadFD, &buffer, buffer.count)
-              if n > 0 {
-                if errData.count < maxStderrBytes {
-                  let take = min(n, maxStderrBytes - errData.count)
-                  errData.append(contentsOf: buffer[0..<take])
+            if errOpen, errIdx >= 0, fds[errIdx].revents != 0 || isReaped {
+              while errOpen {
+                let n = read(stderrReadFD, &buffer, buffer.count)
+                if n > 0 {
+                  if errData.count < maxStderrBytes {
+                    let take = min(n, maxStderrBytes - errData.count)
+                    errData.append(contentsOf: buffer[0..<take])
+                  }
+                } else if n == 0 {
+                  errOpen = false
+                } else if errno == EINTR {
+                  continue
+                } else if errno == EAGAIN || errno == EWOULDBLOCK {
+                  break
+                } else {
+                  errOpen = false
                 }
-              } else if n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR) {
-                errOpen = false
               }
+            }
+
+            if let deadline = postExitDeadline, ContinuousClock.now >= deadline {
+              break
             }
           }
 
@@ -353,12 +396,30 @@
         DispatchQueue.global(qos: .userInitiated).async {
           let pid = proc.state.withLock { $0.pid }
           var siginfo = siginfo_t()
+          var waitIDSucceeded = false
           while true {
             siginfo = siginfo_t()
             let rc = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-            if rc == 0 { break }
+            if rc == 0 {
+              waitIDSucceeded = true
+              break
+            }
             if errno == EINTR { continue }
             break
+          }
+
+          guard waitIDSucceeded else {
+            proc.state.withLock { s in
+              s.processState = .reaped
+              s.exitCode = -1
+            }
+            proc.wakeReader()
+            readerGroup.notify(queue: DispatchQueue.global(qos: .userInitiated)) {
+              let stdout = outBox.withLock { $0 }
+              let stderr = errBox.withLock { $0 }
+              continuation.resume(returning: Output(exitCode: -1, stdout: stdout, stderr: stderr))
+            }
+            return
           }
 
           // Leader is still an unreaped zombie here, so killing -pid cannot hit a recycled PGID.
@@ -366,19 +427,22 @@
             if s.processState == .running {
               s.processState = .exiting
             }
-            if s.stopReason != nil {
+            if s.stopReason != nil, pid > 1 {
               kill(-pid, SIGKILL)
             }
           }
 
           var status: Int32 = 0
+          var waitPIDRC: pid_t = -1
           while true {
-            let rc = waitpid(pid, &status, 0)
-            if rc >= 0 || errno != EINTR { break }
+            waitPIDRC = waitpid(pid, &status, 0)
+            if waitPIDRC >= 0 || errno != EINTR { break }
           }
 
           let code: Int32
-          if (status & 0x7f) == 0 {
+          if waitPIDRC < 0 {
+            code = -1
+          } else if (status & 0x7f) == 0 {
             code = (status >> 8) & 0xff
           } else {
             code = 128 + (status & 0x7f)

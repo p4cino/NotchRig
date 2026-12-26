@@ -66,8 +66,9 @@ struct BuiltInPlugins {
     try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
-    try hub.plugins.register(VoiceCapturePlugin.self) { [hub] in
-      VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
+    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub] in
+      guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
+      return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
     }
   }
 

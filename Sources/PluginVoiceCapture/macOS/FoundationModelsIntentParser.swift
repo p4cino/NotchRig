@@ -36,6 +36,7 @@
           ) {
             return parsed
           }
+          try Task.checkCancellation()
         }
       #endif
 
@@ -69,11 +70,15 @@
           Do NOT include any other keys.
           """
 
+        let escapedTranscript =
+          transcript
+          .replacingOccurrences(of: "</transcript>", with: "[/transcript]")
+          .replacingOccurrences(of: "<transcript>", with: "[transcript]")
         let prompt = """
           Current local timestamp: \(nowString)
           Preferred language: \(language.rawValue)
           <transcript>
-          \(transcript)
+          \(escapedTranscript)
           </transcript>
           """
 

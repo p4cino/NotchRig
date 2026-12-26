@@ -19,12 +19,9 @@ final class VoiceCaptureModel {
   var preferences: VoiceCapturePreferences {
     didSet {
       guard preferences != oldValue else { return }
-      var sanitized = preferences
-      sanitized.confirmationTimeoutSeconds = VoiceCapturePreferences.clampTimeout(
-        preferences.confirmationTimeoutSeconds)
-      if sanitized != preferences {
-        preferences = sanitized
-        return
+      let clamped = VoiceCapturePreferences.clampTimeout(preferences.confirmationTimeoutSeconds)
+      if clamped != preferences.confirmationTimeoutSeconds {
+        preferences.confirmationTimeoutSeconds = clamped
       }
       savePreferences()
       if preferences.hotkeyEnabled != oldValue.hotkeyEnabled {
