@@ -13,7 +13,14 @@
     static let maximumOutputBytes = 256 * 1024
     static let maximumErrorBytes = 16 * 1024
 
-    func run(source: String) async throws -> String {
+    /// The only entry point the plugin uses: a script is one of the four constants.
+    func run(_ script: BrowserCaptureScript) async throws -> String {
+      try await execute(source: script.source)
+    }
+
+    /// Runs any source. Internal so that tests can exercise the process handling with scripts
+    /// that touch no application; the plugin itself only calls `run(_:)`.
+    func execute(source: String) async throws -> String {
       let child = Child(source: source)
       let watchdog = Task {
         try? await Task.sleep(for: Self.timeout)
@@ -25,7 +32,7 @@
       async let output = Self.drain(
         child.standardOutput, limit: Self.maximumOutputBytes, child: child)
       async let errorOutput = Self.drain(
-        child.standardError, limit: Self.maximumErrorBytes, child: nil)
+        child.standardError, limit: Self.maximumErrorBytes, child: nil)  // keeps reading, discards
 
       let status: Int32 = try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { continuation in
@@ -55,15 +62,20 @@
     }
 
     /// Reads a pipe to its end on a dispatch thread, so a script that prints a lot can never fill
-    /// the pipe and stall. Stops reading, and stops the child, past `limit`.
+    /// the pipe and stall. Past `limit` it stops the child (`child`) or, without one, keeps
+    /// reading and discards, so the child never blocks on a full pipe.
     private static func drain(_ handle: FileHandle, limit: Int, child: Child?) async -> Data {
       await withCheckedContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async {
           var data = Data()
+          var isOver = false
           while let chunk = try? handle.read(upToCount: 8192), !chunk.isEmpty {
+            if isOver { continue }
             if data.count + chunk.count > limit {
+              isOver = true
               child?.stop(because: .outputTooLarge)
-              break
+              if child != nil { break }
+              continue
             }
             data.append(chunk)
           }
@@ -140,16 +152,19 @@
       closeWriteEnds()
     }
 
-    /// Stops a process that is still running. A process that already finished keeps its result.
+    /// Stops a process that is still running. A process that already finished keeps its result,
+    /// except that too much output is always recorded: the data read is cut off.
     func stop(because reason: StopReason) {
-      let shouldTerminate = state.withLock { state in
-        guard !state.isFinished else { return false }
+      let shouldKill = state.withLock { state in
+        guard !state.isFinished || reason == .outputTooLarge else { return false }
         if state.reason == nil { state.reason = reason }
-        return state.isStarted
+        return state.isStarted && !state.isFinished
       }
-      guard shouldTerminate else { return }
+      guard shouldKill else { return }
       parts.withLock { parts in
-        if parts.process.isRunning { parts.process.terminate() }
+        // SIGKILL, not `terminate()` (SIGTERM): a child started from a concurrency thread may
+        // never see SIGTERM, and `osascript` has nothing to clean up.
+        if parts.process.isRunning { kill(parts.process.processIdentifier, SIGKILL) }
       }
     }
 

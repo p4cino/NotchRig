@@ -30,6 +30,8 @@ struct BookmarkURLTests {
     ("x-apple.systempreferences:com.apple.preference.security", .unsupportedScheme),
     ("tel:+48123456789", .unsupportedScheme),
     ("//example.com/x", .malformed),
+    ("https://example.com:99999/", .malformed),
+    ("1http://example.com", .malformed),
     ("example.com", .malformed),
     ("", .empty),
     ("   \n", .empty),

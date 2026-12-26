@@ -256,6 +256,8 @@ struct BookmarksPluginTests {
 
     #expect(fixture.automation.promptCount == 1)
     #expect(!fixture.commandKeys.contains(BookmarksPlugin.CommandKey.connect))
+    // The palette is closed by now, so the outcome is announced.
+    #expect(fixture.activities.map(\.content) == [.text("Allowed. Save the tab again.")])
     try fixture.command(BookmarksPlugin.CommandKey.saveCurrentTab).perform()
     await settle()
     #expect(try fixture.model().library.bookmarks.count == 1)

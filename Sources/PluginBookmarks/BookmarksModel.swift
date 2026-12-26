@@ -282,14 +282,14 @@ final class BookmarksModel {
 
   /// The Connect button: asks macOS for permission to control the chosen browser, or opens System
   /// Settings if the user already refused (macOS never asks twice). The only place a prompt starts.
-  func connect() {
+  func connect(origin: Origin = .view) {
     guard !isStopped, connectTask == nil else { return }
     connectTask = context.run { [weak self] in
-      await self?.performConnect()
+      await self?.performConnect(origin: origin)
     }
   }
 
-  private func performConnect() async {
+  private func performConnect(origin: Origin) async {
     defer { if !isStopped { connectTask = nil } }
     guard case .browser(let browser) = resolveTarget() else {
       await updateConnection()
@@ -316,12 +316,26 @@ final class BookmarksModel {
       captureState = .idle
       refreshCommands()
     }
+    // A connect from the palette closes the palette, so say how it ended.
+    guard origin == .palette else { return }
+    switch connection {
+    case .ready:
+      announce(
+        title: "Bookmarks", systemImage: "checkmark.circle", text: "Allowed. Save the tab again.",
+        action: nil)
+    case .denied:
+      announce(
+        title: "Bookmarks", systemImage: "exclamationmark.triangle", text: "Automation is off",
+        action: nil)
+    default:
+      break
+    }
   }
 
   // MARK: Searching and opening
 
   private func updateResults() {
-    let byID = Dictionary(uniqueKeysWithValues: library.bookmarks.map { ($0.id, $0) })
+    let byID = Dictionary(library.bookmarks.map { ($0.id, $0) }) { first, _ in first }
     results = index.search(searchQuery).compactMap { byID[$0] }.filter { matchesFolder($0) }
   }
 
@@ -424,7 +438,7 @@ final class BookmarksModel {
           keywords: ["bookmark", "allow", "automation", "permission"],
           systemImage: "lock.open"
         ) { [weak self] in
-          self?.connect()
+          self?.connect(origin: .palette)
         })
     }
     for bookmark in library.bookmarks.prefix(Self.paletteBookmarkLimit) {

@@ -60,7 +60,8 @@ struct BookmarkLibrary: Equatable, Sendable {
   init() {}
 
   /// Repairs what a hand-edited or older file may hold: drops bookmarks whose URL is not safe,
-  /// merges duplicates, forgets unknown folders and cleans every text.
+  /// merges duplicates (of an address or of an id), forgets unknown folders and cleans every
+  /// text.
   init(sanitizing folders: [BookmarkFolder], bookmarks: [Bookmark]) {
     for folder in folders.prefix(Self.maximumFolders) {
       let name = BookmarkText.folderName(folder.name)
@@ -70,9 +71,12 @@ struct BookmarkLibrary: Equatable, Sendable {
       self.folders.append(BookmarkFolder(id: folder.id, name: name))
     }
     var keys: Set<String> = []
+    var ids: Set<UUID> = []
     for var bookmark in bookmarks.prefix(Self.maximumBookmarks) {
-      guard let page = try? BookmarkURL.validate(bookmark.url), keys.insert(page.key).inserted
+      guard let page = try? BookmarkURL.validate(bookmark.url), !ids.contains(bookmark.id),
+        keys.insert(page.key).inserted
       else { continue }
+      ids.insert(bookmark.id)
       bookmark.url = page.string
       bookmark.title = Self.title(BookmarkText.title(bookmark.title), for: page)
       bookmark.tags = BookmarkText.tags(bookmark.tags)

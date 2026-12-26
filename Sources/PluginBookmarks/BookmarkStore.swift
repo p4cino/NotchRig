@@ -56,9 +56,6 @@ final class FileBookmarkStore: BookmarkStore {
   private var fileURL: URL {
     directory.appending(path: Self.fileName, directoryHint: .notDirectory)
   }
-  private var damagedURL: URL {
-    directory.appending(path: Self.damagedFileName, directoryHint: .notDirectory)
-  }
 
   func load() -> BookmarkStoreLoad {
     guard !isSymbolicLink(directory), !isSymbolicLink(fileURL) else {
@@ -146,9 +143,16 @@ final class FileBookmarkStore: BookmarkStore {
     }
   }
 
-  /// Keeps a file that cannot be read so that the next save does not destroy it.
+  /// Keeps a file that cannot be read so that the next save does not destroy it, and any copy
+  /// that an earlier damage left.
   private func setAsideDamagedFile() {
-    try? fileManager.removeItem(at: damagedURL)
-    try? fileManager.moveItem(at: fileURL, to: damagedURL)
+    var target = directory.appending(path: Self.damagedFileName, directoryHint: .notDirectory)
+    var copy = 1
+    while fileManager.fileExists(atPath: target.path) {
+      copy += 1
+      target = directory.appending(
+        path: "bookmarks.damaged.\(copy).json", directoryHint: .notDirectory)
+    }
+    try? fileManager.moveItem(at: fileURL, to: target)
   }
 }

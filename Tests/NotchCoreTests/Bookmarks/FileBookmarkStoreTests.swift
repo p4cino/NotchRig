@@ -56,12 +56,13 @@ struct FileBookmarkStoreTests {
     #expect((directory[.posixPermissions] as? Int) == 0o700)
   }
 
-  @Test func storesNoCredentialOrPageContentOnlyWhatWasSaved() throws {
+  @Test func writesReadableJsonWithTheSavedAddress() throws {
     let store = makeStore()
     try store.save(try sampleLibrary())
     let text = try folder.text("Bookmarks/bookmarks.json")
     #expect(text.contains("\"version\" : 1"))
-    #expect(text.contains("https://example.com/a?b=c#d"))
+    #expect(text.contains("\"https://example.com/a?b=c#d\""))
+    #expect(text.contains("\"title\" : \"Zażółć gęślą jaźń\""))
   }
 
   @Test func aDamagedFileIsSetAsideNotOverwritten() throws {
@@ -76,6 +77,37 @@ struct FileBookmarkStoreTests {
 
     try store.save(try sampleLibrary())
     #expect(try folder.text("Bookmarks/bookmarks.damaged.json") == "{ this is not json")
+  }
+
+  @Test func anEarlierDamagedCopyIsNeverReplaced() throws {
+    let store = makeStore()
+    try folder.file("Bookmarks/bookmarks.json", "first damage")
+    _ = store.load()
+    try folder.file("Bookmarks/bookmarks.json", "second damage")
+    _ = store.load()
+    try folder.file("Bookmarks/bookmarks.json", "third damage")
+    _ = store.load()
+
+    #expect(try folder.text("Bookmarks/bookmarks.damaged.json") == "first damage")
+    #expect(try folder.text("Bookmarks/bookmarks.damaged.2.json") == "second damage")
+    #expect(try folder.text("Bookmarks/bookmarks.damaged.3.json") == "third damage")
+  }
+
+  @Test func twoEntriesWithOneIdDoNotBreakTheLoad() throws {
+    let shared = UUID().uuidString
+    try folder.file(
+      "Bookmarks/bookmarks.json",
+      """
+      {"version": 1, "folders": [], "bookmarks": [
+        {"id": "\(shared)", "url": "https://example.com/a", "title": "A", "tags": [], "note": "",
+         "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"},
+        {"id": "\(shared)", "url": "https://example.com/b", "title": "B", "tags": [], "note": "",
+         "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
+      ]}
+      """)
+    let library = makeStore().load().library
+    #expect(library.bookmarks.count == 1)
+    #expect(Set(library.bookmarks.map(\.id)).count == 1)
   }
 
   @Test func aNewerFileIsSetAsideToo() throws {

@@ -36,12 +36,16 @@ struct BookmarkURL: Hashable, Sendable {
     }
     guard var components = URLComponents(string: text), let scheme = components.scheme?.lowercased()
     else {
-      // A scheme-less or unparsable string cannot be told apart from `//host`, so refuse both.
-      throw text.contains(":") ? .unsupportedScheme : .malformed
+      // Text that does not parse (`data:text/html,<b>`) is still named for what it is when it
+      // starts with a scheme of its own; anything else is simply not a URL.
+      throw leadingScheme(of: text).map {
+        allowedSchemes.contains($0) ? .malformed : .unsupportedScheme
+      } ?? .malformed
     }
     guard allowedSchemes.contains(scheme) else { throw .unsupportedScheme }
     guard let host = components.host, !host.isEmpty else { throw .malformed }
     guard components.user == nil, components.password == nil else { throw .credentials }
+    if let port = components.port, !(1...65535).contains(port) { throw .malformed }
     components.scheme = scheme
     guard let url = components.url else { throw .malformed }
     return BookmarkURL(
@@ -49,6 +53,16 @@ struct BookmarkURL: Hashable, Sendable {
       url: url,
       key: key(scheme: scheme, host: host, components: components)
     )
+  }
+
+  /// The scheme the text starts with (`name:`), lowercased, if it has one.
+  private static func leadingScheme(of text: String) -> String? {
+    guard let colon = text.firstIndex(of: ":") else { return nil }
+    let name = text[..<colon]
+    guard let first = name.first, first.isASCII, first.isLetter,
+      name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) })
+    else { return nil }
+    return name.lowercased()
   }
 
   private static func key(scheme: String, host: String, components: URLComponents) -> String {

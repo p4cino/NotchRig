@@ -306,7 +306,7 @@ struct BookmarksCaptureTests {
     #expect(model.connection == .noBrowser)
   }
 
-  @Test func connectIsOnlyEverTheUsersAction() throws {
+  @Test func declaresAutomationAndNothingElse() throws {
     #expect(BookmarksPlugin.manifest.permissions == [.automation])
   }
 

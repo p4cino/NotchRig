@@ -100,11 +100,13 @@
     var body: some View {
       switch model.connection {
       case .needsConnection(let browser):
-        Button("Connect \(browser.displayName)", systemImage: "lock.open", action: model.connect)
-          .buttonStyle(.notchProminent)
+        Button(
+          "Connect \(browser.displayName)", systemImage: "lock.open", action: { model.connect() }
+        )
+        .buttonStyle(.notchProminent)
       case .denied:
         Button(
-          "Open System Settings", systemImage: "gearshape", action: model.connect
+          "Open System Settings", systemImage: "gearshape", action: { model.connect() }
         )
         .buttonStyle(.notchProminent)
       default:
@@ -143,9 +145,6 @@
     private var text: String? {
       if let failure = model.openFailure { return failure }
       if let error = model.storageError { return error }
-      if model.recoveredFromDamage {
-        return "The bookmark file was damaged. It was kept as bookmarks.damaged.json."
-      }
       switch model.captureState {
       case .capturing:
         return "Reading the tab…"
@@ -155,6 +154,9 @@
         return failure.message
       case .idle:
         break
+      }
+      if model.recoveredFromDamage {
+        return "The bookmark file was damaged. It was kept as bookmarks.damaged.json."
       }
       switch model.connection {
       case .ready(let browser): return "Saves the front tab of \(browser.displayName)."

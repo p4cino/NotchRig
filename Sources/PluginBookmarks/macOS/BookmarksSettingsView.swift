@@ -22,8 +22,8 @@
       }
       .onChange(of: settings.values.browser) { model.refreshConnection() }
       LabeledContent("Automation", value: accessSummary)
-      if let action = accessAction {
-        Button(action.title, action: model.connect)
+      if let actionTitle = accessActionTitle {
+        Button(actionTitle, action: { model.connect() })
       }
       Section("Folders") {
         ForEach(model.library.folders) { folder in
@@ -55,10 +55,10 @@
       }
     }
 
-    private var accessAction: (title: String, Void)? {
+    private var accessActionTitle: String? {
       switch model.connection {
-      case .needsConnection(let browser): ("Connect \(browser.displayName)", ())
-      case .denied: ("Open System Settings", ())
+      case .needsConnection(let browser): "Connect \(browser.displayName)"
+      case .denied: "Open System Settings"
       default: nil
       }
     }

@@ -35,7 +35,7 @@
     }
 
     func run(_ script: BrowserCaptureScript) async throws -> String {
-      try await runner.run(source: script.source)
+      try await runner.run(script)
     }
 
     private nonisolated static func determineAccess(
