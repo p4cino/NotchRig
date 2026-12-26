@@ -65,6 +65,11 @@
 
       func markReaped() {
         inner.withLock { state in
+          if state.cancelled, case .running(let pid) = state.state {
+            // Ensure any surviving grandchild holding stdout/stderr open is terminated
+            // before group.wait() runs.
+            Self.killProcessGroup(pid)
+          }
           state.state = .reaped
         }
       }
@@ -181,7 +186,11 @@
           exitCode: -1, stdout: Data(), stderr: Data(), wasCancelled: false, binaryMissing: false)
       }
 
-      let devNull = open("/dev/null", O_RDONLY)
+      let devNull = open("/dev/null", O_RDONLY | O_CLOEXEC)
+      _ = fcntl(stdoutPipe[0], F_SETFD, FD_CLOEXEC)
+      _ = fcntl(stdoutPipe[1], F_SETFD, FD_CLOEXEC)
+      _ = fcntl(stderrPipe[0], F_SETFD, FD_CLOEXEC)
+      _ = fcntl(stderrPipe[1], F_SETFD, FD_CLOEXEC)
 
       var fileActions: posix_spawn_file_actions_t?
       posix_spawn_file_actions_init(&fileActions)
@@ -201,8 +210,10 @@
       var spawnAttr: posix_spawnattr_t?
       posix_spawnattr_init(&spawnAttr)
       defer { posix_spawnattr_destroy(&spawnAttr) }
-      // Put the child in its own process group (pgroup = 0 -> pgid == child pid).
-      posix_spawnattr_setflags(&spawnAttr, Int16(POSIX_SPAWN_SETPGROUP))
+      // Put the child in its own process group (pgroup = 0 -> pgid == child pid) and avoid
+      // inheriting unrelated parent descriptors from concurrent spawns.
+      posix_spawnattr_setflags(
+        &spawnAttr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
       posix_spawnattr_setpgroup(&spawnAttr, 0)
 
       let argvStrings = [executablePath] + arguments

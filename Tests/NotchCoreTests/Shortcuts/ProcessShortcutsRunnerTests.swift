@@ -6,7 +6,7 @@
   @testable import PluginShortcuts
 
   @Suite("ProcessShortcutsRunner macOS spawn and process-group teardown")
-  struct ProcessShortcutsRunnerTests {
+  struct ShortcutsProcessRunnerTests {
     @Test func drainsLargeOutputBeyondPipeBufferWithoutDeadlock() async throws {
       let tempDir = FileManager.default.temporaryDirectory
         .appending(path: "notchhub-shortcuts-test-\(UUID().uuidString)")

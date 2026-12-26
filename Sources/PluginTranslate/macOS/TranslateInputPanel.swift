@@ -50,6 +50,16 @@
     }
 
     func dismiss() {
+      if let panel {
+        if let textView = panel.firstResponder as? NSTextView {
+          textView.string = ""
+          textView.undoManager?.removeAllActions()
+        }
+        if let fieldEditor = panel.fieldEditor(false, for: nil) as? NSTextView {
+          fieldEditor.string = ""
+          fieldEditor.undoManager?.removeAllActions()
+        }
+      }
       clearTextViewAndUndo()
       guard let panel else { return }
       self.panel = nil

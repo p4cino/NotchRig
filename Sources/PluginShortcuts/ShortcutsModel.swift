@@ -79,9 +79,17 @@ public final class ShortcutsModel {
         self.isRefreshing = false
         self.listTask = nil
       } catch is CancellationError {
-        return
+        guard !self.isStopped, self.context.isActive, self.listGeneration == activeGeneration else {
+          return
+        }
+        self.isRefreshing = false
+        self.listTask = nil
       } catch let listError as ShortcutsListError where listError == .cancelled {
-        return
+        guard !self.isStopped, self.context.isActive, self.listGeneration == activeGeneration else {
+          return
+        }
+        self.isRefreshing = false
+        self.listTask = nil
       } catch {
         guard !self.isStopped, self.context.isActive, self.listGeneration == activeGeneration else {
           return

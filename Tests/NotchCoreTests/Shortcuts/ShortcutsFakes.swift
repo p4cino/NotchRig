@@ -56,6 +56,11 @@ actor ShortcutsFakeRunnerState {
     runContinuation = nil
   }
 
+  func cancelHeldListAsListError() {
+    listContinuation?.resume(throwing: ShortcutsListError.cancelled)
+    listContinuation = nil
+  }
+
   private func cancelHeldList() {
     listContinuation?.resume(throwing: CancellationError())
     listContinuation = nil

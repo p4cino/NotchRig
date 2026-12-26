@@ -25,6 +25,18 @@ public struct ValidatedQRURL: Hashable, Sendable {
     return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
   }
 
+  /// True when the host contains non-ASCII characters (potential IDN homograph).
+  public var isNonASCIIHost: Bool {
+    let host = url.host(percentEncoded: false) ?? ""
+    return host.unicodeScalars.contains { !$0.isASCII }
+  }
+
+  /// ASCII/punycode host for unambiguous verification before opening.
+  public var asciiHost: String {
+    let host = url.host(percentEncoded: true) ?? ""
+    return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+  }
+
   public static func validate(_ raw: String) throws(Failure) -> ValidatedQRURL {
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { throw .empty }

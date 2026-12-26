@@ -17,9 +17,13 @@
 
   @MainActor
   final class MacColorSampler: ColorSampler {
+    private var activeSampler: NSColorSampler?
+
     func pickColor() async -> ColorValue? {
-      await withCheckedContinuation { continuation in
-        let sampler = NSColorSampler()
+      let sampler = NSColorSampler()
+      activeSampler = sampler
+      defer { activeSampler = nil }
+      return await withCheckedContinuation { continuation in
         sampler.show { picked in
           guard let srgb = picked?.usingColorSpace(.sRGB) else {
             continuation.resume(returning: nil)

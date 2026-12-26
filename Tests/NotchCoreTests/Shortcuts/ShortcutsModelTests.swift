@@ -155,4 +155,34 @@ struct ShortcutsModelTests {
     #expect(model.availableShortcuts.isEmpty)
     #expect(model.lastStatus == nil)
   }
+
+  @Test func cancelRunningDuringInFlightListResetsIsRefreshing() async throws {
+    let fixture = try ShortcutsFixture()
+    await fixture.runnerState.setHoldsList(true)
+    await fixture.runnerState.setHoldsRun(true)
+    let model = try fixture.model()
+
+    // Start lazy refresh and a shortcut run concurrently.
+    model.refreshShortcuts()
+    model.runShortcut("Deploy")
+    await fixture.awaitIdle()
+    #expect(model.isRefreshing == true)
+    #expect(model.runningShortcut == "Deploy")
+
+    // Simulate ProcessShortcutsRunner.cancelAll() aborting the in-flight list with .cancelled.
+    model.cancelRunning()
+    await fixture.runnerState.cancelHeldListAsListError()
+    await fixture.awaitIdle()
+
+    #expect(model.isRefreshing == false)
+    #expect(model.runningShortcut == nil)
+
+    // Subsequent refresh must work cleanly.
+    await fixture.runnerState.setHoldsList(false)
+    await fixture.runnerState.setListResult(.success(["Recovered"]))
+    model.refreshShortcuts()
+    await fixture.awaitIdle()
+    #expect(model.isRefreshing == false)
+    #expect(model.availableShortcuts == ["Recovered"])
+  }
 }

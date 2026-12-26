@@ -159,6 +159,11 @@
                   .font(.caption)
                   .lineLimit(2)
                   .textSelection(.enabled)
+                if let safeURL = result.safeURL, safeURL.isNonASCIIHost {
+                  Text("IDN host: \(safeURL.asciiHost)")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                }
                 if result.wasTruncated {
                   Text("Payload truncated for display safety.")
                     .font(.caption2)
