@@ -43,7 +43,7 @@ public struct NotchPresentation: Hashable, Sendable {
 
     canvas = geometry.canvasFrame
     compactFrame = geometry.compactFrame(hasActivities: hasActivities)
-    frame = isCompact ? compactFrame : geometry.expandedFrame
+    frame = isCompact ? compactFrame : geometry.expandedFrame(hasActivities: hasActivities)
     // A compact notch is always black, since any other material would reveal the outline of the
     // camera housing.
     surface = settings.theme == .liquidGlass && !(isNotch && isCompact) ? .glass : .black

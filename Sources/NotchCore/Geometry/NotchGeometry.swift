@@ -11,6 +11,8 @@ public struct NotchGeometry: Hashable, Sendable {
 
   private enum Metrics {
     static let expandedContent = CGSize(width: 640, height: 256)
+    /// Row for Live Activities below a pill, which has no camera housing to put them beside.
+    static let activityRowHeight: CGFloat = 28
     static let horizontalMargin: CGFloat = 16
     /// Room for activities on each side of the camera housing.
     static let wingWidth: CGFloat = 96
@@ -61,9 +63,15 @@ public struct NotchGeometry: Hashable, Sendable {
   }
 
   public var expandedFrame: CGRect {
-    topAnchoredFrame(
+    expandedFrame(hasActivities: false)
+  }
+
+  /// With activities a pill grows downwards, so that its content stays where it is.
+  public func expandedFrame(hasActivities: Bool) -> CGRect {
+    let row = style == .pill && hasActivities ? Metrics.activityRowHeight : 0
+    return topAnchoredFrame(
       width: Metrics.expandedContent.width,
-      height: Metrics.expandedContent.height + obscuredHeight
+      height: Metrics.expandedContent.height + obscuredHeight + row
     )
   }
 
@@ -71,7 +79,7 @@ public struct NotchGeometry: Hashable, Sendable {
   ///
   /// It has room for every state, so opening and closing the notch never resizes the window.
   public var canvasFrame: CGRect {
-    largestFrame
+    largestFrame(hasActivities: true)
       .insetBy(dx: -Metrics.canvasMargin, dy: -Metrics.canvasMargin)
       .intersection(display.frame)
   }
@@ -87,15 +95,15 @@ public struct NotchGeometry: Hashable, Sendable {
       height: max(0, display.frame.maxY - bottom)
     ).intersection(display.frame)
     let retention =
-      largestFrame
+      largestFrame(hasActivities: hasActivities)
       .insetBy(dx: -Metrics.retentionPadding, dy: -Metrics.retentionPadding)
       .intersection(display.frame)
     return HoverZones(activation: activation, retention: retention.union(activation))
   }
 
   /// A compact notch with activities can be wider than an expanded one on a very narrow display.
-  private var largestFrame: CGRect {
-    expandedFrame.union(compactFrame(hasActivities: true))
+  private func largestFrame(hasActivities: Bool) -> CGRect {
+    expandedFrame(hasActivities: hasActivities).union(compactFrame(hasActivities: true))
   }
 
   private func topAnchoredFrame(width: CGFloat, height: CGFloat) -> CGRect {

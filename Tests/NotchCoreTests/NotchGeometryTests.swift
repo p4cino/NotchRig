@@ -68,6 +68,16 @@ struct NotchGeometryTests {
     #expect(notch.expandedFrame.height == pill.expandedFrame.height + 32)
   }
 
+  @Test func activitiesNeverMoveExpandedContent() {
+    #expect(notch.expandedFrame(hasActivities: true) == notch.expandedFrame)
+
+    let active = pill.expandedFrame(hasActivities: true)
+    #expect(active.height > pill.expandedFrame.height)
+    #expect(active.maxY == pill.expandedFrame.maxY)
+    #expect(active.width == pill.expandedFrame.width)
+    #expect(pill.canvasFrame.contains(active))
+  }
+
   @Test(arguments: [DisplayMetrics.macBook, .external])
   func everyFrameStaysOnItsDisplay(display: DisplayMetrics) {
     let geometry = NotchGeometry(display: display)
@@ -75,6 +85,7 @@ struct NotchGeometryTests {
       geometry.compactFrame(hasActivities: false),
       geometry.compactFrame(hasActivities: true),
       geometry.expandedFrame,
+      geometry.expandedFrame(hasActivities: true),
     ] {
       #expect(display.frame.contains(frame))
     }

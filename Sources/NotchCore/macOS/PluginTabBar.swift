@@ -14,7 +14,7 @@
     var body: some View {
       ScrollViewReader { scroll in
         FadingScrollRow {
-          HStack(spacing: 2) {
+          HStack(spacing: 0) {
             ForEach(entries) { entry in
               PluginTab(
                 manifest: entry.manifest,
@@ -48,17 +48,17 @@
 
     var body: some View {
       Button(action: action) {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
           Image(systemName: manifest.systemImage)
             .imageScale(.small)
           Text(manifest.shortName)
         }
-        .font(.callout.weight(.medium))
+        .font(.subheadline.weight(.medium))
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
         .foregroundStyle(isSelected ? .primary : .secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
+        .padding(.horizontal, 8)
+        .frame(height: 26)
         .background {
           if isSelected {
             Capsule()
