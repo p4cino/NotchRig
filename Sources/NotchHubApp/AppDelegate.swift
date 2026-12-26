@@ -7,6 +7,7 @@ import PluginAppleMusic
 import PluginAudioOutput
 import PluginAudioWaveform
 import PluginBattery
+import PluginBluetoothBattery
 import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
@@ -92,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(SystemHUDPlugin.self) { SystemHUDPlugin() }
       try hub.plugins.register(KeepAwakePlugin.self) { KeepAwakePlugin() }
       try hub.plugins.register(BatteryPlugin.self) { BatteryPlugin() }
+      try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
       try hub.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin() }
       try hub.plugins.register(AudioWaveformPlugin.self) { [media] in
         AudioWaveformPlugin(media: media)
