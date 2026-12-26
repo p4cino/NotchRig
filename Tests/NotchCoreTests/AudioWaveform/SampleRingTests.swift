@@ -76,8 +76,8 @@ struct AudioWaveformSampleRingTests {
 
   @Test func slotsOverwrittenDuringAReadAreDiscarded() {
     var reader = SampleRingReader(ring: ring)
-    // One full ring is waiting. The reader loads its newest window, and while it does the
-    // producer laps the ring twice.
+    // One full ring is waiting. The reader loads all of it, and while it does the producer
+    // writes two more batches, which overwrite the oldest slots.
     var next = 0
     while next < SampleRing.capacity {
       write(next..<(next + SampleRing.maximumWrite))
@@ -88,15 +88,14 @@ struct AudioWaveformSampleRingTests {
       write(next..<(next + SampleRing.maximumWrite))
       write((next + SampleRing.maximumWrite)..<(next + 2 * SampleRing.maximumWrite))
     }
-    let window = Int(SampleRingReader.window)
-    let latest = SampleRing.capacity + 2 * SampleRing.maximumWrite
-    // Only samples that can no longer have been overwritten survive.
-    #expect(samples == ((latest - window)..<SampleRing.capacity).map(Float.init))
-    #expect(
-      reader.droppedCount
-        == UInt64(SampleRing.maximumWrite + (latest - window - SampleRing.maximumWrite)))
+    let overwritten = 2 * SampleRing.maximumWrite
+    // Only samples that cannot have been overwritten survive.
+    #expect(samples == (overwritten..<SampleRing.capacity).map(Float.init))
+    #expect(reader.droppedCount == UInt64(overwritten))
     // The next read continues from what was written meanwhile.
-    #expect(read(&reader) == (SampleRing.capacity..<latest).map(Float.init))
+    #expect(
+      read(&reader)
+        == (SampleRing.capacity..<(SampleRing.capacity + overwritten)).map(Float.init))
   }
 }
 

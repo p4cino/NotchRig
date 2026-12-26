@@ -21,11 +21,13 @@
           .frame(maxWidth: .infinity)
           .accessibilityHidden(!isCapturing)
         Spacer(minLength: 4)
-        // Always reserves its line, so a status change does not move the button.
+        // Always reserves two lines, so a status change does not move the button.
         Text(statusText)
           .font(.caption)
           .foregroundStyle(.secondary)
-          .frame(height: 14, alignment: .leading)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(height: 30, alignment: .topLeading)
         HStack(spacing: 8) {
           actions
         }
@@ -76,7 +78,7 @@
         "Paused. The waveform resumes when playback does."
       case .capturing:
         if model.showsSilenceHint {
-          "No audio received. Check System Settings › Privacy & Security."
+          "No audio received. Check System Settings › Privacy & Security › Screen & System Audio Recording"
         } else if model.levels.allSatisfy({ $0 == 0 }) {
           "Waiting for audio"
         } else {
