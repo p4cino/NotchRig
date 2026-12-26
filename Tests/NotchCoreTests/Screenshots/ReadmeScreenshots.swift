@@ -9,20 +9,21 @@
   @testable import PluginJira
   @testable import PluginTimers
 
+  /// Lives outside the suite, because a macro cannot refer to the type it is attached to.
+  private let folder = ProcessInfo.processInfo.environment["NOTCH_SCREENSHOTS"]
+    .map { URL(filePath: $0, directoryHint: .isDirectory) }
+
   /// Photographs the real notch window for the README. Runs only when asked to:
   ///
   ///     NOTCH_SCREENSHOTS=docs/screenshots swift test --filter ReadmeScreenshots
   ///
   /// Liquid Glass exists only in the window server, so this covers the main display for a few
   /// seconds and needs the Screen Recording permission.
-  @Suite(.enabled(if: ReadmeScreenshots.folder != nil))
+  @Suite(.enabled(if: folder != nil))
   @MainActor
   struct ReadmeScreenshots {
-    nonisolated static let folder = ProcessInfo.processInfo.environment["NOTCH_SCREENSHOTS"]
-      .map { URL(filePath: $0, directoryHint: .isDirectory) }
-
     @Test func capture() async throws {
-      let folder = try #require(Self.folder)
+      let folder = try #require(folder)
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let demo = try await DemoHub()
       let host = demo.hub.host
@@ -48,7 +49,8 @@
       try await stage.capture(expanded, to: folder.appending(path: "expanded-devhub.png"))
 
       host.openCommandPalette()
-      try await stage.capture(expanded, to: folder.appending(path: "command-palette.png"))
+      try await stage.capture(
+        expanded, typing: "app", to: folder.appending(path: "command-palette.png"))
     }
   }
 
@@ -67,8 +69,11 @@
 
     init(hub: NotchHub) async throws {
       self.hub = hub
+      // Without a trackpad, as on most build machines, scroll bars would be wide and permanent.
+      UserDefaults.standard.setVolatileDomain(
+        ["AppleShowScrollBars": "WhenScrolling"], forName: UserDefaults.argumentDomain)
       NSApplication.shared.setActivationPolicy(.accessory)
-      NSApp.finishLaunching()
+      Self.runEventLoop()
       try Self.useRetinaMode()
       try await waitUntil { NSScreen.screens.first?.backingScaleFactor == 2 }
       screen = try #require(NSScreen.screens.first)
@@ -92,7 +97,6 @@
       panel.contentView = NotchSurfaceView(content: NotchHostingView(hub: hub))
       panel.setFrame(try #require(hub.presentation).canvas, display: true)
       panel.orderFrontRegardless()
-      NSApp.activate()
     }
 
     func close() {
@@ -100,13 +104,23 @@
       backdrop.orderOut(nil)
     }
 
-    /// Saves the area of `size` below the middle of the display's top edge.
-    func capture(_ size: CGSize, to file: URL) async throws {
+    /// Saves the area of `size` below the middle of the display's top edge, after entering `text`
+    /// in the focused field.
+    func capture(_ size: CGSize, typing text: String? = nil, to file: URL) async throws {
       panel.acceptsKeyboard = try #require(hub.presentation).acceptsKeyboard
       if panel.acceptsKeyboard {
         panel.makeKeyAndOrderFront(nil)
+      } else {
+        // With keyboard navigation turned on, SwiftUI would draw a focus ring in the first tab.
+        panel.makeFirstResponder(nil)
       }
-      try await settle()
+      try await Task.sleep(for: Self.settlingTime)
+      #expect(panel.isKeyWindow == panel.acceptsKeyboard)
+      if let text {
+        let editor = try #require(panel.firstResponder as? NSTextView)
+        editor.insertText(text, replacementRange: editor.selectedRange())
+        try await Task.sleep(for: Self.settlingTime)
+      }
       let x = (screen.frame.width - size.width) / 2
       try await ProcessRunner().output(
         of: ProcessCommand(
@@ -120,16 +134,11 @@
       #expect(image.pixelsWide == Int(size.width) * 2)
     }
 
-    /// Stands in for the event loop, which `swift test` does not run.
-    private func settle() async throws {
-      let end = ContinuousClock.now + Self.settlingTime
-      while ContinuousClock.now < end {
-        while let event = NSApp.nextEvent(
-          matching: .any, until: .distantPast, inMode: .default, dequeue: true)
-        {
-          NSApp.sendEvent(event)
-        }
-        try await Task.sleep(for: .milliseconds(10))
+    /// Gives AppKit the event loop that `swift test` lacks, until the process exits. Asking for
+    /// events one by one would end the process, because AppKit then stops the main run loop.
+    private static func runEventLoop() {
+      RunLoop.main.perform {
+        MainActor.assumeIsolated { NSApp.run() }
       }
     }
 
