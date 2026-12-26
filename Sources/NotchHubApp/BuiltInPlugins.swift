@@ -12,6 +12,7 @@ import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
 import PluginDownloadsActivity
+import PluginFileConverter
 import PluginFileShelf
 import PluginGitPRMonitor
 import PluginHardwareAlerts
@@ -67,6 +68,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(WeatherPlugin.self) { WeatherPlugin() }
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
+    try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
     try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
   }
 
