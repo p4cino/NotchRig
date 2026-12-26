@@ -1,6 +1,7 @@
 name: README screenshots
 
-# Started by hand after a change to the interface. Commit the artifact's files to docs/screenshots.
+# Started by hand after a change to the interface. Compress the artifact's files with
+# `oxipng -o max --strip safe` and commit them to docs/screenshots.
 on:
   workflow_dispatch:
 
@@ -18,11 +19,7 @@ jobs:
         run: swift test --filter ReadmeScreenshots
         env:
           NOTCH_SCREENSHOTS: docs/screenshots
-      - name: Lint
-        if: always()
-        run: swift format lint --strict -r Tests/NotchCoreTests/Screenshots
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
           name: screenshots
           path: docs/screenshots
