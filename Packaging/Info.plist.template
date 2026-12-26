@@ -34,6 +34,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Notch Hub uses Apple Events to control media playback and integrate with supported desktop applications.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Notch Hub records the system audio output only after you press Connect in the Audio Waveform plugin, and only to draw the live waveform. Nothing is stored or sent anywhere.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Notch Hub uses Bluetooth to monitor connected accessories and audio devices.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
