@@ -480,10 +480,10 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   only in a packaged app (`Scripts/build-app.sh`), and the packaged app has not been tried on a Mac
   with a Focus yet.
 - No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
-- The usage descriptions are in `Packaging/Info.plist.template`, and the Apple Events entitlement is in
-  `Packaging/NotchHub.entitlements`. The camera entitlement `com.apple.security.device.camera` is
-  not there yet. Ad-hoc builds do not use the hardened runtime, so they work, but a Developer ID
-  build (`DIST-02`) would be terminated by macOS on the first camera request without it.
+- The usage descriptions are in `Packaging/Info.plist.template`, and the entitlements for Apple Events
+  and the camera are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the hardened
+  runtime, so the entitlements only matter for a Developer ID build (`DIST-02`). A plugin that records
+  audio will also need `com.apple.security.device.audio-input` there.
 - There is no global shortcut for the Command Palette yet (`CORE-07`).
 - Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
   built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
