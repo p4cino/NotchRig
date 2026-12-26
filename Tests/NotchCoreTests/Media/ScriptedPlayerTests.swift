@@ -325,4 +325,27 @@ struct ScriptedPlayerTests {
     #expect(snapshot.track.duration == 100)
     #expect(snapshot.elapsed(at: fixture.clock.now) == 20)
   }
+
+  @Test(arguments: ["Fast Forwarding", "Rewinding"])
+  func appleMusicStaysPlayingDuringSeekStates(state: String) async throws {
+    fixture.musicBridge.isRunning = true
+    try fixture.register()
+    fixture.playMusic(position: 10)
+    await settle()
+
+    fixture.musicBridge.stateOutput = FakePlayerBridge.state(
+      "playing", title: "Tune", artist: "Singer", album: "LP", duration: 100_000,
+      position: 45_000, artwork: PlayerReading.embeddedArtwork)
+    fixture.musicBridge.notify([
+      "Player State": state, "Name": "Tune", "Artist": "Singer", "Album": "LP",
+      "Total Time": "100000",
+    ])
+    await settle()
+
+    let session = try fixture.session(MediaFixture.music)
+    #expect(session.isPlaying)
+    #expect(session.snapshot?.track.title == "Tune")
+    #expect(session.snapshot?.elapsed(at: fixture.clock.now) == 45)
+    #expect(fixture.activities.count == 1)
+  }
 }

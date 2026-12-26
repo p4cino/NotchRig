@@ -3,6 +3,10 @@ import Testing
 
 @testable import PluginMediaCore
 
+#if os(macOS)
+  @testable import PluginAppleMusic
+#endif
+
 struct SubprocessTests {
   private func shell(_ command: String, _ arguments: String...) async throws -> Subprocess.Result {
     try await Subprocess.run(
@@ -61,6 +65,26 @@ struct SubprocessTests {
       await #expect(throws: MediaError.playerNotRunning) {
         try await ScriptRunner.run(
           PlayerScript(telling: "com.apple.Music", to: "play"))
+      }
+    }
+
+    /// Compiling against Music's scripting dictionary validates AppleScript terms without running
+    /// or launching the app.
+    @Test func appleMusicScriptsCompileAgainstMusicDictionary() async throws {
+      let folder = try TemporaryFolder()
+      let player = AppleMusicPlayer()
+      let commands: [PlaybackCommand] = [.play, .pause, .next, .previous, .seek(to: 1)]
+      let scripts =
+        [player.stateScript, try #require(player.artworkScript(for: MediaTrack(title: "Song")))]
+        + commands.map(player.script)
+      for (index, script) in scripts.enumerated() {
+        let source = try folder.file("script-\(index).applescript", script.source)
+        let compiled = folder.path("script-\(index).scpt")
+        let result = try await Subprocess.run(
+          executable: URL(fileURLWithPath: "/usr/bin/osacompile"),
+          arguments: ["-o", compiled, source.path(percentEncoded: false)]
+        )
+        #expect(result.status == 0, "\(result.errorOutput)")
       }
     }
   #endif

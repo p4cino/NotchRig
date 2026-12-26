@@ -21,8 +21,12 @@ struct AppleMusicPlayer: ScriptedPlayer {
       set {trackTitle, trackArtist, trackAlbum} to {"", "", ""}
       set {trackDuration, trackPosition, trackArtwork} to {"", "", ""}
       set playerStatus to "stopped"
-      if player state is playing then set playerStatus to "playing"
-      if player state is paused then set playerStatus to "paused"
+      set playbackState to player state
+      if playbackState is in {playing, fast forwarding, rewinding} then
+        set playerStatus to "playing"
+      else if playbackState is paused then
+        set playerStatus to "paused"
+      end if
       try
         set trackPosition to (player position * 1000) div 1
       end try
@@ -74,7 +78,7 @@ struct AppleMusicPlayer: ScriptedPlayer {
   }
 
   func reading(from notification: PlayerNotification) -> PlayerReading? {
-    guard let state = notification.state else { return nil }
+    guard let state = Self.playerState(from: notification) else { return nil }
     let track = notification.text("Name").map {
       MediaTrack(
         title: $0,
@@ -84,5 +88,13 @@ struct AppleMusicPlayer: ScriptedPlayer {
       )
     }
     return PlayerReading(state: state, track: track)
+  }
+
+  private static func playerState(from notification: PlayerNotification) -> PlayerReading.State? {
+    if let state = notification.state { return state }
+    switch notification.text("Player State")?.lowercased() {
+    case "fast forwarding", "rewinding": return .playing
+    default: return nil
+    }
   }
 }

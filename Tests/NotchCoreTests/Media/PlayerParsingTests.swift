@@ -55,6 +55,24 @@ struct PlayerParsingTests {
     #expect(scripted.artwork == .onDemand)
   }
 
+  @Test(arguments: ["Fast Forwarding", "Rewinding", "fast forwarding", "rewinding"])
+  func appleMusicTreatsSeekStatesAsPlayingInNotifications(state: String) throws {
+    let notification = PlayerNotification([
+      "Player State": state, "Name": "Song", "Artist": "Band", "Album": "Record",
+      "Total Time": "200000",
+    ])
+    let reading = try #require(AppleMusicPlayer().reading(from: notification))
+    #expect(reading.state == .playing)
+    #expect(reading.track?.title == "Song")
+    #expect(SpotifyPlayer().reading(from: notification) == nil)
+  }
+
+  @Test func appleMusicStateScriptReadsStateOnceAndTreatsSeekStatesAsPlaying() {
+    let source = AppleMusicPlayer().stateScript.source
+    #expect(source.contains("{playing, fast forwarding, rewinding}"))
+    #expect(source.components(separatedBy: "player state").count == 2)
+  }
+
   // MARK: Script results
 
   /// macOS 26.0 reports state and position but no track for songs outside the library.
