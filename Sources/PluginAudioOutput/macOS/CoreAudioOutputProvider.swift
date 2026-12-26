@@ -29,15 +29,18 @@
         throw .deviceNotFound
       }
       // Both: the default output plays music, the system output plays alerts and sound effects.
-      for selector in [
-        kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDefaultSystemOutputDevice,
+      for (selector, isRequired) in [
+        (kAudioHardwarePropertyDefaultOutputDevice, true),
+        (kAudioHardwarePropertyDefaultSystemOutputDevice, false),
       ] {
         var address = Self.address(selector)
         var deviceID = target.deviceID
         let status = AudioObjectSetPropertyData(
           AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
           UInt32(MemoryLayout<AudioDeviceID>.size), &deviceID)
-        guard status == noErr else { throw .failed(status) }
+        // Only the default output decides whether the switch worked. Alerts staying on the old
+        // device is not worth reporting an error for a switch that already happened.
+        if status != noErr && isRequired { throw .failed(status) }
       }
     }
 

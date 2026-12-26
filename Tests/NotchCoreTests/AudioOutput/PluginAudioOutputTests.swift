@@ -228,6 +228,17 @@ struct PluginAudioOutputTests {
     #expect(model.state.defaultID == AudioOutputDevice.airPods.id)
   }
 
+  @Test func anErrorGoesAwayWhenTheDeviceListChanges() throws {
+    let model = try activeModel()
+    provider.failure = .failed(-50)
+    model.select(AudioOutputDevice.airPods.id)
+    #expect(model.lastError == .failed(-50))
+
+    provider.simulateExternalChange(
+      AudioOutputState(devices: [.monitor, .speakers], defaultID: AudioOutputDevice.speakers.id))
+    #expect(model.lastError == nil)
+  }
+
   @Test func vanishedDeviceReportsNotFoundAndRereadsTheList() throws {
     let model = try activeModel()
     // The device disappears without a notification having arrived yet.

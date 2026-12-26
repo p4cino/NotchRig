@@ -26,9 +26,9 @@ enum MonoMixdown {
 
   /// Mixes the buffers down to mono and appends the result to `ring`.
   ///
-  /// Only the last `trailing` buffers are mixed. The aggregate device lists the input streams of its
-  /// sub-device before those of the tap, so on a duplex output device (a headset, a USB interface)
-  /// the leading buffers carry the microphone, which must never reach the waveform.
+  /// Only the last `trailing` buffers are mixed. The backend keeps input-capable devices out of the
+  /// aggregate, so the tap's streams are normally the only ones; this is defence in depth should a
+  /// microphone stream ever precede them (the stream order of an aggregate is not documented).
   static func mix(
     into ring: SampleRing, bufferCount: Int, trailing: Int = .max, buffer: (Int) -> MixBuffer
   ) {

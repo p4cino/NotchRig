@@ -149,4 +149,8 @@ struct WaveformServices {
   var routes: any OutputRouteObserver
   /// Opens a URL, as for System Settings.
   var open: @MainActor @Sendable (URL) -> Void
+  /// Identifies this build of the app. macOS ties the System Audio Recording grant to the code
+  /// identity, and an ad-hoc signed build gets a new one every time it changes, so a saved
+  /// "connected" choice from another build must not start a capture (and its prompt) by itself.
+  var buildIdentity: String
 }

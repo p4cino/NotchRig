@@ -15,12 +15,25 @@
   }
 
   extension WaveformServices {
+    /// The bundle version plus the executable's size and modification date: it changes with every
+    /// build and update, which is when macOS may drop the System Audio Recording grant.
+    static var liveBuildIdentity: String {
+      let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+      let attributes = Bundle.main.executableURL.flatMap {
+        try? FileManager.default.attributesOfItem(atPath: $0.path)
+      }
+      let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+      let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
+      return "\(version)/\(size)/\(Int(modified))"
+    }
+
     @MainActor static var live: WaveformServices {
       WaveformServices(
         makeBackend: { CoreAudioProcessTap() },
         access: CoreAudioCaptureAccess(),
         routes: CoreAudioOutputRouteObserver(),
-        open: { NSWorkspace.shared.open($0) }
+        open: { NSWorkspace.shared.open($0) },
+        buildIdentity: Self.liveBuildIdentity
       )
     }
   }
@@ -77,17 +90,15 @@
     }
 
     func createAggregateDevice() throws(ProcessTapError) {
-      guard let outputUID = Self.defaultOutputDeviceUID(), let tapUUID else {
+      guard let output = Self.defaultOutputDevice(), let tapUUID else {
         throw .noOutputDevice
       }
-      let description: [String: Any] = [
+      var description: [String: Any] = [
         kAudioAggregateDeviceNameKey: "Notch Hub Waveform",
         kAudioAggregateDeviceUIDKey: ProcessTapNaming.aggregateUIDPrefix + UUID().uuidString,
-        kAudioAggregateDeviceMainSubDeviceKey: outputUID,
         kAudioAggregateDeviceIsPrivateKey: true,
         kAudioAggregateDeviceIsStackedKey: false,
         kAudioAggregateDeviceTapAutoStartKey: true,
-        kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
         kAudioAggregateDeviceTapListKey: [
           [
             kAudioSubTapDriftCompensationKey: true,
@@ -95,6 +106,14 @@
           ]
         ],
       ]
+      // The output device is the aggregate's clock, as in Apple's sample, but only when it has no
+      // input streams. An aggregate starts every input stream of its sub-devices, so a duplex
+      // output (AirPods, a USB headset or interface) would switch its microphone on, which the user
+      // never agreed to. Such a device is left out and the tap runs on its own.
+      if !output.hasInputStreams {
+        description[kAudioAggregateDeviceMainSubDeviceKey] = output.uid
+        description[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: output.uid]]
+      }
       var id = AudioObjectID(kAudioObjectUnknown)
       let status = AudioHardwareCreateAggregateDevice(description as CFDictionary, &id)
       guard status == noErr else { throw .createAggregateFailed(status) }
@@ -158,7 +177,12 @@
       }
     }
 
-    private static func defaultOutputDeviceUID() -> String? {
+    private struct OutputDevice {
+      let uid: String
+      let hasInputStreams: Bool
+    }
+
+    private static func defaultOutputDevice() -> OutputDevice? {
       var address = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
         mScope: kAudioObjectPropertyScopeGlobal,
@@ -177,7 +201,15 @@
       guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr,
         let uid
       else { return nil }
-      return uid.takeRetainedValue() as String
+
+      address.mSelector = kAudioDevicePropertyStreams
+      address.mScope = kAudioObjectPropertyScopeInput
+      var streamsSize: UInt32 = 0
+      // An unreadable stream list counts as "has inputs": leaving the device out is the safe side.
+      let hasInputs =
+        AudioObjectGetPropertyDataSize(device, &address, 0, nil, &streamsSize) != noErr
+        || streamsSize > 0
+      return OutputDevice(uid: uid.takeRetainedValue() as String, hasInputStreams: hasInputs)
     }
   }
 

@@ -194,6 +194,22 @@ struct AudioWaveformPluginTests {
     #expect(second.access.calls == 0)
   }
 
+  @Test func aChoiceMadeInAnotherBuildIsAskedAgain() async throws {
+    try fixture.register()
+    try await fixture.connect()
+
+    let updated = WaveformFixture(store: fixture.store, buildIdentity: "build-2")
+    try updated.register()
+    await updated.play()
+    let model = try updated.model
+    model.setVisible(true)
+    await settle()
+    #expect(!model.isConnected)
+    #expect(model.phase == .notConnected)
+    #expect(updated.recorder.backendsMade == 0, "no tap, so no system prompt")
+    #expect(updated.access.calls == 0)
+  }
+
   @Test func disconnectStopsAtOnceAndForgetsTheChoice() async throws {
     let model = try await fixture.capture()
     recorder.clear()

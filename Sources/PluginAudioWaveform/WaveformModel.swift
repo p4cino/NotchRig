@@ -87,9 +87,10 @@ final class WaveformModel {
   /// Reads the saved choice and starts watching playback. Creates no tap, listener, task or
   /// prompt.
   func begin() {
-    isConnected =
-      context.preference(WaveformPreferences.self, forKey: WaveformPreferences.key)?.isConnected
-      ?? false
+    let saved = context.preference(WaveformPreferences.self, forKey: WaveformPreferences.key)
+    // A choice made in another build may no longer be backed by a grant: ask again instead of
+    // letting a capture start raise the system prompt without a Connect press.
+    isConnected = saved?.isConnected == true && saved?.connectedBuild == services.buildIdentity
     playback = PlaybackObservation(media: media) { [weak self] isPlaying in
       self?.playbackChanged(isPlaying)
     }
@@ -328,8 +329,15 @@ final class WaveformModel {
   private func setConnected(_ isConnected: Bool) {
     self.isConnected = isConnected
     connectFailed = false
-    try? context.setPreference(
-      WaveformPreferences(isConnected: isConnected), forKey: WaveformPreferences.key)
+    let preferences = WaveformPreferences(
+      isConnected: isConnected, connectedBuild: isConnected ? services.buildIdentity : nil)
+    do {
+      try context.setPreference(preferences, forKey: WaveformPreferences.key)
+    } catch PluginContextError.inactive {
+      // Disabled meanwhile: the choice is obsolete.
+    } catch {
+      assertionFailure("WaveformPreferences must always be encodable: \(error)")
+    }
     reconcile()
   }
 

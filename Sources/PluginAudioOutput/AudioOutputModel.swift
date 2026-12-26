@@ -36,14 +36,16 @@ final class AudioOutputModel {
   /// Makes the device with this UID the default output.
   func select(_ id: String) {
     guard !isShutDown else { return }
+    var failure: AudioOutputError?
     do {
       try provider.setDefaultOutput(id)
-      lastError = nil
     } catch {
-      lastError = error
+      failure = error
     }
-    // The device is the source of truth, so the state is read back even after a failure.
+    // The device is the source of truth, so the state is read back even after a failure. The
+    // error is recorded afterwards, because a changed state clears the previous one.
     refresh()
+    lastError = failure
   }
 
   /// Re-reads the devices. Called by the observation and after every `select`.
@@ -54,6 +56,8 @@ final class AudioOutputModel {
     // resume, so an unchanged state must not touch the palette or the view.
     guard current != state else { return }
     state = current
+    // An error about a device that has come or gone is stale.
+    lastError = nil
     publishCommands()
   }
 

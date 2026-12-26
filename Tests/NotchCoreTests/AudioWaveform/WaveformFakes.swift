@@ -264,8 +264,10 @@ final class WaveformFixture {
   let routes: FakeRoutes
   let player = WaveformStubPlayer()
   let opened = URLLog()
+  let buildIdentity: String
 
-  init(store: InMemoryStore = InMemoryStore()) {
+  init(store: InMemoryStore = InMemoryStore(), buildIdentity: String = "build-1") {
+    self.buildIdentity = buildIdentity
     self.store = store
     hub = NotchHub(store: store)
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
@@ -277,7 +279,8 @@ final class WaveformFixture {
       makeBackend: { [recorder] in recorder.makeBackend() },
       access: access,
       routes: routes,
-      open: { [opened] in opened.append($0) })
+      open: { [opened] in opened.append($0) },
+      buildIdentity: buildIdentity)
   }
 
   /// Registers the waveform plugin, and a player plugin unless `withPlayer` is false.
