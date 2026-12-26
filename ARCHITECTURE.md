@@ -16,6 +16,7 @@ graph TD
   App --> Calendar[PluginCalendar]
   App --> Players[PluginSpotify, PluginAppleMusic]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
+  App --> PRs[PluginGitPRMonitor]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
@@ -25,6 +26,8 @@ graph TD
   Media --> SDK
   Dev --> SDK
   Dev --> DevHubCore
+  PRs --> SDK
+  PRs --> DevHubCore
   Future -.-> SDK
 ```
 
@@ -34,7 +37,7 @@ graph TD
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
-| `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner`, `KeychainStore` | Import any other module |
+| `DevHubCore` | What the developer plugins share: contracts, `ProcessRunner`, `KeychainStore` | Import any other module |
 | `NotchHubApp` | Startup and the list of built-in plugins | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
@@ -306,7 +309,54 @@ protocol AgentRunner: Sendable {
 **Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
 agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
-## 12. Known gaps
+## 12. Pull Request monitor
+
+`PluginGitPRMonitor` shows the user's open GitHub pull requests with their CI status and the reviews
+people requested. [`docs/PR_MONITOR.md`](docs/PR_MONITOR.md) covers setup and the token's scope.
+
+```mermaid
+graph LR
+  Plugin[GitPRMonitorPlugin] --> Model[PRMonitorModel]
+  Model -->|one sleeping task| Provider[PullRequestProvider]
+  Provider -.-> GitHub[GitHubProvider]
+  GitHub --> Parser[GitHubParser]
+  GitHub --> HTTP[PRHTTPClient]
+  Model --> Planner[PRActivityPlanner]
+  Model --> Schedule[PollSchedule]
+```
+
+- **No traffic until asked.** `start()` touches neither the network nor the Keychain. Only after the
+  user saved a token (`isConnected`) does it start a task, which reads the Keychain once, so a
+  returning user may see the system prompt right after launch. This is the one deliberate bend of
+  rule 2 in section 6: the user already opted in by saving the token. Every Keychain read goes
+  through `context.requestAccess(to: .keychain)`, and a denied or unreadable item stops polling
+  instead of asking again. Disabling the plugin cancels the poll task through the
+  context, so a response that arrives later cannot publish anything.
+- **One task, no timers.** Polling is a loop in `context.run`: poll, ask `PollSchedule` how long to
+  wait, sleep. Settings edits restart it after a two-second pause, so typing makes no request per key.
+- **Conditional requests.** `GitHubProvider` stores each response's `ETag` per URL and sends
+  `If-None-Match`. `304 Not Modified` answers do not count against the rate limit, and the cached
+  body is reused. The cache lives and dies with the provider, which is recreated for a new token.
+- **Rate limits.** The provider remembers `x-ratelimit-remaining` and `-reset`, and refuses to send
+  while the quota is empty. `PollSchedule` waits for the reset when few requests remain, backs off
+  exponentially (up to 15 minutes) on other errors, and stops on a missing or rejected token.
+- **Sequential, bounded.** A poll runs two searches and then three requests per authored pull
+  request (details, check runs, combined status), at most 20 of them. They are sequential so the
+  burst stays small and tests are deterministic.
+- **CI aggregation.** Failing beats pending beats passing. GitHub reports a combined status of
+  `pending` when a commit has no statuses at all, so an empty status list is ignored.
+- **Activities.** Failing CI is `timeSensitive`; running CI and unread review requests are
+  `standard`; all green is `ambient`. Drafts are left out of the CI summary. A review request is
+  unread until the user leaves the tab, and one that disappears and returns is unread again.
+- **The token** is only in the Keychain (`dev.notchhub.gitprmonitor`) and in the provider's memory.
+  It goes into the `Authorization` header only, error messages are stripped of it, and redirects are
+  refused so it cannot reach another host.
+- **Links are untrusted input.** Only `https://github.com/…` URLs without credentials or a port are
+  parsed, and the model checks again before opening one.
+
+GitLab needs another `PullRequestProvider` and a way to choose it; nothing else changes.
+
+## 13. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.

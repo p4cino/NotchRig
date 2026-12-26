@@ -99,7 +99,7 @@ Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → a
 | PLG-DEV-05 | `AgentRunner` i wspólny model zdarzeń, adaptery Claude Code, Cursor, Antigravity i Codex | P1 | – |
 | PLG-DEV-06 | Zatwierdzanie akcji agenta w notchu (**Approve / Deny**), priorytet krytyczny | P1 | – |
 | PLG-DEV-07 | Edytowalne szablony poleceń, by dodać agenta bez zmian w kodzie | P2 | – |
-| PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty | P1 | Keychain |
+| PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty. 🟡 Kod i testy gotowe jako `PluginGitPRMonitor` (GitHub; issue [#23](https://github.com/p4cino/cmw-ai-apple/issues/23), tam oznaczone jako „PLG-DEV-04”). Zostaje próba z prawdziwym kontem i dostawca GitLab | P1 | Keychain |
 | PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. Dostawcy nie mają wspólnego API, część danych tylko z lokalnych logów | P2 | zależnie od wyniku |
 
 **Stan:** 🟡 PLG-DEV-00 – PLG-DEV-07. Kod i testy są gotowe; otwarta jest próba na Macu z prawdziwym

@@ -43,6 +43,10 @@ The app's own window on macOS 26 with demo data, on a display without a physical
 - **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor or Antigravity plan and implement it with
   OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from the notch. See
   [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
+- **Pull Requests plugin**: your open GitHub pull requests with their CI status, and the reviews
+  people asked you for. The notch shows failing checks and new review requests. The token is kept
+  in the Keychain and nothing is requested until you save one. See
+  [`docs/PR_MONITOR.md`](docs/PR_MONITOR.md).
 
 \* Appears in System Settings only once the app is packaged as an `.app` bundle.
 
@@ -81,6 +85,7 @@ also work on Linux with Swift 6.2 or later and the `zip` and `unzip` packages. T
 | `Sources/PluginSpotify`, `Sources/PluginAppleMusic` | One plugin per player |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
+| `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs, CI status and review requests |
 | `Sources/NotchHubApp` | App entry point; the only place that knows which plugins exist |
 | `Tests/NotchCoreTests` | Unit tests |
 

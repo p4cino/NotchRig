@@ -10,7 +10,7 @@ let swiftSettings: [SwiftSetting] = [
 /// Built-in plugins. Each is an independent module; shared libraries stay separate from the core.
 let plugins: [Target.Dependency] = [
   "PluginTimers", "PluginFileShelf", "PluginCalendar", "PluginSpotify", "PluginAppleMusic",
-  "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents",
+  "PluginJira", "PluginWorktreeOpenSpec", "PluginAIAgents", "PluginGitPRMonitor",
 ]
 
 let package = Package(
@@ -50,6 +50,9 @@ let package = Package(
       swiftSettings: swiftSettings),
     .target(
       name: "PluginAIAgents", dependencies: ["DevHubCore", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
+    .target(
+      name: "PluginGitPRMonitor", dependencies: ["DevHubCore", "NotchPluginSDK"],
       swiftSettings: swiftSettings),
     .testTarget(
       name: "NotchCoreTests",

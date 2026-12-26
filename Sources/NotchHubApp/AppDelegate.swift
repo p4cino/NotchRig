@@ -6,6 +6,7 @@ import PluginAIAgents
 import PluginAppleMusic
 import PluginCalendar
 import PluginFileShelf
+import PluginGitPRMonitor
 import PluginJira
 import PluginMediaCore
 import PluginSpotify
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try hub.plugins.register(JiraPlugin.self) { JiraPlugin(hub: devHub) }
       try hub.plugins.register(WorktreeOpenSpecPlugin.self) { WorktreeOpenSpecPlugin(hub: devHub) }
       try hub.plugins.register(AIAgentsPlugin.self) { AIAgentsPlugin(hub: devHub) }
+      try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }
