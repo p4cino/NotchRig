@@ -44,6 +44,11 @@ public final class NotchSettings {
     public var visibleActivityLimit = 2 {
       didSet { visibleActivityLimit = Self.clampedLimit(visibleActivityLimit) }
     }
+    public var commandPaletteShortcut: GlobalShortcut? {
+      didSet {
+        commandPaletteShortcut = Self.sanitizedShortcut(commandPaletteShortcut)
+      }
+    }
     /// Explicit user choices only, so changing a plugin's default still reaches users who never
     /// touched its toggle.
     var pluginOverrides: [String: Bool] = [:]
@@ -78,6 +83,8 @@ public final class NotchSettings {
         .isHiddenFromScreenCapture, or: defaults.isHiddenFromScreenCapture)
       visibleActivityLimit = Self.clampedLimit(
         read(.visibleActivityLimit, or: defaults.visibleActivityLimit))
+      commandPaletteShortcut = Self.sanitizedShortcut(
+        read(.commandPaletteShortcut, or: defaults.commandPaletteShortcut))
       pluginOverrides = read(.pluginOverrides, or: defaults.pluginOverrides)
       // Entry by entry, so one damaged display cannot drop the configuration of the others.
       let storedConfigurations =
@@ -96,6 +103,11 @@ public final class NotchSettings {
 
     private static func clampedLimit(_ limit: Int) -> Int {
       min(max(limit, visibleActivityLimits.lowerBound), visibleActivityLimits.upperBound)
+    }
+
+    private static func sanitizedShortcut(_ shortcut: GlobalShortcut?) -> GlobalShortcut? {
+      guard let shortcut, shortcut.isValid else { return nil }
+      return shortcut
     }
 
     private static func clampedDelay(

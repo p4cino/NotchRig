@@ -10,11 +10,13 @@ public final class NotchHub {
   public let plugins: PluginRegistry
   public let externalPlugins: ExternalPluginSupervisor
   public let launchAtLogin: LaunchAtLoginController
+  public let globalShortcut: GlobalShortcutController
   public let host = NotchHostModel()
 
   public init(
     store: any KeyValueStore,
     launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService(),
+    globalShortcutRegistrar: any GlobalShortcutRegistrar = UnavailableGlobalShortcutRegistrar(),
     externalPluginsDirectory: URL? = nil,
     externalPluginProcessHost: (any ExternalPluginProcessHost)? = nil
   ) {
@@ -38,6 +40,10 @@ public final class NotchHub {
       reservedIDsProvider: { Set(registry.entries.map(\.id)) }
     )
     self.launchAtLogin = LaunchAtLoginController(service: launchAtLogin)
+    globalShortcut = GlobalShortcutController(
+      settings: settings,
+      registrar: globalShortcutRegistrar
+    )
   }
 
   /// Active Focus filter controlling plugin visibility and Live Activity filtering without

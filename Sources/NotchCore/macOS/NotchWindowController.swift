@@ -65,6 +65,14 @@
       hub.host.openCommandPalette()
     }
 
+    public func toggleCommandPalette() {
+      if hub.host.mode == .commandPalette {
+        hub.host.collapse()
+      } else {
+        openCommandPalette()
+      }
+    }
+
     public func show() {
       guard presentationObserver == nil else { return }
       observeEnvironment()
