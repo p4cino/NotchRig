@@ -85,8 +85,46 @@ struct ExternalPluginWireProtocolTests {
     let second = try buffer.append(Data("world\nsecond\n".utf8))
     #expect(second == [Data("hello world".utf8), Data("second".utf8)])
 
+    // Verify exact total byte count is reported (buffered + segment) before clearing buffer.
+    #expect(try buffer.append(Data(repeating: 0x41, count: 10)).isEmpty)
     #expect(throws: ExternalPluginWireError.lineTooLong(20)) {
-      _ = try buffer.append(Data(repeating: 0x41, count: 20))
+      _ = try buffer.append(Data("0123456789\n".utf8))
+    }
+  }
+
+  @Test("Strips bidi/format/separator characters, rejects duplicate command keys, clamps critical")
+  func wireSanitizationAndCaps() throws {
+    let dirtyActivity = try ExternalPluginWireCodec.encodePluginMessage(
+      .publishActivity(
+        .init(
+          id: "job\u{202E}\u{200D}1",
+          title: "Title\u{202E}\u{2066}\u{200B}\u{FEFF}\u{2028}\u{2029}!",
+          contentText: "OK\u{200B}",
+          systemImage: "sparkles",
+          priority: .critical
+        ))
+    )
+    let decoded = try ExternalPluginWireCodec.decodePluginMessage(fromLine: dirtyActivity)
+    guard case .publishActivity(let payload) = decoded else {
+      Issue.record("Expected publishActivity")
+      return
+    }
+    #expect(payload.id == "job1")
+    #expect(payload.title == "Title!")
+    #expect(payload.contentText == "OK")
+    #expect(payload.priority == .timeSensitive)
+
+    let duplicateCommands = try ExternalPluginWireCodec.encodePluginMessage(
+      .registerCommands([
+        .init(key: "dup", title: "One", systemImage: "star"),
+        .init(key: "dup", title: "Two", systemImage: "star"),
+      ])
+    )
+    do {
+      _ = try ExternalPluginWireCodec.decodePluginMessage(fromLine: duplicateCommands)
+      Issue.record("Expected duplicate command key to be rejected")
+    } catch .invalidPayload(let detail) {
+      #expect(detail.contains("Duplicate"))
     }
   }
 }

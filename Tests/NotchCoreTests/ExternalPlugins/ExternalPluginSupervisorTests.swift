@@ -53,6 +53,7 @@ struct ExternalPluginSupervisorTests {
 
     func launch(
       plugin: DiscoveredExternalPlugin,
+      pluginsDirectory: URL?,
       onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
     ) -> (any ExternalPluginProcess)? {
       let process = FakeProcess(onEvent: onEvent)
@@ -96,6 +97,7 @@ struct ExternalPluginSupervisorTests {
   }
 
   private func makeHarness(
+    reservedIDs: Set<PluginID> = [],
     sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in
       try await Task.sleep(for: .seconds(60))
     }
@@ -114,7 +116,8 @@ struct ExternalPluginSupervisorTests {
       commands: hub.commands,
       currentSDKVersion: NotchPluginSDKVersion(major: 1, minor: 0, patch: 0),
       handshakeTimeout: .seconds(5),
-      sleep: sleep
+      sleep: sleep,
+      reservedIDsProvider: { reservedIDs }
     )
     return Harness(
       folder: folder,
@@ -158,9 +161,10 @@ struct ExternalPluginSupervisorTests {
     })
     try writeBundle(in: harness.folder)
     harness.supervisor.rescan()
-    let id = PluginID("com.example.demo")
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
 
-    harness.supervisor.trustAndEnable(id)
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
     let proc = try #require(harness.processHost.launched.first?.process)
     #expect(harness.supervisor.runtimeStates[id] == .starting)
 
@@ -187,14 +191,16 @@ struct ExternalPluginSupervisorTests {
     let harness = try makeHarness()
     try writeBundle(in: harness.folder)
     harness.supervisor.rescan()
-    let id = PluginID("com.example.demo")
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
 
-    harness.supervisor.trustAndEnable(id)
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
     let proc = try #require(harness.processHost.launched.first?.process)
 
     try proc.emitJSON(.ready(sdkVersion: "1.0.0"))
     #expect(proc.sentMessages == [.start])
     #expect(harness.supervisor.runtimeStates[id] == .running)
+    #expect(harness.supervisor.hasRunningPlugin)
 
     try proc.emitJSON(
       .publishActivity(.init(id: "job", title: "Job", contentText: "50%", systemImage: "gear")))
@@ -229,9 +235,10 @@ struct ExternalPluginSupervisorTests {
     let harness = try makeHarness()
     try writeBundle(in: harness.folder)
     harness.supervisor.rescan()
-    let id = PluginID("com.example.demo")
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
 
-    harness.supervisor.trustAndEnable(id)
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
     let proc = try #require(harness.processHost.launched.first?.process)
     try proc.emitJSON(.ready(sdkVersion: "1.0.0"))
     try proc.emitJSON(
@@ -241,6 +248,7 @@ struct ExternalPluginSupervisorTests {
     #expect(proc.wasTerminated)
     #expect(harness.hub.activities.ranked.isEmpty)
     #expect(harness.supervisor.runtimeStates[id] == .stopped)
+    #expect(!harness.supervisor.hasRunningPlugin)
 
     // Late message from stopped session must be completely ignored.
     try proc.emitJSON(
@@ -254,17 +262,26 @@ struct ExternalPluginSupervisorTests {
     let harness = try makeHarness()
     try writeBundle(in: harness.folder, id: "com.example.devtool", category: "developer")
     harness.supervisor.rescan()
-    let id = PluginID("com.example.devtool")
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
 
-    harness.supervisor.trustAndEnable(id)
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
     let proc = try #require(harness.processHost.launched.first?.process)
     try proc.emitJSON(.ready(sdkVersion: "1.0.0"))
+    // Even if a plugin requests `.critical`, supervisor clamps it to `.timeSensitive` so Focus
+    // filters still suppress it.
     try proc.emitJSON(
       .publishActivity(
-        .init(id: "status", title: "CI", contentText: "Green", systemImage: "checkmark")))
+        .init(
+          id: "status",
+          title: "CI",
+          contentText: "Green",
+          systemImage: "checkmark",
+          priority: .critical
+        )))
 
     #expect(harness.supervisor.visibleRunningPlugins(under: .unrestricted).count == 1)
-    #expect(harness.hub.activities.ranked.count == 1)
+    #expect(harness.hub.activities.ranked.first?.activity.priority == .timeSensitive)
 
     let policy = FocusFilterPolicy(hiddenCategories: [.developer])
     harness.hub.focusPolicy = policy
@@ -272,14 +289,15 @@ struct ExternalPluginSupervisorTests {
     #expect(harness.hub.activities.ranked.isEmpty)
   }
 
-  @Test("rescan() stops running plugin and invalidates trust when executable changes")
+  @Test("rescan() stops running plugin, invalidates trust on change, and prunes removed state")
   func rescanStopsModifiedPlugin() throws {
     let harness = try makeHarness()
     try writeBundle(in: harness.folder, body: "#!/bin/sh\necho v1\n")
     harness.supervisor.rescan()
-    let id = PluginID("com.example.demo")
+    let initial = try #require(harness.supervisor.discovered.first)
+    let id = initial.id
 
-    harness.supervisor.trustAndEnable(id)
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: initial.executableSHA256))
     let proc = try #require(harness.processHost.launched.first?.process)
     try proc.emitJSON(.ready(sdkVersion: "1.0.0"))
     #expect(harness.supervisor.runtimeStates[id] == .running)
@@ -299,5 +317,36 @@ struct ExternalPluginSupervisorTests {
     } else {
       Issue.record("Expected trustInvalidated after binary modification")
     }
+
+    // Removing the bundle prunes its stale runtime state entry.
+    try FileManager.default.removeItem(
+      at: harness.pluginsURL.appending(path: "Demo.notchplugin", directoryHint: .isDirectory))
+    harness.supervisor.rescan()
+    #expect(harness.supervisor.runtimeStates[id] == nil)
+  }
+
+  @Test("trustAndEnable rejects stale SHA-256 and reserved built-in IDs")
+  func rejectsStaleApprovalAndReservedIDs() throws {
+    let harness = try makeHarness(reservedIDs: [PluginID("com.notchhub.timers")])
+    try writeBundle(in: harness.folder, folderName: "Demo.notchplugin", id: "com.example.demo")
+    try writeBundle(in: harness.folder, folderName: "Spoof.notchplugin", id: "com.notchhub.timers")
+
+    harness.supervisor.rescan()
+    #expect(harness.supervisor.discovered.map(\.id) == [PluginID("com.example.demo")])
+    #expect(
+      harness.supervisor.discoveryErrors.contains {
+        $0.kind == .reservedID(PluginID("com.notchhub.timers"))
+      })
+
+    let demoID = PluginID("com.example.demo")
+    let staleHash = String(repeating: "0", count: 64)
+    #expect(!harness.supervisor.trustAndEnable(demoID, expectedSHA256: staleHash))
+    #expect(harness.supervisor.lastTrustError != nil)
+    #expect(harness.processHost.launched.isEmpty)
+
+    #expect(
+      !harness.supervisor.trustAndEnable(PluginID("com.notchhub.timers"), expectedSHA256: staleHash)
+    )
+    #expect(harness.processHost.launched.isEmpty)
   }
 }

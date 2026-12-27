@@ -222,7 +222,8 @@ public enum ExternalPluginWireCodec {
         throw .invalidPayload(
           "publishActivity requires 'id', 'title', 'contentText', and 'systemImage'.")
       }
-      let id = try sanitizeRequired(rawID, field: "id", maxLength: maxIdentifierLength)
+      let id = try sanitizeRequired(
+        rawID, field: "id", maxLength: maxIdentifierLength, allowEmojiZWJ: false)
       let title = try sanitizeRequired(rawTitle, field: "title", maxLength: maxTitleLength)
       let content = try sanitizeRequired(
         rawContent, field: "contentText", maxLength: maxContentTextLength)
@@ -232,7 +233,9 @@ public enum ExternalPluginWireCodec {
         guard let parsed = LiveActivityPriority(rawValue: rawPriority) else {
           throw .invalidPayload("Unknown activity priority \(rawPriority).")
         }
-        priority = parsed
+        // External plugins cannot publish `.critical` activities because critical bypasses
+        // macOS Focus filters.
+        priority = min(parsed, .timeSensitive)
       } else {
         priority = .standard
       }
@@ -250,7 +253,8 @@ public enum ExternalPluginWireCodec {
       guard let rawID = envelope.id else {
         throw .invalidPayload("clearActivity requires 'id'.")
       }
-      let id = try sanitizeRequired(rawID, field: "id", maxLength: maxIdentifierLength)
+      let id = try sanitizeRequired(
+        rawID, field: "id", maxLength: maxIdentifierLength, allowEmojiZWJ: false)
       return .clearActivity(id: id)
 
     case "registerCommands":
@@ -260,10 +264,15 @@ public enum ExternalPluginWireCodec {
       guard rawCommands.count <= maxCommandsPerPlugin else {
         throw .invalidPayload("Too many commands (\(rawCommands.count) > \(maxCommandsPerPlugin)).")
       }
+      var seenKeys: Set<String> = []
       var sanitized: [ExternalPluginMessage.CommandPayload] = []
       sanitized.reserveCapacity(rawCommands.count)
       for command in rawCommands {
-        let key = try sanitizeRequired(command.key, field: "key", maxLength: maxIdentifierLength)
+        let key = try sanitizeRequired(
+          command.key, field: "key", maxLength: maxIdentifierLength, allowEmojiZWJ: false)
+        guard seenKeys.insert(key).inserted else {
+          throw .invalidPayload("Duplicate command key '\(key)'.")
+        }
         let title = try sanitizeRequired(command.title, field: "title", maxLength: maxTitleLength)
         let image = try sanitizeSymbolName(command.systemImage)
         guard command.keywords.count <= maxKeywordsPerCommand else {
@@ -336,14 +345,20 @@ public enum ExternalPluginWireCodec {
   private static func sanitizeRequired(
     _ value: String,
     field: String,
-    maxLength: Int
+    maxLength: Int,
+    allowEmojiZWJ: Bool = true
   ) throws(ExternalPluginWireError) -> String {
-    do {
-      return try ExternalPluginManifest.sanitizeDisplayText(
-        value, field: field, maxLength: maxLength)
-    } catch {
-      throw .invalidPayload(error.description)
+    let cleaned = ExternalPluginManifest.stripControlCharacters(
+      from: value, allowEmojiZWJ: allowEmojiZWJ
+    ).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !cleaned.isEmpty else {
+      throw .invalidPayload("Invalid '\(field)': must not be empty.")
     }
+    guard cleaned.count <= maxLength else {
+      throw .invalidPayload(
+        "Invalid '\(field)': exceeds maximum length of \(maxLength) characters.")
+    }
+    return cleaned
   }
 
   private static func sanitizeSymbolName(_ value: String) throws(ExternalPluginWireError) -> String
@@ -398,9 +413,10 @@ public struct ExternalPluginLineBuffer: Sendable {
 
     while let newlineIndex = chunk[start...].firstIndex(of: 0x0A) {
       let segment = chunk[start..<newlineIndex]
-      if buffer.count + segment.count > maxLineBytes {
+      let total = buffer.count + segment.count
+      if total > maxLineBytes {
         buffer.removeAll(keepingCapacity: false)
-        throw .lineTooLong(buffer.count + segment.count)
+        throw .lineTooLong(total)
       }
       var line = buffer
       line.append(contentsOf: segment)

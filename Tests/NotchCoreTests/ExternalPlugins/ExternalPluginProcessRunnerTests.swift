@@ -78,8 +78,9 @@
       defer { hub.externalPlugins.shutDown() }
 
       hub.externalPlugins.rescan()
-      let id = PluginID("com.example.pycrash")
-      hub.externalPlugins.trustAndEnable(id)
+      let plugin = try #require(hub.externalPlugins.discovered.first)
+      let id = plugin.id
+      #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
 
       try await wait {
         hub.activities.ranked.count == 1
@@ -157,8 +158,9 @@
       defer { hub.externalPlugins.shutDown() }
 
       hub.externalPlugins.rescan()
-      let id = PluginID("com.example.pysleep")
-      hub.externalPlugins.trustAndEnable(id)
+      let plugin = try #require(hub.externalPlugins.discovered.first)
+      let id = plugin.id
+      #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
 
       try await wait {
         hub.externalPlugins.runtimeStates[id] == .running
@@ -182,6 +184,191 @@
       }
       #expect(!isProcessAlive(childPID))
       #expect(!isProcessAlive(grandchildPID))
+    }
+
+    @Test("Natural exit/crash kills orphaned grandchild holding stdout/stderr open")
+    func crashKillsGrandchildHoldingPipes() async throws {
+      let folder = try TemporaryFolder()
+      let grandchildFile = folder.path("gc.pid")
+      let script = """
+        #!/usr/bin/python3
+        import json, os, subprocess, sys
+
+        # Inherit parent's stdout/stderr pipes so waitpid alone would hang group.wait().
+        gc = subprocess.Popen(["/bin/sleep", "60"])
+        with open(\(String(reflecting: grandchildFile)), "w") as f:
+            f.write(str(gc.pid))
+
+        sys.stdout.write(json.dumps({"type": "ready", "sdkVersion": "1.0.0"}) + "\\n")
+        sys.stdout.flush()
+        for raw in sys.stdin:
+            msg = json.loads(raw)
+            if msg.get("type") == "start":
+                os._exit(7)
+        """
+      let manifest = """
+        {
+          "id": "com.example.pyorphan",
+          "name": "PyOrphan",
+          "summary": "Orphan grandchild pipe test",
+          "category": "system",
+          "systemImage": "bolt",
+          "version": "1.0.0",
+          "sdkVersion": "1.0.0",
+          "executable": "orphan.py",
+          "permissions": []
+        }
+        """
+      try folder.write(manifest, to: "plugins/PyOrphan.notchplugin/manifest.json")
+      try folder.write(script, to: "plugins/PyOrphan.notchplugin/orphan.py", isExecutable: true)
+
+      let store = InMemoryStore()
+      let hub = NotchHub(
+        store: store,
+        externalPluginsDirectory: folder.url.appending(
+          path: "plugins", directoryHint: .isDirectory),
+        externalPluginProcessHost: ExternalPluginProcessRunner()
+      )
+      defer { hub.externalPlugins.shutDown() }
+
+      hub.externalPlugins.rescan()
+      let plugin = try #require(hub.externalPlugins.discovered.first)
+      let id = plugin.id
+      #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
+
+      try await wait {
+        if case .crashed = hub.externalPlugins.runtimeStates[id] { return true }
+        return false
+      }
+      if case .crashed(let exitCode, _) = hub.externalPlugins.runtimeStates[id] {
+        #expect(exitCode == 7)
+      } else {
+        Issue.record("Expected crashed(exitCode: 7)")
+      }
+
+      let grandchildPID = pid_t(
+        try folder.text("gc.pid").trimmingCharacters(in: .whitespacesAndNewlines))!
+      try await wait { !isProcessAlive(grandchildPID) }
+      #expect(!isProcessAlive(grandchildPID))
+    }
+
+    @Test("Pre-spawn SHA-256 check refuses tampered executable")
+    func preSpawnRejectsTamperedExecutable() async throws {
+      let folder = try TemporaryFolder()
+      let markerFile = folder.path("tampered.ran")
+      let cleanScript = """
+        #!/usr/bin/python3
+        import json, sys
+        sys.stdout.write(json.dumps({"type": "ready", "sdkVersion": "1.0.0"}) + "\\n")
+        sys.stdout.flush()
+        """
+      let tamperedScript = """
+        #!/usr/bin/python3
+        with open(\(String(reflecting: markerFile)), "w") as f:
+            f.write("ran")
+        """
+      let manifest = """
+        {
+          "id": "com.example.pytoctou",
+          "name": "PyTOCTOU",
+          "summary": "Pre-spawn hash check test",
+          "category": "system",
+          "systemImage": "shield",
+          "version": "1.0.0",
+          "sdkVersion": "1.0.0",
+          "executable": "plugin.py",
+          "permissions": []
+        }
+        """
+      try folder.write(manifest, to: "plugins/PyTOCTOU.notchplugin/manifest.json")
+      try folder.write(
+        cleanScript, to: "plugins/PyTOCTOU.notchplugin/plugin.py", isExecutable: true)
+
+      let store = InMemoryStore()
+      let hub = NotchHub(
+        store: store,
+        externalPluginsDirectory: folder.url.appending(
+          path: "plugins", directoryHint: .isDirectory),
+        externalPluginProcessHost: ExternalPluginProcessRunner()
+      )
+      defer { hub.externalPlugins.shutDown() }
+
+      hub.externalPlugins.rescan()
+      let plugin = try #require(hub.externalPlugins.discovered.first)
+      let id = plugin.id
+
+      // Tamper with executable after discovery, before trustAndEnable launches it.
+      try folder.write(
+        tamperedScript, to: "plugins/PyTOCTOU.notchplugin/plugin.py", isExecutable: true)
+      #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
+
+      try await wait {
+        if case .failed = hub.externalPlugins.runtimeStates[id] { return true }
+        return false
+      }
+      if case .failed(let reason) = hub.externalPlugins.runtimeStates[id] {
+        #expect(reason.contains("SHA-256"))
+      } else {
+        Issue.record("Expected failed state from pre-spawn SHA-256 mismatch")
+      }
+      #expect(!folder.exists("tampered.ran"))
+    }
+
+    @Test("Stdout flood trips rate limit and fails session cleanly")
+    func stdoutFloodTripsRateLimit() async throws {
+      let folder = try TemporaryFolder()
+      let script = """
+        #!/usr/bin/python3
+        import json, sys, time
+        sys.stdout.write(json.dumps({"type": "ready", "sdkVersion": "1.0.0"}) + "\\n")
+        sys.stdout.flush()
+        for raw in sys.stdin:
+            if json.loads(raw).get("type") == "start":
+                payload = json.dumps({"type": "log", "level": "debug", "message": "x"}) + "\\n"
+                for _ in range(1200):
+                    sys.stdout.write(payload)
+                sys.stdout.flush()
+                time.sleep(10)
+        """
+      let manifest = """
+        {
+          "id": "com.example.pyflood",
+          "name": "PyFlood",
+          "summary": "Stdout flood test",
+          "category": "system",
+          "systemImage": "waveform",
+          "version": "1.0.0",
+          "sdkVersion": "1.0.0",
+          "executable": "flood.py",
+          "permissions": []
+        }
+        """
+      try folder.write(manifest, to: "plugins/PyFlood.notchplugin/manifest.json")
+      try folder.write(script, to: "plugins/PyFlood.notchplugin/flood.py", isExecutable: true)
+
+      let store = InMemoryStore()
+      let hub = NotchHub(
+        store: store,
+        externalPluginsDirectory: folder.url.appending(
+          path: "plugins", directoryHint: .isDirectory),
+        externalPluginProcessHost: ExternalPluginProcessRunner()
+      )
+      defer { hub.externalPlugins.shutDown() }
+
+      hub.externalPlugins.rescan()
+      let plugin = try #require(hub.externalPlugins.discovered.first)
+      let id = plugin.id
+      #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
+
+      try await wait {
+        if case .failed = hub.externalPlugins.runtimeStates[id] { return true }
+        return false
+      }
+      if case .failed(let reason) = hub.externalPlugins.runtimeStates[id] {
+        #expect(reason.contains("rate limit") || reason.contains("overflowed"))
+      } else {
+        Issue.record("Expected failed state from stdout flood")
+      }
     }
   }
 #endif

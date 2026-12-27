@@ -305,10 +305,21 @@ public struct ExternalPluginManifest: Codable, Hashable, Sendable {
     return stripped
   }
 
-  static func stripControlCharacters(from value: String, allowNewlines: Bool = false) -> String {
+  static func stripControlCharacters(
+    from value: String,
+    allowNewlines: Bool = false,
+    allowEmojiZWJ: Bool = true
+  ) -> String {
     let filtered = value.unicodeScalars.filter { scalar in
       if allowNewlines && scalar == "\n" { return true }
-      return !CharacterSet.controlCharacters.contains(scalar)
+      if allowEmojiZWJ && scalar.value == 0x200D { return true }
+      if CharacterSet.controlCharacters.contains(scalar) { return false }
+      if scalar.properties.isBidiControl { return false }
+      let category = scalar.properties.generalCategory
+      if category == .format || category == .lineSeparator || category == .paragraphSeparator {
+        return false
+      }
+      return true
     }
     return String(String.UnicodeScalarView(filtered))
   }
@@ -337,7 +348,13 @@ public struct ExternalPluginManifest: Codable, Hashable, Sendable {
       throw .invalidExecutablePath(value)
     }
     for scalar in value.unicodeScalars {
-      guard !CharacterSet.controlCharacters.contains(scalar) else {
+      guard
+        !CharacterSet.controlCharacters.contains(scalar),
+        !scalar.properties.isBidiControl,
+        scalar.properties.generalCategory != .format,
+        scalar.properties.generalCategory != .lineSeparator,
+        scalar.properties.generalCategory != .paragraphSeparator
+      else {
         throw .invalidExecutablePath(value)
       }
     }

@@ -3,6 +3,11 @@ import Foundation
 #if canImport(CryptoKit)
   import CryptoKit
 #endif
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#endif
 
 /// Computes lowercase hexadecimal SHA-256 digests across macOS (`CryptoKit`) and Linux (pure Swift
 /// FIPS 180-4).
@@ -41,6 +46,26 @@ enum ExternalPluginSHA256 {
     }
     defer { try? handle.close() }
 
+    return try hexDigest(ofFileHandle: handle)
+  }
+
+  /// Computes SHA-256 directly from an already-open POSIX file descriptor (reading from offset 0
+  /// without taking ownership of closing `fd`).
+  static func hexDigest(ofFileDescriptor fd: Int32) throws -> String {
+    #if canImport(Darwin)
+      guard lseek(fd, 0, SEEK_SET) == 0 else {
+        throw DigestError.unreadableFile("Failed to seek executable file descriptor.")
+      }
+    #elseif canImport(Glibc)
+      guard lseek(fd, 0, SEEK_SET) == 0 else {
+        throw DigestError.unreadableFile("Failed to seek executable file descriptor.")
+      }
+    #endif
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+    return try hexDigest(ofFileHandle: handle)
+  }
+
+  private static func hexDigest(ofFileHandle handle: FileHandle) throws -> String {
     var bytesRead: Int64 = 0
     #if canImport(CryptoKit)
       var hasher = CryptoKit.SHA256()

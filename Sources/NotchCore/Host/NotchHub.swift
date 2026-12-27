@@ -28,12 +28,14 @@ public final class NotchHub {
       store: store
     )
     let trustStore = ExternalPluginTrustStore(store: store)
+    let registry = plugins
     externalPlugins = ExternalPluginSupervisor(
       pluginsDirectory: externalPluginsDirectory,
       trustStore: trustStore,
       processHost: externalPluginProcessHost ?? UnavailableExternalPluginProcessHost(),
       activities: activities,
-      commands: commands
+      commands: commands,
+      reservedIDsProvider: { Set(registry.entries.map(\.id)) }
     )
     self.launchAtLogin = LaunchAtLoginController(service: launchAtLogin)
   }

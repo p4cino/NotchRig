@@ -119,13 +119,24 @@ struct ExternalPluginManifestTests {
     }
   }
 
-  @Test("Strips control characters and enforces field length limits")
+  @Test("Strips control, bidi, format, and separator characters and enforces length limits")
   func stripsControlCharsAndCapsLengths() throws {
+    let dirtyName =
+      "  Hello\u{0007}\u{001B}\u{202E}\u{2066}\u{200B}\u{FEFF}\u{2028}\u{2029} Plugin  "
     let sanitized = try ExternalPluginManifest.decodeAndValidate(
-      from: try makeJSON(overrides: ["name": "  Hello\u{0007}\u{001B} Plugin  "]),
+      from: try makeJSON(overrides: ["name": dirtyName]),
       currentSDKVersion: hostSDK
     )
     #expect(sanitized.name == "Hello Plugin")
+
+    // Executable path must reject bidi/format characters.
+    let bidiExec = "bin/\u{202E}run"
+    #expect(throws: ExternalPluginValidationError.invalidExecutablePath(bidiExec)) {
+      _ = try ExternalPluginManifest.decodeAndValidate(
+        from: try makeJSON(overrides: ["executable": bidiExec]),
+        currentSDKVersion: hostSDK
+      )
+    }
 
     let tooLongName = String(repeating: "A", count: ExternalPluginManifest.maxNameLength + 1)
     let badName = try makeJSON(overrides: ["name": tooLongName])

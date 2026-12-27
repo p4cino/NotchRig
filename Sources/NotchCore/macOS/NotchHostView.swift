@@ -219,13 +219,17 @@
           VStack(alignment: .leading, spacing: 6) {
             Text(card.title)
               .font(.headline)
+              .lineLimit(1)
             if !card.body.isEmpty {
-              Text(card.body)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+              ScrollView(.vertical) {
+                Text(card.body)
+                  .font(.callout)
+                  .foregroundStyle(.secondary)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+              }
             }
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .notchCard()
           .id(entry.id)
         } else {
@@ -233,7 +237,7 @@
             .foregroundStyle(.secondary)
         }
       } else if hub.plugins.entries.contains(where: { $0.state == .active })
-        || !hub.externalPlugins.managedPlugins.filter({ $0.runtimeState == .running }).isEmpty
+        || hub.externalPlugins.hasRunningPlugin
       {
         ContentUnavailableView(
           "Hidden by Focus",

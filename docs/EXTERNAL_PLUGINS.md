@@ -144,8 +144,27 @@ bytes). `stderr` is drained and discarded so verbose diagnostics never stall the
 | Log | `{"type":"log","level":"info","message":"Hello"}` |
 
 `priority` maps to `LiveActivityPriority.rawValue`: `0` (`ambient`), `1` (`standard`), `2`
-(`timeSensitive`), `3` (`critical`). Each external plugin may publish up to 16 concurrent Live
-Activities and register up to 64 commands.
+(`timeSensitive`). Values above `2` (such as `3` / `critical`) are clamped to `timeSensitive` so
+external plugins cannot bypass macOS Focus filters.
+
+### Wire Limits
+
+| Limit | Maximum |
+| --- | --- |
+| Frame line length | 64 KiB (`65536` bytes) |
+| Concurrent Live Activities per plugin | 16 |
+| Commands per plugin (`registerCommands`) | 64 (unique `key` required) |
+| Keywords per command (`maxKeywordsPerCommand`) | 16 |
+| Identifier / command key (`maxIdentifierLength`) | 128 chars |
+| Title (`maxTitleLength`) | 80 chars |
+| Activity `contentText` (`maxContentTextLength`) | 120 chars |
+| Expanded card body (`maxExpandedBodyLength`) | 4096 chars (rendered in a scrollable card) |
+| Log message (`maxLogMessageLength`) | 1024 chars |
+| Stdout event rate | 500 lines/second (bounded FIFO queue of 256 events) |
+
+Display strings strip ASCII/Unicode control characters, bidi override/isolate controls, format
+characters (preserving `U+200D` ZWJ only in display text), and `U+2028`/`U+2029` line/paragraph
+separators.
 
 ---
 
@@ -153,16 +172,29 @@ Activities and register up to 64 commands.
 
 - **Disabled & untrusted by default:** Discovering a `.notchplugin` bundle never executes it.
   Explicit approval in *Settings › Plugins › External Plugins › Trust & Enable…* is required.
-- **SHA-256 trust pinning:** Approval records the executable's SHA-256 digest. If the binary on disk
-  changes, trust is automatically invalidated (`trustInvalidated`), `isEnabled` is persisted as
-  `false`, and the plugin will not run until explicitly re-approved.
-- **Process isolation:** Launched via `posix_spawn` directly (no `/bin/sh -c`) in its own process
-  group (`POSIX_SPAWN_SETPGROUP`, `pgroup = 0`) with `POSIX_SPAWN_CLOEXEC_DEFAULT` and a minimal
-  environment (`LC_ALL=C.UTF-8`, `PATH`, `HOME`, `TMPDIR` only). Host stdin sets `F_SETNOSIGPIPE`
-  and `O_NONBLOCK` so a dead or stalled child can never crash or block Notch Hub.
-- **Crash & protocol safety:** If a plugin exits unexpectedly, times out during handshake, emits
-  malformed JSON, or exceeds the 64 KiB frame cap, Notch Hub terminates its process group, clears
-  all of its Live Activities, commands, and expanded card, records the error in Settings, and never
+- **SHA-256 trust pinning:** Approval records the executable's SHA-256 digest captured when the
+  confirmation dialog opened. Confirming rejects stale approvals if the binary changed while the
+  dialog was open. If the binary on disk later changes, trust is automatically invalidated
+  (`trustInvalidated`), `isEnabled` is persisted as `false`, and the plugin will not run until
+  explicitly re-approved.
+- **Built-in ID reservation:** External plugins whose `id` matches any built-in plugin are rejected
+  during discovery and defensively refused at launch and message dispatch.
+- **Pre-spawn verification & process isolation:** Immediately prior to `posix_spawn`, the runner
+  re-checks `realpath` containment inside `ExternalPlugins/` and the bundle, opens the binary with
+  `O_RDONLY | O_NOFOLLOW | O_CLOEXEC`, verifies regular file + execute bit via `fstat`, and
+  re-computes SHA-256 directly from that open descriptor. (Residual OS limitation: Darwin's
+  `posix_spawn` takes a path rather than a file descriptor like `fexecve`, so a tiny OS-level race
+  window remains between descriptor verification and kernel exec by another process running as the
+  same user.) Launched directly (no `/bin/sh -c`) in its own process group (`POSIX_SPAWN_SETPGROUP`,
+  `pgroup = 0`) with `POSIX_SPAWN_CLOEXEC_DEFAULT` and a minimal environment (`LC_ALL=C.UTF-8`,
+  `PATH`, `HOME`, `TMPDIR` only). Host stdin sets `F_SETNOSIGPIPE` and `O_NONBLOCK` so a dead or
+  stalled child can never crash or block Notch Hub.
+- **Crash, flood & protocol safety:** Events flow through a single bounded FIFO `AsyncStream` (256
+  events) with a 500 lines/s stdout rate limit so a flooding plugin cannot exhaust `@MainActor`
+  tasks or reorder messages. On exit/crash, the runner unconditionally kills the process group after
+  `waitid(WNOWAIT)` and before `waitpid`, preventing orphaned grandchildren holding stdout/stderr
+  open from hanging the host. Any exit, timeout, malformed JSON, duplicate command key, or oversized
+  frame clears all activities, commands, and expanded card, records the error in Settings, and never
   auto-loops restarts.
 - **Focus Filters:** Running external plugins respect the active Focus filter policy just like
   built-in plugins.

@@ -5,29 +5,157 @@
 
   /// Hardened out-of-process runner for external `.notchplugin` executables.
   ///
+  /// - Re-verifies symlink containment (`realpath`), opens the executable with `O_NOFOLLOW`, checks
+  ///   `fstat` (regular file + executable bit), and re-verifies SHA-256 directly from that open
+  ///   descriptor immediately prior to `posix_spawn`.
   /// - Spawns executables directly via `posix_spawn` with zero shell involvement.
   /// - Isolates each plugin in its own process group (`POSIX_SPAWN_SETPGROUP`, `pgroup = 0`) and
   ///   prevents inheriting unrelated parent file descriptors (`POSIX_SPAWN_CLOEXEC_DEFAULT`).
   /// - Passes a minimal clean environment (`LC_ALL`, `PATH`, `HOME`, `TMPDIR` only).
   /// - Sets `F_SETNOSIGPIPE` and `O_NONBLOCK` on the host's stdin pipe so a crashed or stalled
   ///   child can never crash or block the main actor.
-  /// - Reaps strictly in `waitid(WEXITED | WNOWAIT)` → `killpg` under lock → `waitpid` order to
-  ///   eliminate PID-reuse races and prevent orphaned grandchildren.
+  /// - Delivers events through a single bounded FIFO `AsyncStream` with a per-second stdout rate
+  ///   cap so a flooding plugin cannot reorder events or exhaust `@MainActor` tasks.
+  /// - Reaps strictly in `waitid(WEXITED | WNOWAIT)` → unconditional `killpg` under lock →
+  ///   `waitpid` order to eliminate PID-reuse races and prevent orphaned grandchildren from keeping
+  ///   stdout/stderr open.
   @MainActor
   public final class ExternalPluginProcessRunner: ExternalPluginProcessHost {
+    public static let maxQueuedEvents = 256
+    public static let maxLinesPerSecond = 500
+
     public init() {}
 
     public func launch(
       plugin: DiscoveredExternalPlugin,
+      pluginsDirectory: URL?,
       onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
     ) -> (any ExternalPluginProcess)? {
+      let dispatcher = EventDispatcher.make(
+        maxQueuedEvents: Self.maxQueuedEvents,
+        maxLinesPerSecond: Self.maxLinesPerSecond,
+        onEvent: onEvent
+      )
       let handle = ManagedExternalProcess(
         executablePath: plugin.executableURL.path,
         bundleDirectory: plugin.bundleURL.path,
-        onEvent: onEvent
+        pluginsDirectory: pluginsDirectory?.path,
+        expectedSHA256: plugin.executableSHA256,
+        dispatcher: dispatcher
       )
       handle.start()
       return handle
+    }
+  }
+
+  /// Single ordered, bounded, rate-limited event bridge from background pipe threads to one
+  /// `@MainActor` consumer `Task`.
+  private final class EventDispatcher: Sendable {
+    private struct RateState {
+      var windowStartNanos: UInt64 = 0
+      var linesInWindow = 0
+      var failed = false
+      var finished = false
+      var pendingTerminal: ExternalPluginProcessEvent?
+    }
+
+    private let continuation: AsyncStream<ExternalPluginProcessEvent>.Continuation
+    private let maxLinesPerSecond: Int
+    private let state = Mutex(RateState())
+
+    static func make(
+      maxQueuedEvents: Int,
+      maxLinesPerSecond: Int,
+      onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
+    ) -> EventDispatcher {
+      let (stream, continuation) = AsyncStream<ExternalPluginProcessEvent>.makeStream(
+        bufferingPolicy: .bufferingOldest(maxQueuedEvents)
+      )
+      let dispatcher = EventDispatcher(
+        continuation: continuation,
+        maxLinesPerSecond: maxLinesPerSecond
+      )
+      Task { @MainActor in
+        for await event in stream {
+          onEvent(event)
+        }
+        if let trailing = dispatcher.takePendingTerminal() {
+          onEvent(trailing)
+        }
+      }
+      return dispatcher
+    }
+
+    private init(
+      continuation: AsyncStream<ExternalPluginProcessEvent>.Continuation,
+      maxLinesPerSecond: Int
+    ) {
+      self.continuation = continuation
+      self.maxLinesPerSecond = maxLinesPerSecond
+    }
+
+    private func takePendingTerminal() -> ExternalPluginProcessEvent? {
+      state.withLock { inner in
+        let event = inner.pendingTerminal
+        inner.pendingTerminal = nil
+        return event
+      }
+    }
+
+    /// Enqueues a stdout frame line. Returns `false` if the plugin tripped the rate limit or the
+    /// stream has already closed.
+    func enqueueLine(_ line: Data) -> Bool {
+      let now = DispatchTime.now().uptimeNanoseconds
+      let oneSecond: UInt64 = 1_000_000_000
+      let allowed: Bool = state.withLock { inner in
+        guard !inner.failed, !inner.finished else { return false }
+        if inner.windowStartNanos == 0 || now &- inner.windowStartNanos >= oneSecond {
+          inner.windowStartNanos = now
+          inner.linesInWindow = 1
+          return true
+        }
+        inner.linesInWindow += 1
+        if inner.linesInWindow > maxLinesPerSecond {
+          inner.failed = true
+          return false
+        }
+        return true
+      }
+
+      guard allowed else {
+        emitTerminal(
+          .protocolError("Stdout message rate limit exceeded (>\(maxLinesPerSecond)/s)."))
+        return false
+      }
+
+      let result = continuation.yield(.line(line))
+      if case .dropped = result {
+        emitTerminal(.protocolError("Host event queue overflowed; plugin is producing too fast."))
+        return false
+      }
+      return true
+    }
+
+    func emitTerminal(_ event: ExternalPluginProcessEvent) {
+      let shouldFinish: Bool = state.withLock { inner in
+        guard !inner.finished else { return false }
+        inner.finished = true
+        inner.pendingTerminal = event
+        return true
+      }
+      guard shouldFinish else { return }
+      continuation.finish()
+    }
+
+    func finish() {
+      let shouldFinish: Bool = state.withLock { inner in
+        guard !inner.finished else { return false }
+        inner.finished = true
+        return true
+      }
+      if shouldFinish {
+        continuation.finish()
+      }
     }
   }
 
@@ -45,32 +173,45 @@
 
     private let executablePath: String
     private let bundleDirectory: String
-    private let onEvent: @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
+    private let pluginsDirectory: String?
+    private let expectedSHA256: String
+    private let dispatcher: EventDispatcher
     private let lifecycle = Mutex(LifecycleInner())
     private let stdinFD = Mutex<Int32>(-1)
 
     init(
       executablePath: String,
       bundleDirectory: String,
-      onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
+      pluginsDirectory: String?,
+      expectedSHA256: String,
+      dispatcher: EventDispatcher
     ) {
       self.executablePath = executablePath
       self.bundleDirectory = bundleDirectory
-      self.onEvent = onEvent
+      self.pluginsDirectory = pluginsDirectory
+      self.expectedSHA256 = expectedSHA256.lowercased()
+      self.dispatcher = dispatcher
     }
 
     func start() {
       let executablePath = self.executablePath
       let bundleDirectory = self.bundleDirectory
-      let onEvent = self.onEvent
+      let pluginsDirectory = self.pluginsDirectory
+      let expectedSHA256 = self.expectedSHA256
+      let dispatcher = self.dispatcher
 
       DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-        guard let self else { return }
+        guard let self else {
+          dispatcher.finish()
+          return
+        }
         Self.spawnAndMonitor(
           executablePath: executablePath,
           workingDirectory: bundleDirectory,
+          pluginsDirectory: pluginsDirectory,
+          expectedSHA256: expectedSHA256,
           process: self,
-          onEvent: onEvent
+          dispatcher: dispatcher
         )
       }
     }
@@ -164,39 +305,131 @@
     private func markReaped() {
       closeStdin()
       lifecycle.withLock { inner in
-        if inner.terminated, case .running(let pid) = inner.state {
-          // Ensure any surviving grandchild holding stdout/stderr open is terminated before
-          // waiting for drain threads to exit.
+        if case .running(let pid) = inner.state {
+          // Unconditionally kill the child's process group before marking reaped (even on
+          // natural exit or crash) so orphaned grandchildren inheriting stdout/stderr cannot hang
+          // pipe drainers forever. The leader zombie is still pinned by waitid(WNOWAIT).
           Self.killProcessGroup(pid)
         }
         inner.state = .reaped
       }
     }
 
-    // MARK: - nonisolated static spawn & pipe monitoring
+    // MARK: - nonisolated static verification, spawn & pipe monitoring
 
-    private nonisolated static func emit(
-      _ event: ExternalPluginProcessEvent,
-      to onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
-    ) {
-      Task { @MainActor in
-        onEvent(event)
+    private nonisolated static func resolveRealPath(_ path: String) -> String? {
+      path.withCString { ptr -> String? in
+        guard let raw = realpath(ptr, nil) else { return nil }
+        defer { free(raw) }
+        return String(cString: raw)
       }
+    }
+
+    private struct LaunchFailure: Error {
+      let message: String
+    }
+
+    private nonisolated static func verifyExecutableBeforeSpawn(
+      executablePath: String,
+      workingDirectory: String,
+      pluginsDirectory: String?,
+      expectedSHA256: String
+    ) -> Result<String, LaunchFailure> {
+      guard let canonicalBundle = resolveRealPath(workingDirectory) else {
+        return .failure(LaunchFailure(message: "Plugin bundle path no longer exists."))
+      }
+      if let pluginsDirectory {
+        guard let canonicalRoot = resolveRealPath(pluginsDirectory) else {
+          return .failure(LaunchFailure(message: "ExternalPlugins directory no longer exists."))
+        }
+        guard
+          ExternalPluginDiscovery.isStrictlyContained(
+            child: URL(fileURLWithPath: canonicalBundle),
+            within: URL(fileURLWithPath: canonicalRoot)
+          )
+        else {
+          return .failure(
+            LaunchFailure(message: "Plugin bundle resolves outside ExternalPlugins directory."))
+        }
+      }
+
+      guard let canonicalExecutable = resolveRealPath(executablePath) else {
+        return .failure(LaunchFailure(message: "Plugin executable no longer exists."))
+      }
+      guard
+        ExternalPluginDiscovery.isStrictlyContained(
+          child: URL(fileURLWithPath: canonicalExecutable),
+          within: URL(fileURLWithPath: canonicalBundle)
+        )
+      else {
+        return .failure(
+          LaunchFailure(message: "Plugin executable resolves outside its bundle."))
+      }
+
+      let execFD = canonicalExecutable.withCString { pathPtr in
+        open(pathPtr, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+      }
+      guard execFD >= 0 else {
+        return .failure(
+          LaunchFailure(
+            message: "Failed to open executable without following symlinks (errno \(errno))."))
+      }
+      defer { close(execFD) }
+
+      var st = stat()
+      guard fstat(execFD, &st) == 0 else {
+        return .failure(
+          LaunchFailure(message: "Failed to stat executable descriptor (errno \(errno))."))
+      }
+      guard (st.st_mode & S_IFMT) == S_IFREG else {
+        return .failure(LaunchFailure(message: "Plugin executable is not a regular file."))
+      }
+      guard (st.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0 else {
+        return .failure(
+          LaunchFailure(message: "Plugin executable does not have execute permission."))
+      }
+
+      let actualSHA256: String
+      do {
+        actualSHA256 = try ExternalPluginSHA256.hexDigest(ofFileDescriptor: execFD).lowercased()
+      } catch {
+        return .failure(
+          LaunchFailure(message: "Failed to verify executable SHA-256 before launch."))
+      }
+      guard actualSHA256 == expectedSHA256 else {
+        return .failure(
+          LaunchFailure(message: "Executable SHA-256 changed before launch; re-approval required."))
+      }
+
+      return .success(canonicalExecutable)
     }
 
     private nonisolated static func spawnAndMonitor(
       executablePath: String,
       workingDirectory: String,
+      pluginsDirectory: String?,
+      expectedSHA256: String,
       process: ManagedExternalProcess,
-      onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
+      dispatcher: EventDispatcher
     ) {
       guard !process.wasTerminated() else {
         process.markReaped()
+        dispatcher.finish()
         return
       }
-      guard FileManager.default.isExecutableFile(atPath: executablePath) else {
+
+      let verifiedExecutable: String
+      switch verifyExecutableBeforeSpawn(
+        executablePath: executablePath,
+        workingDirectory: workingDirectory,
+        pluginsDirectory: pluginsDirectory,
+        expectedSHA256: expectedSHA256
+      ) {
+      case .success(let path):
+        verifiedExecutable = path
+      case .failure(let error):
         process.markReaped()
-        emit(.launchFailed("Executable is missing or not runnable."), to: onEvent)
+        dispatcher.emitTerminal(.launchFailed(error.message))
         return
       }
 
@@ -206,14 +439,14 @@
 
       guard pipe(&stdinPipe) == 0 else {
         process.markReaped()
-        emit(.launchFailed("Failed to create stdin pipe."), to: onEvent)
+        dispatcher.emitTerminal(.launchFailed("Failed to create stdin pipe."))
         return
       }
       guard pipe(&stdoutPipe) == 0 else {
         close(stdinPipe[0])
         close(stdinPipe[1])
         process.markReaped()
-        emit(.launchFailed("Failed to create stdout pipe."), to: onEvent)
+        dispatcher.emitTerminal(.launchFailed("Failed to create stdout pipe."))
         return
       }
       guard pipe(&stderrPipe) == 0 else {
@@ -222,7 +455,7 @@
         close(stdoutPipe[0])
         close(stdoutPipe[1])
         process.markReaped()
-        emit(.launchFailed("Failed to create stderr pipe."), to: onEvent)
+        dispatcher.emitTerminal(.launchFailed("Failed to create stderr pipe."))
         return
       }
 
@@ -257,7 +490,7 @@
         &spawnAttr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
       posix_spawnattr_setpgroup(&spawnAttr, 0)
 
-      let cArgs: [UnsafeMutablePointer<CChar>?] = [strdup(executablePath), nil]
+      let cArgs: [UnsafeMutablePointer<CChar>?] = [strdup(verifiedExecutable), nil]
       defer {
         for ptr in cArgs {
           if let ptr { free(ptr) }
@@ -279,7 +512,7 @@
       }
 
       var pid: pid_t = 0
-      let spawnStatus = executablePath.withCString { pathPtr in
+      let spawnStatus = verifiedExecutable.withCString { pathPtr in
         posix_spawn(&pid, pathPtr, &fileActions, &spawnAttr, cArgs, cEnv)
       }
 
@@ -293,10 +526,8 @@
         close(stdoutPipe[0])
         close(stderrPipe[0])
         process.markReaped()
-        emit(
-          .launchFailed("posix_spawn failed with errno \(spawnStatus)."),
-          to: onEvent
-        )
+        dispatcher.emitTerminal(
+          .launchFailed("posix_spawn failed with errno \(spawnStatus)."))
         return
       }
 
@@ -309,7 +540,7 @@
 
       group.enter()
       DispatchQueue.global(qos: .userInitiated).async {
-        Self.readStdoutFrames(fd: stdoutReadFD, process: process, onEvent: onEvent)
+        Self.readStdoutFrames(fd: stdoutReadFD, process: process, dispatcher: dispatcher)
         close(stdoutReadFD)
         group.leave()
       }
@@ -351,14 +582,16 @@
       }
 
       if !process.wasTerminated() {
-        emit(.exited(exitCode: exitCode), to: onEvent)
+        dispatcher.emitTerminal(.exited(exitCode: exitCode))
+      } else {
+        dispatcher.finish()
       }
     }
 
     private nonisolated static func readStdoutFrames(
       fd: Int32,
       process: ManagedExternalProcess,
-      onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
+      dispatcher: EventDispatcher
     ) {
       var lineBuffer = ExternalPluginLineBuffer(maxLineBytes: ExternalPluginWireCodec.maxLineBytes)
       var buffer = [UInt8](repeating: 0, count: 8192)
@@ -373,10 +606,13 @@
             let lines = try lineBuffer.append(chunk)
             for line in lines {
               guard !process.wasTerminated() else { return }
-              emit(.line(line), to: onEvent)
+              if !dispatcher.enqueueLine(line) {
+                process.terminate()
+                return
+              }
             }
           } catch {
-            emit(.protocolError(error.description), to: onEvent)
+            dispatcher.emitTerminal(.protocolError(error.description))
             process.terminate()
             return
           }

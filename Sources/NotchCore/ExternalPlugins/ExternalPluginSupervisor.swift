@@ -24,6 +24,7 @@ public enum ExternalPluginProcessEvent: Sendable {
 public protocol ExternalPluginProcessHost: AnyObject {
   func launch(
     plugin: DiscoveredExternalPlugin,
+    pluginsDirectory: URL?,
     onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
   ) -> (any ExternalPluginProcess)?
 }
@@ -36,6 +37,7 @@ public final class UnavailableExternalPluginProcessHost: ExternalPluginProcessHo
 
   public func launch(
     plugin: DiscoveredExternalPlugin,
+    pluginsDirectory: URL?,
     onEvent: @escaping @MainActor @Sendable (ExternalPluginProcessEvent) -> Void
   ) -> (any ExternalPluginProcess)? {
     nil
@@ -88,6 +90,9 @@ public final class ExternalPluginSupervisor {
   public private(set) var runtimeStates: [PluginID: RuntimeState] = [:]
   /// Latest expanded card content reported by running external plugins.
   public private(set) var expandedCards: [PluginID: ExpandedCard] = [:]
+  /// Latest trust-approval error (for example, when a binary changed while a confirmation dialog
+  /// was open).
+  public private(set) var lastTrustError: String?
 
   @ObservationIgnored private let fileSystem: any ExternalPluginFileSystem
   @ObservationIgnored private let processHost: any ExternalPluginProcessHost
@@ -96,6 +101,7 @@ public final class ExternalPluginSupervisor {
   @ObservationIgnored private let currentSDKVersion: NotchPluginSDKVersion
   @ObservationIgnored private let handshakeTimeout: Duration
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+  @ObservationIgnored private let reservedIDsProvider: @MainActor () -> Set<PluginID>
   @ObservationIgnored private let onLog:
     (@MainActor (PluginID, ExternalPluginMessage.LogLevel, String) -> Void)?
 
@@ -130,6 +136,7 @@ public final class ExternalPluginSupervisor {
     currentSDKVersion: NotchPluginSDKVersion = .current,
     handshakeTimeout: Duration = .seconds(5),
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    reservedIDsProvider: @escaping @MainActor () -> Set<PluginID> = { [] },
     onLog: (@MainActor (PluginID, ExternalPluginMessage.LogLevel, String) -> Void)? = nil
   ) {
     self.pluginsDirectory = pluginsDirectory
@@ -141,7 +148,13 @@ public final class ExternalPluginSupervisor {
     self.currentSDKVersion = currentSDKVersion
     self.handshakeTimeout = handshakeTimeout
     self.sleep = sleep
+    self.reservedIDsProvider = reservedIDsProvider
     self.onLog = onLog
+  }
+
+  /// Whether at least one external plugin is currently running.
+  public var hasRunningPlugin: Bool {
+    runtimeStates.values.contains(.running)
   }
 
   /// Combined view of every discovered plugin with its trust status, runtime state, and card.
@@ -172,23 +185,31 @@ public final class ExternalPluginSupervisor {
   /// Rescans `pluginsDirectory`, invalidates trust for any modified binary, and stops any running
   /// plugin that disappeared or whose binary hash changed.
   public func rescan() {
+    lastTrustError = nil
     guard let pluginsDirectory else {
       stopAll()
       discovered = []
       discoveryErrors = []
+      runtimeStates = [:]
       return
     }
 
+    let reservedIDs = reservedIDsProvider()
     let result = ExternalPluginDiscovery.scan(
       directory: pluginsDirectory,
       fileSystem: fileSystem,
-      currentSDKVersion: currentSDKVersion
+      currentSDKVersion: currentSDKVersion,
+      reservedIDs: reservedIDs
     )
     let byID = Dictionary(uniqueKeysWithValues: result.plugins.map { ($0.id, $0) })
 
-    // Stop any running plugin that vanished or whose executable digest changed.
+    // Stop any running plugin that vanished, collided with a reserved ID, or whose digest changed.
     for (id, session) in Array(sessions) {
-      guard let latest = byID[id], latest.executableSHA256 == session.plugin.executableSHA256 else {
+      guard
+        !reservedIDs.contains(id),
+        let latest = byID[id],
+        latest.executableSHA256 == session.plugin.executableSHA256
+      else {
         stop(plugin: id)
         continue
       }
@@ -201,16 +222,27 @@ public final class ExternalPluginSupervisor {
 
     discovered = result.plugins
     discoveryErrors = result.errors
+
+    // Prune stale runtime state for removed bundles while initializing new bundles to `.stopped`.
+    let currentIDs = Set(byID.keys)
+    runtimeStates = runtimeStates.filter { currentIDs.contains($0.key) }
     for plugin in result.plugins where runtimeStates[plugin.id] == nil {
       runtimeStates[plugin.id] = .stopped
     }
   }
 
+  /// Clears any previously recorded trust-approval error message.
+  public func clearTrustError() {
+    lastTrustError = nil
+  }
+
   /// Scans `pluginsDirectory` and launches only plugins that are both explicitly trusted (matching
-  /// SHA-256) and enabled. Never spawns untrusted, invalidated, or disabled plugins.
+  /// SHA-256) and enabled. Never spawns untrusted, invalidated, reserved, or disabled plugins.
   public func startTrustedPlugins() {
     rescan()
+    let reservedIDs = reservedIDsProvider()
     for plugin in discovered {
+      guard !reservedIDs.contains(plugin.id) else { continue }
       guard
         trustStore.isTrustedAndEnabled(
           for: plugin.id, executableSHA256: plugin.executableSHA256)
@@ -221,19 +253,39 @@ public final class ExternalPluginSupervisor {
     }
   }
 
-  /// Records explicit user trust for the discovered binary's SHA-256, enables it, and starts it.
-  public func trustAndEnable(_ id: PluginID) {
-    guard let plugin = discovered.first(where: { $0.id == id }) else { return }
+  /// Records explicit user trust for `expectedSHA256`, enables `id`, and starts it.
+  ///
+  /// Refuses and returns `false` if the plugin vanished, collides with a built-in plugin ID, or
+  /// its discovered executable SHA-256 no longer matches `expectedSHA256`.
+  @discardableResult
+  public func trustAndEnable(_ id: PluginID, expectedSHA256: String) -> Bool {
+    guard !reservedIDsProvider().contains(id) else {
+      lastTrustError = "Cannot trust '\(id)': identifier is reserved by a built-in plugin."
+      return false
+    }
+    guard let plugin = discovered.first(where: { $0.id == id }) else {
+      lastTrustError = "Plugin '\(id)' is no longer available. Click Rescan to refresh."
+      return false
+    }
+    guard plugin.executableSHA256.lowercased() == expectedSHA256.lowercased() else {
+      lastTrustError =
+        "The executable for '\(plugin.manifest.name)' changed while awaiting approval. "
+        + "Rescan and review the new binary before trusting it."
+      return false
+    }
+    lastTrustError = nil
     trustStore.trustAndEnable(pluginID: id, executableSHA256: plugin.executableSHA256)
     launch(plugin)
+    return true
   }
 
   /// Enables or disables a discovered plugin. Refuses to enable unless already trusted for the
-  /// current binary SHA-256.
+  /// current binary SHA-256 and not reserved by a built-in plugin.
   @discardableResult
   public func setEnabled(_ isEnabled: Bool, for id: PluginID) -> Bool {
     guard let plugin = discovered.first(where: { $0.id == id }) else { return false }
     if isEnabled {
+      guard !reservedIDsProvider().contains(id) else { return false }
       guard trustStore.setEnabled(true, for: id, currentSHA256: plugin.executableSHA256) else {
         return false
       }
@@ -282,6 +334,10 @@ public final class ExternalPluginSupervisor {
 
   private func launch(_ plugin: DiscoveredExternalPlugin) {
     let id = plugin.id
+    guard !reservedIDsProvider().contains(id) else {
+      runtimeStates[id] = .failed(reason: "Identifier '\(id)' is reserved by a built-in plugin.")
+      return
+    }
     guard
       trustStore.isTrustedAndEnabled(for: id, executableSHA256: plugin.executableSHA256)
     else {
@@ -295,6 +351,7 @@ public final class ExternalPluginSupervisor {
     guard
       let process = processHost.launch(
         plugin: plugin,
+        pluginsDirectory: pluginsDirectory,
         onEvent: { [weak self] event in
           self?.handleEvent(event, for: id, token: token)
         }
@@ -426,6 +483,14 @@ public final class ExternalPluginSupervisor {
       )
 
     case .publishActivity(let payload):
+      guard !reservedIDsProvider().contains(id) else {
+        failSession(
+          for: id,
+          token: token,
+          state: .failed(reason: "Identifier '\(id)' is reserved by a built-in plugin.")
+        )
+        return
+      }
       var keys = publishedActivityKeys[id] ?? []
       if !keys.contains(payload.id), keys.count >= Self.maxActivitiesPerPlugin {
         onLog?(
@@ -435,20 +500,25 @@ public final class ExternalPluginSupervisor {
       }
       keys.insert(payload.id)
       publishedActivityKeys[id] = keys
+      // Cap external plugin priority below `.critical` so external plugins cannot bypass Focus
+      // filters.
+      let effectivePriority = min(payload.priority, .timeSensitive)
       let activity = LiveActivity(
         key: payload.id,
         title: payload.title,
         systemImage: payload.systemImage,
         content: .text(payload.contentText),
-        priority: payload.priority
+        priority: effectivePriority
       )
       activities.publish(activity, from: id, category: session.plugin.manifest.category)
 
     case .clearActivity(let key):
+      guard !reservedIDsProvider().contains(id) else { return }
       publishedActivityKeys[id]?.remove(key)
       activities.end(key: key, from: id)
 
     case .registerCommands(let payloads):
+      guard !reservedIDsProvider().contains(id) else { return }
       let pluginCommands = payloads.map { payload in
         let commandKey = payload.key
         return PluginCommand(
@@ -471,6 +541,7 @@ public final class ExternalPluginSupervisor {
       commands.setCommands(pluginCommands, from: id)
 
     case .clearCommands:
+      guard !reservedIDsProvider().contains(id) else { return }
       commands.removeAll(from: id)
 
     case .setExpandedText(let title, let body):
@@ -494,6 +565,7 @@ public final class ExternalPluginSupervisor {
   private func clearContributions(for id: PluginID) {
     publishedActivityKeys[id] = nil
     expandedCards[id] = nil
+    guard !reservedIDsProvider().contains(id) else { return }
     commands.removeAll(from: id)
     activities.endAll(from: id)
   }

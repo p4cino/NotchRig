@@ -285,12 +285,19 @@
     }
   }
 
+  private struct PendingTrustApproval: Identifiable {
+    let plugin: ExternalPluginSupervisor.ManagedPlugin
+    let expectedSHA256: String
+
+    var id: PluginID { plugin.id }
+  }
+
   private struct PluginSettingsView: View {
     let plugins: PluginRegistry
     let externalPlugins: ExternalPluginSupervisor
 
     @State private var filter = ""
-    @State private var pendingTrust: ExternalPluginSupervisor.ManagedPlugin?
+    @State private var pendingTrust: PendingTrustApproval?
 
     var body: some View {
       Form {
@@ -313,27 +320,45 @@
           set: { if !$0 { pendingTrust = nil } }
         ),
         presenting: pendingTrust
-      ) { item in
+      ) { approval in
         Button("Trust & Enable") {
-          externalPlugins.trustAndEnable(item.id)
+          _ = externalPlugins.trustAndEnable(
+            approval.plugin.id, expectedSHA256: approval.expectedSHA256)
           pendingTrust = nil
         }
         Button("Cancel", role: .cancel) {
           pendingTrust = nil
         }
-      } message: { item in
-        let digestPrefix = String(item.discovered.executableSHA256.prefix(12))
+      } message: { approval in
+        let item = approval.plugin
+        let digestPrefix = String(approval.expectedSHA256.prefix(12))
         let permissions =
           item.manifest.permissions.isEmpty
           ? "None"
           : permissionList(item.manifest)
+        let executablePath = sanitizedDisplayPath(item.discovered.executableURL.path)
         Text(
           "\"\(item.manifest.name)\" (\(item.id.rawValue)) will run in a separate process.\n\n"
+            + "SDK version: \(item.discovered.manifest.sdkVersion)\n"
+            + "Executable: \(executablePath)\n"
             + "Declared permissions: \(permissions)\n"
             + "Executable SHA-256: \(digestPrefix)…\n\n"
-            + "If the executable changes on disk, trust will be automatically revoked."
+            + "If the executable changes on disk, trust will be automatically invalidated and "
+            + "disabled."
         )
       }
+    }
+
+    private func sanitizedDisplayPath(_ path: String) -> String {
+      let cleaned = path.unicodeScalars.filter { scalar in
+        !CharacterSet.controlCharacters.contains(scalar)
+          && !scalar.properties.isBidiControl
+          && scalar.properties.generalCategory != .format
+          && scalar.properties.generalCategory != .lineSeparator
+          && scalar.properties.generalCategory != .paragraphSeparator
+      }
+      let result = String(String.UnicodeScalarView(cleaned))
+      return result.count > 160 ? "…" + String(result.suffix(159)) : result
     }
 
     private var externalPluginsSection: some View {
@@ -355,6 +380,12 @@
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
+
+        if let trustError = externalPlugins.lastTrustError {
+          Label(trustError, systemImage: "exclamationmark.octagon.fill")
+            .font(.footnote)
+            .foregroundStyle(.red)
+        }
 
         let filtered = filteredExternalPlugins
         if filtered.isEmpty && externalPlugins.discoveryErrors.isEmpty {
@@ -433,11 +464,13 @@
           switch item.trustStatus {
           case .untrusted:
             Button("Trust & Enable…") {
-              pendingTrust = item
+              pendingTrust = PendingTrustApproval(
+                plugin: item, expectedSHA256: item.discovered.executableSHA256)
             }
           case .trustInvalidated:
             Button("Re-approve & Enable…") {
-              pendingTrust = item
+              pendingTrust = PendingTrustApproval(
+                plugin: item, expectedSHA256: item.discovered.executableSHA256)
             }
             Button("Revoke", role: .destructive) {
               externalPlugins.revokeTrust(for: item.id)

@@ -111,6 +111,7 @@ public struct ExternalPluginDiscoveryError: Identifiable, Hashable, Sendable {
     case executableNotRunnable
     case digestFailed(String)
     case duplicateID(PluginID)
+    case reservedID(PluginID)
     case readFailed(String)
   }
 
@@ -149,7 +150,8 @@ public enum ExternalPluginDiscovery {
   public static func scan(
     directory rootURL: URL,
     fileSystem: any ExternalPluginFileSystem = SystemExternalPluginFileSystem(),
-    currentSDKVersion: NotchPluginSDKVersion = .current
+    currentSDKVersion: NotchPluginSDKVersion = .current,
+    reservedIDs: Set<PluginID> = []
   ) -> ExternalPluginDiscoveryResult {
     let canonicalRoot = fileSystem.resolveSymlinks(at: rootURL)
     guard fileSystem.directoryExists(at: canonicalRoot) else {
@@ -270,6 +272,18 @@ public enum ExternalPluginDiscovery {
             bundleURL: candidate,
             kind: .invalidManifest(error.description),
             message: error.description
+          )
+        )
+        continue
+      }
+
+      guard !reservedIDs.contains(manifest.id) else {
+        errors.append(
+          ExternalPluginDiscoveryError(
+            bundleName: bundleName,
+            bundleURL: candidate,
+            kind: .reservedID(manifest.id),
+            message: "Plugin identifier '\(manifest.id)' is reserved by a built-in plugin."
           )
         )
         continue

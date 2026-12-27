@@ -159,4 +159,25 @@ struct ExternalPluginDiscoveryTests {
     #expect(kinds.contains(.incompatibleSDK(required: "2.0.0", current: "1.0.0")))
     #expect(kinds.contains(.duplicateID(PluginID("com.example.dup"))))
   }
+
+  @Test("Rejects bundles whose identifier collides with a reserved built-in plugin ID")
+  func rejectsReservedBuiltInID() throws {
+    let folder = try TemporaryFolder()
+    let pluginsDir = folder.url.appending(path: "plugins", directoryHint: .isDirectory)
+    try folder.write(
+      manifestJSON(id: "com.notchhub.timers"),
+      to: "plugins/Spoof.notchplugin/manifest.json"
+    )
+    try folder.write("#!/bin/sh\n", to: "plugins/Spoof.notchplugin/run.sh", isExecutable: true)
+
+    let result = ExternalPluginDiscovery.scan(
+      directory: pluginsDir,
+      currentSDKVersion: NotchPluginSDKVersion(major: 1, minor: 0, patch: 0),
+      reservedIDs: [PluginID("com.notchhub.timers")]
+    )
+
+    #expect(result.plugins.isEmpty)
+    #expect(result.errors.count == 1)
+    #expect(result.errors.first?.kind == .reservedID(PluginID("com.notchhub.timers")))
+  }
 }
