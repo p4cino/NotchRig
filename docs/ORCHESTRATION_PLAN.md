@@ -184,6 +184,6 @@ lists are done or planned. What is not:
 | Settings per display | `CORE-13` (`#67`) | Low priority. |
 | iPhone and Android companion | `PLG-COM-08` (`#71`) (spike) | `#40` is merged, so it can start. |
 | "Playing Next" queue | `PLG-MEDIA-08` (`#69`) | After `PLG-MEDIA-03`. |
-| Music visualizer in the compact notch | `PLG-MEDIA-09` (`#70`) (spike) | Needs an SDK decision; the waveform stays expanded-only until then. |
+| Music visualizer in the compact notch | `PLG-MEDIA-09` (`#70`) (spike done) | **Scoped GO** ([`docs/spikes/compact-music-visualizer.md`](spikes/compact-music-visualizer.md)): Option 2 (`NotchPluginSDK 1.1.0` `.audioVisualizer` + lock-free `AudioLevelSink`) with mandatory `CALayer` renderer (`0.901%` live 20 Hz w/ 48 kHz ring, `0.007%` decorative; SwiftUI `TimelineView`/`Canvas` rejected at `3.972%–9.517%`). Zero production code yet; follow-up PR pending. |
 
 Not goals: Intel Macs and macOS older than 26 (several competitors support them). The issues are `#66`–`#71`.
