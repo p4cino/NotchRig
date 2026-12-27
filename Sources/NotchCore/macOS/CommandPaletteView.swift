@@ -10,7 +10,7 @@
     @FocusState private var isQueryFocused: Bool
 
     var body: some View {
-      let results = hub.commands.search(query)
+      let results = hub.searchCommands(query)
       let activeSelection = results.isEmpty ? 0 : min(selection, results.count - 1)
       VStack(spacing: 8) {
         TextField("Search commands", text: $query)

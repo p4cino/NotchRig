@@ -47,36 +47,79 @@ public final class NotchHub {
     set { activities.focusPolicy = newValue }
   }
 
-  /// Active plugins (built-in and running external) visible under the current Focus filter, in
-  /// registration order followed by sorted external plugins.
+  /// Display that hosts the notch: the one the display policy picks, or `nil` while no display is
+  /// connected.
+  public var hostDisplay: DisplayMetrics? {
+    settings.values.displayPolicy.display(among: host.displays, pointer: host.pointer)
+  }
+
+  /// Settings that apply on the hosting display: the global ones with that display's overrides laid
+  /// over them.
+  public var hostSettings: EffectiveDisplaySettings {
+    settings.effective(forDisplay: hostDisplay?.stableID)
+  }
+
+  /// Active plugins (built-in and running external) visible under the current Focus filter and not
+  /// hidden on the hosting display, in registration order followed by sorted external plugins.
   public var visiblePluginEntries: [PluginRegistry.Entry] {
     let policy = activities.focusPolicy
-    let builtIn = plugins.entries.filter { $0.state == .active && policy.allows($0.manifest) }
-    let external = externalPlugins.visibleRunningPlugins(under: policy).map {
+    let hidden = hostSettings.hiddenPlugins
+    let builtIn = plugins.entries.filter {
+      $0.state == .active && policy.allows($0.manifest) && !hidden.contains($0.id.rawValue)
+    }
+    let external = externalPlugins.visibleRunningPlugins(under: policy)
+      .filter { !hidden.contains($0.manifest.id.rawValue) }
+      .map { PluginRegistry.Entry(manifest: $0.manifest, state: .active) }
+    return builtIn + external
+  }
+
+  /// Every active plugin (built-in and running external) that can be shown or hidden per display,
+  /// ignoring the per-display and Focus filters. For the per-display plugin list in Settings.
+  public var assignablePluginEntries: [PluginRegistry.Entry] {
+    let builtIn = plugins.entries.filter { $0.state == .active }
+    let external = externalPlugins.visibleRunningPlugins(under: .unrestricted).map {
       PluginRegistry.Entry(manifest: $0.manifest, state: .active)
     }
     return builtIn + external
   }
 
-  /// Identifiers of active plugins visible under the current Focus filter.
+  /// Identifiers of active plugins visible under the current Focus filter on the hosting display.
   public var visiblePlugins: [PluginID] {
     visiblePluginEntries.map(\.id)
   }
 
-  /// Current hover behavior derived from persisted user preferences.
+  /// Current hover behavior derived from the hosting display's trigger mode and the user's delays.
   public var hoverConfiguration: HoverStateMachine.Configuration {
     HoverStateMachine.Configuration(
-      opensOnHover: settings.values.triggerMode == .hoverAndClick,
+      opensOnHover: hostSettings.triggerMode == .hoverAndClick,
       enterDwell: settings.values.hoverOpenDelay,
       exitGrace: settings.values.hoverCloseDelay
     )
+  }
+
+  /// Live Activities of plugins not hidden on the hosting display, most significant first.
+  public var rankedActivities: [PublishedActivity] {
+    let hidden = hostSettings.hiddenPlugins
+    return activities.ranked.filter { !hidden.contains($0.id.plugin.rawValue) }
+  }
+
+  /// Live Activities shown in the compact notch on the hosting display. Hiding a plugin lets the
+  /// next activity take its slot.
+  public var visibleActivities: [PublishedActivity] {
+    Array(rankedActivities.prefix(settings.values.visibleActivityLimit))
+  }
+
+  /// Commands matching `query` whose plugins are not hidden on the hosting display.
+  public func searchCommands(_ query: String) -> [RegisteredCommand] {
+    commands.search(
+      query, excludingPlugins: Set(hostSettings.hiddenPlugins.map(PluginID.init(rawValue:))))
   }
 
   /// Plugin shown in the expanded notch: the user's choice, else the publisher of the top Live
   /// Activity, else the first visible active plugin.
   public var expandedPlugin: PluginID? {
     let visible = visiblePlugins
-    let candidates = [host.selectedPlugin, activities.ranked.first?.id.plugin]
+    let candidates = [host.selectedPlugin, rankedActivities.first?.id.plugin]
     return candidates.compactMap(\.self).first(where: visible.contains) ?? visible.first
   }
 
@@ -177,7 +220,10 @@ public final class NotchHub {
   /// Runs the command behind the activity's button. Returns `false` if there is none any more.
   @discardableResult
   public func performAction(of item: PublishedActivity) -> Bool {
-    guard let action = item.activity.action else { return false }
+    guard
+      let action = item.activity.action,
+      !hostSettings.hiddenPlugins.contains(item.id.plugin.rawValue)
+    else { return false }
     return commands.perform(ContributionID(plugin: item.id.plugin, key: action.commandKey))
   }
 
@@ -188,27 +234,29 @@ public final class NotchHub {
     visiblePlugins.contains { plugins.activePlugin($0) is any FileDropReceiver }
   }
 
-  /// Geometry of the display that hosts the notch, or `nil` while no display is connected.
+  /// Geometry of the display that hosts the notch, or `nil` while no display is connected or the
+  /// notch is hidden on that display.
   public var geometry: NotchGeometry? {
-    settings.values.displayPolicy
-      .display(among: host.displays, pointer: host.pointer)
-      .map(NotchGeometry.init)
+    guard hostSettings.isNotchShown, let display = hostDisplay else { return nil }
+    return NotchGeometry(display: display)
   }
 
   var hoverZones: HoverZones? {
-    geometry?.hoverZones(hasActivities: !activities.visible.isEmpty)
+    geometry?.hoverZones(hasActivities: !visibleActivities.isEmpty)
   }
 
-  /// How the notch window must look right now, or `nil` while no display is connected.
+  /// How the notch window must look right now, or `nil` while no display is connected or the notch
+  /// is hidden on the hosting display. The theme is the hosting display's.
   public var presentation: NotchPresentation? {
-    geometry.map {
-      NotchPresentation(
-        geometry: $0,
-        mode: host.mode,
-        hasActivities: !activities.visible.isEmpty,
-        hasFileDropTarget: hasFileDropTarget,
-        settings: settings.values
-      )
-    }
+    guard let geometry else { return nil }
+    var values = settings.values
+    values.theme = hostSettings.theme
+    return NotchPresentation(
+      geometry: geometry,
+      mode: host.mode,
+      hasActivities: !visibleActivities.isEmpty,
+      hasFileDropTarget: hasFileDropTarget,
+      settings: values
+    )
   }
 }

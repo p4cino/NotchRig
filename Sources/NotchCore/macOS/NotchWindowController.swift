@@ -61,6 +61,7 @@
 
     public func openCommandPalette() {
       environmentDidChange()
+      guard hub.presentation != nil else { return }
       hub.host.openCommandPalette()
     }
 
@@ -334,6 +335,9 @@
       guard let presentation else {
         panel.acceptsKeyboard = false
         isTrackingPanelDrag = false
+        if hub.host.mode != .compact {
+          hub.host.collapse()
+        }
         orderOut()
         hover.stop()
         return

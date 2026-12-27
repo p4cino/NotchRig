@@ -21,11 +21,14 @@ public final class CommandPaletteRegistry {
   public init() {}
 
   /// Finds commands matching every word of `query`, best match first. An empty query returns all
-  /// commands. Case and diacritics are ignored.
-  public func search(_ query: String) -> [RegisteredCommand] {
+  /// commands. Case and diacritics are ignored. Commands of `excludingPlugins` are left out.
+  public func search(
+    _ query: String,
+    excludingPlugins: Set<PluginID> = []
+  ) -> [RegisteredCommand] {
     let terms = SearchText.words(in: query)
     var matches: [(command: RegisteredCommand, score: Int)] = []
-    for (plugin, commands) in commandsByPlugin {
+    for (plugin, commands) in commandsByPlugin where !excludingPlugins.contains(plugin) {
       for command in commands.values {
         guard let score = score(command, for: terms) else { continue }
         let id = ContributionID(plugin: plugin, key: command.key)

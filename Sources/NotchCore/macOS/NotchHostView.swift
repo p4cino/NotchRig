@@ -31,7 +31,7 @@
     /// Every mode is laid out at its final size and only revealed by the growing outline, so nothing
     /// reflows while the notch is animated.
     private func content(_ geometry: NotchGeometry) -> some View {
-      let activities = hub.activities.visible
+      let activities = hub.visibleActivities
       let expandedSize = geometry.expandedFrame(hasActivities: !activities.isEmpty).size
       return ZStack(alignment: .top) {
         switch hub.host.mode {
@@ -176,7 +176,7 @@
     let geometry: NotchGeometry
 
     var body: some View {
-      let activities = hub.activities.ranked
+      let activities = hub.rankedActivities
       VStack(spacing: 10) {
         if geometry.style == .notch {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: geometry.obscuredWidth)
