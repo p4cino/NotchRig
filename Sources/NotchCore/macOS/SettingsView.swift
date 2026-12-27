@@ -48,8 +48,10 @@
     private let host: NotchHostModel
     private let launchAtLogin: LaunchAtLoginController
     private let activities: LiveActivityCoordinator
+    private let hub: NotchHub
 
     init(hub: NotchHub) {
+      self.hub = hub
       _settings = Bindable(hub.settings)
       host = hub.host
       launchAtLogin = hub.launchAtLogin
@@ -61,6 +63,7 @@
         startupSection
         appearanceSection
         displaySection
+        PerDisplaySettingsSection(settings: settings, host: host, hub: hub)
         triggerSection
         activitiesSection
         privacySection

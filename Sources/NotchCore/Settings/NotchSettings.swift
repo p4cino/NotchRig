@@ -47,6 +47,10 @@ public final class NotchSettings {
     /// Explicit user choices only, so changing a plugin's default still reaches users who never
     /// touched its toggle.
     var pluginOverrides: [String: Bool] = [:]
+    /// Per-display overrides keyed by `DisplayMetrics.stableID`. Entries of displays that are not
+    /// connected stay, so they apply again when the display returns. Empty means every display uses
+    /// the global settings above.
+    public var displayConfigurations: [String: DisplayConfiguration] = [:]
 
     public init() {}
 
@@ -75,6 +79,19 @@ public final class NotchSettings {
       visibleActivityLimit = Self.clampedLimit(
         read(.visibleActivityLimit, or: defaults.visibleActivityLimit))
       pluginOverrides = read(.pluginOverrides, or: defaults.pluginOverrides)
+      // Entry by entry, so one damaged display cannot drop the configuration of the others.
+      let storedConfigurations =
+        (try? container.decodeIfPresent(
+          [String: LossyDisplayConfiguration].self, forKey: .displayConfigurations)) ?? nil
+      displayConfigurations = storedConfigurations?.compactMapValues(\.configuration) ?? [:]
+    }
+
+    private struct LossyDisplayConfiguration: Decodable {
+      let configuration: DisplayConfiguration?
+
+      init(from decoder: any Decoder) throws {
+        configuration = try? DisplayConfiguration(from: decoder)
+      }
     }
 
     private static func clampedLimit(_ limit: Int) -> Int {
@@ -113,6 +130,38 @@ public final class NotchSettings {
 
   public func isEnabled(_ manifest: PluginManifest) -> Bool {
     values.pluginOverrides[manifest.id.rawValue] ?? manifest.isEnabledByDefault
+  }
+
+  /// The global settings with the overrides of one display laid over them. A `nil` or unknown
+  /// display ID has no overrides, so it gets the global settings.
+  public func effective(forDisplay displayID: String?) -> EffectiveDisplaySettings {
+    let configuration = displayID.flatMap { values.displayConfigurations[$0] }
+    return EffectiveDisplaySettings(
+      isNotchShown: configuration?.isNotchShown ?? true,
+      theme: configuration?.theme ?? values.theme,
+      triggerMode: configuration?.triggerMode ?? values.triggerMode,
+      hiddenPlugins: configuration?.hiddenPlugins ?? [])
+  }
+
+  /// The stored overrides of one display, or an empty configuration.
+  public func configuration(forDisplay displayID: String) -> DisplayConfiguration {
+    values.displayConfigurations[displayID] ?? DisplayConfiguration()
+  }
+
+  /// Stores the overrides of one display. A configuration that overrides nothing is removed, so a
+  /// display that was reset leaves no trace.
+  public func setConfiguration(_ configuration: DisplayConfiguration, forDisplay displayID: String)
+  {
+    if configuration.overridesNothing {
+      values.displayConfigurations[displayID] = nil
+    } else {
+      values.displayConfigurations[displayID] = configuration
+    }
+  }
+
+  /// Forgets every override of one display, so it uses the global settings again.
+  public func resetConfiguration(forDisplay displayID: String) {
+    values.displayConfigurations[displayID] = nil
   }
 
   func setEnabled(_ isEnabled: Bool, for plugin: PluginID) {
