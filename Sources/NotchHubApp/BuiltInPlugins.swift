@@ -12,6 +12,7 @@ import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
 import PluginDownloadsActivity
+import PluginEqualizer
 import PluginFileConverter
 import PluginFileShelf
 import PluginGitPRMonitor
@@ -22,6 +23,7 @@ import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
 import PluginNotchTerminal
+import PluginPerAppAudio
 import PluginQuickCalc
 import PluginSpotify
 import PluginSystemHUD
@@ -89,6 +91,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(AudioWaveformPlugin.self) { [media] in
       AudioWaveformPlugin(media: media)
     }
+    try hub.plugins.register(PerAppAudioPlugin.self) { PerAppAudioPlugin() }
+    try hub.plugins.register(EqualizerPlugin.self) { [media] in EqualizerPlugin(media: media) }
   }
 
   /// Jira, worktrees, agents, pull requests and AI usage.
