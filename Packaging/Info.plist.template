@@ -51,7 +51,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © Notch Hub Contributors.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Notch Hub accesses your local network to communicate with local developer tools and companion services.</string>
+	<string>Notch Hub accesses your local network to communicate with local developer tools and companion services, and to serve a file you chose to share from the LAN Share plugin to a device on your Wi-Fi.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Notch Hub uses your location to provide context-aware status and local weather or schedule information.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
