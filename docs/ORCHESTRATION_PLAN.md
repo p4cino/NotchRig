@@ -21,14 +21,19 @@
 - **Wave 6 (next) — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
 
-**Status (27 Dec 2026):** Waves 0, 0.5, 1, 2, 3, 4 and 5 are merged (`#48`–`#87`; the PRs that close
-Waves 2, 3, 4 and 5 also add the screenshots and the docs). GitHub Actions do not start (the account's
-billing blocks them), so every merge so far was verified locally with the three commands of the quality
-gate below. Fix the billing before relying on CI again. Open: none of the plugins of Waves 2 to 5 has
-met real hardware, a real browser, a real account or a real drag from Finder; the checklist of what to
-try is [at the end of this file](#hardware-verification-checklist). The review follow-ups of Waves 4 and
-5 are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów*). Next: Wave 6 (`#39`, `#42`), and
-`#43` (signing and notarization) before the first release.
+**Status (27 Dec 2026):** Waves 0, 0.5, 1, 2, 3, 4 and 5 are merged (`#48`–`#87`), followed by
+PR `#89` fixing findings from live-Mac QA on `Mac17,8` / `macOS 27.3.1` (`PluginLANShare`
+`isComplete: true` framing + RFC 1918-only addresses + `LANShareLoopbackTests`,
+`FileDropOffer.requiresChooser` for `CloudUpload` and `LANShare`, `PluginQuickCalc` migration to
+`api.frankfurter.dev/v2/rates`, `PluginVoiceCapture` Polish Keep Awake negation + DTO validation +
+case-insensitive `<transcript>` escaping, expanded-notch vertical `ScrollView` containers +
+`NotchLayoutBoundsTests`, and the `NotchHostView` `#ActorIsolatedCall` fix). GitHub Actions do not
+start (the account's billing blocks them), so every merge so far was verified locally with the three
+commands of the quality gate below. Fix the billing before relying on CI again. Open: interactive
+TCC/hardware flows still need manual verification (see [the checklist below](#hardware-verification-checklist)).
+The review follow-ups of Waves 4 and 5 are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów*).
+Next: Wave 6 (`#39`, `#42`) and Wave 7 (`#43`, `#41`), with prompts in
+[`docs/prompts/wave-6.md`](prompts/wave-6.md).
 
 ---
 
@@ -160,9 +165,9 @@ first.
 ## Wave Thread Prompts
 
 The prompts live in [`docs/prompts/`](prompts/): [`common.md`](prompts/common.md) is the block every
-thread gets, and one file per wave holds the task of each issue (today
-[`wave-3.md`](prompts/wave-3.md)). Update `common.md` with what the last wave taught before writing
-the next one.
+thread gets, and one file per wave holds the task of each issue ([`wave-3.md`](prompts/wave-3.md),
+[`wave-6.md`](prompts/wave-6.md) covering Waves 6–7 and `#66`–`#71`). Update `common.md` with what
+the last wave taught before writing the next one.
 
 ---
 

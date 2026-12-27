@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after Wave 5.
+It is rewritten after each wave with what the wave taught. Last updated after PR #89 (live Mac QA fixes).
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -60,9 +60,9 @@ RULES OF THE CODEBASE
 - A plugin that takes dropped files adopts `FileDropReceiver` and declares a `FileDropOffer` as narrow
   as its real input (the extensions it can read, the most files it takes). The core offers it a drop
   only if it takes every file, and lets the user pick when several plugins qualify. `.anything` is
-  for a shelf, not for a converter or an uploader. A drop on your open tab goes to you without the
-  chooser, so a plugin that uploads or serves files must not act on a drop that the user did not
-  mean for it: say in the PR which tiles a PNG and a PDF produce, and which of them acts at once.
+  for a shelf, not for a converter or an uploader. Any plugin that uploads, serves, or sends files
+  off the Mac MUST set `requiresChooser: true` so that even an open-tab or sole-match drop requires
+  an explicit chooser-tile drop. Say in the PR which tiles a PNG and a PDF produce.
 - Privacy: no telemetry, nothing leaves the Mac unless the feature is the network call and the user
   configured it. Secrets only in the Keychain. Never log secrets or personal data. A plugin that sends
   the user's files out of the Mac or serves them (an uploader, a local server) is
@@ -84,9 +84,17 @@ RULES OF THE CODEBASE
   WNOWAIT)`, then the signal to the group under the lock, then `waitpid`. Three first reviews of
   Waves 4 and 5 found a defect in this code (PID reuse, a pipe drain, a surviving grandchild), so start from
   `PluginShortcuts`' `ProcessShortcutsRunner` instead of writing a new one.
-- The expanded notch has a fixed height and does not scroll your view. Check that it fits with a
-  result, a history entry and a long line, and put a list in a `ScrollView` with an explicit
-  height: three views of Wave 4 turned out to be too tall in the screenshots.
+- The expanded notch content area is fixed (`608 × 192 pt` on the built-in 16" notch display) and does
+  not scroll your view automatically. Keep headers/action rows pinned at top and footers pinned at
+  bottom, wrap scrollable content in `ScrollView(.vertical)`, constrain long text/URL rows with
+  `minWidth: 0`, and check fit with `Tests/NotchCoreTests/NotchLayoutBoundsTests.swift`.
+- `Network.framework` (`NWConnection.send`): on macOS 27, sending headers or intermediate chunks with
+  `.defaultMessage, isComplete: false` before a `.finalMessage, isComplete: true` send silently
+  stalls the send queue after headers. Pass `isComplete: true` per send, using `.finalMessage` only
+  on the final chunk.
+- Swift `6.4.4` `@preconcurrency` actor-isolation diagnostics (`#ActorIsolatedCall`) print as
+  warnings without failing `-warnings-as-errors`; inspect build stderr on both debug and release
+  builds and fix any pure helpers by marking them `nonisolated`.
 - The screenshot demo reuses your test fakes, so keep them `internal` (not `private`), named with
   your plugin's prefix, and free of real I/O. Tell the orchestrator in "For the orchestrator" which
   state looks best and fits the expanded notch.
