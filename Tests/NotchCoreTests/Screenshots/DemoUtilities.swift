@@ -15,6 +15,7 @@
   @testable import PluginLANShare
   @testable import PluginMediaCore
   @testable import PluginNotchTerminal
+  @testable import PluginNotifications
   @testable import PluginPerAppAudio
   @testable import PluginQuickCalc
   @testable import PluginShortcuts
@@ -63,6 +64,10 @@
 
     // LAN share
     private let lanServer = LANShareFakeServer()
+
+    // Notifications
+    private let notificationsIngestor = NotificationsFakeIngestor()
+    private let notificationsClock = NotificationsManualClock()
 
     // Audio
     private let mixerRecorder = PerAppAudioTapRecorder()
@@ -185,6 +190,13 @@
       let script = TeleprompterMemoryStore(text: Self.teleprompterScript)
       try hub.plugins.register(TeleprompterPlugin.self) {
         TeleprompterPlugin(clock: .system, store: { script }, panel: { TeleprompterFakePanel() })
+      }
+
+      let notificationsIngestor = notificationsIngestor
+      let notificationsClock = notificationsClock.notificationClock
+      try hub.plugins.register(NotificationsPlugin.self) {
+        NotificationsPlugin(
+          ingestorFactory: { notificationsIngestor }, clock: notificationsClock)
       }
 
       // The plugin serves files off the Mac, so it is off by default. The demo turns it on.
@@ -437,6 +449,35 @@
     func snapWindow() async throws {
       let model = try #require(try plugin(WindowSnappingPlugin.self).model)
       _ = await model.snap(.leftHalf)
+    }
+
+    func showNotifications() async throws {
+      let model = try #require(try plugin(NotificationsPlugin.self).model)
+      model.settings.liveActivityEnabled = false
+      let now = notificationsClock.now
+      notificationsIngestor.emit(
+        NotificationItem(
+          id: "demo-notif-1", bundleID: "com.apple.mail", appName: "Mail",
+          title: "Design review moved to 15:00",
+          body: "Updated the agenda and attached the latest Figma notes.",
+          receivedAt: now.addingTimeInterval(-120)))
+      notificationsIngestor.emit(
+        NotificationItem(
+          id: "demo-notif-2", bundleID: "com.github.GitHub", appName: "GitHub",
+          title: "PR #94 approved",
+          body: "External plugin isolation and trust dialog passed review.",
+          receivedAt: now.addingTimeInterval(-360)))
+      notificationsIngestor.emit(
+        NotificationItem(
+          id: "demo-notif-3", bundleID: "com.apple.iCal", appName: "Calendar",
+          title: "Sprint retrospective tomorrow",
+          body: "10:00 AM in Studio Room B.",
+          receivedAt: now.addingTimeInterval(-900), isRead: true))
+      await settle()
+    }
+
+    func clearNotifications() throws {
+      try #require(try plugin(NotificationsPlugin.self).model).dismissAll()
     }
 
     private static let teleprompterScript = """

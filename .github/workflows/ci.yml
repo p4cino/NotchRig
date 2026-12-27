@@ -32,7 +32,28 @@ jobs:
           sw_vers
           uname -m
           swift --version
+      - name: Lint formatting
+        run: swift format lint --strict --recursive Sources Tests Package.swift
       - name: Build
-        run: swift build
+        run: swift build -Xswiftc -warnings-as-errors
       - name: Test
-        run: swift test
+        run: swift test -Xswiftc -warnings-as-errors
+
+  linux:
+    name: Linux (Swift 6.2)
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.2
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show toolchain
+        run: |
+          uname -a
+          swift --version
+      - name: Install zip tools
+        run: apt-get update && apt-get install -y --no-install-recommends zip unzip
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test -Xswiftc -warnings-as-errors

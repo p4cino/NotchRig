@@ -844,14 +844,52 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - **Sparkle lives only in `NotchHubApp`.** `NotchCore` shows the settings tab through a view the app
   passes in, so the core still imports no updater. Profiling is off, and there are two channels,
   Stable and Beta, chosen in *Settings › Updates*.
-- **Signing is ad-hoc.** There is no Developer ID signature or notarization yet (`DIST-02`), so
-  Gatekeeper asks on the first launch. A build signed with an identity gets the hardened runtime.
+- **Signing is ad-hoc by default; Developer ID notarization is wired optionally (`#43`).** Without
+  the 6 optional GitHub Actions secrets, `release.yml` builds an ad-hoc signed `.dmg` and `.sha256`.
+  When all 6 secrets are set, `Scripts/check-release-signing-config.sh` and `Scripts/notarize-dmg.sh`
+  sign with the hardened runtime and timestamp, notarize, staple, validate, and recompute `.sha256`,
+  the Sparkle EdDSA signature/appcast and the Homebrew cask SHA-256 after stapling. Partial secret
+  sets fail fast.
 - **Launch at login** uses `SMAppService.mainApp` behind a `LaunchAtLoginService` protocol, so the
   logic is tested on Linux. It works only from an installed app bundle, and macOS may ask for
   approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
   in System Settings shows up.
 
-## 26. Known gaps
+## 26. Wave 6 and 7: Notifications, Lock Screen spike and public SDK
+
+- **`PluginNotifications` (`#39`):** Pure-Swift queue, per-app allow/deny filter policy, Focus
+  filter integration (`.communication` category), optional short-lived Live Activity (single
+  sleeping task, zero idle polling) and `NotificationIngestor` contract defaulting to
+  `NoOpNotificationIngestor`. `NotificationItem` strips Unicode `Cc` controls and `Cf`
+  format/bidi characters (preserving ZWJ only in display text), collapses whitespace, line and
+  paragraph separators in display text and strips them from bundle IDs without inserting spaces.
+  `NotificationsModel` tracks `lastAppliedSettings` so normalizing out-of-range
+  values never skips `endLiveActivity()`. The spike report
+  [`docs/spikes/notifications-inline-reply.md`](docs/spikes/notifications-inline-reply.md) records
+  **NO-GO** for private Notification Center DB / Full Disk Access / default Accessibility scraping
+  and third-party inline replies via public APIs, and **GO** for the ingestor-fed queue and a
+  separate opt-in Slack Web API plugin (`PLG-COM-03`).
+- **Lock Screen spike (`#42`):** [`docs/spikes/lock-screen-widgets.md`](docs/spikes/lock-screen-widgets.md)
+  documents **NO-GO** for Lock Screen overlay widgets via public APIs on macOS 26/27 (no public
+  API renders above `loginwindow`; `WidgetKit` `accessory*` families and `WidgetLocation` are
+  unavailable on macOS). No dummy plugin was added.
+- **Public `NotchPluginSDK 1.0.0` and external plugins (`#41`):** `NotchPluginSDKVersion` adds
+  strict SemVer parsing and compatibility checks alongside DocC comments, keeping the SDK free of
+  `NotchCore`, `PluginKeychain`, `Security` and plugin imports. Under
+  `Sources/NotchCore/ExternalPlugins/`, `ExternalPluginManifest`, `ExternalPluginDiscovery`
+  (`realpath` containment + built-in `reservedIDs` hijack protection), `ExternalPluginTrustStore`
+  (untrusted and disabled by default, pinned to executable SHA-256; stale hash invalidates and
+  disables trust), `ExternalPluginSHA256` (`CryptoKit` + pure-Swift FIPS 180-4 fallback),
+  `ExternalPluginWireProtocol` (64 KiB NDJSON cap, priority clamped to `.timeSensitive`, Unicode
+  bidi/format stripping) and `ExternalPluginSupervisor` manage isolated child processes. On macOS,
+  `ExternalPluginProcessRunner` uses hardened `posix_spawn` (own process group, clean minimal env,
+  `O_RDONLY | O_NOFOLLOW | O_CLOEXEC` + `fstat` + FD SHA-256 re-check before spawn, unconditional
+  `killProcessGroup` pinned by `waitid(WNOWAIT)`, bounded FIFO `EventDispatcher` with a 500 lines/s
+  cap). `SettingsView` shows an explicit *Trust & Enable…* confirmation dialog with SDK version,
+  sanitized path, permissions and hash prefix. See [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md)
+  and `Examples/SampleExternalPlugin/`.
+
+## 27. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -885,10 +923,16 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   the Cleaning Lock event tap, the Process Taps of Per-App Audio and the Equalizer, and Window
   Snapping through Accessibility.
 - The same code exists several times. Three plugins carry their own Core Audio Process Tap backend
-  (Waveform, Per-App Audio, Equalizer), and four plugins carry their own hardened `posix_spawn` runner
-  with a process group and `waitid(WNOWAIT)` (File Converter's `FFmpegRunner`, Shortcuts, Notch Terminal
-  and Voice Capture's whisper runner), next to `DevHubCore`'s `ProcessRunner`. Extracting them into one
-  shared module is an open follow-up.
+  (Waveform, Per-App Audio, Equalizer), and five modules carry their own hardened `posix_spawn`
+  runner with a process group and `waitid(WNOWAIT)` (File Converter's `FFmpegRunner`, Shortcuts,
+  Notch Terminal, Voice Capture's whisper runner and `ExternalPluginProcessRunner`), next to
+  `DevHubCore`'s `ProcessRunner`. Extracting them into one shared module is an open follow-up.
+- On Darwin, `ExternalPluginProcessRunner` re-verifies the executable on an open `O_NOFOLLOW`
+  descriptor immediately before calling `posix_spawn` by path, leaving the residual OS-level
+  path-vs-FD swap window documented in `docs/EXTERNAL_PLUGINS.md`.
+- `PluginNotifications` and the *Settings › Plugins › External Plugins* trust dialog have not been
+  tried interactively in the running packaged `.app` bundle, and `release.yml`'s Developer ID path
+  has not run against real Apple credentials.
 - Voice Capture's dispatcher (§22) reaches Timers, Bookmarks and Keep Awake through command keys held
   as strings, so a renamed key breaks it without a compile error.
 - LAN Share's link is plain HTTP, and a link previewer that makes a GET can use up the single

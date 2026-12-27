@@ -4,15 +4,17 @@ A free, open-source hub that lives in the MacBook notch, or in a floating pill o
 one. No paywall, no account, no telemetry. Your data stays on your Mac; the few features that need
 the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
-> **Status:** early development. The core and 42 plugins work: Timers, File Shelf, Calendar,
+> **Status:** early development. The core and 43 built-in plugins work: Timers, File Shelf, Calendar,
 > Clipboard & OCR, Camera Mirror, Mic Mute, Downloads, Weather, Bookmarks, Tasks & Planner, File
 > Converter, Quick Calc, Voice Capture, Cloud Upload, Color Picker & QR, Translate, Shortcuts, LAN
-> Share, Teleprompter, the media plugins (Spotify, Apple Music, YouTube Music, Lyrics, Audio Output,
-> Audio Waveform, Per-App Audio, Equalizer), the Dev Hub, Pull Requests, AI Quota, Notch Terminal,
-> System HUD, Keep Awake, Battery, Bluetooth Battery, System Monitor, Hardware Alerts, Cleaning Lock,
-> Eye Break and Window Snapping. Most of them were tested against fakes only, not on every kind of
-> hardware (see [Needs real hardware](#needs-real-hardware)); there is no packaged release yet. See
-> [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
+> Share, Teleprompter, Notifications, the media plugins (Spotify, Apple Music, YouTube Music,
+> Lyrics, Audio Output, Audio Waveform, Per-App Audio, Equalizer), the Dev Hub, Pull Requests, AI
+> Quota, Notch Terminal, System HUD, Keep Awake, Battery, Bluetooth Battery, System Monitor, Hardware
+> Alerts, Cleaning Lock, Eye Break and Window Snapping. Community external `.notchplugin` bundles are
+> also supported out of process via `NotchPluginSDK 1.0.0` (disabled and untrusted by default). Most
+> features were tested against fakes only, not on every kind of hardware (see
+> [Needs real hardware](#needs-real-hardware)); there is no packaged release yet. Licensed under the
+> [MIT License](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
 
 ## Screenshots
 
@@ -60,8 +62,8 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 | ![Expanded notch with five equalizer bands and the presets Flat, Bass Boost, Vocal, Podcast, Rock, Electronic and Custom](docs/screenshots/expanded-equalizer.png) | ![Expanded notch with the output of a finished git command and the list of recent commands](docs/screenshots/expanded-terminal.png) |
 | **Cleaning Lock** | **Eye Break** |
 | ![Expanded notch with the cleaning lock on, a countdown to the automatic unlock and an Unlock button](docs/screenshots/expanded-cleaning-lock.png) | ![Expanded notch with a countdown to the next eye break, Pause, Stop and Take Break Now buttons and the screen time of the day](docs/screenshots/expanded-eye-break.png) |
-| **Window Snapping** | |
-| ![Expanded notch with ten zones to snap the active window to and a Drag to top switch](docs/screenshots/expanded-window-snapping.png) | |
+| **Window Snapping** | **Notifications** |
+| ![Expanded notch with ten zones to snap the active window to and a Drag to top switch](docs/screenshots/expanded-window-snapping.png) | ![Expanded notch with a filtered queue of notifications from Mail, GitHub and Calendar](docs/screenshots/expanded-notifications.png) |
 
 | **Command Palette** | **Settings** | **Plugins** |
 | --- | --- | --- |
@@ -228,6 +230,18 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Window Snapping plugin**: snap the active window to a half, a quarter, the center or the whole
   screen from the notch or the Command Palette. Dragging a window to the top edge can snap it too;
   that is off by default. macOS asks for the Accessibility permission the first time you snap.
+- **Notifications plugin**: a bounded, dismissible queue with per-app allow/deny filters, Focus
+  filter support and an optional short-lived Live Activity, fed through a public
+  `NotificationIngestor` contract. macOS provides no public API to read third-party app
+  notifications, so it uses zero private APIs, requests no Accessibility permission and ships with a
+  no-op ingestor until a safe source is wired (see
+  [`docs/spikes/notifications-inline-reply.md`](docs/spikes/notifications-inline-reply.md)).
+- **External plugins (`NotchPluginSDK 1.0.0`)**: third-party `.notchplugin` bundles run out of
+  process over a bounded newline-delimited JSON protocol so a plugin crash cannot take down the
+  notch. Every external bundle is untrusted and disabled by default, pinned to its executable
+  SHA-256 hash, and re-verified before launch; changing the binary invalidates and disables trust
+  until you approve it again in *Settings › Plugins*. See
+  [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md) and `Examples/SampleExternalPlugin/`.
 
 \* Appears in System Settings only in the packaged app; see [Build the app](#build-the-app).
 
@@ -259,7 +273,9 @@ save it. Things you start yourself can use the network without Notch Hub's help:
 a command you type into Notch Terminal, or an `ffmpeg` you point File Converter to (File Converter
 passes it a local file only). Everything else (timers, shelf, calendar, clipboard and OCR, camera,
 microphone, downloads, bookmarks, tasks, audio, battery, Bluetooth, system monitor, hardware
-alerts, converter, color picker, window snapping, cleaning lock and eye break) works offline.
+alerts, converter, color picker, window snapping, cleaning lock, eye break and notifications)
+works offline. External plugins you explicitly trust and enable run as separate executables that
+you chose to install.
 
 ## Needs real hardware
 
@@ -393,7 +409,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginBookmarks`, `Sources/PluginTasksPlanner` | Browser tabs and tasks; Tasks & Planner is the only module that uses SwiftData |
 | `Sources/PluginFileConverter`, `Sources/PluginCloudUpload`, `Sources/PluginLANShare` | The three plugins that take dropped files besides the shelf: convert, upload, share on the local network |
 | `Sources/PluginQuickCalc`, `Sources/PluginTranslate`, `Sources/PluginColorPickerQR`, `Sources/PluginShortcuts` | Calculator, translation, color picker with QR scan, Apple Shortcuts |
-| `Sources/PluginVoiceCapture`, `Sources/PluginTeleprompter` | Voice commands; the script under the camera |
+| `Sources/PluginVoiceCapture`, `Sources/PluginTeleprompter`, `Sources/PluginNotifications` | Voice commands; the script under the camera; filtered notification queue (no private APIs) |
 | `Sources/PluginPerAppAudio`, `Sources/PluginEqualizer` | Per-app volume and the equalizer; each owns a Core Audio Process Tap |
 | `Sources/PluginNotchTerminal` | Commands from the notch |
 | `Sources/PluginCleaningLock`, `Sources/PluginEyeBreak`, `Sources/PluginWindowSnapping` | Wellbeing and window plugins; Cleaning Lock and Window Snapping use Accessibility |
@@ -404,8 +420,12 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
 | `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs, CI status and review requests |
 | `Sources/PluginAIQuota` | AI Quota plugin: usage of Copilot, Claude API organizations and Codex |
-| `Sources/NotchHubApp` | App entry point; `BuiltInPlugins.swift` is the only place that knows which plugins exist |
+| `Sources/NotchHubApp` | App entry point; `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
+| `Examples/SampleExternalPlugin` | Standalone SwiftPM template for building a `.notchplugin` bundle |
+| `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.0.0` versioning, wire protocol and external plugin guide |
+| `docs/spikes` | Go / No-Go spike reports for `#39` (notifications / inline reply) and `#42` (Lock Screen) |
 | `Tests/NotchCoreTests` | Unit tests |
+| `LICENSE` | MIT License |
 
 ## Write a plugin
 
@@ -421,4 +441,9 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
    nothing until the user has configured it, and is listed in
    [What leaves your Mac](#what-leaves-your-mac).
 
-The rules a plugin must follow are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+The rules a plugin must follow are in [`ARCHITECTURE.md`](ARCHITECTURE.md). External plugins are
+documented in [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md).
+
+## License
+
+Notch Hub is free and open-source software licensed under the [MIT License](LICENSE).
