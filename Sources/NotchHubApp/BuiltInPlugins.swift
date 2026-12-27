@@ -28,6 +28,7 @@ import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
 import PluginNotchTerminal
+import PluginNotifications
 import PluginPerAppAudio
 import PluginQuickCalc
 import PluginShortcuts
@@ -92,6 +93,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
     try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
     try hub.plugins.register(TeleprompterPlugin.self) { TeleprompterPlugin() }
+    try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
