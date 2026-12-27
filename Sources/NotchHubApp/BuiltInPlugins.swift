@@ -22,7 +22,9 @@ import PluginKeepAwake
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
+import PluginNotchTerminal
 import PluginPerAppAudio
+import PluginQuickCalc
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
@@ -69,6 +71,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
+    try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
   }
 
   /// Players, lyrics and audio.
@@ -101,6 +104,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in AIAgentsPlugin(hub: devHub) }
     try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
     try hub.plugins.register(AIQuotaPlugin.self) { AIQuotaPlugin() }
+    try hub.plugins.register(NotchTerminalPlugin.self) { NotchTerminalPlugin() }
   }
 
   /// The Mac itself: HUD, sleep, power, accessories and hardware.
