@@ -19,14 +19,20 @@ public struct FileDropOffer: Sendable, Hashable {
 
   /// What the tile says, as a verb or a short noun: "Shelf", "Convert", "Recognize Text".
   public var title: String
+  /// SF Symbol name displayed on the drop chooser tile.
   public var systemImage: String
+  /// File types eligible for this drop target.
   public var accepted: Accepted
   /// The most files taken in one drop, or `nil` for any number.
   public var maximumFileCount: Int?
   /// When `true`, the plugin never receives a drop automatically — even if its tab is open or it
   /// is the sole qualifying plugin. The user must drop explicitly on its chooser tile.
+  ///
+  /// Use this for plugins that trigger irreversible or network-egress actions (such as cloud
+  /// uploads or LAN transfers) so accidental drops never execute without confirmation.
   public var requiresChooser: Bool
 
+  /// Creates a file drop offer describing which dropped URLs the plugin accepts.
   public init(
     title: String, systemImage: String, accepted: Accepted = .anything,
     maximumFileCount: Int? = nil, requiresChooser: Bool = false

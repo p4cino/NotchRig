@@ -24,7 +24,7 @@
           GeneralSettingsView(hub: hub)
         }
         Tab("Plugins", systemImage: "puzzlepiece.extension") {
-          PluginSettingsView(plugins: hub.plugins)
+          PluginSettingsView(plugins: hub.plugins, externalPlugins: hub.externalPlugins)
         }
         if let updatesContent {
           Tab("Updates", systemImage: "arrow.triangle.2.circlepath") {
@@ -287,8 +287,10 @@
 
   private struct PluginSettingsView: View {
     let plugins: PluginRegistry
+    let externalPlugins: ExternalPluginSupervisor
 
     @State private var filter = ""
+    @State private var pendingTrust: ExternalPluginSupervisor.ManagedPlugin?
 
     var body: some View {
       Form {
@@ -301,8 +303,205 @@
             }
           }
         }
+        externalPluginsSection
       }
       .formStyle(.grouped)
+      .confirmationDialog(
+        "Trust and Enable External Plugin?",
+        isPresented: Binding(
+          get: { pendingTrust != nil },
+          set: { if !$0 { pendingTrust = nil } }
+        ),
+        presenting: pendingTrust
+      ) { item in
+        Button("Trust & Enable") {
+          externalPlugins.trustAndEnable(item.id)
+          pendingTrust = nil
+        }
+        Button("Cancel", role: .cancel) {
+          pendingTrust = nil
+        }
+      } message: { item in
+        let digestPrefix = String(item.discovered.executableSHA256.prefix(12))
+        let permissions =
+          item.manifest.permissions.isEmpty
+          ? "None"
+          : permissionList(item.manifest)
+        Text(
+          "\"\(item.manifest.name)\" (\(item.id.rawValue)) will run in a separate process.\n\n"
+            + "Declared permissions: \(permissions)\n"
+            + "Executable SHA-256: \(digestPrefix)…\n\n"
+            + "If the executable changes on disk, trust will be automatically revoked."
+        )
+      }
+    }
+
+    private var externalPluginsSection: some View {
+      Section("External Plugins") {
+        HStack {
+          Button("Open Plugins Folder") {
+            openPluginsFolder()
+          }
+          .accessibilityIdentifier("settings.externalPlugins.openFolder")
+          Button("Rescan") {
+            externalPlugins.rescan()
+          }
+          .accessibilityIdentifier("settings.externalPlugins.rescan")
+          Spacer()
+        }
+        Text(
+          "External .notchplugin bundles run out-of-process and stay disabled until you explicitly "
+            + "trust their executable SHA-256 digest."
+        )
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+
+        let filtered = filteredExternalPlugins
+        if filtered.isEmpty && externalPlugins.discoveryErrors.isEmpty {
+          Text("No external plugins found.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        } else {
+          ForEach(filtered) { item in
+            externalRow(for: item)
+          }
+          ForEach(externalPlugins.discoveryErrors) { error in
+            VStack(alignment: .leading, spacing: 2) {
+              Label(error.bundleName, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+              Text(error.message)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+          }
+        }
+      }
+    }
+
+    private var filteredExternalPlugins: [ExternalPluginSupervisor.ManagedPlugin] {
+      externalPlugins.managedPlugins.filter { item in
+        filter.isEmpty
+          || item.manifest.name.localizedStandardContains(filter)
+          || item.manifest.summary.localizedStandardContains(filter)
+          || item.id.rawValue.localizedStandardContains(filter)
+      }
+    }
+
+    @ViewBuilder
+    private func externalRow(for item: ExternalPluginSupervisor.ManagedPlugin) -> some View {
+      let digestPrefix = String(item.discovered.executableSHA256.prefix(12))
+      let isTrustedForCurrent: Bool = {
+        if case .trusted = item.trustStatus { return true }
+        return false
+      }()
+      let isEnabledBinding = Binding<Bool>(
+        get: {
+          if case .trusted(let record) = item.trustStatus { return record.isEnabled }
+          return false
+        },
+        set: { enabled in
+          externalPlugins.setEnabled(enabled, for: item.id)
+        }
+      )
+
+      VStack(alignment: .leading, spacing: 4) {
+        Toggle(isOn: isEnabledBinding) {
+          Label(item.manifest.name, systemImage: item.manifest.systemImage)
+          Text(item.manifest.summary)
+        }
+        .disabled(!isTrustedForCurrent)
+
+        HStack(spacing: 10) {
+          Text("v\(item.discovered.manifest.version) · SDK \(item.discovered.manifest.sdkVersion)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+          Text("SHA-256: \(digestPrefix)…")
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+          Spacer()
+          trustStatusLabel(for: item.trustStatus)
+        }
+
+        if !item.manifest.permissions.isEmpty {
+          LabeledContent("May ask for", value: permissionList(item.manifest))
+            .font(.footnote)
+        }
+
+        runtimeStatusView(for: item.runtimeState)
+
+        HStack(spacing: 8) {
+          switch item.trustStatus {
+          case .untrusted:
+            Button("Trust & Enable…") {
+              pendingTrust = item
+            }
+          case .trustInvalidated:
+            Button("Re-approve & Enable…") {
+              pendingTrust = item
+            }
+            Button("Revoke", role: .destructive) {
+              externalPlugins.revokeTrust(for: item.id)
+            }
+          case .trusted:
+            Button("Revoke", role: .destructive) {
+              externalPlugins.revokeTrust(for: item.id)
+            }
+          }
+          Spacer()
+        }
+      }
+    }
+
+    @ViewBuilder
+    private func trustStatusLabel(
+      for status: ExternalPluginTrustStore.TrustStatus
+    ) -> some View {
+      switch status {
+      case .untrusted:
+        Text("Untrusted")
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+      case .trusted:
+        Text("Trusted")
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.green)
+      case .trustInvalidated:
+        Text("Executable Changed — Re-approval Required")
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.orange)
+      }
+    }
+
+    @ViewBuilder
+    private func runtimeStatusView(
+      for state: ExternalPluginSupervisor.RuntimeState
+    ) -> some View {
+      switch state {
+      case .stopped:
+        EmptyView()
+      case .starting:
+        Text("Starting…")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      case .running:
+        Text("Running in isolated process")
+          .font(.footnote)
+          .foregroundStyle(.green)
+      case .failed(let reason):
+        Text("Failed: \(reason)")
+          .font(.footnote)
+          .foregroundStyle(.red)
+      case .crashed(let exitCode, let reason):
+        Text("Crashed (exit \(exitCode)): \(reason)")
+          .font(.footnote)
+          .foregroundStyle(.red)
+      }
+    }
+
+    private func openPluginsFolder() {
+      guard let url = externalPlugins.pluginsDirectory else { return }
+      try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+      NSWorkspace.shared.open(url)
     }
 
     private func entries(in category: PluginCategory) -> [PluginRegistry.Entry] {

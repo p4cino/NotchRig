@@ -3,14 +3,19 @@ import Foundation
 /// Services the host provides to every active plugin.
 @MainActor
 public protocol PluginHost: AnyObject {
+  /// Publishes or updates a Live Activity owned by `plugin`.
   func publish(_ activity: LiveActivity, from plugin: PluginID)
+  /// Withdraws the Live Activity identified by `key` for `plugin`.
   func endActivity(key: String, from plugin: PluginID)
+  /// Replaces all Command Palette actions registered by `plugin`.
   func setCommands(_ commands: [PluginCommand], from plugin: PluginID)
 }
 
+/// Errors thrown by ``PluginContext`` when a plugin violates lifecycle or permission rules.
 public enum PluginContextError: Error, Equatable {
   /// The plugin is disabled, or was disabled while the request was pending.
   case inactive
+  /// The requested permission is not listed in ``PluginManifest/permissions``.
   case undeclaredPermission(PluginPermission)
 }
 
@@ -20,13 +25,16 @@ public enum PluginContextError: Error, Equatable {
 /// cannot bring back a Live Activity, a command or a permission prompt.
 @MainActor
 public final class PluginContext {
+  /// Manifest of the plugin that owns this context.
   public let manifest: PluginManifest
+  /// Whether this context is still bound to an active enable/disable cycle.
   public private(set) var isActive = true
 
   private let host: any PluginHost
   private let store: any KeyValueStore
   private var tasks: [UUID: Task<Void, Never>] = [:]
 
+  /// Creates a context bound to a single activation of `manifest`.
   public init(manifest: PluginManifest, host: any PluginHost, store: any KeyValueStore) {
     self.manifest = manifest
     self.host = host
@@ -35,18 +43,19 @@ public final class PluginContext {
 
   // MARK: Live Activities and commands
 
-  /// Adds the activity, or updates the one that has the same key.
+  /// Adds the activity, or updates the one that has the same key. Ignored once inactive.
   public func publish(_ activity: LiveActivity) {
     guard isActive else { return }
     host.publish(activity, from: manifest.id)
   }
 
+  /// Removes the activity identified by `key`, if present. Ignored once inactive.
   public func endActivity(key: String) {
     guard isActive else { return }
     host.endActivity(key: key, from: manifest.id)
   }
 
-  /// Replaces all of the plugin's Command Palette actions.
+  /// Replaces all of the plugin's Command Palette actions. Ignored once inactive.
   public func setCommands(_ commands: [PluginCommand]) {
     guard isActive else { return }
     host.setCommands(commands, from: manifest.id)
