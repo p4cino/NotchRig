@@ -35,6 +35,7 @@ import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTasksPlanner
+import PluginTeleprompter
 import PluginTimers
 import PluginTranslate
 import PluginVoiceCapture
@@ -90,6 +91,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(TranslatePlugin.self) { TranslatePlugin() }
     try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
     try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
+    try hub.plugins.register(TeleprompterPlugin.self) { TeleprompterPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
