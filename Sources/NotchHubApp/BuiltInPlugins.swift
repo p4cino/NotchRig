@@ -10,9 +10,12 @@ import PluginBluetoothBattery
 import PluginBookmarks
 import PluginCalendar
 import PluginCameraMirror
+import PluginCleaningLock
 import PluginClipboardOCR
+import PluginCloudUpload
 import PluginDownloadsActivity
 import PluginEqualizer
+import PluginEyeBreak
 import PluginFileConverter
 import PluginFileShelf
 import PluginGitPRMonitor
@@ -32,6 +35,7 @@ import PluginTasksPlanner
 import PluginTimers
 import PluginVoiceCapture
 import PluginWeather
+import PluginWindowSnapping
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
 
@@ -77,6 +81,7 @@ struct BuiltInPlugins {
       guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
       return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
     }
+    try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
@@ -192,5 +197,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
     try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
     try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
+    try hub.plugins.register(CleaningLockPlugin.self) { CleaningLockPlugin() }
+    try hub.plugins.register(EyeBreakPlugin.self) { EyeBreakPlugin() }
+    try hub.plugins.register(WindowSnappingPlugin.self) { WindowSnappingPlugin() }
   }
 }
