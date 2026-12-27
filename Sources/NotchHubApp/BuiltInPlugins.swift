@@ -25,6 +25,7 @@ import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTasksPlanner
+import PluginTeleprompter
 import PluginTimers
 import PluginWeather
 import PluginWorktreeOpenSpec
@@ -67,6 +68,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
+    try hub.plugins.register(TeleprompterPlugin.self) { TeleprompterPlugin() }
   }
 
   /// Players, lyrics and audio.
