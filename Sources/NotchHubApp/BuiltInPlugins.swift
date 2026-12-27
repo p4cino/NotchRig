@@ -13,6 +13,7 @@ import PluginCameraMirror
 import PluginCleaningLock
 import PluginClipboardOCR
 import PluginCloudUpload
+import PluginColorPickerQR
 import PluginDownloadsActivity
 import PluginEqualizer
 import PluginEyeBreak
@@ -28,11 +29,13 @@ import PluginMicMute
 import PluginNotchTerminal
 import PluginPerAppAudio
 import PluginQuickCalc
+import PluginShortcuts
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTasksPlanner
 import PluginTimers
+import PluginTranslate
 import PluginVoiceCapture
 import PluginWeather
 import PluginWindowSnapping
@@ -82,6 +85,9 @@ struct BuiltInPlugins {
       return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
     }
     try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
+    try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
+    try hub.plugins.register(TranslatePlugin.self) { TranslatePlugin() }
+    try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
