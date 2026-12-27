@@ -8,14 +8,21 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 10) {
         header
-        outputSection
-        if !model.settings.values.pinnedCommands.isEmpty {
-          pinnedSection
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 10) {
+            outputSection
+            if !model.settings.values.pinnedCommands.isEmpty {
+              pinnedSection
+            }
+            if !model.history.isEmpty {
+              historySection
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        if !model.history.isEmpty {
-          historySection
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var header: some View {
@@ -118,7 +125,7 @@
               .lineLimit(2)
           }
         } else if model.isRunning {
-          Text("Running…")
+          Text(model.statusMessage ?? "Running…")
             .font(.caption)
             .foregroundStyle(.secondary)
         } else if let status = model.statusMessage {

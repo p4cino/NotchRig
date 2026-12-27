@@ -217,17 +217,19 @@ macOS 15, and Accessibility clients can read its text. Never promise that it hid
 
 **File drops.** A plugin that adopts `FileDropReceiver` accepts files dropped anywhere on the notch,
 and says which ones through `fileDropOffer`: a title and an icon for its tile, the name extensions it
-takes (or anything), and the most files it takes at once. By default it takes anything. Dragging
-files over the notch asks the pure `FileDropRouter` where they go. A plugin qualifies only if it
-takes **every** file of the drag, so a mixed drop goes only to a plugin that takes anything. Then:
+takes (or anything), the most files it takes at once, and whether it `requiresChooser` (default
+`false`). By default it takes anything. Dragging files over the notch asks the pure `FileDropRouter`
+where they go. A plugin qualifies only if it takes **every** file of the drag, so a mixed drop goes
+only to a plugin that takes anything. Then:
 
 - no plugin qualifies: the drag is refused and nothing expands;
-- the plugin whose tab is open qualifies: it keeps the drop, as before;
-- exactly one qualifies: the notch opens on it and it gets the files;
-- several qualify: the notch shows a tile for each (`host.fileDropChoices`), the one used last
-  first, and the files go to the tile they are dropped on. A drop that is not on a tile is refused,
-  because some receivers send files out of the Mac, and `receiveDroppedFiles(_:into:)` checks the
-  offer again before it hands anything over.
+- the plugin whose tab is open qualifies and does not set `requiresChooser`: it keeps the drop;
+- exactly one qualifies and does not set `requiresChooser`: the notch opens on it and it gets the
+  files;
+- several qualify, or the winning receiver sets `requiresChooser`: the notch shows a tile for each
+  (`host.fileDropChoices`), the one used last first, and the files go to the tile they are dropped
+  on. A drop that is not on a tile is refused, because some receivers send files out of the Mac,
+  and `receiveDroppedFiles(_:into:)` checks the offer again before it hands anything over.
 
 The tiles are SwiftUI drop targets that only ever answer "copy". The chooser disappears when the
 drag ends, the notch collapses or the Command Palette opens. The core reads the URLs of a drag but no
@@ -641,7 +643,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 - **`PluginQuickCalc`** (no permission). A hand-written recursive-descent evaluator (never
   `NSExpression`), eight unit families and a currency converter with bundled, user-editable reference
   rates. The one network call is a manual *Refresh* behind a setting that is off: a pinned HTTPS URL
-  on `api.frankfurter.app`, redirects refused, an ephemeral session, a 64 KiB cap. The input panel is
+  on `api.frankfurter.dev` (`/v2/rates`), redirects refused, an ephemeral session, a 64 KiB cap. The input panel is
   hidden from screen capture by default.
 - **`PluginColorPickerQR`** (permission `.screenRecording`). The eyedropper is `NSColorSampler` and
   needs no permission. *Scan QR on Screen* asks through `context.requestAccess`, takes a
@@ -676,7 +678,8 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 - **`PluginLANShare`** (permission `.localNetwork`, **disabled by default**). A drop creates a
   `Network.framework` listener on one IPv4 address of a network interface and an ephemeral port, never
   `0.0.0.0`, IPv6 or loopback. The address comes from `LANShareAddressSelector`: no loopback,
-  link-local, multicast or tunnel interface, and a private (RFC 1918) address before a non-private one;
+  link-local, multicast or tunnel interface, and strictly private (RFC 1918) IPv4 addresses only
+  (with no fallback to non-private addresses);
   among equals `en0` comes first, then other `en*` interfaces, then any other interface. The URL is `/download/<token>` with 32 random bytes from
   `SecRandomCopyBytes`, compared in constant time; every other request gets the same 404. The HTTP
   parser is strict (8 KiB of headers, no bodies, no pipelining, 5 s deadline, four connections). The
@@ -803,10 +806,10 @@ action.
   Reminders may need `com.apple.security.personal-information.calendars` and `.reminders` there as well; that
   is unverified.
 - **Info.plist.** `NSLocalNetworkUsageDescription` now also says that Notch Hub serves a file you chose to
-  share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` still says that audio is recorded
-  only for the Audio Waveform plugin, although Per-App Audio and the Equalizer ask for the same permission:
-  the text must be updated before a release. Accessibility has no usage string, and Screen Recording
-  (QR scan) has none either.
+  share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App
+  Audio and Equalizer, promising that capture starts only after pressing *Connect* and nothing is
+  stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan) has none
+  either.
 - **File-drop offers and routing.** The routing of §5 was built before Wave 4; these plugins are the
   receivers it was built for. Each offer is as narrow as the plugin's real input:
 
@@ -818,15 +821,15 @@ action.
   | Cloud Upload | Cloud Upload | 43 document, image, media and archive extensions | 1 |
   | LAN Share (off by default) | LAN Share | anything | 1 |
 
-  The consequences follow from "a plugin qualifies only if it takes every file, and the open tab keeps
-  the drop":
+  The consequences follow from "a plugin qualifies only if it takes every file, and `requiresChooser`
+  always requires explicit tile confirmation":
   - A single PNG or PDF qualifies for the shelf, Convert, Cloud Upload and, for an image, Recognize
     Text, so the chooser appears. A folder, or a file type that no narrow offer lists, goes to
     the shelf, and to LAN Share too if it is on (which then refuses a folder).
-  - **A drop on an open Cloud Upload tab uploads immediately, and a drop on an open LAN Share tab
-    starts serving immediately, without a chooser.** That is the rule for every open tab, and it is why LAN
-    Share is off by default and why Cloud Upload does nothing without a saved token. A "chooser
-    only" flag in `FileDropOffer` would remove the cases, and it is a core change that nobody has made.
+  - **Cloud Upload and LAN Share set `FileDropOffer.requiresChooser = true`**, so a drop on their
+    open tab or as the sole matching receiver still shows chooser tiles and never uploads or starts
+    serving without explicit confirmation on the tile. In addition, LAN Share is off by default and
+    Cloud Upload does nothing without a saved token.
   - Several files go only to the shelf and to Convert (up to ten, if all are supported).
 
 ## 25. Packaging and updates
@@ -886,14 +889,8 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   with a process group and `waitid(WNOWAIT)` (File Converter's `FFmpegRunner`, Shortcuts, Notch Terminal
   and Voice Capture's whisper runner), next to `DevHubCore`'s `ProcessRunner`. Extracting them into one
   shared module is an open follow-up.
-- `NSAudioCaptureUsageDescription` still names only the Audio Waveform plugin; Per-App Audio and
-  the Equalizer need it to say that they capture too.
-- While making the screenshots (not checked in the real app), the expanded views of Quick Calc (with a result and a history entry), Color
-  Picker (with a QR result next to a color and its swatches) and Notch Terminal (with a history) are
-  taller than the expanded notch and push the whole panel up, or squeeze the output of a command
-  to one line. The shots show states that fit. The expanded notch does not scroll a plugin's view.
 - Voice Capture's dispatcher (§22) reaches Timers, Bookmarks and Keep Awake through command keys held
   as strings, so a renamed key breaks it without a compile error.
-- LAN Share's link is plain HTTP, a link previewer that makes a GET can use up the single download,
-  and the server has no loopback test; Cloud Upload and LAN Share take a drop on their open tab
-  without a chooser (§24). The review of each plugin lists more; they are in `BACKLOG.md`.
+- LAN Share's link is plain HTTP, and a link previewer that makes a GET can use up the single
+  download. `LANShareLoopbackTests` covers loopback `GET`/`HEAD`, multi-chunk streaming and error
+  paths on `127.0.0.1`. The review of each plugin lists more; they are in `BACKLOG.md`.

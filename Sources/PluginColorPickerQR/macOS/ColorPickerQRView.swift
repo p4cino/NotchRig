@@ -40,16 +40,23 @@
           }
         }
 
-        if let color = model.currentColor {
-          currentColorCard(color)
-        }
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 10) {
+            if let color = model.currentColor {
+              currentColorCard(color)
+            }
 
-        if !model.recentSwatches.isEmpty {
-          swatchStrip
-        }
+            if !model.recentSwatches.isEmpty {
+              swatchStrip
+            }
 
-        qrSection
+            qrSection
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func currentColorCard(_ color: ColorValue) -> some View {

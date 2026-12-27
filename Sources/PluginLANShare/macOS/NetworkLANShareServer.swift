@@ -19,6 +19,7 @@
       var isClosed = false
     }
 
+    private let allowLoopbackForTesting: Bool
     private var listener: NWListener?
     private var config: LANShareServerSessionConfig?
     private var boundPort: UInt16?
@@ -27,13 +28,20 @@
     private var connections: [UUID: ActiveConnection] = [:]
     private var isStopped = false
 
+    init(allowLoopbackForTesting: Bool = false) {
+      self.allowLoopbackForTesting = allowLoopbackForTesting
+    }
+
     func start(
       config: LANShareServerSessionConfig,
       onEvent: @escaping @MainActor @Sendable (LANShareServerEvent) -> Void
     ) throws {
       stop()
 
-      guard LANShareAddressSelector.isUsableBindAddress(config.bindAddress),
+      let isAllowedBindAddress =
+        LANShareAddressSelector.isUsableBindAddress(config.bindAddress)
+        || (allowLoopbackForTesting && config.bindAddress == "127.0.0.1")
+      guard isAllowedBindAddress,
         let ipv4 = IPv4Address(config.bindAddress)
       else {
         throw NetworkLANShareServerError.invalidBindAddress(config.bindAddress)
@@ -437,7 +445,7 @@
       entry.connection.send(
         content: headers,
         contentContext: .defaultMessage,
-        isComplete: false,
+        isComplete: true,
         completion: .contentProcessed(
           Self.makeSendHandler { [weak self] error in
             self?.handleHeaderSendComplete(
@@ -504,7 +512,7 @@
           entry.connection.send(
             content: chunk,
             contentContext: isFinal ? .finalMessage : .defaultMessage,
-            isComplete: isFinal,
+            isComplete: true,
             completion: .contentProcessed(
               Self.makeSendHandler { [weak self] error in
                 self?.handleChunkSendComplete(

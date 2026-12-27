@@ -158,6 +158,7 @@ struct LANShareModelTests {
     #expect(offer.systemImage == "qrcode")
     #expect(offer.accepted == .anything)
     #expect(offer.maximumFileCount == 1)
+    #expect(offer.requiresChooser)
   }
 
   @Test(

@@ -19,36 +19,60 @@ struct QuickCalcCurrencyConverterTests {
     #expect(result.sourceDescription.contains("Offline rates"))
   }
 
-  @Test("Strict URL pinning accepts only canonical Frankfurter endpoint")
+  @Test("Strict URL pinning accepts only canonical Frankfurter v2 endpoint")
   func urlPinning() {
     #expect(FrankfurterRateSession.isAllowedURL(FrankfurterRateSession.latestRatesURL))
     #expect(
-      !FrankfurterRateSession.isAllowedURL(
-        URL(string: "http://api.frankfurter.app/latest?from=EUR&to=USD")!))
+      FrankfurterRateSession.latestRatesURL.absoluteString.hasPrefix(
+        "https://api.frankfurter.dev/v2/rates?base=EUR&quotes="))
+    #expect(
+      FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD,GBP")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app./latest?from=EUR&to=USD")!))
+        URL(string: "http://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://user@api.frankfurter.app/latest?from=EUR&to=USD")!))
+        URL(string: "https://api.frankfurter.dev./v2/rates?base=EUR&quotes=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app:8443/latest?from=EUR&to=USD")!))
+        URL(string: "https://user@api.frankfurter.dev/v2/rates?base=EUR&quotes=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app/other?from=EUR&to=USD")!))
+        URL(string: "https://api.frankfurter.dev:8443/v2/rates?base=EUR&quotes=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app/latest?from=USD&to=EUR")!))
+        URL(string: "https://api.frankfurter.dev/other?base=EUR&quotes=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app/latest?from=EUR&to=USD&extra=1")!))
+        URL(string: "https://api.frankfurter.dev/latest?from=EUR&to=USD")!))
     #expect(
       !FrankfurterRateSession.isAllowedURL(
-        URL(string: "https://api.frankfurter.app/latest?from=EUR&to=USD#frag")!))
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?quotes=USD")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&base=EUR&quotes=USD")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD&quotes=GBP")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD&extra=1")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD#frag")!))
+    #expect(
+      !FrankfurterRateSession.isAllowedURL(
+        URL(string: "https://api.frankfurter.app/latest?from=EUR&to=USD")!))
   }
 
-  @Test("Rejects redirects (302), wrong Content-Type, oversized bodies, and partial JSON")
+  @Test("Rejects redirects (302), wrong Content-Type, oversized bodies, and invalid v2 JSON")
   func responseValidation() async throws {
     let client = QuickCalcFakeHTTPClient()
     let session = FrankfurterRateSession(client: client)
@@ -79,21 +103,96 @@ struct QuickCalcCurrencyConverterTests {
       try await session.fetchLatestRates()
     }
 
-    // Partial currency set must be rejected (no mixing stale + live rates).
+    // Empty array rejected.
     client.setHandler { _, _ in
-      QuickCalcFakeHTTPClient.jsonResponse(
-        body: #"{"amount":1.0,"base":"EUR","date":"2026-12-20","rates":{"USD":1.10}}"#)
+      QuickCalcFakeHTTPClient.jsonResponse(body: "[]")
     }
     await #expect(throws: CurrencyError.invalidResponse) {
       try await session.fetchLatestRates()
     }
 
-    // Boolean amount must be rejected.
+    // Partial currency set must be rejected (no mixing stale + live rates).
     client.setHandler { _, _ in
       QuickCalcFakeHTTPClient.jsonResponse(
-        body:
-          #"{"amount":true,"base":"EUR","date":"2026-12-20","rates":{"USD":1.10,"GBP":0.84,"PLN":4.25,"JPY":165.0,"CHF":0.95,"CAD":1.50,"AUD":1.66}}"#
-      )
+        body: #"[{"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.10}]"#)
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Duplicate quote must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body: """
+          [
+            {"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.10},
+            {"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.11},
+            {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66}
+          ]
+          """)
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Unknown quote must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body: """
+          [
+            {"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.10},
+            {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66},
+            {"date":"2026-12-20","base":"EUR","quote":"XYZ","rate":2.00}
+          ]
+          """)
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Wrong base must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body: """
+          [
+            {"date":"2026-12-20","base":"USD","quote":"EUR","rate":0.91},
+            {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66}
+          ]
+          """)
+    }
+    await #expect(throws: CurrencyError.invalidResponse) {
+      try await session.fetchLatestRates()
+    }
+
+    // Invalid ISO date must be rejected.
+    client.setHandler { _, _ in
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body: """
+          [
+            {"date":"2026-13-01","base":"EUR","quote":"USD","rate":1.10},
+            {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66}
+          ]
+          """)
     }
     await #expect(throws: CurrencyError.invalidResponse) {
       try await session.fetchLatestRates()
@@ -102,21 +201,41 @@ struct QuickCalcCurrencyConverterTests {
     // Boolean rate value must be rejected.
     client.setHandler { _, _ in
       QuickCalcFakeHTTPClient.jsonResponse(
-        body:
-          #"{"amount":1.0,"base":"EUR","date":"2026-12-20","rates":{"USD":true,"GBP":0.84,"PLN":4.25,"JPY":165.0,"CHF":0.95,"CAD":1.50,"AUD":1.66}}"#
-      )
+        body: """
+          [
+            {"date":"2026-12-20","base":"EUR","quote":"USD","rate":true},
+            {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66}
+          ]
+          """)
     }
     await #expect(throws: CurrencyError.invalidResponse) {
       try await session.fetchLatestRates()
     }
 
-    // Valid response succeeds.
+    // Valid v2 response with mixed dates selects the latest date.
     client.setHandler { _, _ in
-      QuickCalcFakeHTTPClient.jsonResponse(body: QuickCalcFakeHTTPClient.validFrankfurterJSON)
+      QuickCalcFakeHTTPClient.jsonResponse(
+        body: """
+          [
+            {"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.10},
+            {"date":"2026-12-22","base":"EUR","quote":"GBP","rate":0.84},
+            {"date":"2026-12-28","base":"EUR","quote":"PLN","rate":4.25},
+            {"date":"2026-12-21","base":"EUR","quote":"JPY","rate":165.0},
+            {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+            {"date":"2026-12-24","base":"EUR","quote":"CAD","rate":1.50},
+            {"date":"2026-12-28","base":"EUR","quote":"AUD","rate":1.6425}
+          ]
+          """)
     }
     let fetched = try await session.fetchLatestRates()
     #expect(fetched.source == .manualRefresh)
-    #expect(fetched.dateLabel == "2026-12-20")
+    #expect(fetched.dateLabel == "2026-12-28")
     #expect(fetched.rate(for: .pln) == 4.25)
+    #expect(fetched.rate(for: .aud) == 1.6425)
   }
 }

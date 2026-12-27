@@ -139,6 +139,7 @@ struct CloudUploadTests {
     let offer = plugin.fileDropOffer
     #expect(offer.title == "Cloud Upload")
     #expect(offer.maximumFileCount == 1)
+    #expect(offer.requiresChooser)
     #expect(offer.accepted != .anything)
     #expect(offer.accepts([URL(fileURLWithPath: "/tmp/a.pdf")]))
     #expect(offer.accepts([URL(fileURLWithPath: "/tmp/photo.PNG")]))

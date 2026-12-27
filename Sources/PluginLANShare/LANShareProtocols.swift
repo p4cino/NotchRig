@@ -13,10 +13,12 @@ public struct LANShareAddress: Equatable, Hashable, Sendable {
 
 /// Pure-Swift IPv4 validation and interface selection logic.
 ///
-/// Rejects `0.0.0.0/8`, loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), multicast
-/// (`224.0.0.0/4`), and reserved (`240.0.0.0/4`) addresses, plus virtual/tunnel/peer-to-peer
-/// interfaces (`lo*`, `utun*`, `tun*`, `tap*`, `awdl*`, `llw*`, `bridge*`, `gif*`, `stf*`,
-/// `anpi*`, `ap*`). Prefers private RFC 1918 addresses on `en0`, then other `en*` interfaces.
+/// Accepts RFC 1918 private LAN IPv4 addresses only (`10.0.0.0/8`, `172.16.0.0/12`,
+/// `192.168.0.0/16`). Rejects public IPv4 addresses, CGNAT (`100.64.0.0/10`), loopback
+/// (`127.0.0.0/8`), link-local (`169.254.0.0/16`), unspecified (`0.0.0.0/8`), and
+/// multicast/reserved (`>= 224.0.0.0`) addresses, plus virtual/tunnel/peer-to-peer interfaces
+/// (`lo*`, `utun*`, `tun*`, `tap*`, `awdl*`, `llw*`, `bridge*`, `gif*`, `stf*`, `anpi*`, `ap*`).
+/// Prefers `en0`, then other `en*` interfaces, and never falls back to a non-private address.
 public enum LANShareAddressSelector {
   private static let excludedInterfacePrefixes = [
     "lo", "utun", "tun", "tap", "awdl", "llw", "bridge", "gif", "stf", "anpi", "ap",
@@ -34,8 +36,9 @@ public enum LANShareAddressSelector {
     }
   }
 
-  /// Returns `true` when `ipAddress` is a syntactically valid unicast IPv4 literal outside
-  /// `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `224.0.0.0/4`, and `240.0.0.0/4`.
+  /// Returns `true` when `ipAddress` is a syntactically valid RFC 1918 private LAN IPv4 literal
+  /// (`10.0.0.0/8`, `172.16.0.0/12`, or `192.168.0.0/16`). Rejects public, CGNAT, loopback,
+  /// link-local, unspecified, multicast, and reserved addresses.
   public static func isUsableBindAddress(_ ipAddress: String) -> Bool {
     guard let octets = parseIPv4Octets(ipAddress) else { return false }
     return isUsableIPv4(octets)
@@ -46,14 +49,7 @@ public enum LANShareAddressSelector {
     return isRFC1918(octets)
   }
 
-  private static func priorityRank(for address: LANShareAddress) -> (Int, Int, String, String) {
-    let privateRank: Int
-    if let octets = parseIPv4Octets(address.ipAddress), isRFC1918(octets) {
-      privateRank = 0
-    } else {
-      privateRank = 1
-    }
-
+  private static func priorityRank(for address: LANShareAddress) -> (Int, String, String) {
     let ifaceRank: Int
     if address.interfaceName == "en0" {
       ifaceRank = 0
@@ -63,7 +59,7 @@ public enum LANShareAddressSelector {
       ifaceRank = 2
     }
 
-    return (privateRank, ifaceRank, address.interfaceName, address.ipAddress)
+    return (ifaceRank, address.interfaceName, address.ipAddress)
   }
 
   private static func isExcludedInterface(_ name: String) -> Bool {
@@ -87,12 +83,7 @@ public enum LANShareAddressSelector {
   }
 
   private static func isUsableIPv4(_ octets: (UInt8, UInt8, UInt8, UInt8)) -> Bool {
-    let (a, b, _, _) = octets
-    if a == 0 { return false }  // 0.0.0.0/8 unspecified / this-network
-    if a == 127 { return false }  // 127.0.0.0/8 loopback
-    if a == 169 && b == 254 { return false }  // 169.254.0.0/16 link-local
-    if a >= 224 { return false }  // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved/broadcast
-    return true
+    isRFC1918(octets)
   }
 
   private static func isRFC1918(_ octets: (UInt8, UInt8, UInt8, UInt8)) -> Bool {

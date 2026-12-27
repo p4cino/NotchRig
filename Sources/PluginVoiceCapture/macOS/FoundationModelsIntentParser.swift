@@ -43,6 +43,12 @@
       return try fallback.parseSync(cleaned, language: language, now: now, calendar: calendar)
     }
 
+    static func neutralizeTranscriptTags(_ transcript: String) -> String {
+      transcript
+        .replacingOccurrences(of: "</transcript>", with: "[/transcript]", options: .caseInsensitive)
+        .replacingOccurrences(of: "<transcript>", with: "[transcript]", options: .caseInsensitive)
+    }
+
     #if canImport(FoundationModels)
       private func parseWithFoundationModels(
         _ transcript: String,
@@ -62,18 +68,15 @@
           - action: one of "reminder", "calendarEvent", "task", "quickNote", "timer", "bookmark", "keepAwake"
           - title: concise action title (string)
           - notes: optional string or null
-          - date: optional ISO-8601 timestamp with explicit timezone offset (e.g. \(nowString)) or null
-          - endDate: optional ISO-8601 timestamp with explicit timezone offset or null
+          - date: optional ISO-8601 timestamp with explicit timezone offset (e.g. \(nowString)) or null (MUST be null for "timer", "keepAwake", "bookmark", and "quickNote")
+          - endDate: optional ISO-8601 timestamp with explicit timezone offset or null (MUST be null for "timer", "keepAwake", "bookmark", and "quickNote")
           - isAllDay: optional boolean
           - timerKind: optional "focus" or "pomodoro" (only when action is "timer")
           - keepAwakeAction: optional "toggle", "stop", "fifteenMinutes", "thirtyMinutes", "oneHour", or "indefinite" (only when action is "keepAwake")
           Do NOT include any other keys.
           """
 
-        let escapedTranscript =
-          transcript
-          .replacingOccurrences(of: "</transcript>", with: "[/transcript]")
-          .replacingOccurrences(of: "<transcript>", with: "[transcript]")
+        let escapedTranscript = Self.neutralizeTranscriptTags(transcript)
         let prompt = """
           Current local timestamp: \(nowString)
           Preferred language: \(language.rawValue)

@@ -126,7 +126,7 @@ final class QuickCalcModel {
     statusMessage = "Reset to bundled static reference rates."
   }
 
-  /// Manually fetches latest EUR-based rates from `api.frankfurter.app`.
+  /// Manually fetches latest EUR-based rates from `api.frankfurter.dev`.
   /// Strictly gated by `settings.values.allowManualCurrencyRefresh` inside the model itself so
   /// neither UI nor Command Palette can trigger network traffic while disabled.
   func refreshCurrencyRates() {
@@ -140,7 +140,7 @@ final class QuickCalcModel {
     generation &+= 1
     let runGeneration = generation
     isRefreshingRates = true
-    statusMessage = "Refreshing rates from api.frankfurter.app…"
+    statusMessage = "Refreshing rates from api.frankfurter.dev…"
 
     let session = FrankfurterRateSession(client: services.httpClient)
     refreshTask = context.run { [weak self] in

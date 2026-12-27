@@ -118,27 +118,36 @@ enum VoiceIntentDTOValidator {
     }
 
     let cleanTitle = VoiceTextSanitizer.cleanField(dto.title, maxLength: VoiceIntent.maxTitleLength)
-    guard !cleanTitle.isEmpty || kind == .bookmark || kind == .keepAwake else {
+    guard !cleanTitle.isEmpty || kind == .bookmark || kind == .keepAwake || kind == .timer else {
       throw ValidationError.emptyTitle
     }
-    let effectiveTitle =
-      cleanTitle.isEmpty
-      ? (kind == .bookmark ? "Save current tab" : "Keep Awake")
-      : cleanTitle
 
     let cleanNotes = dto.notes.map {
       VoiceTextSanitizer.cleanField($0, maxLength: VoiceIntent.maxNotesLength)
     }.flatMap { $0.isEmpty ? nil : $0 }
 
-    let parsedDate = try dto.date.flatMap { text -> Date? in
-      let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty else { return nil }
-      return try parseStrictISO8601(trimmed, now: now, calendar: calendar)
-    }
-    let parsedEndDate = try dto.endDate.flatMap { text -> Date? in
-      let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty else { return nil }
-      return try parseStrictISO8601(trimmed, now: now, calendar: calendar)
+    let allowsDates: Bool =
+      switch kind {
+      case .reminder, .calendarEvent, .task: true
+      case .timer, .keepAwake, .bookmark, .quickNote: false
+      }
+
+    let parsedDate: Date?
+    let parsedEndDate: Date?
+    if allowsDates {
+      parsedDate = try dto.date.flatMap { text -> Date? in
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return try parseStrictISO8601(trimmed, now: now, calendar: calendar)
+      }
+      parsedEndDate = try dto.endDate.flatMap { text -> Date? in
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return try parseStrictISO8601(trimmed, now: now, calendar: calendar)
+      }
+    } else {
+      parsedDate = nil
+      parsedEndDate = nil
     }
 
     let resolvedEndDate: Date? =
@@ -150,8 +159,41 @@ enum VoiceIntentDTOValidator {
         nil
       }
 
-    let timerKind = dto.timerKind.flatMap { VoiceTimerKind(rawValue: $0.lowercased()) }
-    let keepAwakeAction = dto.keepAwakeAction.flatMap(parseKeepAwakeAction)
+    let resolvedTimerKind =
+      kind == .timer
+      ? (dto.timerKind.flatMap { VoiceTimerKind(rawValue: $0.lowercased()) } ?? .focus) : nil
+    let resolvedKeepAwakeAction =
+      kind == .keepAwake ? (dto.keepAwakeAction.flatMap(parseKeepAwakeAction) ?? .toggle) : nil
+
+    let effectiveTitle: String
+    switch kind {
+    case .keepAwake:
+      let action = resolvedKeepAwakeAction ?? .toggle
+      effectiveTitle =
+        action == .stop
+        ? "Turn off Keep Awake"
+        : (action == .toggle ? "Toggle Keep Awake" : "Keep Awake (\(action.displayLabel))")
+    case .timer:
+      let genericTimerTitles: Set<String> = [
+        "pomodoro", "timer", "focus", "focus timer",
+        "start pomodoro", "start focus", "start focus timer",
+        "minutnik", "minutnik skupienia",
+      ]
+      if cleanTitle.isEmpty || genericTimerTitles.contains(cleanTitle.lowercased()) {
+        switch (resolvedTimerKind ?? .focus, language) {
+        case (.pomodoro, .polish): effectiveTitle = "Uruchom Pomodoro"
+        case (.pomodoro, _): effectiveTitle = "Start Pomodoro"
+        case (.focus, .polish): effectiveTitle = "Uruchom minutnik skupienia"
+        case (.focus, _): effectiveTitle = "Start Focus Timer"
+        }
+      } else {
+        effectiveTitle = cleanTitle
+      }
+    case .bookmark:
+      effectiveTitle = cleanTitle.isEmpty ? "Save current tab" : cleanTitle
+    default:
+      effectiveTitle = cleanTitle
+    }
 
     return VoiceIntent(
       kind: kind,
@@ -160,8 +202,8 @@ enum VoiceIntentDTOValidator {
       date: parsedDate,
       endDate: resolvedEndDate,
       isAllDay: dto.isAllDay ?? false,
-      timerKind: kind == .timer ? (timerKind ?? .focus) : nil,
-      keepAwakeAction: kind == .keepAwake ? (keepAwakeAction ?? .toggle) : nil,
+      timerKind: resolvedTimerKind,
+      keepAwakeAction: resolvedKeepAwakeAction,
       language: language,
       rawTranscript: VoiceTextSanitizer.cleanField(
         rawTranscript, maxLength: VoiceIntent.maxNotesLength),

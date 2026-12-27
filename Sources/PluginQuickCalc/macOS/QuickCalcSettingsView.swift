@@ -82,7 +82,7 @@
           VStack(alignment: .leading, spacing: 2) {
             Text("Allow manual currency refresh")
             Text(
-              "Off by default. Sends a single HTTPS GET to api.frankfurter.app only when you click Refresh."
+              "Off by default. Sends a single HTTPS GET to api.frankfurter.dev only when you click Refresh."
             )
             .font(.caption)
             .foregroundStyle(.secondary)

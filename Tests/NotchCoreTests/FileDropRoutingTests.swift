@@ -6,6 +6,8 @@ import Testing
 
 #if os(macOS)
   @testable import PluginClipboardOCR
+  @testable import PluginCloudUpload
+  @testable import PluginLANShare
 #endif
 
 @MainActor
@@ -79,6 +81,21 @@ struct FileDropRouterTests {
     #expect(!router.accepts(urls("a.zip"), into: images))
     #expect(!router.accepts([], into: anything))
     #expect(!router.accepts(urls("a.png"), into: PluginID("nobody")))
+  }
+
+  @Test func aRequiresChooserPluginNeverGetsADirectDrop() {
+    let chooser = RoutePlugin.chooserImages
+    // Sole qualifying plugin still shows the chooser.
+    #expect(router([chooser]).route(for: urls("a.png")).choiceIDs == [chooser.id])
+    // Even when its tab is already open, it still shows the chooser.
+    #expect(router(open: chooser.id, [chooser]).route(for: urls("a.png")).choiceIDs == [chooser.id])
+    #expect(
+      router(open: chooser.id, [RoutePlugin.images, chooser]).route(for: urls("a.png")).choiceIDs
+        == [images, chooser.id])
+    // A normal plugin whose tab is open still keeps the drop.
+    #expect(
+      router(open: images, [RoutePlugin.images, chooser]).route(for: urls("a.png"))
+        == .direct(images))
   }
 }
 
@@ -206,6 +223,22 @@ struct FileDropChoiceTests {
     #expect(log.drops == [.init(plugin: RoutePlugin.anything.id, urls: png)])
   }
 
+  @Test func aRequiresChooserPluginRequiresAnExplicitTileDrop() throws {
+    try hub.plugins.register(ChooserRoutePlugin.self) { [log] in ChooserRoutePlugin(log: log) }
+    hub.host.expand()
+    hub.host.selectedPlugin = RoutePlugin.chooserImages.id
+
+    // Even as the sole plugin with its tab open, a direct drop is refused.
+    #expect(hub.fileDragEntered(png))
+    #expect(hub.host.fileDropChoices.map(\.id) == [RoutePlugin.chooserImages.id])
+    #expect(!hub.receiveDroppedFiles(png))
+    #expect(log.drops.isEmpty)
+
+    // Explicit tile drop still delivers.
+    #expect(hub.receiveDroppedFiles(png, into: RoutePlugin.chooserImages.id))
+    #expect(log.drops == [.init(plugin: RoutePlugin.chooserImages.id, urls: png)])
+  }
+
   #if os(macOS)
     @Test func clipboardOCRTakesOneImageAndNothingElse() {
       let offer = ClipboardOCRPlugin().fileDropOffer
@@ -214,6 +247,11 @@ struct FileDropChoiceTests {
       #expect(!offer.accepts([URL(filePath: "/tmp/a.png"), URL(filePath: "/tmp/b.png")]))
       #expect(!offer.accepts([URL(filePath: "/tmp/invoice.pdf")]))
       #expect(!offer.accepts([URL(filePath: "/tmp/archive.zip")]))
+    }
+
+    @Test func cloudUploadAndLANShareRequireChooser() {
+      #expect(CloudUploadPlugin().fileDropOffer.requiresChooser)
+      #expect(LANSharePlugin().fileDropOffer.requiresChooser)
     }
   #endif
 }
@@ -243,6 +281,11 @@ private struct RoutePlugin {
     id: PluginID("test.route.documents"),
     offer: FileDropOffer(
       title: "Documents", systemImage: "doc", accepted: .fileExtensions(["pdf"])))
+  static let chooserImages = RoutePlugin(
+    id: PluginID("test.route.chooser-images"),
+    offer: FileDropOffer(
+      title: "Chooser Images", systemImage: "photo.badge.plus",
+      accepted: .fileExtensions(["png"]), maximumFileCount: 1, requiresChooser: true))
 
   static let all = [anything, images, documents]
 }
@@ -285,4 +328,8 @@ private final class AnythingRoutePlugin: RouteReceiver {}
 
 private final class ImagesRoutePlugin: RouteReceiver {
   override class var spec: RoutePlugin { RoutePlugin.images }
+}
+
+private final class ChooserRoutePlugin: RouteReceiver {
+  override class var spec: RoutePlugin { RoutePlugin.chooserImages }
 }
