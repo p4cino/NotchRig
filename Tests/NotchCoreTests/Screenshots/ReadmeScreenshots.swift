@@ -15,20 +15,35 @@
   @testable import PluginBookmarks
   @testable import PluginCalendar
   @testable import PluginCameraMirror
+  @testable import PluginCleaningLock
   @testable import PluginClipboardOCR
+  @testable import PluginCloudUpload
+  @testable import PluginColorPickerQR
   @testable import PluginDownloadsActivity
+  @testable import PluginEqualizer
+  @testable import PluginEyeBreak
+  @testable import PluginFileConverter
   @testable import PluginFileShelf
   @testable import PluginGitPRMonitor
   @testable import PluginHardwareAlerts
   @testable import PluginJira
   @testable import PluginKeepAwake
+  @testable import PluginLANShare
   @testable import PluginLyrics
   @testable import PluginMicMute
+  @testable import PluginNotchTerminal
+  @testable import PluginPerAppAudio
+  @testable import PluginQuickCalc
+  @testable import PluginShortcuts
+  @testable import PluginTeleprompter
   @testable import PluginSystemHUD
   @testable import PluginSystemMonitor
   @testable import PluginTasksPlanner
   @testable import PluginTimers
+  @testable import PluginTranslate
+  @testable import PluginVoiceCapture
   @testable import PluginWeather
+  @testable import PluginWindowSnapping
   @testable import PluginYouTubeMusic
 
   /// Lives outside the suite, because a macro cannot refer to the type it is attached to.
@@ -91,6 +106,34 @@
       try await demo.connectPlanner()
       try await shoot(TasksPlannerPlugin.manifest, as: "expanded-tasks")
 
+      try demo.utilities.stagePhotos()
+      try await shoot(FileConverterPlugin.manifest, as: "expanded-converter")
+      try demo.utilities.clearConverter()
+
+      try await shoot(QuickCalcPlugin.manifest, as: "expanded-quick-calc")
+
+      try await demo.utilities.hearVoiceCommand()
+      try await shoot(VoiceCapturePlugin.manifest, as: "expanded-voice")
+      try demo.utilities.dismissVoiceCommand()
+
+      try await demo.utilities.uploadReport()
+      try await shoot(CloudUploadPlugin.manifest, as: "expanded-cloud-upload")
+
+      try await demo.utilities.pickColors()
+      try await shoot(ColorPickerQRPlugin.manifest, as: "expanded-color-picker")
+
+      try await demo.utilities.translate()
+      try await shoot(TranslatePlugin.manifest, as: "expanded-translate")
+
+      try await demo.utilities.showShortcuts()
+      try await shoot(ShortcutsPlugin.manifest, as: "expanded-shortcuts")
+
+      try await demo.utilities.shareOnLAN()
+      try await shoot(LANSharePlugin.manifest, as: "expanded-lan-share")
+      try demo.utilities.stopLANShare()
+
+      try await shoot(TeleprompterPlugin.manifest, as: "expanded-teleprompter")
+
       try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
 
       try await demo.playYouTubeMusic()
@@ -104,6 +147,11 @@
       try await shoot(AudioOutputPlugin.manifest, as: "expanded-audio-output")
       try await demo.connectWaveform()
       try await shoot(AudioWaveformPlugin.manifest, as: "expanded-audio-waveform")
+
+      try await demo.utilities.connectMixer()
+      try await shoot(PerAppAudioPlugin.manifest, as: "expanded-per-app-audio")
+      try await demo.utilities.connectEqualizer()
+      try await shoot(EqualizerPlugin.manifest, as: "expanded-equalizer")
 
       try await demo.connectPullRequests()
       try await shoot(GitPRMonitorPlugin.manifest, as: "expanded-pull-requests")
@@ -129,6 +177,21 @@
       try await demo.plugInSlowCable()
       try await shoot(HardwareAlertsPlugin.manifest, as: "expanded-hardware-alerts")
       try demo.dismissHardwareAlerts()
+
+      try await demo.utilities.runTerminalCommand()
+      try await shoot(NotchTerminalPlugin.manifest, as: "expanded-terminal")
+      try demo.utilities.clearTerminal()
+
+      try await demo.utilities.lockForCleaning()
+      try await shoot(CleaningLockPlugin.manifest, as: "expanded-cleaning-lock")
+      try await demo.utilities.unlockCleaning()
+
+      try await demo.utilities.startEyeBreakCycle()
+      try await shoot(EyeBreakPlugin.manifest, as: "expanded-eye-break")
+      try demo.utilities.stopEyeBreak()
+
+      try await demo.utilities.snapWindow()
+      try await shoot(WindowSnappingPlugin.manifest, as: "expanded-window-snapping")
 
       try await demo.startAgents()
       try await shoot(JiraPlugin.manifest, as: "expanded-devhub")

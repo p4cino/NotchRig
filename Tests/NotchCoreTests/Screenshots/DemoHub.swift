@@ -40,6 +40,8 @@
   @MainActor
   final class DemoHub {
     let hub: NotchHub
+    /// The plugins of Waves 4 and 5.
+    let utilities: DemoUtilities
 
     private let store = InMemoryStore()
     private let clock = OffsetClock()
@@ -62,6 +64,7 @@
 
     init() async throws {
       hub = NotchHub(store: store)
+      utilities = DemoUtilities(hub: hub)
       downloads = FakeDownloadsFolder(clock: TestClock())
       bookmarkLibrary = try DemoProductivity.bookmarks()
       plannerEvents.stored = DemoProductivity.events()
@@ -375,6 +378,7 @@
             observeTimeChanges: { _ in try? await Task.sleep(for: .seconds(1_000_000)) },
             open: { _ in }))
       }
+      try utilities.registerEveryday()
     }
 
     private func registerMedia() throws {
@@ -412,6 +416,7 @@
             open: { _ in }, buildIdentity: "demo"),
           clock: .system)
       }
+      try utilities.registerMedia(media: media)
     }
 
     private func registerDeveloper() throws {
@@ -446,6 +451,7 @@
           keychain: quotaKeychain, makeProvider: { id, _, _ in Self.quota(for: id) },
           clock: .system)
       }
+      try utilities.registerDeveloper()
     }
 
     private func registerSystem() throws {
@@ -475,6 +481,7 @@
       try hub.plugins.register(HardwareAlertsPlugin.self) {
         HardwareAlertsPlugin(source: hardware, clock: hardwareClock.alertClock)
       }
+      try utilities.registerSystem()
     }
 
     // MARK: The outside world
