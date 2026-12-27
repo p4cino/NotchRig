@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     hub = NotchHub(
       store: store,
       launchAtLogin: SystemLaunchAtLoginService(),
+      globalShortcutRegistrar: CarbonGlobalShortcutRegistrar(),
       externalPluginsDirectory: externalPluginsURL,
       externalPluginProcessHost: ExternalPluginProcessRunner()
     )
@@ -37,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     registerPlugins()
     hub.externalPlugins.startTrustedPlugins()
+    hub.globalShortcut.setTriggerHandler { [weak self] in
+      self?.toggleCommandPalette()
+    }
+    hub.globalShortcut.reconcile()
     windowController.show()
     Task { await restoreFocusFilter() }
   }
@@ -46,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    hub.globalShortcut.shutDown()
     hub.externalPlugins.shutDown()
     hub.plugins.shutDown()
     windowController.close()
@@ -53,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func openCommandPalette() {
     windowController.openCommandPalette()
+  }
+
+  func toggleCommandPalette() {
+    windowController.toggleCommandPalette()
   }
 
   private func registerPlugins() {

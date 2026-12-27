@@ -40,7 +40,7 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-04 | `LiveActivityCoordinator`: 1–3 aktywności naraz w kompaktowym notchu (ustawienie, domyślnie 2), rozwinięty pasek pokazuje wszystkie i przycina po ok. 4–5, Smart Context ([#2](https://github.com/p4cino/cmw-ai-apple/issues/2)) | P0 | 🟡 |
 | CORE-05 | `CommandPaletteRegistry`, host ustawień, filtr skupienia (App Intents, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P0 | 🟡 |
 | CORE-06 | Własna kolejność priorytetów ustawiana przez użytkownika | P1 | ⬜ |
-| CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | ⬜ |
+| CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | 🟡 |
 | CORE-08 | Uruchamianie przy logowaniu (`SMAppService`, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P1 | 🟡 |
 | CORE-09 | Lokalizacja PL i EN (String Catalogs) | P1 | ⬜ |
 | CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia | P2 | ⬜ |

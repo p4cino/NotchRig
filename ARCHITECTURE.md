@@ -236,6 +236,17 @@ drag ends, the notch collapses or the Command Palette opens. The core reads the 
 file, and knows nothing else about them. It never answers a drag with "move", because the source
 might then delete the original.
 
+**Global shortcut.** The Command Palette supports an optional, user-configurable global shortcut
+(`CORE-07`, unset by default; recommended preset `⌥⇧Space`) backed by Carbon
+`RegisterEventHotKey` in `CarbonGlobalShortcutRegistrar`, which requires no Accessibility
+permission. `GlobalShortcut` and `GlobalShortcutController` live in pure Swift, reject bare keys,
+Shift-only chords, modifier key codes and unsupported key codes, and sanitize corrupt persisted
+values back to `nil`. Pressing the shortcut calls `toggleCommandPalette()`. While recording a new
+shortcut in *Settings › General*, `ShortcutRecorderView` attaches a local `.keyDown` monitor only
+during capture and suspends the active global registration until capture finishes, is cancelled
+(Escape or focus loss) or cleared (Delete). `shutDown()` unregisters synchronously and drops late
+callbacks.
+
 ## 6. Permissions
 
 1. The manifest declares every permission the plugin may ever request. Settings shows the list.
@@ -907,7 +918,10 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   the camera, Bluetooth and location are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the
   hardened runtime, so the entitlements only matter for a Developer ID build (`DIST-02`). Whether the
   system audio tap needs another one under the hardened runtime is not known yet.
-- There is no global shortcut for the Command Palette yet (`CORE-07`).
+- The configurable global shortcut for the Command Palette (`CORE-07`, Carbon
+  `RegisterEventHotKey`, no Accessibility permission) is implemented and unit-tested with fakes;
+  interactive verification on a real Mac (registration, conflict handling, recorder capture and
+  toggle focus handoff) is still open.
 - Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
   built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
   (`CORE-07`).

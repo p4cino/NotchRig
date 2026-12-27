@@ -44,6 +44,14 @@ public final class NotchHostModel {
     fileDropChoices = []
   }
 
+  public func toggleCommandPalette() {
+    if mode == .commandPalette {
+      collapse()
+    } else {
+      openCommandPalette()
+    }
+  }
+
   public func collapse() {
     mode = .compact
     selectedPlugin = nil

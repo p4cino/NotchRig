@@ -47,12 +47,14 @@
     @Bindable private var settings: NotchSettings
     private let host: NotchHostModel
     private let launchAtLogin: LaunchAtLoginController
+    private let globalShortcut: GlobalShortcutController
     private let activities: LiveActivityCoordinator
 
     init(hub: NotchHub) {
       _settings = Bindable(hub.settings)
       host = hub.host
       launchAtLogin = hub.launchAtLogin
+      globalShortcut = hub.globalShortcut
       activities = hub.activities
     }
 
@@ -62,6 +64,7 @@
         appearanceSection
         displaySection
         triggerSection
+        commandPaletteSection
         activitiesSection
         privacySection
         focusSection
@@ -188,6 +191,12 @@
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
+      }
+    }
+
+    private var commandPaletteSection: some View {
+      Section("Command Palette") {
+        ShortcutRecorderView(globalShortcut: globalShortcut)
       }
     }
 
