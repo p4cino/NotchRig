@@ -55,7 +55,7 @@ graph TD
   Share -.->|Cloud Upload only| Keychain
   Voice --> SDK
   DSP --> SDK
-  DSP --> Media
+  DSP -.->|Equalizer only| Media
   Care --> SDK
   Future -.-> SDK
   Future -.-> Keychain
@@ -630,8 +630,8 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 
 - **`PluginFileConverter`** (no permission). It takes dropped files and converts them offline: images
   through ImageIO (PNG, JPG, HEIC, WebP, where the system can encode them), video and audio through
-  AVFoundation (MP4, M4A, GIF and GIF to MP4), documents through PDFKit and CoreText (PDF to TXT,
-  TXT, Markdown and RTF to PDF) and MP3 through a local `ffmpeg` that the user points to. A pure
+  AVFoundation (MP4, M4A, GIF and GIF to MP4), documents through PDFKit and CoreText (PDF to TXT;
+  TXT, Markdown and RTF to PDF; RTF to TXT) and MP3 through a local `ffmpeg` that the user points to. A pure
   `ConversionPlanner` decides which targets a batch shares. `LocalOutputWorkspace` keeps outputs in a
   per-session folder (mode 0700, created on first use) and opens every input with `O_NOFOLLOW` and a
   size cap; `FFmpegRunner` never uses a shell, restricts the protocols and spawns with
@@ -674,8 +674,10 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   response at 256 KiB and sends the token only in the `Authorization` header; share links are
   validated as HTTPS on the provider's host. Drive never gets a `permissions.create` call.
 - **`PluginLANShare`** (permission `.localNetwork`, **disabled by default**). A drop creates a
-  `Network.framework` listener on one private IPv4 address (RFC 1918, `en0` first) and an ephemeral
-  port, never `0.0.0.0`, IPv6 or loopback. The URL is `/download/<token>` with 32 random bytes from
+  `Network.framework` listener on one IPv4 address of a network interface and an ephemeral port, never
+  `0.0.0.0`, IPv6 or loopback. The address comes from `LANShareAddressSelector`: no loopback,
+  link-local, multicast or tunnel interface, a private (RFC 1918) address on `en0` first, then other
+  private ones on `en*`, and a non-private address only when there is no private one. The URL is `/download/<token>` with 32 random bytes from
   `SecRandomCopyBytes`, compared in constant time; every other request gets the same 404. The HTTP
   parser is strict (8 KiB of headers, no bodies, no pipelining, 5 s deadline, four connections). The
   file is opened with `O_NOFOLLOW` after `lstat`, checked with `fstat` and streamed from that
@@ -684,8 +686,8 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 
 ## 21. Per-app audio and the equalizer
 
-Both plugins (permission `.audioCapture`, each depends on `PluginMediaCore`) use a Core Audio Process
-Tap like the waveform of §17 and keep its rules: `start()` creates nothing, *Connect* is an opt-in
+Both plugins (permission `.audioCapture`; only the equalizer depends on `PluginMediaCore`) use a Core
+Audio Process Tap like the waveform of §17 and keep its rules: `start()` creates nothing, *Connect* is an opt-in
 that survives only for the same build, and teardown is always `stopIO`, `destroyAggregateDevice`,
 `destroyTap`. The real-time block is built in a `nonisolated static` function, allocates nothing and
 takes no lock; the parameters reach it through atomics (a sequence-counter hand-over for the

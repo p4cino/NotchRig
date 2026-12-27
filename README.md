@@ -167,13 +167,14 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 
 - **File Converter plugin**: drop up to ten files on the notch and convert them offline: images (PNG,
   JPG, HEIC, WebP; HEIC and WebP only where macOS can encode them), video and audio (MP4, M4A, GIF,
-  and MP3 with an `ffmpeg` that you install and point to yourself) and documents (PDF, TXT, RTF,
-  Markdown). Results wait in a private temporary folder, from which you drag them out; *Clear* deletes
+  and MP3 with an `ffmpeg` that you install and point to yourself) and documents (PDF to TXT; TXT,
+  Markdown and RTF to PDF; RTF to TXT). Results wait in a private temporary folder, from which you drag them out; *Clear* deletes
   them. It takes only the file types it can read, so a drop of anything else goes elsewhere.
 - **Quick Calc plugin**: math, unit conversion (length, mass, temperature, volume, data size, time,
   speed, area) and currency in a small panel from the notch or the Command Palette, all offline.
   Currency uses bundled reference rates that you can edit; an optional *Refresh* button, off by
-  default, fetches current ones once per press.
+  default, fetches current ones once per press. A result that you submit from the panel is copied to
+  the clipboard.
 - **Voice Capture plugin**: say a command in Polish or English to add a task, a note or a reminder,
   create a calendar event, start a focus timer or Pomodoro, save the current browser tab, or keep the
   Mac awake. Speech is recognized on the Mac, by Apple's on-device recognizer or by a
@@ -196,8 +197,9 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   it.
 - **LAN Share plugin** (off by default): drop one file to share it with a phone or another computer on
   the same Wi-Fi. The notch shows a QR code and a link to a temporary web server that Notch Hub runs
-  for the file only, and stops it after the first download or after a timeout (5 minutes by default).
-  macOS asks for the Local Network permission the first time. See
+  for the file only. It stops after the first download (a setting, on by default) or after a timeout
+  that you choose from 1 to 60 minutes (5 by default). macOS asks for the Local Network permission the
+  first time. See
   [What leaves your Mac](#what-leaves-your-mac) before you turn it on.
 - **Teleprompter plugin**: a script that scrolls right below the camera, with play and pause, speed,
   font size, mirroring, opacity and pause on hover. An optional window under the camera is always
@@ -217,7 +219,7 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   is a local file of the last 50 commands, and their output is not saved unless you turn that on.
   Nothing runs until you press *Run Command…*.
 - **Cleaning Lock plugin**: blocks the keyboard and mouse while you wipe the Mac. Press Esc five times
-  to unlock; it also unlocks by itself after a time you choose (60 seconds by default, never more
+  within 5 seconds to unlock; it also unlocks by itself after a time you choose (60 seconds by default, never more
   than 5 minutes), and whenever the system sleeps, locks the screen or changes displays. macOS asks
   for the Accessibility permission when you press *Start Cleaning Lock*.
 - **Eye Break plugin**: the 20-20-20 reminder (every 20 minutes, look 20 feet away for 20 seconds),
@@ -246,10 +248,10 @@ leave (your voice, your text, your files) with what actually happens:
 | Jira | Your token and your queries, to read tickets | your own Jira site |
 | Dev Hub agents | The ticket text goes to the CLI you chose (Claude Code, Cursor, Antigravity, Codex), which runs on your Mac and talks to its own provider as it always does | that provider, not Notch Hub |
 | Cloud Upload | The file you drop (its name, type and contents; one file, up to 100 MiB) and your OAuth access token, immediately when you drop it, and only after you saved a token for the provider you picked. For Dropbox it then asks for a share link for the uploaded file, which gets your account's default link settings. For Google Drive it creates no sharing permission | `www.googleapis.com` (Google Drive), or `content.dropboxapi.com` and `api.dropboxapi.com` (Dropbox) |
-| LAN Share | The file you drop, to whoever opens the link while the share is on. The link is plain HTTP on your Wi-Fi address and contains a random 256-bit token; anyone on that network who sees the link, or the traffic, can download the file. Nothing goes to the internet or to any server of ours. Off by default; the server exists only during a share, which ends after the first download or a timeout (5 minutes by default) | devices on your local network |
+| LAN Share | The file you drop, to whoever opens the link while the share is on. The link is plain HTTP on the address of one of your network interfaces (a private one such as 192.168.x.x on `en0` is preferred, then other private ones; an address that is not private is used only if there is no private one) and contains a random 256-bit token; anyone who can reach that address and sees the link, or the traffic, can download the file. Notch Hub sends nothing to the internet or to any server of ours. Off by default; the server exists only during a share, which ends after the first download (a setting, on by default), after a timeout of 1 to 60 minutes (5 by default) or when you press *Stop* | devices on your local network |
 | Quick Calc | A request for euro exchange rates (the base currency and the currency codes, nothing else), only when you press *Refresh* after turning manual refresh on in the plugin's settings. Off by default | `api.frankfurter.app` |
 | Translate | Nothing. Text is translated on the Mac with language packs that are already installed, and the plugin never starts a language download. The clipboard is read only when you press *Translate Clipboard*; results are kept in memory and cleared when the plugin stops | nobody |
-| Voice Capture | Nothing. The microphone is read only while you capture; Apple's recognizer is forced to on-device recognition and refuses to run without its on-device model, and a `whisper.cpp` that you chose runs as a local process. The recording is not kept. What you confirm is written to Reminders or Calendar, which sync the way those apps do (for example with iCloud) | nobody (Reminders and Calendar are Apple's own sync) |
+| Voice Capture | Nothing. The microphone is read only while you capture; Apple's recognizer is forced to on-device recognition and refuses to run without its on-device model, and a `whisper.cpp` that you chose runs as a local process. The recording is not kept (a `whisper.cpp` run writes a temporary file that is deleted when it ends). What you confirm is written to Reminders or Calendar, which sync the way those apps do (for example with iCloud) | nobody (Reminders and Calendar are Apple's own sync) |
 | Teleprompter | Nothing. The script is a local file. Whether a screen-sharing app can see it is a separate question; see the Teleprompter bullet above | nobody |
 
 Tokens and keys are kept in the Keychain, and a plugin that needs one makes no request until you
