@@ -10,8 +10,13 @@ import PluginBluetoothBattery
 import PluginBookmarks
 import PluginCalendar
 import PluginCameraMirror
+import PluginCleaningLock
 import PluginClipboardOCR
+import PluginCloudUpload
+import PluginColorPickerQR
 import PluginDownloadsActivity
+import PluginEqualizer
+import PluginEyeBreak
 import PluginFileConverter
 import PluginFileShelf
 import PluginGitPRMonitor
@@ -22,12 +27,19 @@ import PluginLANShare
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
+import PluginNotchTerminal
+import PluginPerAppAudio
+import PluginQuickCalc
+import PluginShortcuts
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
 import PluginTasksPlanner
 import PluginTimers
+import PluginTranslate
+import PluginVoiceCapture
 import PluginWeather
+import PluginWindowSnapping
 import PluginWorktreeOpenSpec
 import PluginYouTubeMusic
 
@@ -68,7 +80,88 @@ struct BuiltInPlugins {
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
+    try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
+    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub] in
+      guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
+      return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
+    }
+    try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
+    try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
+    try hub.plugins.register(TranslatePlugin.self) { TranslatePlugin() }
+    try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
     try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
+  }
+
+  private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
+    VoicePluginDispatcher(
+      addTask: { [weak hub] title, scheduledOn in
+        guard
+          let hub,
+          let capture = hub.plugins.activePlugin(TasksPlannerPlugin.manifest.id)
+            as? any TaskCapture
+        else {
+          return .unavailable(pluginName: TasksPlannerPlugin.manifest.name)
+        }
+        do {
+          try capture.addTask(title: title, scheduledOn: scheduledOn)
+          return .performed
+        } catch {
+          return .failed("Could not add task (\(error)).")
+        }
+      },
+      addNote: { [weak hub] text in
+        guard
+          let hub,
+          let capture = hub.plugins.activePlugin(TasksPlannerPlugin.manifest.id)
+            as? any TaskCapture
+        else {
+          return .unavailable(pluginName: TasksPlannerPlugin.manifest.name)
+        }
+        do {
+          try capture.addNote(text: text)
+          return .performed
+        } catch {
+          return .failed("Could not save note (\(error)).")
+        }
+      },
+      startTimer: { [weak hub] kind in
+        guard let hub else { return .unavailable(pluginName: TimersPlugin.manifest.name) }
+        let key = kind == .pomodoro ? "pomodoro.start" : "focus.start"
+        let performed = hub.commands.perform(
+          ContributionID(plugin: TimersPlugin.manifest.id, key: key))
+        return performed ? .performed : .unavailable(pluginName: TimersPlugin.manifest.name)
+      },
+      saveBookmark: { [weak hub] in
+        guard let hub else { return .unavailable(pluginName: BookmarksPlugin.manifest.name) }
+        let performed = hub.commands.perform(
+          ContributionID(
+            plugin: BookmarksPlugin.manifest.id,
+            key: BookmarksPlugin.CommandKey.saveCurrentTab
+          ))
+        return performed ? .performed : .unavailable(pluginName: BookmarksPlugin.manifest.name)
+      },
+      keepAwake: { [weak hub] action in
+        guard let hub else { return .unavailable(pluginName: KeepAwakePlugin.manifest.name) }
+        guard hub.plugins.activePlugin(KeepAwakePlugin.manifest.id) != nil else {
+          return .unavailable(pluginName: KeepAwakePlugin.manifest.name)
+        }
+        let key =
+          switch action {
+          case .toggle: "keepawake.toggle"
+          case .stop: "keepawake.stop"
+          case .fifteenMinutes: "keepawake.start.15m"
+          case .thirtyMinutes: "keepawake.start.30m"
+          case .oneHour: "keepawake.start.1h"
+          case .indefinite: "keepawake.start.indefinite"
+          }
+        let performed = hub.commands.perform(
+          ContributionID(plugin: KeepAwakePlugin.manifest.id, key: key))
+        if !performed, action == .stop {
+          return .failed("Keep Awake is not currently active.")
+        }
+        return performed ? .performed : .unavailable(pluginName: KeepAwakePlugin.manifest.name)
+      }
+    )
   }
 
   /// Players, lyrics and audio.
@@ -88,6 +181,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(AudioWaveformPlugin.self) { [media] in
       AudioWaveformPlugin(media: media)
     }
+    try hub.plugins.register(PerAppAudioPlugin.self) { PerAppAudioPlugin() }
+    try hub.plugins.register(EqualizerPlugin.self) { [media] in EqualizerPlugin(media: media) }
   }
 
   /// Jira, worktrees, agents, pull requests and AI usage.
@@ -99,6 +194,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in AIAgentsPlugin(hub: devHub) }
     try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
     try hub.plugins.register(AIQuotaPlugin.self) { AIQuotaPlugin() }
+    try hub.plugins.register(NotchTerminalPlugin.self) { NotchTerminalPlugin() }
   }
 
   /// The Mac itself: HUD, sleep, power, accessories and hardware.
@@ -109,5 +205,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(BluetoothBatteryPlugin.self) { BluetoothBatteryPlugin() }
     try hub.plugins.register(SystemMonitorPlugin.self) { SystemMonitorPlugin() }
     try hub.plugins.register(HardwareAlertsPlugin.self) { HardwareAlertsPlugin() }
+    try hub.plugins.register(CleaningLockPlugin.self) { CleaningLockPlugin() }
+    try hub.plugins.register(EyeBreakPlugin.self) { EyeBreakPlugin() }
+    try hub.plugins.register(WindowSnappingPlugin.self) { WindowSnappingPlugin() }
   }
 }
