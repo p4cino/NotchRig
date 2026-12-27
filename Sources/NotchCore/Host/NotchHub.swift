@@ -8,12 +8,15 @@ public final class NotchHub {
   public let activities: LiveActivityCoordinator
   public let commands: CommandPaletteRegistry
   public let plugins: PluginRegistry
+  public let externalPlugins: ExternalPluginSupervisor
   public let launchAtLogin: LaunchAtLoginController
   public let host = NotchHostModel()
 
   public init(
     store: any KeyValueStore,
-    launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService()
+    launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService(),
+    externalPluginsDirectory: URL? = nil,
+    externalPluginProcessHost: (any ExternalPluginProcessHost)? = nil
   ) {
     settings = NotchSettings(store: store)
     activities = LiveActivityCoordinator(settings: settings)
@@ -23,6 +26,16 @@ public final class NotchHub {
       activities: activities,
       commands: commands,
       store: store
+    )
+    let trustStore = ExternalPluginTrustStore(store: store)
+    let registry = plugins
+    externalPlugins = ExternalPluginSupervisor(
+      pluginsDirectory: externalPluginsDirectory,
+      trustStore: trustStore,
+      processHost: externalPluginProcessHost ?? UnavailableExternalPluginProcessHost(),
+      activities: activities,
+      commands: commands,
+      reservedIDsProvider: { Set(registry.entries.map(\.id)) }
     )
     self.launchAtLogin = LaunchAtLoginController(service: launchAtLogin)
   }
@@ -34,10 +47,15 @@ public final class NotchHub {
     set { activities.focusPolicy = newValue }
   }
 
-  /// Active plugins visible under the current Focus filter, in registration order.
+  /// Active plugins (built-in and running external) visible under the current Focus filter, in
+  /// registration order followed by sorted external plugins.
   public var visiblePluginEntries: [PluginRegistry.Entry] {
     let policy = activities.focusPolicy
-    return plugins.entries.filter { $0.state == .active && policy.allows($0.manifest) }
+    let builtIn = plugins.entries.filter { $0.state == .active && policy.allows($0.manifest) }
+    let external = externalPlugins.visibleRunningPlugins(under: policy).map {
+      PluginRegistry.Entry(manifest: $0.manifest, state: .active)
+    }
+    return builtIn + external
   }
 
   /// Identifiers of active plugins visible under the current Focus filter.

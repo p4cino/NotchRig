@@ -19,6 +19,11 @@ public final class PluginRegistry {
     public fileprivate(set) var state: State
 
     public var id: PluginID { manifest.id }
+
+    init(manifest: PluginManifest, state: State) {
+      self.manifest = manifest
+      self.state = state
+    }
   }
 
   public enum RegistrationError: Error, Equatable {

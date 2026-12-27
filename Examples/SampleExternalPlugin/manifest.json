@@ -1,0 +1,12 @@
+{
+  "id": "com.example.notchhub.sample",
+  "name": "Sample External Plugin",
+  "shortName": "Sample",
+  "summary": "Demonstrates an isolated out-of-process Notch Hub plugin using NDJSON IPC.",
+  "category": "productivity",
+  "systemImage": "sparkles",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "executable": "SampleExternalPlugin",
+  "permissions": []
+}

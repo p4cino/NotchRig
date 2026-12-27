@@ -215,11 +215,30 @@
       } else if let entry = visibleEntries.first(where: { $0.id == hub.expandedPlugin }) {
         if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
           view.id(entry.id)
+        } else if let card = hub.externalPlugins.expandedCard(for: entry.id) {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(card.title)
+              .font(.headline)
+              .lineLimit(1)
+            if !card.body.isEmpty {
+              ScrollView(.vertical) {
+                Text(card.body)
+                  .font(.callout)
+                  .foregroundStyle(.secondary)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+              }
+            }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .notchCard()
+          .id(entry.id)
         } else {
           Text(entry.manifest.summary)
             .foregroundStyle(.secondary)
         }
-      } else if hub.plugins.entries.contains(where: { $0.state == .active }) {
+      } else if hub.plugins.entries.contains(where: { $0.state == .active })
+        || hub.externalPlugins.hasRunningPlugin
+      {
         ContentUnavailableView(
           "Hidden by Focus",
           systemImage: "moon.fill",

@@ -13,7 +13,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   override init() {
     let store = UserDefaultsStore()
-    hub = NotchHub(store: store, launchAtLogin: SystemLaunchAtLoginService())
+    let externalPluginsURL = FileManager.default.urls(
+      for: .applicationSupportDirectory, in: .userDomainMask
+    ).first?.appending(path: "NotchHub/ExternalPlugins", directoryHint: .isDirectory)
+    hub = NotchHub(
+      store: store,
+      launchAtLogin: SystemLaunchAtLoginService(),
+      externalPluginsDirectory: externalPluginsURL,
+      externalPluginProcessHost: ExternalPluginProcessRunner()
+    )
     updater = SparkleUpdateController(preferences: UpdatePreferences(store: store))
     super.init()
     let hub = hub
@@ -28,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     registerPlugins()
+    hub.externalPlugins.startTrustedPlugins()
     windowController.show()
     Task { await restoreFocusFilter() }
   }
@@ -37,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    hub.externalPlugins.shutDown()
     hub.plugins.shutDown()
     windowController.close()
   }
