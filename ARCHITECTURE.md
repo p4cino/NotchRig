@@ -676,8 +676,8 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 - **`PluginLANShare`** (permission `.localNetwork`, **disabled by default**). A drop creates a
   `Network.framework` listener on one IPv4 address of a network interface and an ephemeral port, never
   `0.0.0.0`, IPv6 or loopback. The address comes from `LANShareAddressSelector`: no loopback,
-  link-local, multicast or tunnel interface, a private (RFC 1918) address on `en0` first, then other
-  private ones on `en*`, and a non-private address only when there is no private one. The URL is `/download/<token>` with 32 random bytes from
+  link-local, multicast or tunnel interface, and a private (RFC 1918) address before a non-private one;
+  among equals `en0` comes first, then other `en*` interfaces, then any other interface. The URL is `/download/<token>` with 32 random bytes from
   `SecRandomCopyBytes`, compared in constant time; every other request gets the same 404. The HTTP
   parser is strict (8 KiB of headers, no bodies, no pipelining, 5 s deadline, four connections). The
   file is opened with `O_NOFOLLOW` after `lstat`, checked with `fstat` and streamed from that
