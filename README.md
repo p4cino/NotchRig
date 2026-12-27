@@ -319,10 +319,59 @@ Scripts/build-app.sh --version 0.1.0     # dist/NotchHub.app
 Scripts/build-dmg.sh --app dist/NotchHub.app --version 0.1.0
 ```
 
-Builds are signed ad-hoc and not notarized, so macOS asks before the first launch: open the app with
-a right click and *Open*, or use *Open Anyway* in *System Settings › Privacy & Security*. Pushing a
-tag `v*` runs the release workflow, which publishes the `.dmg`, a Homebrew cask and the Sparkle
-feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There is no release yet.
+Pushing a tag `v*` runs the release workflow, which publishes the `.dmg`, a `.sha256` checksum, a
+Homebrew cask (for stable releases) and the Sparkle feed; see
+[`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There is no release yet.
+
+### First launch (unsigned / ad-hoc builds)
+
+Unless the release workflow is configured with Apple Developer ID secrets (below), builds are
+ad-hoc signed and not notarized. On macOS 26 (Tahoe) and macOS 27 (Golden Gate), Gatekeeper will
+block the first launch of a downloaded unsigned app.
+
+1. Verify the checksum before opening the disk image:
+
+   ```bash
+   shasum -a 256 -c NotchHub-<version>-arm64.dmg.sha256
+   ```
+
+2. Drag **NotchHub.app** into `/Applications` and try to open it once. Dismiss the Gatekeeper
+   warning.
+3. Open **System Settings › Privacy & Security**, scroll to **Security**, click **Open Anyway**
+   next to the notice for NotchHub, and confirm with Touch ID or your password. (On macOS 26/27,
+   right-clicking the app and choosing **Open** no longer bypasses Gatekeeper for unnotarized
+   builds.)
+4. *Optional CLI alternative:* after verifying the `.sha256` checksum against the GitHub Release,
+   you can remove the quarantine attribute from the installed app bundle:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/NotchHub.app
+   ```
+
+   Only run this for a build you verified or built yourself, because removing quarantine disables
+   Gatekeeper checks for that app.
+
+### Optional signed & notarized releases (GitHub Actions secrets)
+
+The release workflow supports optional Apple Developer ID signing (Hardened Runtime with secure
+timestamp) and notarization via an App Store Connect **Team API Key**:
+
+| Secret | Description |
+| --- | --- |
+| `APPLE_DEVELOPER_ID_CERT_P12_BASE64` | Base64-encoded `.p12` containing the Developer ID Application certificate and private key |
+| `APPLE_DEVELOPER_ID_CERT_PASSWORD` | Password used to export the `.p12` file |
+| `APPLE_SIGNING_IDENTITY` | Signing identity (e.g. `Developer ID Application: Your Name (TEAMID)`) |
+| `APPLE_NOTARY_KEY_BASE64` | Base64-encoded App Store Connect Team API key (`.p8`) |
+| `APPLE_NOTARY_KEY_ID` | App Store Connect API Key ID |
+| `APPLE_NOTARY_ISSUER_ID` | App Store Connect API Issuer ID (UUID) |
+
+- **0 of 6 set:** builds and publishes an ad-hoc signed `.dmg` with its `.sha256` checksum.
+- **6 of 6 set:** imports the certificate into an ephemeral keychain, signs `NotchHub.app` and the
+  `.dmg`, submits to `xcrun notarytool`, staples and validates the ticket, checks `spctl`, then
+  recomputes `.sha256`, the Sparkle EdDSA signature/appcast, and the Homebrew cask SHA-256 against
+  the final stapled `.dmg`.
+- **1–5 of 6 set:** the workflow fails fast and lists only the missing secret names so a
+  misconfiguration never silently ships an unsigned release.
 
 ## Project layout
 

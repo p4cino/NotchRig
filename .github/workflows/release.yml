@@ -136,6 +136,12 @@ jobs:
           INPUT_PUBLISH: ${{ inputs.publish }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
           SPARKLE_EDDSA_PUBLIC_KEY: ${{ vars.SPARKLE_EDDSA_PUBLIC_KEY || secrets.SPARKLE_EDDSA_PUBLIC_KEY }}
+          APPLE_DEVELOPER_ID_CERT_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           set +x
           set -euo pipefail
@@ -158,9 +164,16 @@ jobs:
             exit 1
           fi
 
+          APPLE_SIGNING_OUTPUT="$(Scripts/check-release-signing-config.sh)"
+          if [[ "$APPLE_SIGNING_OUTPUT" != "has_apple_signing=true" && "$APPLE_SIGNING_OUTPUT" != "has_apple_signing=false" ]]; then
+            echo "::error::Unexpected output from Scripts/check-release-signing-config.sh."
+            exit 1
+          fi
+
           {
             echo "should_publish=$SHOULD_PUBLISH"
             echo "has_signing_key=$HAS_SIGNING_KEY"
+            echo "$APPLE_SIGNING_OUTPUT"
           } >> "$GITHUB_OUTPUT"
 
       - name: Parse release metadata
@@ -178,20 +191,95 @@ jobs:
           fi
           python3 Scripts/release_metadata.py --tag "$RELEASE_TAG" --format github-output >> "$GITHUB_OUTPUT"
 
+      - name: Import Apple Developer ID signing certificate
+        if: steps.config.outputs.has_apple_signing == 'true'
+        env:
+          APPLE_DEVELOPER_ID_CERT_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+
+          CERT_PATH="$RUNNER_TEMP/notchhub-developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/notchhub-signing.keychain-db"
+          ORIG_KEYCHAINS_FILE="$RUNNER_TEMP/notchhub-orig-keychains.txt"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+
+          # Persist non-secret paths so the always() cleanup step removes them even on failure.
+          {
+            echo "SIGNING_KEYCHAIN_PATH=$KEYCHAIN_PATH"
+            echo "SIGNING_CERT_PATH=$CERT_PATH"
+            echo "SIGNING_ORIG_KEYCHAINS_FILE=$ORIG_KEYCHAINS_FILE"
+          } >> "$GITHUB_ENV"
+          trap 'rm -f "$CERT_PATH"' EXIT
+
+          # Snapshot existing user keychain search list so cleanup restores it.
+          security list-keychains -d user | sed -E 's/^[[:space:]]*"(.*)"[[:space:]]*$/\1/' > "$ORIG_KEYCHAINS_FILE"
+
+          python3 - "$CERT_PATH" <<'PY'
+          import base64, os, sys
+          raw = base64.b64decode("".join(os.environ["APPLE_DEVELOPER_ID_CERT_P12_BASE64"].split()), validate=True)
+          if not raw:
+              raise SystemExit("Decoded certificate .p12 is empty.")
+          with open(sys.argv[1], "wb") as fh:
+              fh.write(raw)
+          PY
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          security import "$CERT_PATH" \
+            -P "$APPLE_DEVELOPER_ID_CERT_PASSWORD" \
+            -t agg \
+            -f pkcs12 \
+            -x \
+            -T /usr/bin/codesign \
+            -k "$KEYCHAIN_PATH"
+
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH" >/dev/null
+
+          rm -f "$CERT_PATH"
+
+          EXISTING_KEYCHAINS=()
+          while IFS= read -r kc; do
+            [[ -n "$kc" ]] && EXISTING_KEYCHAINS+=("$kc")
+          done < "$ORIG_KEYCHAINS_FILE"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "${EXISTING_KEYCHAINS[@]}"
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F -q -- "$APPLE_SIGNING_IDENTITY"; then
+            echo "::error::Configured APPLE_SIGNING_IDENTITY was not found in the imported certificate keychain."
+            exit 1
+          fi
+
       - name: Build NotchHub.app
         env:
           SHORT_VERSION: ${{ steps.meta.outputs.short_version }}
           BUNDLE_VERSION: ${{ steps.meta.outputs.bundle_version }}
           REPO: ${{ github.repository }}
           SPARKLE_EDDSA_PUBLIC_KEY: ${{ vars.SPARKLE_EDDSA_PUBLIC_KEY || secrets.SPARKLE_EDDSA_PUBLIC_KEY }}
+          HAS_APPLE_SIGNING: ${{ steps.config.outputs.has_apple_signing }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
+          set +x
           set -euo pipefail
           FEED_URL="https://github.com/${REPO}/releases/download/appcast/appcast.xml"
-          Scripts/build-app.sh \
-            --version "$SHORT_VERSION" \
-            --build-number "$BUNDLE_VERSION" \
-            --output-dir dist \
+          BUILD_ARGS=(
+            --version "$SHORT_VERSION"
+            --build-number "$BUNDLE_VERSION"
+            --output-dir dist
             --feed-url "$FEED_URL"
+          )
+          if [[ "$HAS_APPLE_SIGNING" == "true" ]]; then
+            BUILD_ARGS+=(--sign-identity "$APPLE_SIGNING_IDENTITY")
+          fi
+          Scripts/build-app.sh "${BUILD_ARGS[@]}"
 
       - name: Package DMG and SHA-256
         env:
@@ -202,6 +290,43 @@ jobs:
             --app dist/NotchHub.app \
             --version "$SHORT_VERSION" \
             --output-dir dist
+
+      - name: Sign, notarize, and staple DMG
+        if: steps.config.outputs.has_apple_signing == 'true'
+        env:
+          DMG_FILENAME: ${{ steps.meta.outputs.dmg_filename }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+
+          DMG_PATH="dist/${DMG_FILENAME}"
+          NOTARY_KEY_PATH="$RUNNER_TEMP/notchhub-notary-key.p8"
+          echo "NOTARY_KEY_PATH=$NOTARY_KEY_PATH" >> "$GITHUB_ENV"
+          trap 'rm -f "$NOTARY_KEY_PATH"' EXIT
+
+          python3 - "$NOTARY_KEY_PATH" <<'PY'
+          import base64, os, sys
+          raw = base64.b64decode("".join(os.environ["APPLE_NOTARY_KEY_BASE64"].split()), validate=True)
+          if not raw:
+              raise SystemExit("Decoded notarization .p8 key is empty.")
+          with open(sys.argv[1], "wb") as fh:
+              fh.write(raw)
+          PY
+
+          Scripts/notarize-dmg.sh \
+            --dmg "$DMG_PATH" \
+            --app dist/NotchHub.app \
+            --identity "$APPLE_SIGNING_IDENTITY" \
+            --key-file "$NOTARY_KEY_PATH" \
+            --key-id "$APPLE_NOTARY_KEY_ID" \
+            --issuer-id "$APPLE_NOTARY_ISSUER_ID"
+
+          rm -f "$NOTARY_KEY_PATH"
 
       - name: Download and verify Sparkle CLI tools
         if: steps.config.outputs.has_signing_key == 'true'
@@ -354,3 +479,26 @@ jobs:
               --notes "Rolling Sparkle update feed for Notch Hub (Stable and Beta channels)." \
               --latest=false
           fi
+
+      - name: Clean up Apple signing credentials
+        if: always()
+        run: |
+          set +x
+          set -euo pipefail
+          if [[ -n "${SIGNING_KEYCHAIN_PATH:-}" ]]; then
+            security delete-keychain "$SIGNING_KEYCHAIN_PATH" 2>/dev/null || true
+          fi
+          if [[ -n "${SIGNING_ORIG_KEYCHAINS_FILE:-}" && -f "${SIGNING_ORIG_KEYCHAINS_FILE}" ]]; then
+            ORIG_KEYCHAINS=()
+            while IFS= read -r kc; do
+              [[ -n "$kc" ]] && ORIG_KEYCHAINS+=("$kc")
+            done < "$SIGNING_ORIG_KEYCHAINS_FILE"
+            if [[ "${#ORIG_KEYCHAINS[@]}" -gt 0 ]]; then
+              security list-keychains -d user -s "${ORIG_KEYCHAINS[@]}" 2>/dev/null || true
+            fi
+          fi
+          rm -f \
+            "${SIGNING_KEYCHAIN_PATH:-}" \
+            "${SIGNING_CERT_PATH:-}" \
+            "${NOTARY_KEY_PATH:-}" \
+            "${SIGNING_ORIG_KEYCHAINS_FILE:-}"
