@@ -1,0 +1,680 @@
+import Foundation
+import NotchPluginSDK
+import Observation
+
+/// Coordinates offline voice capture, lazy permission requests, intent parsing, mandatory
+/// confirmation gating, execution across EventKit and sibling plugins, hotkey opt-in, and
+/// synchronous teardown.
+@Observable
+@MainActor
+final class VoiceCaptureModel {
+  static let preferencesKey = "preferences"
+  static let activityKey = "voice-capture"
+  static let completionDisplayDuration: TimeInterval = 4
+
+  private(set) var phase: VoiceCapturePhase = .idle
+  private(set) var hotkeyConflict = false
+  private(set) var isHotkeyRegistered = false
+
+  var preferences: VoiceCapturePreferences {
+    didSet {
+      guard preferences != oldValue else { return }
+      let clamped = VoiceCapturePreferences.clampTimeout(preferences.confirmationTimeoutSeconds)
+      if clamped != preferences.confirmationTimeoutSeconds {
+        preferences.confirmationTimeoutSeconds = clamped
+      }
+      savePreferences()
+      if preferences.hotkeyEnabled != oldValue.hotkeyEnabled {
+        syncHotkey()
+      }
+    }
+  }
+
+  /// Current availability status for the selected engine (pure check, prompts for nothing).
+  var engineAvailability: VoiceTranscriberAvailability {
+    transcriber.availability(for: preferences)
+  }
+
+  @ObservationIgnored private let context: PluginContext
+  @ObservationIgnored private let transcriber: any VoiceTranscriber
+  @ObservationIgnored private let intentParser: any VoiceIntentParser
+  @ObservationIgnored private let permissions: any VoicePermissionBridge
+  @ObservationIgnored private let eventKit: any VoiceEventKitStore
+  @ObservationIgnored private let dispatcher: VoicePluginDispatcher
+  @ObservationIgnored private let hotkey: any VoiceHotkeyRegistrar
+  @ObservationIgnored private let time: VoiceTimeSource
+
+  @ObservationIgnored private var isStopped = false
+  @ObservationIgnored private var generation = 0
+  @ObservationIgnored private var captureTask: Task<Void, Never>?
+  @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
+  @ObservationIgnored private var clearTask: Task<Void, Never>?
+
+  init(
+    context: PluginContext,
+    transcriber: any VoiceTranscriber,
+    intentParser: any VoiceIntentParser,
+    permissions: any VoicePermissionBridge,
+    eventKit: any VoiceEventKitStore,
+    dispatcher: VoicePluginDispatcher,
+    hotkey: any VoiceHotkeyRegistrar,
+    time: VoiceTimeSource
+  ) {
+    self.context = context
+    self.transcriber = transcriber
+    self.intentParser = intentParser
+    self.permissions = permissions
+    self.eventKit = eventKit
+    self.dispatcher = dispatcher
+    self.hotkey = hotkey
+    self.time = time
+    preferences = context.preference(forKey: Self.preferencesKey) ?? VoiceCapturePreferences()
+
+    // Register global hotkey ONLY when the user explicitly opted in via Settings.
+    if preferences.hotkeyEnabled {
+      registerHotkey()
+    }
+    refreshCommands()
+  }
+
+  // MARK: User triggers
+
+  /// Entry point for Command Palette and opt-in global hotkey (`⌥ Space`).
+  ///
+  /// - When idle / completed / failed: begins a new voice capture.
+  /// - When listening: stops listening and finalizes transcription.
+  /// - When awaiting confirmation: does NOT confirm automatically (prevents accidental bypass).
+  func triggerFromShortcut() {
+    guard !isStopped, context.isActive else { return }
+    switch phase {
+    case .idle, .completed, .failed:
+      beginCapture()
+    case .listening:
+      finishListening()
+    case .transcribing, .awaitingConfirmation, .executing:
+      break
+    }
+  }
+
+  /// Starts a lazy, fully offline capture cycle.
+  func beginCapture() {
+    guard !isStopped, context.isActive else { return }
+    if case .listening = phase { return }
+    if case .transcribing = phase { return }
+    if case .executing = phase { return }
+
+    cancelBackgroundTasks()
+    generation += 1
+    let currentGeneration = generation
+    let activePreferences = preferences
+
+    // Fail fast on missing/invalid engine configuration BEFORE prompting for microphone access.
+    let readiness = transcriber.availability(for: activePreferences)
+    switch readiness {
+    case .available:
+      break
+    case .modelUnavailable(let locale):
+      fail(.onDeviceModelUnavailable(locale: locale))
+      return
+    case .notConfigured:
+      fail(.whisperNotConfigured)
+      return
+    case .invalidConfiguration(let reason):
+      fail(.whisperInvalidPath(reason))
+      return
+    }
+
+    phase = .listening(partialTranscript: "")
+    publishListeningActivity(partial: "")
+    refreshCommands()
+
+    captureTask = context.run { [weak self] in
+      await self?.runCaptureFlow(preferences: activePreferences, generation: currentGeneration)
+    }
+  }
+
+  /// Stops active listening so transcription runs on captured audio (or completes Apple Speech).
+  func finishListening() {
+    guard !isStopped, context.isActive else { return }
+    guard case .listening = phase else { return }
+    transcriber.finishRecording()
+  }
+
+  /// Explicitly confirms a pending intent awaiting confirmation.
+  ///
+  /// Clears the pending state synchronously *before* awaiting execution so double-taps or a
+  /// concurrent timeout can never execute the action twice.
+  func confirm() {
+    guard !isStopped, context.isActive else { return }
+    guard case .awaitingConfirmation(let intent, _) = phase else { return }
+
+    confirmationTimeoutTask?.cancel()
+    confirmationTimeoutTask = nil
+    generation += 1
+    let currentGeneration = generation
+    phase = .executing(intent)
+    publishExecutingActivity(for: intent)
+    refreshCommands()
+
+    captureTask = context.run { [weak self] in
+      await self?.execute(intent, generation: currentGeneration)
+    }
+  }
+
+  /// Cancels any active capture, transcription, or pending confirmation without executing anything.
+  func cancel() {
+    guard !isStopped else { return }
+    generation += 1
+    cancelBackgroundTasks()
+    transcriber.stop()
+    phase = .idle
+    context.endActivity(key: Self.activityKey)
+    refreshCommands()
+  }
+
+  /// Synchronously releases audio engines, subprocesses, temp files, hotkey, tasks, commands, and
+  /// Live Activity. Late callbacks are dropped via `isStopped` and `generation`.
+  func stop() {
+    guard !isStopped else { return }
+    isStopped = true
+    generation += 1
+    cancelBackgroundTasks()
+    transcriber.stop()
+    hotkey.unregister()
+    isHotkeyRegistered = false
+    phase = .idle
+    context.endActivity(key: Self.activityKey)
+    context.setCommands([])
+  }
+
+  // MARK: Capture & parse pipeline
+
+  private func runCaptureFlow(preferences: VoiceCapturePreferences, generation expected: Int) async
+  {
+    // 1. Lazily request Microphone permission through PluginContext.
+    do {
+      let micGranted = try await context.requestAccess(to: .microphone) { [permissions] in
+        await permissions.requestMicrophone()
+      }
+      guard isCurrent(expected) else { return }
+      guard micGranted else {
+        fail(.microphoneDenied)
+        return
+      }
+    } catch PluginContextError.inactive, is CancellationError {
+      return
+    } catch {
+      guard isCurrent(expected) else { return }
+      fail(.microphoneDenied)
+      return
+    }
+
+    // 2. For Apple Speech, lazily request Speech Recognition permission too.
+    if preferences.engine == .appleSpeech {
+      do {
+        let speechGranted = try await context.requestAccess(to: .speechRecognition) {
+          [permissions] in
+          await permissions.requestSpeechRecognition()
+        }
+        guard isCurrent(expected) else { return }
+        guard speechGranted else {
+          fail(.speechRecognitionDenied)
+          return
+        }
+      } catch PluginContextError.inactive, is CancellationError {
+        return
+      } catch {
+        guard isCurrent(expected) else { return }
+        fail(.speechRecognitionDenied)
+        return
+      }
+    }
+
+    // 3. Run offline transcription.
+    let transcript: String
+    do {
+      transcript = try await transcriber.transcribe(
+        preferences: preferences,
+        onPartial: { [weak self] partial in
+          guard let self, self.isCurrent(expected) else { return }
+          guard case .listening = self.phase else { return }
+          let clean = VoiceTextSanitizer.cleanField(partial, maxLength: VoiceIntent.maxNotesLength)
+          self.phase = .listening(partialTranscript: clean)
+          self.publishListeningActivity(partial: clean)
+        },
+        onTranscribing: { [weak self] in
+          guard let self, self.isCurrent(expected) else { return }
+          self.phase = .transcribing
+          self.publishTranscribingActivity()
+          self.refreshCommands()
+        }
+      )
+    } catch is CancellationError {
+      return
+    } catch let error as VoiceCaptureError {
+      guard isCurrent(expected) else { return }
+      if error == .cancelled { return }
+      fail(error)
+      return
+    } catch {
+      guard isCurrent(expected) else { return }
+      fail(.audioEngineFailed("Transcription failed."))
+      return
+    }
+
+    guard isCurrent(expected) else { return }
+
+    let trimmed = VoiceTextSanitizer.cleanField(transcript, maxLength: VoiceIntent.maxNotesLength)
+    guard !trimmed.isEmpty else {
+      fail(.emptyTranscript)
+      return
+    }
+
+    // 4. Parse intent locally (Foundation Models if enabled & available, else deterministic fallback).
+    phase = .transcribing
+    publishTranscribingActivity()
+    refreshCommands()
+
+    let intent: VoiceIntent
+    do {
+      intent = try await intentParser.parse(
+        trimmed,
+        language: preferences.language,
+        useFoundationModels: preferences.useFoundationModels,
+        now: time.now(),
+        calendar: time.calendar()
+      )
+    } catch is CancellationError {
+      return
+    } catch let error as VoiceCaptureError {
+      guard isCurrent(expected) else { return }
+      fail(error)
+      return
+    } catch {
+      guard isCurrent(expected) else { return }
+      fail(.unrecognizedIntent)
+      return
+    }
+
+    guard isCurrent(expected) else { return }
+
+    // 5. Enforce mandatory confirmation gate strictly on the domain type.
+    if intent.requiresConfirmation {
+      enterConfirmation(for: intent, timeoutSeconds: preferences.confirmationTimeoutSeconds)
+      return
+    }
+
+    phase = .executing(intent)
+    publishExecutingActivity(for: intent)
+    refreshCommands()
+    await execute(intent, generation: expected)
+  }
+
+  private func enterConfirmation(for intent: VoiceIntent, timeoutSeconds: Int) {
+    let clamped = VoiceCapturePreferences.clampTimeout(timeoutSeconds)
+    let startedAt = time.now()
+    let expiresAt = startedAt.addingTimeInterval(TimeInterval(clamped))
+    generation += 1
+    let confirmGeneration = generation
+
+    phase = .awaitingConfirmation(intent, expiresAt: expiresAt)
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: "Confirm: \(intent.kind.displayTitle)",
+        systemImage: intent.kind.systemImage,
+        content: .countdown(startedAt...expiresAt),
+        priority: .timeSensitive,
+        action: LiveActivity.Action(title: "Confirm", commandKey: "voice.confirm")
+      )
+    )
+    refreshCommands()
+
+    confirmationTimeoutTask?.cancel()
+    confirmationTimeoutTask = context.run { [weak self, time] in
+      do {
+        try await time.sleep(TimeInterval(clamped))
+      } catch {
+        return
+      }
+      guard !Task.isCancelled, let self, self.isCurrent(confirmGeneration) else { return }
+      guard case .awaitingConfirmation = self.phase else { return }
+      self.phase = .idle
+      self.confirmationTimeoutTask = nil
+      self.context.endActivity(key: Self.activityKey)
+      self.refreshCommands()
+    }
+  }
+
+  // MARK: Action execution
+
+  private func execute(_ intent: VoiceIntent, generation expected: Int) async {
+    guard isCurrent(expected) else { return }
+
+    switch intent.kind {
+    case .reminder:
+      await executeReminder(intent, generation: expected)
+    case .calendarEvent:
+      await executeCalendarEvent(intent, generation: expected)
+    case .task:
+      applyDispatchResult(
+        dispatcher.addTask(intent.title, intent.date),
+        successMessage: "Added task: \(intent.title)",
+        generation: expected
+      )
+    case .quickNote:
+      applyDispatchResult(
+        dispatcher.addNote(intent.notes ?? intent.title),
+        successMessage: "Saved quick note.",
+        generation: expected
+      )
+    case .timer:
+      let kind = intent.timerKind ?? .focus
+      let label = kind == .pomodoro ? "Pomodoro" : "Focus Timer"
+      applyDispatchResult(
+        dispatcher.startTimer(kind),
+        successMessage: "Started \(label).",
+        generation: expected
+      )
+    case .bookmark:
+      applyDispatchResult(
+        dispatcher.saveBookmark(),
+        successMessage: "Saved active browser tab.",
+        generation: expected
+      )
+    case .keepAwake:
+      let action = intent.keepAwakeAction ?? .toggle
+      let message =
+        action == .stop
+        ? "Keep Awake turned off."
+        : (action == .toggle ? "Toggled Keep Awake." : "Keep Awake: \(action.displayLabel).")
+      applyDispatchResult(
+        dispatcher.keepAwake(action),
+        successMessage: message,
+        generation: expected
+      )
+    }
+  }
+
+  private func executeReminder(_ intent: VoiceIntent, generation expected: Int) async {
+    do {
+      let granted = try await context.requestAccess(to: .reminders) { [permissions] in
+        await permissions.requestReminders()
+      }
+      guard isCurrent(expected) else { return }
+      guard granted else {
+        fail(.remindersDenied)
+        return
+      }
+      try await eventKit.createReminder(
+        title: intent.title, notes: intent.notes, dueDate: intent.date)
+      guard isCurrent(expected) else { return }
+      complete(message: "Added reminder: \(intent.title)", generation: expected)
+    } catch PluginContextError.inactive, is CancellationError {
+      return
+    } catch let error as VoiceCaptureError {
+      guard isCurrent(expected) else { return }
+      fail(error)
+    } catch {
+      guard isCurrent(expected) else { return }
+      fail(.eventKitFailed(error.localizedDescription))
+    }
+  }
+
+  private func executeCalendarEvent(_ intent: VoiceIntent, generation expected: Int) async {
+    do {
+      let granted = try await context.requestAccess(to: .calendars) { [permissions] in
+        await permissions.requestCalendars()
+      }
+      guard isCurrent(expected) else { return }
+      guard granted else {
+        fail(.calendarsDenied)
+        return
+      }
+      let start = intent.date ?? time.now()
+      let end =
+        intent.endDate
+        ?? time.calendar().date(byAdding: .minute, value: 30, to: start)
+        ?? start.addingTimeInterval(1800)
+      try await eventKit.createCalendarEvent(
+        title: intent.title,
+        notes: intent.notes,
+        startDate: start,
+        endDate: end,
+        isAllDay: intent.isAllDay
+      )
+      guard isCurrent(expected) else { return }
+      complete(message: "Added event: \(intent.title)", generation: expected)
+    } catch PluginContextError.inactive, is CancellationError {
+      return
+    } catch let error as VoiceCaptureError {
+      guard isCurrent(expected) else { return }
+      fail(error)
+    } catch {
+      guard isCurrent(expected) else { return }
+      fail(.eventKitFailed(error.localizedDescription))
+    }
+  }
+
+  private func applyDispatchResult(
+    _ result: VoiceDispatchResult,
+    successMessage: String,
+    generation expected: Int
+  ) {
+    guard isCurrent(expected) else { return }
+    switch result {
+    case .performed:
+      complete(message: successMessage, generation: expected)
+    case .unavailable(let pluginName):
+      fail(.pluginUnavailable(pluginName))
+    case .failed(let message):
+      fail(.pluginActionFailed(message))
+    }
+  }
+
+  private func complete(message: String, generation expected: Int) {
+    guard isCurrent(expected) else { return }
+    phase = .completed(message: message)
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: "Voice Capture",
+        systemImage: "checkmark.circle.fill",
+        content: .text(message),
+        priority: .ambient
+      )
+    )
+    refreshCommands()
+
+    clearTask?.cancel()
+    clearTask = context.run { [weak self, time] in
+      do {
+        try await time.sleep(Self.completionDisplayDuration)
+      } catch {
+        return
+      }
+      guard !Task.isCancelled, let self, self.isCurrent(expected) else { return }
+      guard case .completed = self.phase else { return }
+      self.phase = .idle
+      self.clearTask = nil
+      self.context.endActivity(key: Self.activityKey)
+      self.refreshCommands()
+    }
+  }
+
+  private func fail(_ error: VoiceCaptureError) {
+    guard !isStopped, context.isActive else { return }
+    confirmationTimeoutTask?.cancel()
+    confirmationTimeoutTask = nil
+    clearTask?.cancel()
+    clearTask = nil
+    phase = .failed(error)
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: "Voice Capture",
+        systemImage: "exclamationmark.triangle.fill",
+        content: .text(error.userMessage),
+        priority: .standard
+      )
+    )
+    refreshCommands()
+  }
+
+  // MARK: Hotkey
+
+  private func syncHotkey() {
+    guard !isStopped else { return }
+    if preferences.hotkeyEnabled {
+      registerHotkey()
+    } else {
+      hotkey.unregister()
+      isHotkeyRegistered = false
+      hotkeyConflict = false
+    }
+  }
+
+  private func registerHotkey() {
+    let ok = hotkey.register { [weak self] in
+      self?.triggerFromShortcut()
+    }
+    isHotkeyRegistered = ok
+    hotkeyConflict = !ok
+  }
+
+  // MARK: Helpers
+
+  private func isCurrent(_ expected: Int) -> Bool {
+    !isStopped && context.isActive && generation == expected
+  }
+
+  private func cancelBackgroundTasks() {
+    captureTask?.cancel()
+    captureTask = nil
+    confirmationTimeoutTask?.cancel()
+    confirmationTimeoutTask = nil
+    clearTask?.cancel()
+    clearTask = nil
+  }
+
+  private func publishListeningActivity(partial: String) {
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: "Listening",
+        systemImage: "mic.fill",
+        content: .text(partial.isEmpty ? "Speak command…" : partial),
+        priority: .timeSensitive,
+        action: LiveActivity.Action(title: "Stop", commandKey: "voice.stop")
+      )
+    )
+  }
+
+  private func publishTranscribingActivity() {
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: "Voice Capture",
+        systemImage: "waveform",
+        content: .text("Processing…"),
+        priority: .timeSensitive,
+        action: LiveActivity.Action(title: "Cancel", commandKey: "voice.cancel")
+      )
+    )
+  }
+
+  private func publishExecutingActivity(for intent: VoiceIntent) {
+    context.publish(
+      LiveActivity(
+        key: Self.activityKey,
+        title: intent.kind.displayTitle,
+        systemImage: intent.kind.systemImage,
+        content: .text("Saving…"),
+        priority: .standard
+      )
+    )
+  }
+
+  private func savePreferences() {
+    do {
+      try context.setPreference(preferences, forKey: Self.preferencesKey)
+    } catch PluginContextError.inactive {
+      // Settings view may emit one trailing write after stop.
+    } catch {
+      assertionFailure("VoiceCapturePreferences must always be encodable: \(error)")
+    }
+  }
+
+  private func refreshCommands() {
+    var commands: [PluginCommand] = [
+      PluginCommand(
+        key: "voice.capture",
+        title: "Voice Command",
+        keywords: ["voice", "dictate", "speech", "microphone", "głos", "polecenie"],
+        systemImage: "mic"
+      ) { [weak self] in
+        self?.triggerFromShortcut()
+      }
+    ]
+
+    switch phase {
+    case .listening:
+      commands.append(
+        PluginCommand(
+          key: "voice.stop",
+          title: "Stop Listening",
+          keywords: ["voice", "stop", "done"],
+          systemImage: "stop.circle"
+        ) { [weak self] in
+          self?.finishListening()
+        }
+      )
+      commands.append(
+        PluginCommand(
+          key: "voice.cancel",
+          title: "Cancel Voice Command",
+          keywords: ["voice", "cancel", "abort"],
+          systemImage: "xmark"
+        ) { [weak self] in
+          self?.cancel()
+        }
+      )
+    case .transcribing:
+      commands.append(
+        PluginCommand(
+          key: "voice.cancel",
+          title: "Cancel Voice Command",
+          keywords: ["voice", "cancel", "abort"],
+          systemImage: "xmark"
+        ) { [weak self] in
+          self?.cancel()
+        }
+      )
+    case .awaitingConfirmation:
+      commands.append(
+        PluginCommand(
+          key: "voice.confirm",
+          title: "Confirm Voice Command",
+          keywords: ["voice", "confirm", "approve", "yes"],
+          systemImage: "checkmark.circle"
+        ) { [weak self] in
+          self?.confirm()
+        }
+      )
+      commands.append(
+        PluginCommand(
+          key: "voice.cancel",
+          title: "Cancel Voice Command",
+          keywords: ["voice", "cancel", "reject", "no"],
+          systemImage: "xmark"
+        ) { [weak self] in
+          self?.cancel()
+        }
+      )
+    case .idle, .executing, .completed, .failed:
+      break
+    }
+
+    context.setCommands(commands)
+  }
+}
