@@ -8,7 +8,7 @@
   - OS: `macOS 27.3.1` (`BuildVersion 26C91`), `arm64`
   - Toolchain: `Xcode 27.3` (`Build version 27C47`), `Apple Swift 6.4.4` (`swiftlang-6.4.4.3.6`)
   - SDK: `MacOSX.sdk 27.3` (`26C57`)
-  - Project SDK version: `NotchPluginSDK 1.0.0` (`Sources/NotchPluginSDK/NotchPluginSDKVersion.swift:19`)
+  - Project SDK version: `NotchPluginSDK 1.0.0` (`Sources/NotchPluginSDK/NotchPluginSDKVersion.swift:18`)
   - Live `NSScreen.main?.displayMetrics` used by the benchmark host:
     `id: 1`, `frame: (0.0, 0.0, 1728.0, 1117.0)`, `safeAreaTop: 32.0`, `auxiliaryLeftWidth: 771.5`, `auxiliaryRightWidth: 771.5`, `menuBarHeight: 33.0`, `isBuiltIn: true`, `obscuredWidth: 185.0`, `obscuredHeight: 32.0`, `compact=(675.5, 1085.0, 377.0, 32.0)`, `expanded=(544.0, 829.0, 640.0, 288.0)`
 
@@ -51,7 +51,7 @@ Issue `#70` framed two candidate approaches:
 
 | Criterion | Option 1: SDK-owned animated view carried inside `LiveActivity` | Option 2: Core-owned `.audioVisualizer` content + lock-free pull channel (**Recommended**) |
 | --- | --- | --- |
-| `LiveActivity: Hashable, Sendable` (`LiveActivity.swift:32`) | **Broken or awkward:** embedding a SwiftUI view/type-erased view closure or reference object breaks value equality and `Hashable`; workarounds require proxy IDs anyway. | **Preserved verbatim:** `AudioVisualizerSpec` is a small `Hashable, Sendable` value describing source (`.live(channelKey:)` or `.decorative`) and bar count (`3...8`). |
+| `LiveActivity: Hashable, Sendable` (`LiveActivity.swift:33`) | **Broken or awkward:** embedding a SwiftUI view/type-erased view closure or reference object breaks value equality and `Hashable`; workarounds require proxy IDs anyway. | **Preserved verbatim:** `AudioVisualizerSpec` is a small `Hashable, Sendable` value describing source (`.live(channelKey:)` or `.decorative`) and bar count (`3...8`). |
 | Linux pure-Swift compilation | **At risk:** requires `#if os(macOS)` around SwiftUI view payload types inside `NotchPluginSDK` models used by Linux unit tests. | **Preserved cleanly:** `NotchPluginSDK` exports only `Synchronization`-backed `AudioLevelSink` and plain value types; `CALayer` lives strictly under `Sources/NotchCore/macOS/`. |
 | Host renderer mandate (`CALayer` vs SwiftUI) | **Hard to enforce:** plugins naturally reach for `TimelineView` / `Canvas`, risking the measured `3.97%–9.52%` CPU regression. | **Enforced centrally:** `NotchCore` owns the single `CALayer` host renderer for every visualizer activity. |
 | Visibility, eviction, Focus & sleep lifecycle | **Plugin must guess** whether it holds a visible wing slot, is collapsed to an icon, is evicted, or is hidden by Focus. | **Host-owned:** `NotchCore` drives `onVisibilityChanged(Bool)` from the exact compact rendering state (plus synchronous `false` in `PluginRegistry.release(_:)` / `PluginContext.invalidate()`). |
@@ -169,10 +169,10 @@ Individual pass breakdowns for Pass 2 (`user` / `sys` / `wall` / `frames`):
 
 - **Pass 1 `S7b_idle_expanded` auto-collapse:** Teardown printed `mode=compact` because `HoverController` auto-collapsed during the 1.0 s warmup while the physical cursor sat outside the notch retention zone (`paused: true` kept `frames=0`, `0.028%`).
 - **Pass 2 desktop-activity noise (`S7b_fixed_idle_expanded` = `1.253%`):** In Pass 2, `triggerMode = .clickOnly` plus a benchmark-only pin kept `#expect(hub.host.mode == .expanded)` passing both before and after both passes with `frames=0`. However, `S7b_fixed_idle_expanded` measured `0.820%` (p1) / `1.686%` (p2) = **`1.253%`**, alongside identical spikes in unrelated zero-frame / low-frame passes:
-  - `S0a_pass2_static_text`: p1 `0.129%` → p2 `0.581%` (mean `0.355%`, vs quiet Pass 1 `S0a` `0.011%`), `user:sys = 2.40:1`.
-  - `S8a_calayer_live_15Hz`: p1 `0.286%` → p2 `1.147%`, `user:sys = 2.13:1`.
-  - `S8c_calayer_live_30Hz`: p1 `0.872%` → p2 `1.776%`, `user:sys = 1.97:1`.
-  - `S7b_fixed_idle_expanded`: p1 `0.820%` (`user:sys = 2.16:1`) → p2 `1.686%` (`user:sys = 2.25:1`).
+  - `S0a_pass2_static_text`: p1 `0.129%` → p2 `0.581%` (mean `0.355%`, vs quiet Pass 1 `S0a` `0.011%`), p2 `user:sys = 2.40:1`.
+  - `S8a_calayer_live_15Hz`: p1 `0.286%` → p2 `1.147%`, p2 `user:sys = 2.13:1`.
+  - `S8c_calayer_live_30Hz`: p1 `0.872%` → p2 `1.776%`, p2 `user:sys = 1.97:1`.
+  - `S7b_fixed_idle_expanded`: p1 `0.820%` (p1 `user:sys = 2.16:1`) → p2 `1.686%` (p2 `user:sys = 2.25:1`).
   - Meanwhile, **`WindowServer` sat at `42%–52%`** through `S0a–S8c` (vs `10.7%–22.6%` during Pass 1), and the quietest `S9a`/`S9b` runs (`0.897%`/`0.904%`, `0.702%`/`0.754%`) measured *lower* than `S8c` (`1.324%`) despite running the extra 48 kHz `SampleRing` pipeline.
   - This `~2.0–2.4:1` `user:sys` signature matches live desktop/cursor activity firing `NotchWindowController`'s `NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved)` (plus potential `Liquid Glass` compositor overhead in `.expanded` mode). It is **not** caused by visualizer frames (`frames=0` in both `S0a` and `S7b_fixed`). Re-measuring `S7b` on a quiet desktop with both `.liquidGlass` and `.classicBlack` and a global monitor event counter is required in the implementation PR's test plan (Section 8).
 
@@ -184,12 +184,12 @@ Individual pass breakdowns for Pass 2 (`user` / `sys` / `wall` / `frames`):
 
 - **`Sources/NotchCore/Geometry/NotchGeometry.swift:18`:** `wingWidth: CGFloat = 96` on each side of the camera housing (`185 pt` obscured width on `Mac17,8`).
 - **`Sources/NotchCore/Geometry/NotchGeometry.swift:22`:** `activePillWidth: CGFloat = 280` on non-notch displays.
-- **`Sources/NotchCore/macOS/NotchHostView.swift:79-105` (`CompactNotchView`):** `.padding(.horizontal, 10)` leaves **`86×32 pt`** per wing in notch mode.
+- **`Sources/NotchCore/macOS/NotchHostView.swift:81-108` (`CompactNotchView`):** `.padding(.horizontal, 10)` leaves **`86×32 pt`** per wing in notch mode.
 - **Visualizer bar footprint:** 5 bars × `2.5 pt` wide + 4 gaps × `2 pt` = **`20.5×14 pt`** (heights `3...14 pt`), leaving generous horizontal breathing room inside the `86×32 pt` wing beside a primary media activity in the left wing.
 
 ### 5.2 Critical `LiveActivityCoordinator` Ranking Rule
 
-`Sources/NotchCore/Activities/LiveActivityCoordinator.swift:81-93` ranks activities by the 4-tuple:
+`Sources/NotchCore/Activities/LiveActivityCoordinator.swift:80-92` ranks activities by the 4-tuple:
 
 ```swift
 private func rank(
@@ -222,11 +222,12 @@ This guarantees that any `.standard`, `.timeSensitive`, or `.critical` activity 
 | Compact mode, slot 0 (`activities.first`) or slot 1 (`others.count == 1`), not Focus-hidden, display awake & unlocked | **Yes** (`CALayer` bars) | **`true`** |
 | Evicted by higher-ranked activities (`visibleActivityLimit == 2` and 2+ `.standard`/higher activities present) | No | **`false`** |
 | `visibleActivityLimit == 1` while another activity occupies slot 0 | No | **`false`** |
-| `visibleActivityLimit == 3` and `visible.count == 3` (`others.count == 2` → icon-only collapse, `NotchHostView.swift:91-97`) | No (SF Symbol only) | **`false`** |
+| `visibleActivityLimit == 3` and `visible.count == 3` (`others.count == 2` → icon-only collapse, `NotchHostView.swift:95-100`) | No (SF Symbol only) | **`false`** |
 | `mode == .expanded` (`CompactNotchView` unmounted) | No | **`false`** |
 | `mode == .commandPalette` (`CompactNotchView` unmounted) | No | **`false`** |
 | Focus-hidden (`FocusFilterPolicy` filters `.media` category or `.ambient` priority) | No | **`false`** |
-| Display sleep or screen lock (`willSleepNotification` / `screensDidSleepNotification` / `com.apple.screenIsLocked`) | No | **`false`** |
+| Hidden on hosting display via `hostSettings.hiddenPlugins` (PR `#97`, `CORE-13` on `origin/main` `f4c8b9d`) | No | **`false`** |
+| Display sleep or screen lock (`willSleepNotification`, plus new `screensDidSleepNotification` / `com.apple.screenIsLocked` observers) | No | **`false`** |
 | `accessibilityReduceMotion == true` | Static bars / icon only (zero timer or `CABasicAnimation`) | **`false`** |
 | Plugin `stop()` / `PluginRegistry.release(_:)` / `PluginContext.invalidate()` | Removed | **`false`** (synchronous) |
 
@@ -235,6 +236,8 @@ This guarantees that any `.standard`, `.timeSensitive`, or `.critical` activity 
 ## 6. Swift 6 SDK API Sketch (`NotchPluginSDK 1.1.0`, Additive & Linux-Safe)
 
 > **No production code is added in this spike.** The sketch below defines the exact additive contract for the follow-up implementation PR.
+>
+> **Implementation note (`NotchWindowController`):** On current code, `NotchWindowController.swift:185` observes only `NSWorkspace.willSleepNotification`; `screensDidSleepNotification` and `com.apple.screenIsLocked` are currently observed only in `PluginCleaningLock` / `PluginEyeBreak`. The follow-up implementation PR must add those observers to the host / `NotchWindowController` so display sleep and screen lock reliably drive `onVisibilityChanged(false)`.
 
 ### 6.1 `AudioVisualizerSpec` & `LiveActivity.Content.audioVisualizer`
 
@@ -258,7 +261,7 @@ public struct AudioVisualizerSpec: Hashable, Sendable {
   }
 }
 
-// Additive case on LiveActivity.Content (LiveActivity.swift:36-45):
+// Additive case on LiveActivity.Content (LiveActivity.swift:38-47):
 case audioVisualizer(AudioVisualizerSpec)
 ```
 
@@ -284,8 +287,10 @@ public final class AudioLevelSink: Sendable {
 
   public func store(bar index: Int, level: Float) {
     guard index >= 0, index < Self.maxBars else { return }
-    let sanitized = level.isFinite ? min(1, max(0, level)) : 0
-    bars[index].store(sanitized.bitPattern, ordering: .relaxed)
+    let clamped = level.isFinite ? min(1, max(0, level)) : 0
+    // Normalize -0.0 to +0.0 for clean bit-pattern equality in unit tests.
+    let normalized: Float = clamped == 0 ? 0 : clamped
+    bars[index].store(normalized.bitPattern, ordering: .relaxed)
   }
 
   public func load(bar index: Int) -> Float {
@@ -304,11 +309,30 @@ public final class AudioLevelSink: Sendable {
 ### 6.3 `PluginHost`, `PluginContext` & `PluginRegistry` Lifecycle
 
 ```swift
-// Additive methods on PluginHost (PluginContext.swift:4-12) with default no-op extension
-// so existing test doubles stay source-compatible:
+// Declare as real protocol requirements on `public protocol PluginHost` (PluginContext.swift:4-12)
+// so dynamic dispatch through `private let host: any PluginHost` reaches `ActivePluginHost`:
 @MainActor
-extension PluginHost {
-  public func registerAudioLevelChannel(
+public protocol PluginHost: AnyObject {
+  func publish(_ activity: LiveActivity, from plugin: PluginID)
+  func endActivity(key: String, from plugin: PluginID)
+  func setCommands(_ commands: [PluginCommand], from plugin: PluginID)
+  /// Registers an in-process audio level channel owned by `plugin`.
+  func registerAudioLevelChannel(
+    key: String,
+    from plugin: PluginID,
+    onVisibilityChanged: @escaping @MainActor (Bool) -> Void
+  ) -> AudioLevelSink
+  /// Unregisters the audio level channel identified by `key` for `plugin`.
+  func unregisterAudioLevelChannel(key: String, from plugin: PluginID)
+  /// Unregisters every audio level channel owned by `plugin`, invoking `onVisibilityChanged(false)`
+  /// synchronously and clearing each sink.
+  func unregisterAllAudioLevelChannels(from plugin: PluginID)
+}
+
+// Default no-op implementations keep existing test doubles source-compatible:
+@MainActor
+public extension PluginHost {
+  func registerAudioLevelChannel(
     key: String,
     from plugin: PluginID,
     onVisibilityChanged: @escaping @MainActor (Bool) -> Void
@@ -316,7 +340,9 @@ extension PluginHost {
     AudioLevelSink()
   }
 
-  public func unregisterAudioLevelChannel(key: String, from plugin: PluginID) {}
+  func unregisterAudioLevelChannel(key: String, from plugin: PluginID) {}
+
+  func unregisterAllAudioLevelChannels(from plugin: PluginID) {}
 }
 
 // Matching wrappers on PluginContext:
@@ -325,14 +351,24 @@ extension PluginContext {
   public func registerAudioLevelChannel(
     key: String,
     onVisibilityChanged: @escaping @MainActor (Bool) -> Void
-  ) -> AudioLevelSink { ... }
+  ) -> AudioLevelSink {
+    guard isActive else { return AudioLevelSink() }
+    return host.registerAudioLevelChannel(
+      key: key,
+      from: manifest.id,
+      onVisibilityChanged: onVisibilityChanged
+    )
+  }
 
-  public func unregisterAudioLevelChannel(key: String) { ... }
+  public func unregisterAudioLevelChannel(key: String) {
+    guard isActive else { return }
+    host.unregisterAudioLevelChannel(key: key, from: manifest.id)
+  }
 }
 ```
 
-- **Teardown guarantee:** `PluginRegistry.release(_:)` (`Sources/NotchCore/Plugins/PluginRegistry.swift:134-138`) and `PluginContext.invalidate()` (`Sources/NotchPluginSDK/PluginContext.swift:127-133`) synchronously invoke `onVisibilityChanged(false)` for every registered channel, clear each `AudioLevelSink`, and unregister the channels before dropping the plugin instance — so no producer or timer can outlive plugin disablement.
-- **Version bump:** `NotchPluginSDKVersion.current` (`Sources/NotchPluginSDK/NotchPluginSDKVersion.swift:19`) moves from **`1.0.0` → `1.1.0`** (additive minor bump; `isCompatible(with:)` keeps every `1.0.0` plugin compatible because `required.minor <= current.minor`).
+- **Teardown guarantee:** `PluginRegistry.release(_:)` (`Sources/NotchCore/Plugins/PluginRegistry.swift:133-137`) calls `unregisterAllAudioLevelChannels(from: context.manifest.id)` synchronously (since `PluginContext` does not currently store channel keys/callbacks; alternatively `PluginContext.invalidate()` at `Sources/NotchPluginSDK/PluginContext.swift:127-133` can track them locally and clear/notify inside `invalidate()`). Either way, the host synchronously invokes `onVisibilityChanged(false)` for every registered channel, clears each `AudioLevelSink`, and unregisters the channels before dropping the plugin instance — so no producer or timer can outlive plugin disablement.
+- **Version bump:** `NotchPluginSDKVersion.current` (`Sources/NotchPluginSDK/NotchPluginSDKVersion.swift:18`) moves from **`1.0.0` → `1.1.0`** (additive minor bump; `isCompatible(with:)` keeps every `1.0.0` plugin compatible because `required.minor <= current.minor`).
 - **External `.notchplugin` NDJSON stance:** `ExternalPluginMessage` (`Sources/NotchCore/ExternalPlugins/ExternalPluginWireProtocol.swift`) stays unchanged; `.live(channelKey:)` audio level channels are **in-process only**. External plugins continue to run cleanly under `1.0.0` compatibility without streaming real-time audio frames over NDJSON.
 
 ### 6.4 `PluginAudioWaveform` `CaptureGate` Integration
@@ -394,7 +430,7 @@ When the follow-up implementation PR lands, `ARCHITECTURE.md` will receive these
      - Explicitly compare `S7b_fixed_idle_expanded` with **`.liquidGlass` vs `.classicBlack`** to isolate whether Pass 2's `1.253%` came purely from global mouse-monitor activity or also from macOS 27.3 `Liquid Glass` recompositing.
 4. **Real-hardware checklist (append to `docs/ORCHESTRATION_PLAN.md` at implementation time):**
    - Test on a physical notched MacBook with live Spotify/Apple Music playback and granted *System Audio Recording*.
-   - Confirm no `dev.notchhub.*` aggregate device leaks on disable, eviction, sleep, lock, or quit.
+   - Confirm no `dev.notchhub.waveform.*` aggregate device leaks on disable, eviction, sleep, lock, or quit (matches `Sources/PluginAudioWaveform/ProcessTap.swift:27`).
    - Confirm duplex Bluetooth/USB headset refusal keeps microphone indicator off.
    - Confirm Reduce Motion stops animation immediately and decorative mode displays honest Settings & Accessibility labels.
 
