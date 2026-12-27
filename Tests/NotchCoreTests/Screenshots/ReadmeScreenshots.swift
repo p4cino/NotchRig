@@ -32,6 +32,7 @@
   @testable import PluginLyrics
   @testable import PluginMicMute
   @testable import PluginNotchTerminal
+  @testable import PluginNotifications
   @testable import PluginPerAppAudio
   @testable import PluginQuickCalc
   @testable import PluginShortcuts
@@ -133,6 +134,10 @@
       try demo.utilities.stopLANShare()
 
       try await shoot(TeleprompterPlugin.manifest, as: "expanded-teleprompter")
+
+      try await demo.utilities.showNotifications()
+      try await shoot(NotificationsPlugin.manifest, as: "expanded-notifications")
+      try demo.utilities.clearNotifications()
 
       try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
 

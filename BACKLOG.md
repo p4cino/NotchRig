@@ -188,8 +188,9 @@ macOS nie daje publicznego API do cudzych powiadomień ani rozmów, więc więks
 | PLG-COM-01 | Lokalne API (Unix socket i CLI) do publikowania aktywności ze skryptów | P1 | – |
 | PLG-COM-02 | Status spotkania na podstawie użycia kamery i mikrofonu, bez podsłuchu treści | P2 | – |
 | PLG-COM-03 | Slack: wzmianki i status, token użytkownika | P2 | Keychain |
-| PLG-COM-04 | ⚠️ Spike, wysokie ryzyko: odczyt powiadomień innych aplikacji. Tylko przez Accessibility, kruche | P3 | Accessibility |
-| PLG-COM-05 | ⚠️ Spike, wysokie ryzyko: połączenia z iPhone'a. Brak publicznego API do odbierania | P3 | Accessibility |
+| PLG-COM-04 | Powiadomienia i spike inline reply. ✅ Kolejka `PluginNotifications` ([#39](https://github.com/p4cino/cmw-ai-apple/issues/39), PR [#93](https://github.com/p4cino/cmw-ai-apple/pull/93)): filtry per aplikacja, Focus Filters, opcjonalna Live Activity, sanityzacja Unicode `Cc`/`Cf`/bidi i `NoOpNotificationIngestor` bez prywatnych API i bez Accessibility. Spike [`docs/spikes/notifications-inline-reply.md`](docs/spikes/notifications-inline-reply.md): **NO-GO** dla bazy NC / FDA / domyślnego scrapingu Accessibility i inline reply (iMessage/WhatsApp/Slack); **GO** dla kolejki i osobnego `PLG-COM-03` | P2 | – |
+| PLG-COM-05 | ⚠️ Spike, wysokie ryzyko: połączenia z iPhone'a. Brak publicznego API do odbierania (Uwaga: issue `#42` o tym samym legacy ID dotyczyło Lock Screen — patrz niżej) | P3 | Accessibility |
+| PLG-COM-05b | Widgety na ekranie blokady ([#42](https://github.com/p4cino/cmw-ai-apple/issues/42), PR [#91](https://github.com/p4cino/cmw-ai-apple/pull/91)). ❌ **NO-GO** po spike'u [`docs/spikes/lock-screen-widgets.md`](docs/spikes/lock-screen-widgets.md): brak publicznego API na macOS 26/27 do rysowania nad `loginwindow` bez prywatnych API / osłabiania SIP; `WidgetKit` `accessory*` i `WidgetLocation` są niedostępne na macOS (nowe `@available(macOS 27.3)` dla `ActivityKit` do osobnej oceny w przyszłości) | P3 | – |
 | PLG-COM-06 | ⚠️ Spike, wysokie ryzyko: podgląd iMessage. Wymaga czytania prywatnej bazy | P3 | Full Disk Access |
 | PLG-COM-07 | ⚠️ Spike, wysokie ryzyko: Live Activities z iPhone'a. Mirroring jest zamknięty dla aplikacji | P3 | – |
 | PLG-COM-08 | [#71](https://github.com/p4cino/cmw-ai-apple/issues/71). ⚠️ Spike: aplikacje towarzyszące na iPhone'a i Androida (synchronizacja schowka, plików i aktywności z Maciem), jak „Beam” w Droppy. Najpierw ustalić, ile da się zrobić bez własnego serwera, na bazie LAN Share (#40). Z przeglądu konkurencji | P3 | Local Network |
@@ -253,24 +254,24 @@ blokowały scalenia. Żadna z wtyczek nie spotkała prawdziwego sprzętu (lista 
 | ID | Zadanie | Prio |
 | --- | --- | --- |
 | DIST-01 | Budowa pakietu `.app` (`arm64`) z `Info.plist`, opisami uprawnień i metadanymi App Intents (`Scripts/build-app.sh`, [#47](https://github.com/p4cino/cmw-ai-apple/issues/47)). 🟡 Gotowe, zostaje próba na Macu | P0 |
-| DIST-02 | **Przed pierwszym wydaniem** (przegląd konkurencji: Vorssaint i Atoll reklamują się podpisem i notaryzacją, Boring Notch jest karany za brak). Podpis Developer ID, hardened runtime i notaryzacja w CI ([#43](https://github.com/p4cino/cmw-ai-apple/issues/43)). ⬜ Dziś podpis ad-hoc | P1 |
+| DIST-02 | **Przed pierwszym wydaniem** (przegląd konkurencji: Vorssaint i Atoll reklamują się podpisem i notaryzacją, Boring Notch jest karany za brak). Podpis Developer ID, hardened runtime i notaryzacja w CI ([#43](https://github.com/p4cino/cmw-ai-apple/issues/43), PR [#92](https://github.com/p4cino/cmw-ai-apple/pull/92)). 🟡 Warunkowy pipeline (`Scripts/check-release-signing-config.sh`, `Scripts/notarize-dmg.sh`, `release.yml`, instrukcja Gatekeeper w `README.md`) gotowy; czeka na 6 opcjonalnych sekretów i pierwszy tag | P1 |
 | DIST-03 | Obraz `.dmg` publikowany w GitHub Releases (`Scripts/build-dmg.sh`, `release.yml`, [#47](https://github.com/p4cino/cmw-ai-apple/issues/47)). 🟡 Pipeline gotowy | P1 |
 | DIST-04 | Homebrew Cask. 🟡 Szablon w repo i wersja generowana przez pipeline; tap trzeba założyć ręcznie (`Packaging/Homebrew/README.md`) | P1 |
 | DIST-05 | Aktualizacje przez Sparkle 2 z podpisem EdDSA, kanały Stable i Beta, bez profilowania systemu. 🟡 Zakładka *Updates* w ustawieniach; przed pierwszym wydaniem potrzebny sekret `SPARKLE_EDDSA_PRIVATE_KEY` | P1 |
-| SDK-01 | Stabilne, wersjonowane API `NotchPluginSDK` z dokumentacją DocC i szablonem wtyczki | P1 |
-| SDK-02 | ⚠️ Spike: ładowanie zewnętrznych wtyczek. Osobny proces (ExtensionKit) czy bundle w procesie aplikacji | P2 |
+| SDK-01 | Stabilne, wersjonowane API `NotchPluginSDK 1.0.0` z dokumentacją DocC, `NotchPluginSDKVersion` i szablonem `Examples/SampleExternalPlugin/` ([#41](https://github.com/p4cino/cmw-ai-apple/issues/41), PR [#94](https://github.com/p4cino/cmw-ai-apple/pull/94)). ✅ Gotowe (`docs/EXTERNAL_PLUGINS.md`) | P1 |
+| SDK-02 | Ładowanie zewnętrznych wtyczek `.notchplugin` w osobnym procesie ([#41](https://github.com/p4cino/cmw-ai-apple/issues/41), PR [#94](https://github.com/p4cino/cmw-ai-apple/pull/94)). 🟡 Gotowe (`ExternalPluginDiscovery`, `TrustStore` z SHA-256, `WireProtocol`, `Supervisor`, `ExternalPluginProcessRunner` i UI *Trust & Enable…* w *Settings › Plugins*); zostaje ręczna próba GUI | P2 |
 | SDK-03 | Katalog wtyczek społeczności jako repozytorium Git, bez serwera | P3 |
 
 Pipeline wydania (tag `v*`) jest gotowy, ale nie ma jeszcze żadnego wydania ani tagu, więc `brew
-install --cask` i pobranie `.dmg` nie działają. Buildy są podpisane ad-hoc i niezanotaryzowane.
+install --cask` i pobranie `.dmg` nie działają. Bez 6 sekretów Developer ID buildy są podpisane ad-hoc
+i niezanotaryzowane.
 
 **Do decyzji**
 
-- **Licencja.** Bez pliku `LICENSE` projekt formalnie nie jest open source.
+- **Licencja.** ✅ Dodano plik `LICENSE` (MIT).
 - **Koszt notaryzacji.** Wymaga płatnego członkostwa w Apple Developer Program. Aplikacja pozostaje
-  darmowa, ale projekt ponosi ten koszt. Bez notaryzacji Gatekeeper blokuje pierwsze uruchomienie.
-- **Izolacja.** Wtyczka w procesie aplikacji dziedziczy jej uprawnienia, więc niezaufany kod wymaga
-  osobnego procesu.
+  darmowa, ale projekt ponosi ten koszt. Bez notaryzacji Gatekeeper blokuje pierwsze uruchomienie (instrukcja obejścia dla wydań ad-hoc jest w `README.md`).
+- **Izolacja.** ✅ Zewnętrzne wtyczki `.notchplugin` działają już w osobnym procesie (`posix_spawn` + NDJSON), są domyślnie niezaufane i wyłączone oraz wymagają jawnego zatwierdzenia SHA-256 w *Settings › Plugins*.
 
 ---
 

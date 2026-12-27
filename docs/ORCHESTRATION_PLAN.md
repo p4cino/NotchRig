@@ -18,22 +18,18 @@
 - **Wave 3 — Productivity & Daily Workflow (done):** `#27`, `#26`, `#31`, `#34` (prompts in [`docs/prompts/wave-3.md`](prompts/wave-3.md))
 - **Wave 4 — Offline Utilities & Audio DSP (done):** `#46`, `#28`, `#38`, `#35`
 - **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing (done):** `#33`, `#40`, `#36`, `#45`
-- **Wave 6 (next) — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
-- **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
+- **Wave 6 (done) — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
+- **Wave 7 (done) — Public SDK, Signing & Notarization:** `#41`, `#43`
 
-**Status (27 Dec 2026):** Waves 0, 0.5, 1, 2, 3, 4 and 5 are merged (`#48`–`#87`), followed by
-PR `#89` fixing findings from live-Mac QA on `Mac17,8` / `macOS 27.3.1` (`PluginLANShare`
-`isComplete: true` framing + RFC 1918-only addresses + `LANShareLoopbackTests`,
-`FileDropOffer.requiresChooser` for `CloudUpload` and `LANShare`, `PluginQuickCalc` migration to
-`api.frankfurter.dev/v2/rates`, `PluginVoiceCapture` Polish Keep Awake negation + DTO validation +
-case-insensitive `<transcript>` escaping, expanded-notch vertical `ScrollView` containers +
-`NotchLayoutBoundsTests`, and the `NotchHostView` `#ActorIsolatedCall` fix). GitHub Actions do not
-start (the account's billing blocks them), so every merge so far was verified locally with the three
-commands of the quality gate below. Fix the billing before relying on CI again. Open: interactive
-TCC/hardware flows still need manual verification (see [the checklist below](#hardware-verification-checklist)).
-The review follow-ups of Waves 4 and 5 are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów*).
-Next: Wave 6 (`#39`, `#42`) and Wave 7 (`#43`, `#41`), with prompts in
-[`docs/prompts/wave-6.md`](prompts/wave-6.md).
+**Status (27 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`),
+with 43 built-in plugins plus isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.0.0`.
+PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` (MIT) and updated
+`.github/workflows/ci.yml` (formatting lint, `-warnings-as-errors`, Linux job) are added in the
+Wave 6–7 closing PR. GitHub Actions do not start (the account's billing blocks them), so every merge
+so far was verified locally. Remaining: fix CI billing, finish interactive TCC/hardware checks
+([checklist below](#hardware-verification-checklist)), add optional signing secrets and
+`SPARKLE_EDDSA_PRIVATE_KEY`, publish tag `v0.1.0`, and triage the six competitive-review issues
+(`#66`–`#71`). The review follow-ups of Waves 4 and 5 are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów*).
 
 ---
 
@@ -65,10 +61,10 @@ Next: Wave 6 (`#39`, `#42`) and Wave 7 (`#43`, `#41`), with prompts in
 | `#36` | `[PLG-COMM-03]` Teleprompter | `PluginTeleprompter` | 5 | Merged in `#87`. Anchored-fraction playback, one sleeping task, optional window under the camera that is always `sharingType = .none` (the script inside the notch follows *Hide from screen capture*). No permission. Not tried on a notch Mac or over screen sharing. |
 | `#40` | `[PLG-UTIL-04]` LAN File Share (QR) | `PluginLANShare` | 5 | Merged in `#86`. Temporary token-gated HTTP server strictly on one private RFC 1918 IPv4 address (no fallback to non-private addresses) after a drop; **disabled by default** because it serves files off the Mac; adds to `NSLocalNetworkUsageDescription`. Takes `anything`, one file, with `requiresChooser = true` so a drop always requires explicit chooser tile confirmation. Not tried on a real network. |
 | `#45` | `[PLG-SYS-04]` Cleaning Lock, Eye Break, Snapping & Cloud | `PluginCleaningLock`, `PluginEyeBreak`, `PluginWindowSnapping`, `PluginCloudUpload` | 5 | Merged in `#85`. `PluginCleaningLock` (5× Esc failsafe, hard-capped timeout, fails open), `PluginEyeBreak`, `PluginWindowSnapping` (Accessibility, drag-to-top off by default) and `PluginCloudUpload` (one file, 43 extensions, Keychain token, pinned HTTPS hosts; `PluginKeychain` dependency). Nothing was tried against the real system or a real account. |
-| `#39` | `[PLG-COMM-02]` Notifications (+ Inline Reply Spike) | `PluginNotifications` | 6 | Depends on `#24`. Spike `PLG-COMM-02b` must confirm public API boundaries first. |
-| `#42` | `[PLG-COMM-05]` Lock Screen Widgets (Spike) | RFC / Spike doc | 6 | Technical feasibility + Go / No-Go recommendation only; no SIP weakening. |
-| `#41` | `[DIST-03]` Public `NotchPluginSDK` & External Plugins | `NotchPluginSDK`, XPC loader | 7 | Stabilize after ~30 built-in plugins have validated the SDK contract. |
-| `#43` | `[DIST-02]` Optional Developer ID Signing & Notarization | Release workflow / `README.md` | 7 | Depends on `#47`. |
+| `#39` | `[PLG-COMM-02]` Notifications (+ Inline Reply Spike) | `PluginNotifications` | 6 | Merged in `#93`. Spike `docs/spikes/notifications-inline-reply.md`: **NO-GO** for NC DB/FDA/default Accessibility scraping and third-party inline replies; **GO** for ingestor-fed queue (`NoOpNotificationIngestor` default) and separate `PLG-COM-03`. Per-app allow/deny filters, Focus Filters, Unicode `Cc`/`Cf`/bidi sanitization. |
+| `#42` | `[PLG-COMM-05]` Lock Screen Widgets (Spike) | RFC / Spike doc | 6 | Closed in `#91`. **NO-GO** via public APIs on macOS 26/27 (`docs/spikes/lock-screen-widgets.md`); no dummy plugin added. |
+| `#41` | `[DIST-03]` Public `NotchPluginSDK` & External Plugins | `NotchPluginSDK`, `NotchCore/ExternalPlugins`, `Examples/SampleExternalPlugin` | 7 | Merged in `#94`. `NotchPluginSDKVersion` (`1.0.0`) + DocC, out-of-process `.notchplugin` loader with SHA-256 trust pinning, `reservedIDs`, pre-spawn `O_NOFOLLOW` verification, bounded `EventDispatcher`, *Settings › Plugins* approval dialog, and `docs/EXTERNAL_PLUGINS.md`. |
+| `#43` | `[DIST-02]` Optional Developer ID Signing & Notarization | Release workflow / `Scripts/` / `README.md` | 7 | Merged in `#92`. Conditional 6-secret signing/notarization in `release.yml`, fail-fast validator, post-staple `.sha256`/EdDSA/cask ordering, and macOS 26/27 Gatekeeper docs in `README.md`. Not yet run against real Apple credentials. |
 
 ---
 
@@ -88,7 +84,7 @@ Next: Wave 6 (`#39`, `#42`) and Wave 7 (`#43`, `#41`), with prompts in
 2. **Core Audio Process Tap sequencing (`#25` → `#46`):** Land `PluginAudioWaveform` (`#25`) in
    Wave 2 to validate macOS 26+ Process Tap setup, suspension, and teardown before building
    `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4. Done, but each of the three plugins
-   carries its own backend; a shared tap module is an open decision (ARCHITECTURE §26), and none of
+   carries its own backend; a shared tap module is an open decision (ARCHITECTURE §27), and none of
    them has run a real tap.
 3. **Shared `PluginKeychain`:** Non-DevHub plugins (`#30 PluginAIQuota`, `#45 PluginCloudUpload`, and
    future `SpotifyTokenStore`) import `PluginKeychain` directly rather than `DevHubCore`. Neither
@@ -160,7 +156,9 @@ first.
 | Quick Calc (`#38`) | Turn on manual refresh and press *Refresh* | One request to `api.frankfurter.dev` (`/v2/rates`), rates change, and nothing is requested before |
 | Eye Break (`#45`) | Let a break come due; start a FaceTime call; lock the screen; sleep | A countdown and the *Skip* pill; the timer pauses for the call, the lock and sleep and resumes after |
 | Teleprompter (`#36`) | On a Mac with a notch: write a script in *Settings › Plugins*, play it, hover, collapse the notch, open the window under the camera; share the screen in Zoom or Meet, and record with QuickTime; turn *Hide from screen capture* on and off | The script sits right under the camera and scrolls smoothly at 60 and 120 Hz; it holds when hovered and when the notch collapses, a moment after the animation starts; the window under the camera is never in the shared screen or recording; the in-notch script is visible there unless the setting is on |
-| Notch layout | Open every new plugin tab on a notch Mac and on an external display | Each view fits the expanded notch (`608 × 192 pt`); Notch Terminal, Quick Calc, File Converter and Color Picker & QR scroll vertically with pinned header/footer |
+| Notch layout | Open every new plugin tab on a notch Mac and on an external display | Each view fits the expanded notch (`608 × 192 pt`); Notch Terminal, Quick Calc, File Converter, Color Picker & QR and Notifications scroll vertically with pinned header/footer |
+| Notifications (`#39`) | Open the Notifications tab and *Settings › Plugins › Notifications*; toggle a Focus filter hiding Communication plugins | Empty state explains macOS's public-API limit honestly with no permission prompt; Focus hides the tab and suppresses any future Live Activity |
+| External Plugins (`#41`) | Run `Examples/SampleExternalPlugin/build.sh`, install the bundle into `~/Library/Application Support/NotchHub/ExternalPlugins`, click *Rescan* in *Settings › Plugins*, approve *Trust & Enable…*, then rebuild the binary and rescan | Disabled and untrusted until approved; dialog shows SDK version, sanitized path, permissions and SHA-256 prefix; rebuilt binary invalidates and disables trust automatically |
 
 ## Wave Thread Prompts
 
@@ -180,7 +178,7 @@ lists are done or planned. What is not:
 
 | Gap | Where it is tracked | Proposed handling |
 | --- | --- | --- |
-| No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Move `#43` ahead of the first release (it was meant to land before Wave 5; Wave 5 is now done, so it is next), and publish a first tag. The most visible gap. |
+| No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Optional signing/notarization workflow is merged (`#92`); configure the 6 secrets and publish a first tag. |
 | Launcher: search apps, files and settings, snippets, from one shortcut | `PLG-UTIL-09` (`#68`), with `CORE-07` and `PLG-UTIL-08` | Needs the global shortcut first. |
 | Apple's camera island on the new MacBook Pro | `CORE-12` (`#66`) (spike) | Verify the hardware and its API before any design. |
 | Settings per display | `CORE-13` (`#67`) | Low priority. |
