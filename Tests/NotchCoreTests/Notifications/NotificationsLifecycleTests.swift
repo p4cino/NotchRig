@@ -306,4 +306,197 @@ struct NotificationsLifecycleTests {
     #expect(hub.commands.search("").isEmpty)
     #expect(clock.sleeperCount == 0)
   }
+
+  @Test func simultaneousOutOfRangeNormalizationAndDisableEndsLiveActivity() async throws {
+    let clock = NotificationsManualClock()
+    let ingestor = NotificationsFakeIngestor()
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(NotificationsPlugin.self) {
+      NotificationsPlugin(
+        ingestorFactory: { ingestor },
+        clock: clock.notificationClock
+      )
+    }
+
+    let model = try activeModel(in: hub)
+    ingestor.emit(makeItem("n1", offset: 1))
+    await settle()
+    #expect(hub.activities.ranked.count == 1)
+    #expect(clock.sleeperCount == 1)
+
+    // Assign both an out-of-range queue size / duration and liveActivityEnabled: false at once.
+    var updated = model.settings
+    updated.maxQueueSize = 1
+    updated.liveActivityDurationSeconds = 999
+    updated.liveActivityEnabled = false
+    model.settings = updated
+    await settle()
+
+    #expect(model.settings.maxQueueSize == NotificationQueue.capacityRange.lowerBound)
+    #expect(
+      model.settings.liveActivityDurationSeconds
+        == NotificationsSettings.liveActivityDurationRange.upperBound
+    )
+    #expect(!model.settings.liveActivityEnabled)
+    #expect(model.activeActivityID == nil)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func settingsNormalizationHandlesNonFiniteOutOfRangeAndMissingKeys() throws {
+    let clamped = NotificationsSettings(
+      maxQueueSize: -10,
+      liveActivityDurationSeconds: .nan
+    )
+    #expect(clamped.maxQueueSize == NotificationQueue.capacityRange.lowerBound)
+    #expect(
+      clamped.liveActivityDurationSeconds
+        == NotificationsSettings.defaultLiveActivityDurationSeconds
+    )
+
+    let infinite = NotificationsSettings(
+      maxQueueSize: 9999,
+      liveActivityDurationSeconds: .infinity
+    )
+    #expect(infinite.maxQueueSize == NotificationQueue.capacityRange.upperBound)
+    #expect(
+      infinite.liveActivityDurationSeconds
+        == NotificationsSettings.defaultLiveActivityDurationSeconds
+    )
+
+    let decoded = try JSONDecoder().decode(NotificationsSettings.self, from: Data("{}".utf8))
+    #expect(decoded == NotificationsSettings())
+
+    let outOfRangeJSON = """
+      {"maxQueueSize":999,"liveActivityDurationSeconds":1}
+      """
+    let decodedClamped = try JSONDecoder().decode(
+      NotificationsSettings.self,
+      from: Data(outOfRangeJSON.utf8)
+    )
+    #expect(decodedClamped.maxQueueSize == NotificationQueue.capacityRange.upperBound)
+    #expect(
+      decodedClamped.liveActivityDurationSeconds
+        == NotificationsSettings.liveActivityDurationRange.lowerBound
+    )
+  }
+
+  @Test func shrinkingQueueSizeEvictsActiveActivityAndEndsIt() async throws {
+    let clock = NotificationsManualClock()
+    let ingestor = NotificationsFakeIngestor()
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(NotificationsPlugin.self) {
+      NotificationsPlugin(
+        ingestorFactory: { ingestor },
+        clock: clock.notificationClock
+      )
+    }
+
+    let model = try activeModel(in: hub)
+    model.settings.maxQueueSize = 10
+
+    // Publish an older unread notification so it becomes the active Live Activity.
+    ingestor.emit(makeItem("active-oldest", offset: 1))
+    await settle()
+    #expect(model.activeActivityID == "active-oldest")
+    #expect(hub.activities.ranked.count == 1)
+
+    // Add 5 newer already-read items (active-oldest stays active because none are unread).
+    for offset in 2...6 {
+      ingestor.emit(
+        NotificationItem(
+          id: "read-\(offset)",
+          bundleID: "com.apple.mail",
+          appName: "Mail",
+          title: "Read \(offset)",
+          body: "",
+          receivedAt: Date(timeIntervalSince1970: 1_767_000_000 + Double(offset)),
+          isRead: true
+        )
+      )
+    }
+    await settle()
+    #expect(model.items.count == 6)
+    #expect(model.activeActivityID == "active-oldest")
+
+    // Shrinking maxQueueSize to 5 evicts active-oldest and must end its Live Activity.
+    model.settings.maxQueueSize = 5
+    await settle()
+    #expect(model.items.count == 5)
+    #expect(!model.items.contains { $0.id == "active-oldest" })
+    #expect(model.activeActivityID == nil)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func dismissAndMarkReadTargetActiveVersusNonActiveActivity() async throws {
+    let clock = NotificationsManualClock()
+    let ingestor = NotificationsFakeIngestor()
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(NotificationsPlugin.self) {
+      NotificationsPlugin(
+        ingestorFactory: { ingestor },
+        clock: clock.notificationClock
+      )
+    }
+
+    let model = try activeModel(in: hub)
+    ingestor.emit(makeItem("older", offset: 1))
+    ingestor.emit(makeItem("newest", offset: 2))
+    await settle()
+    #expect(model.activeActivityID == "newest")
+    #expect(hub.activities.ranked.first?.activity.title == "Mail (2)")
+
+    // Dismissing non-active item preserves active Live Activity and updates unread badge.
+    model.dismiss(id: "older")
+    await settle()
+    #expect(model.activeActivityID == "newest")
+    #expect(hub.activities.ranked.first?.activity.title == "Mail")
+
+    // Re-add an older unread item and verify badge refreshes without resetting expiry.
+    await clock.advance(by: 4)
+    ingestor.emit(makeItem("older-2", offset: 1.5))
+    await settle()
+    #expect(model.activeActivityID == "newest")
+    #expect(hub.activities.ranked.first?.activity.title == "Mail (2)")
+    #expect(clock.sleeperCount == 1)
+
+    // Marking the non-active item read preserves active activity and drops badge back to 1.
+    model.markRead(id: "older-2")
+    await settle()
+    #expect(model.activeActivityID == "newest")
+    #expect(hub.activities.ranked.first?.activity.title == "Mail")
+
+    // Marking active item read ends Live Activity immediately.
+    model.markRead(id: "newest")
+    await settle()
+    #expect(model.activeActivityID == nil)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func stopIsIdempotent() async throws {
+    let ingestor = NotificationsFakeIngestor()
+    let clock = NotificationsManualClock()
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(NotificationsPlugin.self) {
+      NotificationsPlugin(
+        ingestorFactory: { ingestor },
+        clock: clock.notificationClock
+      )
+    }
+
+    let model = try activeModel(in: hub)
+    ingestor.emit(makeItem("n1", offset: 1))
+    await settle()
+
+    model.stop()
+    model.stop()
+    await settle()
+    #expect(model.isStopped)
+    #expect(ingestor.stopCount == 1)
+    #expect(clock.sleeperCount == 0)
+    #expect(hub.activities.ranked.isEmpty)
+    #expect(hub.commands.search("").isEmpty)
+  }
 }

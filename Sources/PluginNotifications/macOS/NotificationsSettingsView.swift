@@ -27,6 +27,9 @@
           Text(mode.displayName).tag(mode)
         }
       }
+      .onChange(of: model.settings.filterPolicy.mode) { _, _ in
+        draftBundleID = ""
+      }
 
       if let listMode = activeListMode {
         VStack(alignment: .leading, spacing: 6) {
@@ -94,9 +97,9 @@
     }
 
     private func addDraft(to listMode: NotificationFilterMode) {
-      if model.addBundleID(draftBundleID, to: listMode) {
-        draftBundleID = ""
-      }
+      guard NotificationFilterPolicy.normalizeBundleID(draftBundleID) != nil else { return }
+      _ = model.addBundleID(draftBundleID, to: listMode)
+      draftBundleID = ""
     }
   }
 #endif

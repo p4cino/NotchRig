@@ -133,4 +133,62 @@ struct NotificationQueueTests {
     #expect(fallback.title == "Notification")
     #expect(fallback.body.isEmpty)
   }
+
+  @Test func stripsUnicodeFormatBidiSeparatorsAndCapsFallbackAppName() {
+    let longBundle = "com.example." + String(repeating: "x", count: 140)
+    let zwjEmoji = "\u{1F468}\u{200D}\u{1F4BB}"
+    let sanitized = NotificationItem(
+      id: "id\u{200B}\u{202E}\u{200D}1",
+      bundleID: longBundle + "\u{200B}",
+      appName: "   \u{200B}   ",
+      title: "\u{202A}Hello\u{202E} \(zwjEmoji)\u{FEFF}",
+      body: "first\u{2028}second\u{2029}third\u{200B}\u{2066}fourth\u{2069} \(zwjEmoji)",
+      receivedAt: baseDate
+    )
+
+    #expect(sanitized.id == "id1")
+    #expect(!sanitized.bundleID.contains("\u{200B}"))
+    #expect(sanitized.appName.count == NotificationItem.maxAppNameLength)
+    #expect(sanitized.title == "Hello \(zwjEmoji)")
+    #expect(sanitized.body == "first second thirdfourth \(zwjEmoji)")
+  }
+
+  @Test func rejectsInvisibleOnlyIDAndNonFiniteDates() {
+    var queue = NotificationQueue(capacity: 10)
+    let invisibleAdded = queue.enqueue(
+      NotificationItem(
+        id: "  \u{200B}\u{200C}\u{202E}\u{FEFF}\u{061C}  ",
+        bundleID: "com.apple.mail",
+        appName: "Mail",
+        title: "Invisible",
+        body: "",
+        receivedAt: baseDate
+      )
+    )
+    let nanAdded = queue.enqueue(
+      NotificationItem(
+        id: "nan-date",
+        bundleID: "com.apple.mail",
+        appName: "Mail",
+        title: "NaN",
+        body: "",
+        receivedAt: Date(timeIntervalSinceReferenceDate: .nan)
+      )
+    )
+    let infAdded = queue.enqueue(
+      NotificationItem(
+        id: "inf-date",
+        bundleID: "com.apple.mail",
+        appName: "Mail",
+        title: "Inf",
+        body: "",
+        receivedAt: Date(timeIntervalSinceReferenceDate: .infinity)
+      )
+    )
+
+    #expect(!invisibleAdded)
+    #expect(!nanAdded)
+    #expect(!infAdded)
+    #expect(queue.isEmpty)
+  }
 }

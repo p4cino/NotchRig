@@ -22,9 +22,9 @@ final class NotificationsModel {
         settings = normalized
         return
       }
-      if settings != oldValue {
-        applySettingsChange(from: oldValue, to: settings)
-      }
+      guard settings != lastAppliedSettings else { return }
+      lastAppliedSettings = settings
+      applySettingsChange(to: settings)
     }
   }
 
@@ -36,6 +36,7 @@ final class NotificationsModel {
   @ObservationIgnored private let ingestor: any NotificationIngestor
   @ObservationIgnored private let clock: NotificationClock
   @ObservationIgnored private let isFocusSuppressed: @MainActor () -> Bool
+  @ObservationIgnored private var lastAppliedSettings: NotificationsSettings
   @ObservationIgnored private var expiryTask: Task<Void, Never>?
   @ObservationIgnored private var generation: UInt64 = 0
 
@@ -53,6 +54,7 @@ final class NotificationsModel {
     let loaded: NotificationsSettings =
       context.preference(forKey: NotificationsSettings.preferenceKey) ?? NotificationsSettings()
     self.settings = loaded
+    self.lastAppliedSettings = loaded
     self.queue = NotificationQueue(capacity: loaded.maxQueueSize)
 
     refreshCommands()
@@ -66,10 +68,6 @@ final class NotificationsModel {
   var items: [NotificationItem] { queue.items }
   var unreadCount: Int { queue.unreadCount }
 
-  var isActivitySuppressedByFocus: Bool {
-    isFocusSuppressed()
-  }
-
   /// Accepts an incoming notification if active and allowed by the per-app filter policy.
   @discardableResult
   func ingest(_ item: NotificationItem) -> Bool {
@@ -78,8 +76,12 @@ final class NotificationsModel {
     guard queue.enqueue(item) else { return false }
 
     refreshCommands()
-    if !item.isRead, queue.newestUnread?.id == item.id {
-      publishLiveActivityIfAllowed(for: item)
+    if !item.isRead {
+      if queue.newestUnread?.id == item.id {
+        publishLiveActivityIfAllowed(for: item)
+      } else {
+        refreshActiveLiveActivityBadge()
+      }
     }
     return true
   }
@@ -89,6 +91,8 @@ final class NotificationsModel {
     guard queue.dismiss(id: id) else { return }
     if activeActivityID == id {
       endLiveActivity()
+    } else {
+      refreshActiveLiveActivityBadge()
     }
     refreshCommands()
   }
@@ -105,6 +109,8 @@ final class NotificationsModel {
     guard queue.markRead(id: id) else { return }
     if activeActivityID == id {
       endLiveActivity()
+    } else {
+      refreshActiveLiveActivityBadge()
     }
     refreshCommands()
   }
@@ -132,10 +138,6 @@ final class NotificationsModel {
     settings.filterPolicy.removeBundleID(raw, from: list)
   }
 
-  func currentTime() -> Date {
-    clock.now()
-  }
-
   /// Synchronously releases the ingestor, expiry task, Live Activity, and commands.
   func stop() {
     guard !isStopped else { return }
@@ -160,20 +162,7 @@ final class NotificationsModel {
     expiryTask?.cancel()
     expiryTask = nil
     activeActivityID = item.id
-
-    let unread = queue.unreadCount
-    let title = unread > 1 ? "\(item.appName) (\(unread))" : item.appName
-    let preview = item.title
-    let activity = LiveActivity(
-      key: Self.activityKey,
-      title: title,
-      systemImage: "bell.badge",
-      content: .text(preview),
-      priority: .standard,
-      relevantContexts: [],
-      action: LiveActivity.Action(title: "Clear", commandKey: Self.dismissAllCommandKey)
-    )
-    context.publish(activity)
+    publishActivitySnapshot(for: item)
 
     let duration = settings.liveActivityDurationSeconds
     let expectedGeneration = generation
@@ -191,6 +180,34 @@ final class NotificationsModel {
     }
   }
 
+  private func refreshActiveLiveActivityBadge() {
+    guard let activeActivityID else { return }
+    guard !isStopped, settings.liveActivityEnabled, !isFocusSuppressed() else {
+      endLiveActivity()
+      return
+    }
+    guard let activeItem = queue.items.first(where: { $0.id == activeActivityID }) else {
+      endLiveActivity()
+      return
+    }
+    publishActivitySnapshot(for: activeItem)
+  }
+
+  private func publishActivitySnapshot(for item: NotificationItem) {
+    let unread = queue.unreadCount
+    let title = unread > 1 ? "\(item.appName) (\(unread))" : item.appName
+    let activity = LiveActivity(
+      key: Self.activityKey,
+      title: title,
+      systemImage: "bell.badge",
+      content: .text(item.title),
+      priority: .standard,
+      relevantContexts: [],
+      action: LiveActivity.Action(title: "Clear", commandKey: Self.dismissAllCommandKey)
+    )
+    context.publish(activity)
+  }
+
   private func endLiveActivity() {
     expiryTask?.cancel()
     expiryTask = nil
@@ -200,16 +217,13 @@ final class NotificationsModel {
 
   // MARK: - Persistence & Commands
 
-  private func applySettingsChange(
-    from oldValue: NotificationsSettings,
-    to newValue: NotificationsSettings
-  ) {
+  private func applySettingsChange(to newValue: NotificationsSettings) {
     guard !isStopped else { return }
     let evicted = queue.setCapacity(newValue.maxQueueSize)
     if let activeActivityID, evicted.contains(activeActivityID) {
       endLiveActivity()
     }
-    if oldValue.liveActivityEnabled, !newValue.liveActivityEnabled {
+    if !newValue.liveActivityEnabled {
       endLiveActivity()
     }
     refreshCommands()

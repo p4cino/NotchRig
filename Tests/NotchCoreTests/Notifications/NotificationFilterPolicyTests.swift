@@ -67,4 +67,14 @@ struct NotificationFilterPolicyTests {
     policy.denyList = ["  COM.FOO.BAR ", "", "\t"]
     #expect(policy.denyList == ["com.foo.bar"])
   }
+
+  @Test func formatAndBidiCharactersCannotBypassDenyList() {
+    let policy = NotificationFilterPolicy(mode: .denyList, denyList: ["com.apple.mail"])
+    #expect(!policy.allows(bundleID: "com.apple.mail\u{200B}"))
+    #expect(!policy.allows(bundleID: "\u{202E}com.apple.mail\u{2069}"))
+    #expect(!policy.allows(bundleID: "\u{FEFF}COM.APPLE.MAIL\u{200C}\u{200D}\u{061C}"))
+    #expect(NotificationFilterPolicy.normalizeBundleID("  \u{200B}\u{202A}\u{FEFF}  ") == nil)
+    #expect(NotificationItem.normalizeBundleID("com.apple.mail\nfoo") == "com.apple.mailfoo")
+    #expect(NotificationItem.normalizeBundleID("com.apple.mail\u{2028}bar") == "com.apple.mailbar")
+  }
 }

@@ -43,6 +43,7 @@ public struct NotificationQueue: Sendable {
   @discardableResult
   public mutating func enqueue(_ item: NotificationItem) -> Bool {
     guard !item.id.isEmpty else { return false }
+    guard item.receivedAt.timeIntervalSinceReferenceDate.isFinite else { return false }
     guard !entries.contains(where: { $0.item.id == item.id }) else { return false }
 
     entries.append(Entry(item: item, sequence: nextSequence))
