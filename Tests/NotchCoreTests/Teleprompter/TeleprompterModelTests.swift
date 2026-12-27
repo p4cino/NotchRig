@@ -397,10 +397,10 @@ struct TeleprompterModelTests {
     #expect(!model.isPanelOpen)
     #expect(model.activeSurface == .notch)
     #expect(host.command("teleprompter.panel")?.title == "Show Teleprompter Under Camera")
-    // The notch has to measure again, because the change of surface cleared the measurement.
-    model.updateLayout(contentHeight: 1200, viewportHeight: 200, on: .notch)
+    // Its view stays and does not measure again, so the measurement must have been kept.
     await settle()
     #expect(model.isRunning)
+    #expect(model.playback.maxOffset == 1000)
   }
 
   @Test func theSecondTimeThePanelOpensItMeasuresAgain() async {

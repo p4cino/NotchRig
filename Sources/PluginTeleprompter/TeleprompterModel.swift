@@ -194,11 +194,18 @@ final class TeleprompterModel {
 
   func showPanel() {
     guard !isStopped, context.isActive, !isPanelOpen else { return }
+    let measured = (content: contentHeight, viewport: viewportHeight)
     isPanelOpen = true
     surfaceDidChange()
     guard panel.show(model: self) else {
+      // The notch's view is still there and will not measure again, so give its measurement back.
       isPanelOpen = false
       surfaceDidChange()
+      contentHeight = measured.content
+      viewportHeight = measured.viewport
+      updatePlayback {
+        $0.setMetrics(contentHeight: scrolledHeight, viewportHeight: viewportHeight, at: $1)
+      }
       return
     }
     publishCommands()

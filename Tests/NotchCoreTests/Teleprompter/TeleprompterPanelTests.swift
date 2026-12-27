@@ -21,7 +21,8 @@
       #expect(!panel.isVisible)
     }
 
-    @Test func aShownPanelIsHiddenFromCaptureAndHidingItReleasesTheModel() async throws {
+    @Test(.enabled(if: !NSScreen.screens.isEmpty))
+    func aShownPanelIsHiddenFromCaptureAndHidingItReleasesTheModel() async throws {
       _ = NSApplication.shared
       let controller = TeleprompterPanelController(ordersFront: false)
       weak var weakModel: TeleprompterModel?
@@ -47,7 +48,8 @@
       #expect(weakModel == nil)
     }
 
-    @Test func hidingWithoutAPanelIsHarmlessAndAPanelCanBeShownAgain() throws {
+    @Test(.enabled(if: !NSScreen.screens.isEmpty))
+    func hidingWithoutAPanelIsHarmlessAndAPanelCanBeShownAgain() throws {
       _ = NSApplication.shared
       let controller = TeleprompterPanelController(ordersFront: false)
       controller.hide()
