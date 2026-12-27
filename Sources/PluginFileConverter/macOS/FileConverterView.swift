@@ -45,15 +45,18 @@
     }
 
     private var contentArea: some View {
-      VStack(spacing: 8) {
-        if !model.stagedInputs.isEmpty {
-          stagedSection
+      ScrollView(.vertical) {
+        VStack(spacing: 8) {
+          if !model.stagedInputs.isEmpty {
+            stagedSection
+          }
+          if !model.outputs.isEmpty {
+            outputsSection
+          }
         }
-        if !model.outputs.isEmpty {
-          outputsSection
-        }
+        .frame(maxWidth: .infinity)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var stagedSection: some View {

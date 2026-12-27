@@ -183,4 +183,46 @@ struct LANShareRouterAndAddressTests {
     ]
     #expect(LANShareAddressSelector.selectBest(from: onlyInvalid) == nil)
   }
+
+  @Test("Address selector restricts bind addresses strictly to RFC 1918 private LAN IPv4")
+  func rejectsPublicAndCGNATAddresses() {
+    for allowed in ["10.0.0.1", "10.255.255.254", "172.16.0.1", "172.31.255.254", "192.168.1.42"] {
+      #expect(LANShareAddressSelector.isUsableBindAddress(allowed))
+      #expect(LANShareAddressSelector.isRFC1918(allowed))
+    }
+
+    for rejected in [
+      "203.0.113.10",
+      "8.8.8.8",
+      "100.64.0.1",
+      "100.127.255.254",
+      "172.15.255.255",
+      "172.32.0.1",
+      "127.0.0.1",
+      "169.254.1.2",
+      "0.0.0.0",
+      "224.0.0.1",
+      "240.0.0.1",
+    ] {
+      #expect(!LANShareAddressSelector.isUsableBindAddress(rejected))
+      #expect(!LANShareAddressSelector.isRFC1918(rejected))
+    }
+
+    let publicAndCGNATOnly = [
+      LANShareAddress(interfaceName: "en0", ipAddress: "203.0.113.10"),
+      LANShareAddress(interfaceName: "en1", ipAddress: "8.8.8.8"),
+      LANShareAddress(interfaceName: "en2", ipAddress: "100.64.0.1"),
+    ]
+    #expect(LANShareAddressSelector.selectBest(from: publicAndCGNATOnly) == nil)
+
+    let publicOnEn0PrivateOnEn5 = [
+      LANShareAddress(interfaceName: "en0", ipAddress: "203.0.113.10"),
+      LANShareAddress(interfaceName: "en0", ipAddress: "100.64.0.1"),
+      LANShareAddress(interfaceName: "en5", ipAddress: "172.16.0.9"),
+    ]
+    #expect(
+      LANShareAddressSelector.selectBest(from: publicOnEn0PrivateOnEn5)
+        == LANShareAddress(interfaceName: "en5", ipAddress: "172.16.0.9")
+    )
+  }
 }

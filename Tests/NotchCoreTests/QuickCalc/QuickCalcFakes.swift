@@ -61,7 +61,15 @@ final class QuickCalcFakeHTTPClient: CurrencyRateHTTPClient, Sendable {
   }
 
   static let validFrankfurterJSON = """
-    {"amount":1.0,"base":"EUR","date":"2026-12-20","rates":{"USD":1.10,"GBP":0.84,"PLN":4.25,"JPY":165.0,"CHF":0.95,"CAD":1.50,"AUD":1.66}}
+    [
+      {"date":"2026-12-20","base":"EUR","quote":"USD","rate":1.10},
+      {"date":"2026-12-20","base":"EUR","quote":"GBP","rate":0.84},
+      {"date":"2026-12-20","base":"EUR","quote":"PLN","rate":4.25},
+      {"date":"2026-12-20","base":"EUR","quote":"JPY","rate":165.0},
+      {"date":"2026-12-20","base":"EUR","quote":"CHF","rate":0.95},
+      {"date":"2026-12-20","base":"EUR","quote":"CAD","rate":1.50},
+      {"date":"2026-12-20","base":"EUR","quote":"AUD","rate":1.66}
+    ]
     """
 }
 

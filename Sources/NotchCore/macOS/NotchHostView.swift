@@ -393,7 +393,7 @@
     }
 
     /// A file URL, never a file reference such as `/.file/id=…`, which has no name extension.
-    private static func normalized(_ url: URL?) -> URL? {
+    private nonisolated static func normalized(_ url: URL?) -> URL? {
       guard let url, url.isFileURL else { return nil }
       let object = url as NSURL
       return object.isFileReferenceURL() ? object.filePathURL : url

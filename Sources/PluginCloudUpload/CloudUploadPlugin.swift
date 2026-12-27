@@ -70,7 +70,8 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
       title: "Cloud Upload",
       systemImage: "icloud.and.arrow.up",
       accepted: .fileExtensions(CloudUploadConstants.supportedFileExtensions),
-      maximumFileCount: 1
+      maximumFileCount: 1,
+      requiresChooser: true
     )
   }
 

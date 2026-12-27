@@ -14,7 +14,8 @@ public final class TeleprompterPlugin: NotchPlugin {
     id: PluginID("dev.notchhub.teleprompter"),
     name: "Teleprompter",
     shortName: "Prompter",
-    summary: "A script that scrolls beneath the camera, hidden from screen sharing.",
+    summary:
+      "A script that scrolls beneath the camera; its floating panel hides from screen sharing.",
     category: .communication,
     systemImage: "scroll",
     isEnabledByDefault: true

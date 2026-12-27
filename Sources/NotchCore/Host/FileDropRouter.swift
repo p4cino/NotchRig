@@ -12,9 +12,10 @@ public struct FileDropChoice: Identifiable, Hashable, Sendable {
 ///
 /// A plugin qualifies only if it accepts *every* file. Then:
 /// - none qualifies: the drag is refused;
-/// - the plugin whose tab is open qualifies: it keeps the drop, as it always has;
-/// - exactly one qualifies: it gets the drop;
-/// - several qualify: the user chooses, and the one used last comes first.
+/// - the plugin whose tab is open qualifies and does not require the chooser: it keeps the drop,
+///   as it always has;
+/// - exactly one qualifies and does not require the chooser: it gets the drop;
+/// - otherwise: the user chooses explicitly from the tiles, and the one used last comes first.
 struct FileDropRouter {
   struct Candidate {
     let id: PluginID
@@ -37,8 +38,13 @@ struct FileDropRouter {
   func route(for files: [URL]) -> Route {
     let qualifying = candidates.filter { files.isEmpty || $0.offer.accepts(files) }
     guard let first = qualifying.first else { return .refuse }
-    if let open, qualifying.contains(where: { $0.id == open }) { return .direct(open) }
-    if qualifying.count == 1 { return .direct(first.id) }
+    if let open,
+      let openCandidate = qualifying.first(where: { $0.id == open }),
+      !openCandidate.offer.requiresChooser
+    {
+      return .direct(open)
+    }
+    if qualifying.count == 1, !first.offer.requiresChooser { return .direct(first.id) }
     let ordered = qualifying.sorted { lhs, rhs in
       (lhs.id == lastUsed) && (rhs.id != lastUsed)
     }

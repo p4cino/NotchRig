@@ -56,7 +56,8 @@ public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
       title: "LAN Share",
       systemImage: "qrcode",
       accepted: .anything,
-      maximumFileCount: 1
+      maximumFileCount: 1,
+      requiresChooser: true
     )
   }
 

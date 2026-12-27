@@ -2,7 +2,7 @@
   import Foundation
   import Synchronization
 
-  /// Ephemeral, redirect-refusing, size-capped HTTPS client for `api.frankfurter.app`.
+  /// Ephemeral, redirect-refusing, size-capped HTTPS client for `api.frankfurter.dev`.
   ///
   /// Keeps no cookies, cache, or credentials. Always calls `invalidateAndCancel()` on completion
   /// and in `cancelAll()` so `URLSession` never leaks its delegate retain cycle.

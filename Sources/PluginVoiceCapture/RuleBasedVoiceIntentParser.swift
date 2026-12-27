@@ -112,10 +112,27 @@ public struct RuleBasedVoiceIntentParser: VoiceIntentParser, Sendable {
     ]
     guard triggers.contains(where: { folded.contains($0) }) else { return nil }
 
+    let isNegatedPolishKeepOn =
+      folded.contains("nie wylaczaj") || folded.contains("nie usypiaj")
+    let tokens = folded.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    let hasStandaloneWylacz = tokens.enumerated().contains { index, token in
+      token == "wylacz" && (index == 0 || tokens[index - 1] != "nie")
+    }
+    let isExplicitStop =
+      !isNegatedPolishKeepOn
+      && (folded.contains("wylacz keep awake")
+        || folded.contains("disable keep awake")
+        || folded.contains("turn off keep awake")
+        || folded.contains("stop keep awake")
+        || folded.contains("keep awake off")
+        || folded.contains("stop")
+        || folded.contains("turn off")
+        || folded.contains("disable")
+        || folded.hasSuffix(" off")
+        || hasStandaloneWylacz)
+
     let action: VoiceKeepAwakeAction
-    if folded.contains("stop") || folded.contains("wylacz") || folded.contains("turn off")
-      || folded.contains("disable") || folded.hasSuffix(" off")
-    {
+    if isExplicitStop {
       action = .stop
     } else if folded.contains("15m") || folded.contains("15 min") || folded.contains("fifteen")
       || folded.contains("pietnascie")

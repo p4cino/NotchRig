@@ -13,16 +13,23 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 10) {
         header
-        if let result = model.lastResult {
-          resultCard(result)
-        } else {
-          emptyCard
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 10) {
+            if let result = model.lastResult {
+              resultCard(result)
+            } else {
+              emptyCard
+            }
+            converterCard
+            if !model.history.isEmpty {
+              historyCard
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        converterCard
-        if !model.history.isEmpty {
-          historyCard
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var header: some View {

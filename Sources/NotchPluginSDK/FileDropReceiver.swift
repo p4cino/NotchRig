@@ -23,15 +23,19 @@ public struct FileDropOffer: Sendable, Hashable {
   public var accepted: Accepted
   /// The most files taken in one drop, or `nil` for any number.
   public var maximumFileCount: Int?
+  /// When `true`, the plugin never receives a drop automatically — even if its tab is open or it
+  /// is the sole qualifying plugin. The user must drop explicitly on its chooser tile.
+  public var requiresChooser: Bool
 
   public init(
     title: String, systemImage: String, accepted: Accepted = .anything,
-    maximumFileCount: Int? = nil
+    maximumFileCount: Int? = nil, requiresChooser: Bool = false
   ) {
     self.title = title
     self.systemImage = systemImage
     self.accepted = accepted
     self.maximumFileCount = maximumFileCount
+    self.requiresChooser = requiresChooser
   }
 
   /// Whether the plugin takes all of `urls`. An empty list is never accepted.

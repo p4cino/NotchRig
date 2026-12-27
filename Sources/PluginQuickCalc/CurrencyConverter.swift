@@ -49,7 +49,7 @@ enum CurrencyError: Error, Equatable, Sendable {
     case .invalidRate(let code):
       "Invalid rate for \(code.rawValue). Rates must be positive finite numbers."
     case .network:
-      "Could not reach api.frankfurter.app."
+      "Could not reach api.frankfurter.dev."
     case .notFinite:
       "Conversion result overflows."
     }
@@ -198,15 +198,15 @@ protocol CurrencyRateHTTPClient: Sendable {
   func cancelAll()
 }
 
-/// Strict pinned HTTPS client targeting only `https://api.frankfurter.app/latest?from=EUR&to=...`.
+/// Strict pinned HTTPS client targeting only `https://api.frankfurter.dev/v2/rates?base=EUR&quotes=...`.
 struct FrankfurterRateSession: Sendable {
-  static let pinnedHost = "api.frankfurter.app"
-  static let pinnedPath = "/latest"
+  static let pinnedHost = "api.frankfurter.dev"
+  static let pinnedPath = "/v2/rates"
   static let maximumResponseBytes = 64 * 1024  // 64 KiB
 
   static let latestRatesURL: URL = {
     let targets = CurrencyCode.nonBaseCodes.map(\.rawValue).joined(separator: ",")
-    return URL(string: "https://api.frankfurter.app/latest?from=EUR&to=\(targets)")!
+    return URL(string: "https://api.frankfurter.dev/v2/rates?base=EUR&quotes=\(targets)")!
   }()
 
   let client: any CurrencyRateHTTPClient
@@ -255,7 +255,7 @@ struct FrankfurterRateSession: Sendable {
   }
 
   /// Strict URL pinning: exact HTTPS scheme, exact lowercased host (no trailing dot), default
-  /// port (nil or 443), no userinfo, no fragment, exact `/latest` path, restricted query keys.
+  /// port (nil or 443), no userinfo, no fragment, exact `/v2/rates` path, restricted query keys.
   static func isAllowedURL(_ url: URL) -> Bool {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
       components.scheme?.lowercased() == "https",
@@ -268,61 +268,76 @@ struct FrankfurterRateSession: Sendable {
     else { return false }
 
     guard let queryItems = components.queryItems, !queryItems.isEmpty else { return false }
+    var hasBase = false
+    var hasQuotes = false
     for item in queryItems {
       switch item.name {
-      case "from":
-        guard item.value == "EUR" else { return false }
-      case "to":
-        guard let raw = item.value, !raw.isEmpty else { return false }
+      case "base":
+        guard !hasBase, item.value == "EUR" else { return false }
+        hasBase = true
+      case "quotes":
+        guard !hasQuotes, let raw = item.value, !raw.isEmpty else { return false }
         let parts = raw.split(separator: ",", omittingEmptySubsequences: false)
         guard !parts.isEmpty,
           parts.allSatisfy({ CurrencyCode(rawValue: String($0)) != nil })
         else { return false }
+        hasQuotes = true
       default:
         return false
       }
     }
-    return true
+    return hasBase && hasQuotes
   }
 
-  /// Validates the Frankfurter JSON response strictly using pure Swift `JSONDecoder` (Linux-safe,
-  /// rejects JSON booleans for both `amount` and rates). Rejects partial payloads so live and stale
+  /// Validates the Frankfurter v2 JSON response strictly using pure Swift `JSONDecoder`
+  /// (Linux-safe, rejects JSON booleans for rates). Rejects partial payloads so live and stale
   /// rates are never silently mixed.
-  private struct FrankfurterPayload: Decodable {
-    let amount: Double
-    let base: String
+  private struct FrankfurterV2Rate: Decodable {
     let date: String
-    let rates: [String: Double]
+    let base: String
+    let quote: String
+    let rate: Double
   }
 
   static func parseRates(from data: Data) throws(CurrencyError) -> CurrencyRates {
     guard data.count <= maximumResponseBytes else { throw .responseTooLarge }
 
-    let payload: FrankfurterPayload
+    let entries: [FrankfurterV2Rate]
     do {
-      payload = try JSONDecoder().decode(FrankfurterPayload.self, from: data)
+      entries = try JSONDecoder().decode([FrankfurterV2Rate].self, from: data)
     } catch {
       throw .invalidResponse
     }
 
-    guard payload.base == "EUR" else { throw .invalidResponse }
-    guard payload.amount.isFinite, abs(payload.amount - 1.0) < 1e-9 else {
-      throw .invalidResponse
-    }
-    guard isValidISODate(payload.date) else { throw .invalidResponse }
+    guard !entries.isEmpty else { throw .invalidResponse }
 
     var validated: [CurrencyCode: Double] = [.eur: 1.0]
-    for code in CurrencyCode.nonBaseCodes {
-      guard let value = payload.rates[code.rawValue] else {
+    var latestDate: String?
+    for entry in entries {
+      guard entry.base == "EUR" else { throw .invalidResponse }
+      guard isValidISODate(entry.date) else { throw .invalidResponse }
+      guard let code = CurrencyCode(rawValue: entry.quote), validated[code] == nil else {
         throw .invalidResponse
       }
-      guard CurrencyRates.isValidRate(value) else {
+      guard CurrencyRates.isValidRate(entry.rate) else {
         throw .invalidRate(code)
       }
-      validated[code] = value
+      validated[code] = entry.rate
+      if let currentLatest = latestDate {
+        if entry.date > currentLatest {
+          latestDate = entry.date
+        }
+      } else {
+        latestDate = entry.date
+      }
     }
 
-    return CurrencyRates(ratesPerEUR: validated, dateLabel: payload.date, source: .manualRefresh)
+    for code in CurrencyCode.nonBaseCodes {
+      guard validated[code] != nil else { throw .invalidResponse }
+    }
+    guard let dateLabel = latestDate else { throw .invalidResponse }
+
+    return CurrencyRates(ratesPerEUR: validated, dateLabel: dateLabel, source: .manualRefresh)
   }
 
   private static func isValidISODate(_ text: String) -> Bool {
@@ -335,6 +350,8 @@ struct FrankfurterRateSession: Sendable {
         guard byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9") else { return false }
       }
     }
-    return true
+    let month = Int(bytes[5] - UInt8(ascii: "0")) * 10 + Int(bytes[6] - UInt8(ascii: "0"))
+    let day = Int(bytes[8] - UInt8(ascii: "0")) * 10 + Int(bytes[9] - UInt8(ascii: "0"))
+    return (1...12).contains(month) && (1...31).contains(day)
   }
 }

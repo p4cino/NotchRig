@@ -7,7 +7,7 @@
     let model: LANShareModel
 
     var body: some View {
-      VStack(spacing: 10) {
+      VStack(spacing: 8) {
         switch model.state {
         case .idle:
           idleView
@@ -28,18 +28,21 @@
               .font(.caption)
               .foregroundStyle(.secondary)
               .lineLimit(2)
+              .layoutPriority(0)
+              .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
               .help(notice)
-            Spacer(minLength: 4)
             Button("Dismiss", systemImage: "xmark") {
               model.dismissNotice()
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .controlSize(.mini)
+            .layoutPriority(1)
           }
+          .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var idleView: some View {
@@ -67,6 +70,8 @@
           .foregroundStyle(.secondary)
           .lineLimit(1)
           .truncationMode(.middle)
+          .layoutPriority(0)
+          .frame(minWidth: 0, maxWidth: .infinity)
         Button("Cancel", systemImage: "stop.circle", role: .destructive) {
           model.stopSharing(reason: .userCancelled)
         }
@@ -86,11 +91,13 @@
       HStack(alignment: .center, spacing: 12) {
         qrCodeView(qrPNGData)
 
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
           Text(session.displayName)
             .font(.callout.weight(.semibold))
             .lineLimit(1)
             .truncationMode(.middle)
+            .layoutPriority(0)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
           HStack(spacing: 8) {
             Text(LANShareByteFormat.string(from: session.byteCount))
@@ -100,12 +107,15 @@
           .font(.caption2)
           .foregroundStyle(.secondary)
           .lineLimit(1)
+          .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
           Text(url.absoluteString)
             .font(.caption2.monospaced())
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.middle)
+            .layoutPriority(0)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .help(url.absoluteString)
 
           HStack(spacing: 8) {
@@ -145,8 +155,9 @@
             .controlSize(.small)
           }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       }
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .notchCard()
     }
 
