@@ -236,6 +236,20 @@ struct TeleprompterModelTests {
     #expect(clock.nextWake == 8)
   }
 
+  @Test func aViewThatDisappearsWhileHoveredDoesNotLeaveTheScriptHeld() async {
+    showNotch()
+    model.play()
+    model.setHovering(true, on: .notch)
+    #expect(!model.isRunning)
+
+    // SwiftUI does not always say that the pointer left a view that is removed.
+    model.notchViewDisappeared()
+    model.notchViewAppeared()
+    await settle()
+    #expect(model.isRunning)
+    #expect(!model.isPausedByHover)
+  }
+
   @Test func hoverDoesNothingWhenTheUserTurnedItOff() async {
     showNotch()
     model.setPausesOnHover(false)
@@ -372,6 +386,36 @@ struct TeleprompterModelTests {
     #expect(!model.isRunning)
     await settle()
     #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func aPanelThatCannotBeShownLeavesTheNotchShowingTheScript() async {
+    showNotch()
+    model.play()
+    panel.canShow = false
+    model.showPanel()
+
+    #expect(!model.isPanelOpen)
+    #expect(model.activeSurface == .notch)
+    #expect(host.command("teleprompter.panel")?.title == "Show Teleprompter Under Camera")
+    // The notch has to measure again, because the change of surface cleared the measurement.
+    model.updateLayout(contentHeight: 1200, viewportHeight: 200, on: .notch)
+    await settle()
+    #expect(model.isRunning)
+  }
+
+  @Test func theSecondTimeThePanelOpensItMeasuresAgain() async {
+    model.showPanel()
+    model.updateLayout(contentHeight: 1200, viewportHeight: 200, on: .panel)
+    model.play()
+    await clock.advance(by: 5)
+    model.hidePanel()
+    model.showPanel()
+    #expect(!model.isRunning)
+
+    model.updateLayout(contentHeight: 1200, viewportHeight: 200, on: .panel)
+    await settle()
+    #expect(model.isRunning)
+    #expect(progress() == 0.5)
   }
 
   @Test func showingThePanelTwiceOrHidingItWhenClosedDoesNothing() {

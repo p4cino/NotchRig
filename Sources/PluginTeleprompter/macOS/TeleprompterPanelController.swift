@@ -18,22 +18,36 @@
     private static let height: CGFloat = 140
     private static let gap: CGFloat = 4
 
-    private var panel: TeleprompterPanel?
+    private(set) var panel: TeleprompterPanel?
     private var screenObserver: (any NSObjectProtocol)?
+    private let ordersFront: Bool
 
-    func show(model: TeleprompterModel) {
-      guard NSApp != nil else { return }
-      let panel = self.panel ?? makePanel(model: model)
-      self.panel = panel
-      place(panel)
-      panel.orderFrontRegardless()
-      registerScreenObserver()
+    /// - Parameter ordersFront: Tests build the panel without putting it on the screen.
+    init(ordersFront: Bool = true) {
+      self.ordersFront = ordersFront
     }
 
+    func show(model: TeleprompterModel) -> Bool {
+      guard NSApp != nil, let screen = Self.activeScreen() else { return false }
+      let panel = self.panel ?? makePanel(model: model)
+      self.panel = panel
+      place(panel, on: screen)
+      if ordersFront { panel.orderFrontRegardless() }
+      registerScreenObserver()
+      return true
+    }
+
+    /// Takes the panel down with its view, so the model is released and nothing keeps asking for
+    /// frames. The view is released one turn later, because this can run from a button inside it.
     func hide() {
       removeScreenObserver()
-      // Ordered out, not closed: this can run from a button inside the panel itself.
-      panel?.orderOut(nil)
+      guard let panel else { return }
+      self.panel = nil
+      panel.orderOut(nil)
+      Task { @MainActor in
+        panel.contentView = nil
+        panel.close()
+      }
     }
 
     isolated deinit {
@@ -51,11 +65,7 @@
       return panel
     }
 
-    private func place(_ panel: TeleprompterPanel) {
-      guard let screen = Self.activeScreen() else {
-        panel.orderOut(nil)
-        return
-      }
+    private func place(_ panel: TeleprompterPanel, on screen: NSScreen) {
       let frame = Self.frame(on: screen)
       if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
@@ -66,8 +76,8 @@
         forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
       ) { [weak self] _ in
         MainActor.assumeIsolated {
-          guard let self, let panel = self.panel, panel.isVisible else { return }
-          self.place(panel)
+          guard let self, let panel = self.panel, let screen = Self.activeScreen() else { return }
+          self.place(panel, on: screen)
         }
       }
     }

@@ -135,7 +135,7 @@ final class TeleprompterModel {
   /// Stores the script and starts it over, stopped. Nothing changes when it cannot be saved.
   @discardableResult
   func saveScript(_ text: String) -> TeleprompterScriptError? {
-    guard !isStopped else { return .writeFailed }
+    guard !isStopped, context.isActive else { return .writeFailed }
     do {
       try store.save(text)
     } catch {
@@ -162,6 +162,8 @@ final class TeleprompterModel {
   func notchViewDisappeared() {
     guard !isStopped else { return }
     notchViewCount = max(0, notchViewCount - 1)
+    // A removed view does not reliably report that the pointer left it.
+    if notchViewCount == 0, !isPanelOpen { isHovering = false }
     updateHold()
   }
 
@@ -194,7 +196,11 @@ final class TeleprompterModel {
     guard !isStopped, context.isActive, !isPanelOpen else { return }
     isPanelOpen = true
     surfaceDidChange()
-    panel.show(model: self)
+    guard panel.show(model: self) else {
+      isPanelOpen = false
+      surfaceDidChange()
+      return
+    }
     publishCommands()
   }
 

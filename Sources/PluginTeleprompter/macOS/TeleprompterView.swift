@@ -5,6 +5,7 @@
   /// The tab of the expanded notch: the script right below the camera and its controls.
   ///
   /// `onDisappear` also fires when the notch collapses, which is when the script must stand still.
+  /// It runs when the view is removed, a moment after the collapse animation starts.
   struct TeleprompterView: View {
     let model: TeleprompterModel
 

@@ -86,10 +86,13 @@ final class TeleprompterFakePanel: TeleprompterPanelPresenting {
   private(set) var isShown = false
   private(set) var showCount = 0
   private(set) var hideCount = 0
+  /// False when there is no screen to show the panel on.
+  var canShow = true
 
-  func show(model: TeleprompterModel) {
-    isShown = true
+  func show(model: TeleprompterModel) -> Bool {
     showCount += 1
+    isShown = canShow
+    return canShow
   }
 
   func hide() {
