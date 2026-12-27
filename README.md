@@ -342,7 +342,7 @@ feed; see [`Packaging/Homebrew/README.md`](Packaging/Homebrew/README.md). There 
 | `Sources/PluginAudioOutput`, `Sources/PluginAudioWaveform` | Audio plugins; the waveform has its own Core Audio Process Tap |
 | `Sources/PluginDownloadsActivity`, `Sources/PluginWeather` | Download progress and the forecast |
 | `Sources/PluginBookmarks`, `Sources/PluginTasksPlanner` | Browser tabs and tasks; Tasks & Planner is the only module that uses SwiftData |
-| `Sources/PluginFileConverter`, `Sources/PluginCloudUpload`, `Sources/PluginLANShare` | The three plugins that take dropped files besides the shelf: convert, upload, share on the Wi-Fi |
+| `Sources/PluginFileConverter`, `Sources/PluginCloudUpload`, `Sources/PluginLANShare` | The three plugins that take dropped files besides the shelf: convert, upload, share on the local network |
 | `Sources/PluginQuickCalc`, `Sources/PluginTranslate`, `Sources/PluginColorPickerQR`, `Sources/PluginShortcuts` | Calculator, translation, color picker with QR scan, Apple Shortcuts |
 | `Sources/PluginVoiceCapture`, `Sources/PluginTeleprompter` | Voice commands; the script under the camera |
 | `Sources/PluginPerAppAudio`, `Sources/PluginEqualizer` | Per-app volume and the equalizer; each owns a Core Audio Process Tap |

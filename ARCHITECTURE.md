@@ -682,7 +682,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   parser is strict (8 KiB of headers, no bodies, no pipelining, 5 s deadline, four connections). The
   file is opened with `O_NOFOLLOW` after `lstat`, checked with `fstat` and streamed from that
   descriptor. The server ends after the first completed download (default), a timeout of 1 to 60
-  minutes (default 5) or `stop()`. The link is plain HTTP on the user's Wi-Fi.
+  minutes (default 5) or `stop()`. The link is plain HTTP on the local network.
 
 ## 21. Per-app audio and the equalizer
 
