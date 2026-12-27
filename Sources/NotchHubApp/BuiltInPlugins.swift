@@ -12,6 +12,7 @@ import PluginCalendar
 import PluginCameraMirror
 import PluginClipboardOCR
 import PluginDownloadsActivity
+import PluginEqualizer
 import PluginFileConverter
 import PluginFileShelf
 import PluginGitPRMonitor
@@ -21,6 +22,9 @@ import PluginKeepAwake
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
+import PluginNotchTerminal
+import PluginPerAppAudio
+import PluginQuickCalc
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
@@ -68,6 +72,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(BookmarksPlugin.self) { BookmarksPlugin() }
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
+    try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
     try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub] in
       guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
       return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
@@ -163,6 +168,8 @@ struct BuiltInPlugins {
     try hub.plugins.register(AudioWaveformPlugin.self) { [media] in
       AudioWaveformPlugin(media: media)
     }
+    try hub.plugins.register(PerAppAudioPlugin.self) { PerAppAudioPlugin() }
+    try hub.plugins.register(EqualizerPlugin.self) { [media] in EqualizerPlugin(media: media) }
   }
 
   /// Jira, worktrees, agents, pull requests and AI usage.
@@ -174,6 +181,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in AIAgentsPlugin(hub: devHub) }
     try hub.plugins.register(GitPRMonitorPlugin.self) { GitPRMonitorPlugin() }
     try hub.plugins.register(AIQuotaPlugin.self) { AIQuotaPlugin() }
+    try hub.plugins.register(NotchTerminalPlugin.self) { NotchTerminalPlugin() }
   }
 
   /// The Mac itself: HUD, sleep, power, accessories and hardware.
