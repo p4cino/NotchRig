@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after Wave 3.
+It is rewritten after each wave with what the wave taught. Last updated after Wave 5.
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -25,6 +25,10 @@ WHAT YOU MAY TOUCH
   `import`.
 - `Package.swift` finds `Sources/Plugin*` by itself. Edit it only for a dependency beyond
   `NotchPluginSDK`, as one line in `pluginDependencies`.
+- `BuiltInPlugins.swift` and `pluginDependencies` are where parallel branches still conflict (nine
+  merges in Waves 4 and 5). When you merge `origin/main`, keep every line from both sides, then build:
+  a dropped `import` or dependency fails to compile, and a dropped registration silently removes a
+  plugin. Run the three commands again after the last merge.
 - `Packaging/Info.plist.template` or `Packaging/NotchHub.entitlements` only if the plugin needs a
   usage description or entitlement that is not there yet (check first), and say so in the PR.
 - Do NOT edit README.md, BACKLOG.md, ARCHITECTURE.md, docs/ORCHESTRATION_PLAN.md,
@@ -56,9 +60,18 @@ RULES OF THE CODEBASE
 - A plugin that takes dropped files adopts `FileDropReceiver` and declares a `FileDropOffer` as narrow
   as its real input (the extensions it can read, the most files it takes). The core offers it a drop
   only if it takes every file, and lets the user pick when several plugins qualify. `.anything` is
-  for a shelf, not for a converter or an uploader.
+  for a shelf, not for a converter or an uploader. A drop on your open tab goes to you without the
+  chooser, so a plugin that uploads or serves files must not act on a drop that the user did not
+  mean for it: say in the PR which tiles a PNG and a PDF produce, and which of them acts at once.
 - Privacy: no telemetry, nothing leaves the Mac unless the feature is the network call and the user
-  configured it. Secrets only in the Keychain. Never log secrets or personal data.
+  configured it. Secrets only in the Keychain. Never log secrets or personal data. A plugin that sends
+  the user's files out of the Mac or serves them (an uploader, a local server) is
+  `isEnabledByDefault = false`, or at least does nothing until the user has configured it. Say in the
+  PR exactly what leaves, when, and to which host: the README table *What leaves your Mac* is
+  written from it.
+- A usage description or entitlement that another plugin already declared now has to name you too
+  (for example `NSAudioCaptureUsageDescription` mentions only the waveform, although two more plugins
+  use it). It is one of the files you may touch: fix it in your PR, not in the orchestrator's.
 - Adding a `Sources/Plugin<Name>/` folder: SwiftPM caches the manifest by its content, so the new
   target stays invisible (`unable to resolve module dependency`, or undefined `Plugin<Name>`
   symbols). Run `rm -rf ~/Library/Caches/org.swift.swiftpm/manifests` once, then build again.
@@ -66,6 +79,17 @@ RULES OF THE CODEBASE
   of the plugin (`WeatherOpenedURLs`, not `OpenedURLs`). `#require` cannot be nested.
 - `DispatchSource` handlers created inside a `@MainActor` initializer trap on their background
   queue. Build them in a `nonisolated static` function.
+- A child process (a converter, a shortcut, a shell, a speech model) is started with `posix_spawn` in
+  its own process group, never through a shell, and reaped in this order: `waitid(P_PID, ..., WEXITED |
+  WNOWAIT)`, then the signal to the group under the lock, then `waitpid`. Three first reviews of
+  Waves 4 and 5 found a defect in this code (PID reuse, a pipe drain, a surviving grandchild), so start from
+  `PluginShortcuts`' `ProcessShortcutsRunner` instead of writing a new one.
+- The expanded notch has a fixed height and does not scroll your view. Check that it fits with a
+  result, a history entry and a long line, and put a list in a `ScrollView` with an explicit
+  height: three views of Wave 4 turned out to be too tall in the screenshots.
+- The screenshot demo reuses your test fakes, so keep them `internal` (not `private`), named with
+  your plugin's prefix, and free of real I/O. Tell the orchestrator in "For the orchestrator" which
+  state looks best and fits the expanded notch.
 - Tests: state logic, lifecycle (start/stop leaves nothing behind), disabled behavior, permission
   denied, edge cases and failure paths, all with fakes and manual clocks (no real hardware, network,
   Keychain or sleep). New tests go in `Tests/NotchCoreTests/<Name>/` and must not be flaky: run

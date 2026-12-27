@@ -35,6 +35,7 @@
   @testable import PluginPerAppAudio
   @testable import PluginQuickCalc
   @testable import PluginShortcuts
+  @testable import PluginTeleprompter
   @testable import PluginSystemHUD
   @testable import PluginSystemMonitor
   @testable import PluginTasksPlanner
@@ -109,7 +110,6 @@
       try await shoot(FileConverterPlugin.manifest, as: "expanded-converter")
       try demo.utilities.clearConverter()
 
-      try demo.utilities.calculate()
       try await shoot(QuickCalcPlugin.manifest, as: "expanded-quick-calc")
 
       try await demo.utilities.hearVoiceCommand()
@@ -131,6 +131,8 @@
       try await demo.utilities.shareOnLAN()
       try await shoot(LANSharePlugin.manifest, as: "expanded-lan-share")
       try demo.utilities.stopLANShare()
+
+      try await shoot(TeleprompterPlugin.manifest, as: "expanded-teleprompter")
 
       try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
 
@@ -176,7 +178,7 @@
       try await shoot(HardwareAlertsPlugin.manifest, as: "expanded-hardware-alerts")
       try demo.dismissHardwareAlerts()
 
-      try await demo.utilities.runTerminalCommands()
+      try await demo.utilities.runTerminalCommand()
       try await shoot(NotchTerminalPlugin.manifest, as: "expanded-terminal")
       try demo.utilities.clearTerminal()
 

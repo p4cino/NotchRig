@@ -116,6 +116,7 @@ Flagowy przepływ: **Jira → repozytorium → `git worktree` → OpenSpec → a
 | PLG-DEV-07 | Edytowalne szablony poleceń, by dodać agenta bez zmian w kodzie | P2 | – |
 | PLG-DEV-08 | Monitor PR i CI: status checków, review, konflikty. 🟡 Kod i testy gotowe jako `PluginGitPRMonitor` (GitHub; issue [#23](https://github.com/p4cino/cmw-ai-apple/issues/23), tam oznaczone jako „PLG-DEV-04”). Zostaje próba z prawdziwym kontem i dostawca GitLab | P1 | Keychain |
 | PLG-DEV-09 | ⚠️ Spike: limity i zużycie AI. ✅ Zamknięty jako `PluginAIQuota` ([#30](https://github.com/p4cino/cmw-ai-apple/issues/30)) z trzema dostawcami: GitHub Copilot (API billingowe, klucz użytkownika), Claude (tylko organizacje API, wydatki wobec budżetu) i Codex (lokalne logi `rollout-*.jsonl`). Cursor i Gemini nie mają legalnego źródła dla zwykłego użytkownika i są oznaczone jako nieobsługiwane. 🟡 Odpowiedzi dostawców sprawdzono tylko na fixture'ach, nie na prawdziwych kontach | P2 | Keychain |
+| PLG-DEV-10 | Polecenia z notcha. ✅ Kod i testy gotowe jako `PluginNotchTerminal` ([#38](https://github.com/p4cino/cmw-ai-apple/issues/38)): uruchamianie dopiero po *Run Command…*, domyślnie bezpośrednio (argv, bez powłoki), powłoka `/bin/zsh -c` jako ustawienie z ostrzeżeniem, czyste środowisko, historia 50 pozycji w pliku 0600, wynik zapisywany tylko na życzenie. 🟡 Nie sprawdzono w prawdziwym panelu (fokus, IME) ani z prawdziwymi poleceniami | P2 | – |
 
 **Stan:** 🟡 PLG-DEV-00 – PLG-DEV-07. Kod i testy są gotowe; otwarta jest próba na Macu z prawdziwym
 kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
@@ -148,9 +149,13 @@ kontem Jira i płatnym modelem oraz adapter Codex z PLG-DEV-05. Opis: [`docs/DEV
 | PLG-UTIL-02 | Szybkie notatki. ✅ Gotowe jako część `PluginTasksPlanner` ([#27](https://github.com/p4cino/cmw-ai-apple/issues/27)): notatki lokalne w SwiftData | P2 | – |
 | PLG-UTIL-03 | Przypomnienia i szybkie dodawanie zadań. ✅ Zadania lokalne, szybkie dodawanie z notcha i z palety oraz planer tygodnia obok wydarzeń z kalendarza (tylko odczyt) gotowe jako `PluginTasksPlanner` ([#27](https://github.com/p4cino/cmw-ai-apple/issues/27)). ⬜ Integracji z Przypomnieniami Apple (EventKit Reminders) nie ma. 🟡 Nie sprawdzono z prawdziwym kalendarzem | P1 | Calendars |
 | PLG-UTIL-10 | Zakładki z przeglądarki. ✅ Kod i testy gotowe jako `PluginBookmarks` ([#26](https://github.com/p4cino/cmw-ai-apple/issues/26)): zapis aktywnej karty Safari, Chrome, Arc i Brave statycznym AppleScriptem, foldery, tagi, notatki i szybkie wyszukiwanie. 🟡 Nie sprawdzono z prawdziwymi przeglądarkami | P2 | Automation |
-| PLG-UTIL-04 | Uruchamianie Skrótów Apple z palety | P2 | – |
-| PLG-UTIL-05 | Próbnik koloru (`NSColorSampler`), format HEX, RGB i OKLCH | P2 | – |
-| PLG-UTIL-06 | Kalkulator i przeliczanie jednostek w palecie, bez sieci | P2 | – |
+| PLG-UTIL-11 | Konwerter plików offline. ✅ Kod i testy gotowe jako `PluginFileConverter` ([#28](https://github.com/p4cino/cmw-ai-apple/issues/28)): obrazy (PNG, JPG, HEIC, WebP), wideo i audio (MP4, M4A, GIF, MP3 przez `ffmpeg` wskazany przez użytkownika) i dokumenty (PDF, TXT, RTF, Markdown); wąska oferta przeciągania (19 rozszerzeń, do 10 plików), wyniki w prywatnym katalogu tymczasowym. 🟡 Nie sprawdzono z prawdziwym przeciąganiem z Findera, `ffmpeg` ani kodekami HEIC i WebP | P2 | – |
+| PLG-UTIL-12 | Tłumaczenie i słownik offline. ✅ Kod i testy gotowe jako `PluginTranslate` ([#35](https://github.com/p4cino/cmw-ai-apple/issues/35)): framework Translation z zainstalowanymi pakietami językowymi (nigdy nie pobiera), Dictionary Services, historia tylko w pamięci. 🟡 Nie sprawdzono z prawdziwymi pakietami językowymi | P2 | – |
+| PLG-UTIL-13 | Wysyłanie pliku do Google Drive lub Dropbox z linkiem do udostępnienia. ✅ Kod i testy gotowe jako `PluginCloudUpload` ([#45](https://github.com/p4cino/cmw-ai-apple/issues/45)): jeden plik do 100 MiB upuszczony na notch, token OAuth wklejony przez użytkownika i trzymany w Keychain, przypięte hosty HTTPS. ⬜ Brak przepływu OAuth i odświeżania tokenu. 🟡 Nie sprawdzono z prawdziwym kontem | P2 | Keychain |
+| PLG-UTIL-14 | Udostępnianie pliku w sieci lokalnej przez QR. ✅ Kod i testy gotowe jako `PluginLANShare` ([#40](https://github.com/p4cino/cmw-ai-apple/issues/40)): tymczasowy serwer HTTP na jednym adresie prywatnym, losowy token 256 bitów, koniec po pierwszym pobraniu lub po czasie. **Domyślnie wyłączona**, bo wysyła plik poza Maca. 🟡 Nie sprawdzono w prawdziwej sieci ani z telefonem | P2 | Local Network |
+| PLG-UTIL-04 | Uruchamianie Skrótów Apple z palety. ✅ Kod i testy gotowe jako `PluginShortcuts` ([#35](https://github.com/p4cino/cmw-ai-apple/issues/35)): lista skrótów, przypięte jako przyciski i komendy palety, uruchomienie przez `/usr/bin/shortcuts` bez powłoki. 🟡 Nie sprawdzono z prawdziwymi skrótami | P2 | – |
+| PLG-UTIL-05 | Próbnik koloru (`NSColorSampler`). ✅ Kod i testy gotowe jako `PluginColorPickerQR` ([#35](https://github.com/p4cino/cmw-ai-apple/issues/35)): HEX, HEX8, RGB i HSL (OKLCH nie powstał), kontrast WCAG i historia próbek, a do tego skaner kodów QR z ekranu (ScreenCaptureKit + Vision, offline, link nigdy nie otwiera się sam). 🟡 Nie sprawdzono z prawdziwym próbnikiem ani zgodą na nagrywanie ekranu | P2 | Screen Recording (tylko skan QR) |
+| PLG-UTIL-06 | Kalkulator i przeliczanie jednostek, bez sieci. ✅ Kod i testy gotowe jako `PluginQuickCalc` ([#38](https://github.com/p4cino/cmw-ai-apple/issues/38)): własny parser wyrażeń, osiem rodzin jednostek, waluty ze stałych kursów w pakiecie; opcjonalne ręczne odświeżenie z `api.frankfurter.app` (domyślnie wyłączone). 🟡 Nie wykonano prawdziwego zapytania | P2 | – |
 | PLG-UTIL-07 | OCR zaznaczonego obszaru (Vision, lokalnie) | P2 | Screen Recording |
 | PLG-UTIL-08 | Snippety tekstowe wstawiane przez schowek | P3 | – |
 | PLG-UTIL-09 | [#68](https://github.com/p4cino/cmw-ai-apple/issues/68). Launcher: wyszukiwanie aplikacji, plików i ustawień z jednego skrótu, razem ze snippetami (PLG-UTIL-08), jak „Thunderstorm” w Droppy. Dziś paleta komend zna tylko akcje wtyczek. Zależy od CORE-07. Z przeglądu konkurencji | P2 | – |
@@ -163,13 +168,14 @@ Całość działa lokalnie. Nagranie jest usuwane po transkrypcji, chyba że uż
 
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
-| PLG-VOICE-01 | ⚠️ Spike: `whisper.cpp` czy WhisperKit. Porównać jakość PL i EN, opóźnienie, pamięć i rozmiar modelu | P1 | Microphone |
-| PLG-VOICE-02 | Nagrywanie z notcha z poziomem sygnału i Live Activity | P1 | Microphone |
-| PLG-VOICE-03 | Transkrypcja PL i EN z wykrywaniem języka | P1 | – |
+| PLG-VOICE-01 | ⚠️ Spike: `whisper.cpp` czy WhisperKit. ✅ Rozstrzygnięty w [#33](https://github.com/p4cino/cmw-ai-apple/issues/33): domyślnie rozpoznawanie Apple wyłącznie na urządzeniu, opcjonalnie `whisper.cpp` zainstalowany i wskazany przez użytkownika. WhisperKit nie był sprawdzany, jakości PL i EN nie porównano | P1 | Microphone |
+| PLG-VOICE-02 | Nagrywanie z notcha z poziomem sygnału i Live Activity. 🟡 Kod i testy gotowe jako `PluginVoiceCapture` ([#33](https://github.com/p4cino/cmw-ai-apple/issues/33)); nagranie trwa do 30 s, a wskaźnika poziomu sygnału nie ma. Nie sprawdzono z prawdziwym mikrofonem | P1 | Microphone |
+| PLG-VOICE-03 | Transkrypcja PL i EN. 🟡 Kod i testy gotowe (`PluginVoiceCapture`); język auto, PL lub EN. Nie sprawdzono z prawdziwymi modelami | P1 | – |
 | PLG-VOICE-04 | Pobieranie modeli na żądanie, z sumą kontrolną i usuwaniem | P1 | – |
-| PLG-VOICE-05 | Podsumowanie i lista zadań przez Foundation Models. Bez Apple Intelligence zostaje sama transkrypcja | P2 | – |
+| PLG-VOICE-05 | Podsumowanie i lista zadań przez Foundation Models. 🟡 Częściowo: Foundation Models rozpoznaje intencję polecenia (siedem rodzajów: przypomnienie, wydarzenie, zadanie, notatka, timer, zakładka, Keep Awake), z regułowym parserem, gdy modelu brak. Podsumowania nagrania nie ma | P2 | – |
 | PLG-VOICE-06 | Wstawianie tekstu w aktywnej aplikacji | P2 | Accessibility |
 | PLG-VOICE-07 | Transkrypcja jako opis zadania dla `AgentRunner` | P2 | – |
+| PLG-VOICE-08 | Globalny skrót ⌥ Space do nagrywania. 🟡 Kod gotowy (Carbon, domyślnie wyłączony); nie sprawdzono konfliktu ze Spotlightem i przełączaniem źródeł wprowadzania | P3 | – |
 
 ---
 
@@ -187,6 +193,7 @@ macOS nie daje publicznego API do cudzych powiadomień ani rozmów, więc więks
 | PLG-COM-06 | ⚠️ Spike, wysokie ryzyko: podgląd iMessage. Wymaga czytania prywatnej bazy | P3 | Full Disk Access |
 | PLG-COM-07 | ⚠️ Spike, wysokie ryzyko: Live Activities z iPhone'a. Mirroring jest zamknięty dla aplikacji | P3 | – |
 | PLG-COM-08 | [#71](https://github.com/p4cino/cmw-ai-apple/issues/71). ⚠️ Spike: aplikacje towarzyszące na iPhone'a i Androida (synchronizacja schowka, plików i aktywności z Maciem), jak „Beam” w Droppy. Najpierw ustalić, ile da się zrobić bez własnego serwera, na bazie LAN Share (#40). Z przeglądu konkurencji | P3 | Local Network |
+| PLG-COM-09 | Teleprompter pod kamerą. ✅ Kod i testy gotowe jako `PluginTeleprompter` ([#36](https://github.com/p4cino/cmw-ai-apple/issues/36), w issue „PLG-COMM-03”): przewijany skrypt w notchu, opcjonalne okno pod kamerą zawsze z `sharingType = .none`, skrypt lokalnie. Skrypt w notchu podlega ustawieniu „Hide from screen capture” (domyślnie wyłączone). 🟡 Nie sprawdzono na Macu z notchem ani przy udostępnianiu ekranu | P2 | – |
 
 **Reguła decyzji:** funkcja wymagająca prywatnego API lub Full Disk Access nie wchodzi do zestawu
 domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
@@ -202,9 +209,42 @@ domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
 | PLG-SYS-03 | Bateria i połączenie urządzeń Bluetooth. ✅ Kod i testy gotowe jako `PluginBluetoothBattery` ([#37](https://github.com/p4cino/cmw-ai-apple/issues/37)): powiadomienie o połączeniu, poziomy baterii i jednorazowy alert niskiego poziomu. Poziom baterii tylko dla akcesoriów z publicznym wpisem HID, AirPods pokazują „Battery unavailable”. 🟡 Nie sprawdzono z prawdziwymi akcesoriami | P2 | Bluetooth |
 | PLG-SYS-04 | Podłączenie dysków i bezpieczne wysuwanie | P2 | – |
 | PLG-SYS-05 | Ostrzeżenia sprzętowe. ✅ Kod i testy gotowe jako `PluginHardwareAlerts` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): ładowarka za słaba na obciążenie oraz łącze USB wolniejsze niż dotychczas najlepsze dla tego samego modelu. Nie wykrywa pierwszego wolnego połączenia ani degradacji Thunderbolt (brak wiarygodnego źródła w publicznym API). 🟡 Nie sprawdzono z prawdziwą ładowarką i USB | P2 | – |
-| PLG-AUD-01 | ⚠️ Spike: głośność osobno dla aplikacji (Core Audio process taps) | P2 | System Audio Recording |
-| PLG-WELL-01 | Przerwy dla oczu i przypomnienia o ruchu, wstrzymywane na spotkaniach | P2 | – |
+| PLG-AUD-01 | ⚠️ Spike: głośność osobno dla aplikacji (Core Audio process taps). ✅ Zamknięty jako `PluginPerAppAudio` ([#46](https://github.com/p4cino/cmw-ai-apple/issues/46)): suwak i wyciszenie dla każdej aplikacji, tap tylko dla aplikacji, której głośność jest poniżej 100% lub jest wyciszona; odmawia pracy, gdy wyjście ma też wejście mikrofonowe. 🟡 Żaden prawdziwy tap nie został uruchomiony | P2 | System Audio Recording |
+| PLG-AUD-02 | Korektor dźwięku. 🟡 Kod i testy gotowe jako `PluginEqualizer` ([#46](https://github.com/p4cino/cmw-ai-apple/issues/46)): pięć pasm, siedem presetów, preset zależny od odtwarzacza, obejście podczas rozmowy. Nie sprawdzono na prawdziwym głośniku, słuchawkach ani w rozmowie | P2 | System Audio Recording |
+| PLG-WELL-01 | Przerwy dla oczu i przypomnienia o ruchu, wstrzymywane na spotkaniach. 🟡 Przerwy dla oczu (20-20-20) gotowe jako `PluginEyeBreak` ([#45](https://github.com/p4cino/cmw-ai-apple/issues/45)): wstrzymanie przy blokadzie, uśpieniu i rozmowie, czas przed ekranem tylko w pamięci. ⬜ Przypomnień o ruchu nie ma | P2 | – |
 | PLG-WELL-02 | Pogoda. ✅ Kod i testy gotowe jako `PluginWeather` ([#34](https://github.com/p4cino/cmw-ai-apple/issues/34)): Open-Meteo bez klucza, miasto z wyszukiwarki lub jednorazowa lokalizacja, odświeżanie najwyżej co 30 minut i tylko przy otwartej zakładce. 🟡 Nie wykonano zapytania do prawdziwego Open-Meteo ani do CoreLocation | P3 | Location lub ręczne miasto |
+| PLG-SYS-06 | Blokada klawiatury i myszy na czas czyszczenia. 🟡 Kod i testy gotowe jako `PluginCleaningLock` ([#45](https://github.com/p4cino/cmw-ai-apple/issues/45)): 5× Esc w 5 s, limit czasu 30 do 300 s (domyślnie 60), koniec przy uśpieniu, blokadzie ekranu, zmianie wyświetlaczy i Secure Event Input. Nie sprawdzono z prawdziwym event tapem | P2 | Accessibility |
+| PLG-SYS-07 | Przyciąganie okien do stref ekranu. 🟡 Kod i testy gotowe jako `PluginWindowSnapping` ([#45](https://github.com/p4cino/cmw-ai-apple/issues/45)): dziesięć stref, kilka wyświetlaczy, opcjonalne przeciągnięcie do górnej krawędzi (domyślnie wyłączone). Nie sprawdzono z prawdziwymi oknami | P2 | Accessibility |
+
+---
+
+## Fale 4 i 5: otwarte uwagi z przeglądów
+
+Fale 4 i 5 są zamknięte (`#28`, `#33`, `#35`, `#36`, `#38`, `#40`, `#45`, `#46`; PR-y `#80` – `#87`).
+Każdy PR przeszedł niezależny przegląd z werdyktem `VERDICT: PASS`, ale zostawił uwagi, które nie
+blokowały scalenia. Żadna z wtyczek nie spotkała prawdziwego sprzętu (lista prób:
+[`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md#hardware-verification-checklist)).
+
+| Wtyczka | Otwarta uwaga | Źródło |
+| --- | --- | --- |
+| File Converter | Obrazy i GIF nie mają limitu wymiarów ani rozmiaru po dekompresji; ImageIO i AVFoundation otwierają URL bez `O_NOFOLLOW` i `O_EXCL` (łagodzi to katalog 0700) | [#80](https://github.com/p4cino/cmw-ai-apple/pull/80) |
+| File Converter | `ffmpeg`: dodać `-format_whitelist` obok `-protocol_whitelist file`, by odrzucić playlisty udające media | #80 |
+| File Converter | Dekodowanie RTF działa na `@MainActor`, a TXT → PDF nie ma limitu stron; pętla `Task.yield()` w GIF → MP4 powinna użyć `requestMediaDataWhenReady`; `capabilities` liczone przy każdym renderze (`realpath`, `stat`) | #80 |
+| File Converter | `cancel()` bez `guard !isStopped`; po częściowej porażce partii wejścia, które się udały, zostają i dublują wyniki przy ponowieniu; `FileDragSource` powinien dawać tylko `.copy`, nie `.link` | #80 |
+| File Converter | Test zabicia grupy procesów bez asercji czasu i wnuka; kompilacja gałęzi Glibc (`FFmpegRunner`, `LocalOutputWorkspace`) na Linuksie niesprawdzona | #80 |
+| Color Picker, Translate, Shortcuts | Pętla `waitid` kończy się przy błędzie innym niż `EINTR`; `pipe()` i `fcntl(FD_CLOEXEC)` nie są atomowe (łagodzi to `POSIX_SPAWN_CLOEXEC_DEFAULT`); ostrzeżenie o hostach IDN jest tylko informacją | [#81](https://github.com/p4cino/cmw-ai-apple/pull/81) |
+| Per-App Audio, Equalizer | Przy zmianie wyjścia `stopAllTaps()` publikuje pustą listę przed `reconcileTaps()`, co przebudowuje tap korektora; brak testu, który łączy nadawcę i odbiorcę powiadomienia o wykluczeniu (kontrakt dwóch nazw w dwóch plikach) | [#82](https://github.com/p4cino/cmw-ai-apple/pull/82) |
+| Per-App Audio, Equalizer | `NSAudioCaptureUsageDescription` w `Packaging/Info.plist.template` nadal wymienia tylko Audio Waveform. Trzeba go rozszerzyć przed wydaniem | #82 |
+| Notch Terminal | `drainAvailable` nie ma limitu bajtów na cykl przy zalewie wyjścia; brak ponowienia `EINTR` w zapasowym `waitpid`; pokazywać `statusMessage`, gdy `outputText` jest puste i polecenie trwa | [#83](https://github.com/p4cino/cmw-ai-apple/pull/83) |
+| Voice Capture | Neutralizacja znaczników `<transcript>` rozróżnia wielkość liter (walidator i potwierdzenie nadal chronią); timer startuje skonfigurowany czas skupienia, nie czas wypowiedziany; hardened runtime może wymagać uprawnień kalendarza i przypomnień (`DIST-02`) | [#84](https://github.com/p4cino/cmw-ai-apple/pull/84) |
+| Voice Capture | Polecenia dla Timerów, Zakładek i Keep Awake idą przez klucze komend zapisane jako napisy w `BuiltInPlugins.swift`; zmiana klucza zepsuje je bez błędu kompilacji. Warto dodać test każdego klucza | #84 |
+| Cloud Upload | Token OAuth trzeba wkleić ręcznie. Nie ma przepływu OAuth ani odświeżania, a tokeny dostępu Google zwykle wygasają po godzinie (do potwierdzenia na koncie) | #85 |
+| Cloud Upload, LAN Share | Wtyczki przyjmują upuszczenie na swojej otwartej zakładce bez wyboru kafelka, więc upuszczenie od razu wysyła plik lub zaczyna go serwować. Oferta „tylko wybór” w `FileDropOffer` to zmiana w rdzeniu | [#86](https://github.com/p4cino/cmw-ai-apple/pull/86) |
+| LAN Share | `NetworkLANShareServer` nie ma testu z prawdziwym gniazdem; klient w sieci może zająć cztery sloty połączeń na kilka sekund; wolny czytelnik z tokenem trzyma jeden slot do wygaśnięcia | #86 |
+| LAN Share | Link to zwykły HTTP: ktoś, kto podsłuchuje Wi-Fi, odczyta token i plik, a podgląd linku (GET) może zużyć jedyne pobranie; plik zmieniony po upuszczeniu jest serwowany w nowej wersji, a usunięty pozostaje do pobrania do wygaśnięcia; interfejs jest wybierany automatycznie (RFC 1918 na `en0`), bez wyboru | #86 |
+| Teleprompter | Panel przewija się także po zwinięciu notcha (taki jest jego cel), a widok w notchu zatrzymuje się chwilę po starcie animacji zwijania; pauza przy najechaniu wstrzymuje też skrypt, gdy wskaźnik jest nad przyciskiem Play; ostatni commit poprawek nie przeszedł ponownego przeglądu | [#87](https://github.com/p4cino/cmw-ai-apple/pull/87) |
+| Zrzuty ekranu | Widoki Quick Calc (z wynikiem i historią), Color Picker (z wynikiem QR obok koloru) i Notch Terminal (z historią) są wyższe niż rozwinięty notch: spychają panel w górę albo ściskają wynik polecenia do jednej linii. Zauważone przy zrzutach, w prawdziwej aplikacji niesprawdzone | ten PR |
+| Kod | Trzy wtyczki mają własny backend Process Tap (Waveform, Per-App Audio, Equalizer), a cztery własny `posix_spawn` z grupą procesów (konwerter, Skróty, Terminal, whisper). Wspólny moduł to otwarta decyzja | ten PR |
 
 ---
 

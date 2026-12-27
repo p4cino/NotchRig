@@ -18,6 +18,7 @@
   @testable import PluginPerAppAudio
   @testable import PluginQuickCalc
   @testable import PluginShortcuts
+  @testable import PluginTeleprompter
   @testable import PluginTranslate
   @testable import PluginVoiceCapture
   @testable import PluginWindowSnapping
@@ -181,6 +182,11 @@
             tokenGenerator: { "Zm9vYmFyYmF6cXV4ZGVtb3Rva2VuMDEyMzQ1Njc" }, clock: .system,
             copyToClipboard: { _ in }))
       }
+      let script = TeleprompterMemoryStore(text: Self.teleprompterScript)
+      try hub.plugins.register(TeleprompterPlugin.self) {
+        TeleprompterPlugin(clock: .system, store: { script }, panel: { TeleprompterFakePanel() })
+      }
+
       // The plugin serves files off the Mac, so it is off by default. The demo turns it on.
       hub.plugins.setEnabled(true, for: LANSharePlugin.manifest.id)
     }
@@ -268,36 +274,22 @@
       try #require(try plugin(FileConverterPlugin.self).model).clear()
     }
 
-    func calculate() throws {
-      let model = try #require(try plugin(QuickCalcPlugin.self).model)
-      for input in ["(1250 + 380) * 1.23"] {
-        _ = model.submit(input, copyToPasteboard: false)
-      }
-    }
-
-    /// A command that has just finished, after one that ran before it.
-    func runTerminalCommands() async throws {
+    /// A command that has just finished.
+    func runTerminalCommand() async throws {
       let model = try #require(try plugin(NotchTerminalPlugin.self).model)
-      let commands: [(String, String)] = [
-        ("git branch --show-current", "t3/close-waves-4-5\n"),
-        (
-          "git log --oneline -3",
-          "fb2a90e Merge pull request #86 from p4cino/t3/wave5-lan-share-40\n"
-            + "5cc9233 Merge pull request #81 from p4cino/t3/wave4-utils-trio-35\n"
-            + "2a7b872 Merge pull request #85 from p4cino/t3/wave5-wellbeing-cloud-45"
-        ),
-      ]
-      for (command, output) in commands {
-        _ = model.runCommand(command)
-        await settle()
-        let handle = try #require(terminalRunner.lastHandle)
-        handle.emitSnapshot(output)
-        try await waitUntil { model.outputText == output }
-        handle.finish(
-          TerminalProcessResult(
-            exitCode: 0, output: output, wasTruncated: false, wasCancelled: false, timedOut: false))
-        try await waitUntil { !model.isRunning }
-      }
+      let output =
+        "fb2a90e Merge pull request #86 from p4cino/t3/wave5-lan-share-40\n"
+        + "5cc9233 Merge pull request #81 from p4cino/t3/wave4-utils-trio-35\n"
+        + "2a7b872 Merge pull request #85 from p4cino/t3/wave5-wellbeing-cloud-45"
+      _ = model.runCommand("git log --oneline -3")
+      await settle()
+      let handle = try #require(terminalRunner.lastHandle)
+      handle.emitSnapshot(output)
+      try await waitUntil { model.outputText == output }
+      handle.finish(
+        TerminalProcessResult(
+          exitCode: 0, output: output, wasTruncated: false, wasCancelled: false, timedOut: false))
+      try await waitUntil { !model.isRunning }
     }
 
     func clearTerminal() throws {
@@ -446,6 +438,18 @@
       let model = try #require(try plugin(WindowSnappingPlugin.self).model)
       _ = await model.snap(.leftHalf)
     }
+
+    private static let teleprompterScript = """
+      Good morning, everyone, and thank you for joining.
+
+      Today I will show you how the notch becomes a quiet \
+      control center for your Mac.
+
+      First, the basics: one hover opens it, one swipe changes the tool.
+
+      Then the part I like best. Everything stays on this Mac. \
+      No account, no tracking, no surprises.
+      """
 
     private func plugin<Plugin: NotchPlugin>(_ type: Plugin.Type) throws -> Plugin {
       try #require(hub.plugins.activePlugin(type.manifest.id) as? Plugin)

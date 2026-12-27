@@ -24,6 +24,11 @@ graph TD
   App --> Audio[PluginAudioOutput, PluginAudioWaveform]
   App --> Quota[PluginAIQuota]
   App --> Daily[PluginDownloadsActivity, PluginWeather, PluginBookmarks, PluginTasksPlanner]
+  App --> Tools[PluginFileConverter, PluginQuickCalc, PluginColorPickerQR, PluginTranslate, PluginShortcuts, PluginNotchTerminal]
+  App --> Share[PluginCloudUpload, PluginLANShare]
+  App --> Voice[PluginVoiceCapture, PluginTeleprompter]
+  App --> DSP[PluginPerAppAudio, PluginEqualizer]
+  App --> Care[PluginCleaningLock, PluginEyeBreak, PluginWindowSnapping]
   App -.-> Future[Other Plugin* modules]
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
@@ -45,6 +50,13 @@ graph TD
   Quota --> SDK
   Quota --> Keychain
   Daily --> SDK
+  Tools --> SDK
+  Share --> SDK
+  Share -.->|Cloud Upload only| Keychain
+  Voice --> SDK
+  DSP --> SDK
+  DSP --> Media
+  Care --> SDK
   Future -.-> SDK
   Future -.-> Keychain
 ```
@@ -121,7 +133,12 @@ Only explicit user choices are stored. A plugin the user never touched follows i
   fire (System Monitor, every 5 s, only for the rules left on), plugins that poll a service the user
   configured (Pull Requests, AI Quota, never faster than minutes), the Bluetooth battery read
   while an accessory is connected, the size of a download in progress (Downloads, once a second, only
-  while one runs) and the forecast (Weather, at most every 30 minutes, only while its view is open). A plugin with nothing armed or configured has no task.
+  while one runs), the forecast (Weather, at most every 30 minutes, only while its view is open), the
+  break timer (Eye Break: one sleeping task while the work or break interval runs), the script
+  (Teleprompter: one sleeping task until the end of the script and a frame callback, both only while
+  the text scrolls on a surface that shows it) and the expiry of a share or an automatic unlock (LAN
+  Share, Cleaning Lock, Voice Capture's confirmation: one sleeping task each, only while the thing
+  they time exists). A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -602,7 +619,215 @@ Four everyday plugins, each behind protocols that the tests replace. None of the
   hidden from screen capture. `TaskCapture` is the small entry point through which the planned voice
   plugin can add a task or a note by command, without importing this plugin.
 
-## 20. Packaging and updates
+## 20. Offline tools, files and terminal (Waves 4 and 5)
+
+Waves 4 and 5 added 15 plugins and **no SDK or core API**: they use what exists (the file-drop offer
+of §5, `context.requestAccess`, commands, Live Activities). The only shared files they touched are
+`Package.swift`, `BuiltInPlugins.swift`, `Packaging/NotchHub.entitlements` and
+`Packaging/Info.plist.template` (§24). Every plugin keeps its decisions in plain Swift behind
+protocols that the tests replace, and the screenshots of the README use the same fakes. None of them
+prompts, binds a socket, creates a tap, runs a process or touches the network at `start()`.
+
+- **`PluginFileConverter`** (no permission). It takes dropped files and converts them offline: images
+  through ImageIO (PNG, JPG, HEIC, WebP, where the system can encode them), video and audio through
+  AVFoundation (MP4, M4A, GIF and GIF to MP4), documents through PDFKit and CoreText (PDF to TXT,
+  TXT, Markdown and RTF to PDF) and MP3 through a local `ffmpeg` that the user points to. A pure
+  `ConversionPlanner` decides which targets a batch shares. `LocalOutputWorkspace` keeps outputs in a
+  per-session folder (mode 0700, created on first use) and opens every input with `O_NOFOLLOW` and a
+  size cap; `FFmpegRunner` never uses a shell, restricts the protocols and spawns with
+  `posix_spawn` in its own process group, kills the group on cancel and in `stop()`, and waits with
+  `waitid(WNOWAIT)` so that a recycled PID is never signalled. Its offer is the 19 extensions it can
+  read and at most 10 files.
+- **`PluginQuickCalc`** (no permission). A hand-written recursive-descent evaluator (never
+  `NSExpression`), eight unit families and a currency converter with bundled, user-editable reference
+  rates. The one network call is a manual *Refresh* behind a setting that is off: a pinned HTTPS URL
+  on `api.frankfurter.app`, redirects refused, an ephemeral session, a 64 KiB cap. The input panel is
+  hidden from screen capture by default.
+- **`PluginColorPickerQR`** (permission `.screenRecording`). The eyedropper is `NSColorSampler` and
+  needs no permission. *Scan QR on Screen* asks through `context.requestAccess`, takes a
+  ScreenCaptureKit screenshot that excludes Notch Hub and detects codes with Vision. A payload is
+  never opened by itself; `ValidatedQRURL` accepts only `http` and `https` without credentials,
+  re-validates on *Open* and warns about non-ASCII hosts.
+- **`PluginTranslate`** (no permission). Apple's `Translation` framework, used only through
+  `TranslationSession(installedSource:target:)` after `LanguageAvailability`, so a missing language
+  pack is an error message and never a download. Dictionary Services supply short lookups. Text,
+  results and a 20-entry history stay in memory and are cleared in `stop()`; the clipboard is read
+  only on *Translate Clipboard*.
+- **`PluginShortcuts`** (no permission). Lists and runs Apple Shortcuts with `/usr/bin/shortcuts`
+  (`list`, `run -- <name>`), without a shell, through the same spawn, process-group and `waitid`
+  pattern as the converter, with 256 KiB of captured output. The list is read on the first view or on
+  *Refresh*, never at `start()`. Pinned names are validated and become Command Palette entries whose
+  keys are base64url of the name.
+- **`PluginNotchTerminal`** (no permission, category *developer*). Runs a command only after the user
+  pressed *Run Command…* (or re-ran a pinned or recent one). `TerminalCommandParser` makes an argv
+  without interpolation; `/bin/zsh -c` is an explicit setting, and each pinned or recent entry
+  remembers the mode it used and refuses to run if it differs. The environment is rebuilt from
+  `PATH`, `HOME`, `USER`, `LANG`, `TERM=dumb` and `TMPDIR`. Output is capped at 256 KiB and stripped of
+  escape sequences and bidi controls before it is shown. History is at most 50 entries in a 0600 file
+  in a 0700 folder; the output is saved only if the user turns that on.
+- **`PluginCloudUpload`** (permission `.keychain`; depends on `PluginKeychain`). One dropped file of
+  43 common document, image, media and archive types, up to 100 MiB, uploaded to Google Drive
+  or Dropbox with an OAuth access token that the user pasted and that lives only in the Keychain
+  (`dev.notchhub.cloudupload.gdrive` and `.dropbox`). The upload starts as soon as the file is
+  dropped, so the plugin does nothing without a saved token. `URLSessionCloudUploadHTTPClient` pins
+  the hosts in the request and again in the response delegate, refuses every redirect, caps the
+  response at 256 KiB and sends the token only in the `Authorization` header; share links are
+  validated as HTTPS on the provider's host. Drive never gets a `permissions.create` call.
+- **`PluginLANShare`** (permission `.localNetwork`, **disabled by default**). A drop creates a
+  `Network.framework` listener on one private IPv4 address (RFC 1918, `en0` first) and an ephemeral
+  port, never `0.0.0.0`, IPv6 or loopback. The URL is `/download/<token>` with 32 random bytes from
+  `SecRandomCopyBytes`, compared in constant time; every other request gets the same 404. The HTTP
+  parser is strict (8 KiB of headers, no bodies, no pipelining, 5 s deadline, four connections). The
+  file is opened with `O_NOFOLLOW` after `lstat`, checked with `fstat` and streamed from that
+  descriptor. The server ends after the first completed download (default), a timeout of 1 to 60
+  minutes (default 5) or `stop()`. The link is plain HTTP on the user's Wi-Fi.
+
+## 21. Per-app audio and the equalizer
+
+Both plugins (permission `.audioCapture`, each depends on `PluginMediaCore`) use a Core Audio Process
+Tap like the waveform of §17 and keep its rules: `start()` creates nothing, *Connect* is an opt-in
+that survives only for the same build, and teardown is always `stopIO`, `destroyAggregateDevice`,
+`destroyTap`. The real-time block is built in a `nonisolated static` function, allocates nothing and
+takes no lock; the parameters reach it through atomics (a sequence-counter hand-over for the
+equalizer's coefficients). There is still no shared tap module, so three plugins carry their own
+Core Audio backend.
+
+- **`PluginPerAppAudio`** discovers audio processes through Core Audio property listeners (no
+  polling), groups them by bundle ID and taps only an app that is running output and whose volume is
+  below 100% or which is muted, with `mutedWhenTapped` so that the original does not play twice. The
+  tap goes away when the app is reset, quits or the plugin stops. Preferences are per bundle ID.
+- **`PluginEqualizer`** is a five-band peaking biquad (60 Hz to 14 kHz, plus or minus 12 dB) with a
+  soft limiter that is an exact identity below 0.9, so *Flat* is bit-for-bit passthrough. Presets
+  can be bound to a player (`MediaCoordinator.activeSource`, observed with `withObservationTracking`).
+  A global tap that excludes Notch Hub's own process (it fails closed if the process cannot be
+  resolved) is torn down while a call is detected (a setting, on by default) from `kAudioDevicePropertyDeviceIsRunningSomewhere`
+  of the default input, which needs no microphone permission.
+- **They know each other without importing each other.** Per-App Audio posts the Core Audio object IDs
+  it taps in a `NotificationCenter` notification (`dev.notchhub.audio.perAppTappedProcesses`, and
+  `dev.notchhub.audio.requestPerAppTappedProcesses` to ask again), and the equalizer excludes them from
+  its global tap. The two notification names are a contract in two files.
+- **Safety rule for headsets.** A default output that is a duplex, aggregate or virtual device is
+  refused (`unsupportedOutputDevice`), because an aggregate device starts every input stream of its
+  sub-devices and would turn the microphone of a headset on. The private aggregate devices use the
+  UID prefix `dev.notchhub.`, which `PluginAudioOutput` hides from its list.
+
+## 22. Voice Capture and its dispatcher
+
+`PluginVoiceCapture` (permissions `.microphone`, `.speechRecognition`, `.reminders`, `.calendars`)
+turns a sentence in Polish or English into one of seven intents: reminder, calendar event, task, quick
+note, timer, bookmark and Keep Awake. Each prompt is requested only when the user triggers the matching
+action.
+
+- **Transcription** sits behind `VoiceTranscriber`. `AppleSpeechTranscriber` checks
+  `supportsOnDeviceRecognition`, sets `requiresOnDeviceRecognition = true` and fails with
+  `onDeviceModelUnavailable` rather than fall back to the network. `WhisperCppTranscriber` records a
+  16 kHz mono WAV in a 0700 folder (file 0600, at most 30 s), validates the executable and the model
+  (a regular, non-empty file that is not group or world writable and not a symbolic link: a Homebrew link has to be given as
+  its resolved path), spawns it without a shell and deletes the WAV when the run ends. The composite
+  uses only the engine the user chose, with no silent fallback to the other.
+- **Intent parsing** sits behind `VoiceIntentParser`. `FoundationModelsIntentParser` uses
+  `SystemLanguageModel.default` when it is available, treats the transcript as untrusted data inside
+  delimiters and passes the result through `VoiceIntentDTOValidator`; anything invalid, or no model, falls
+  back to the pure-Swift `RuleBasedVoiceIntentParser` and its DST-safe relative date parser.
+- **Confirmation is a property of the intent.** `requiresConfirmation` is computed from `kind` and
+  is always true for a calendar event, a bookmark and Keep Awake, whatever the parser said. `confirm()`
+  advances the generation before it awaits, so a double tap or the timeout cannot execute twice.
+- **The global shortcut** (⌥ Space, a Carbon hot key) is off by default and never registered at
+  `start()` unless the user turned it on; a conflict is shown, not thrown.
+- **The dispatcher lives in `BuiltInPlugins.swift`.** The plugin may not import `PluginTasksPlanner`,
+  `PluginTimers`, `PluginBookmarks` or `PluginKeepAwake`, so it receives a `VoicePluginDispatcher`: five
+  closures built in `BuiltInPlugins.makeVoiceDispatcher(hub:)`, each holding the hub weakly.
+  Tasks and notes go through `hub.plugins.activePlugin(...) as? any TaskCapture` (the protocol of
+  §19). The timer, the bookmark and Keep Awake go through `hub.commands.perform` with the command
+  keys of the target plugin (`focus.start`, `pomodoro.start`, `BookmarksPlugin.CommandKey.saveCurrentTab`,
+  `keepawake.*`). A disabled target answers `unavailable(pluginName:)`, which the view reports. This
+  is a contract held in strings: renaming a command key in the target breaks voice silently, so a
+  test of each key belongs with the key. The timer always runs the configured focus length, not a
+  spoken duration.
+
+## 23. Wellbeing, windows and the Teleprompter
+
+- **`PluginCleaningLock`** (permission `.accessibility`). A `CGEvent` tap swallows keyboard and mouse
+  input while a full-screen overlay (hidden from screen capture) counts down. It is built to fail
+  open: no overlay appears if the tap cannot be created, and the lock ends on five presses of Esc
+  within 5 s (auto-repeat is ignored, and the fifth press passes through), on a timeout that is
+  clamped to 30 to 300 s (60 by default, never indefinite), when the tap is disabled by the system
+  (it is never re-enabled), on Secure Event Input, sleep, screen lock and a display change. The
+  failsafe uses a monotonic clock, so changing the wall clock cannot extend the lock. The callback is a
+  `nonisolated static` trampoline with a `Mutex`-guarded bridge, and the event mask is explicit.
+- **`PluginEyeBreak`** (no permission). A pure scheduler for the 20-20-20 rule with several pause
+  reasons (the user, a locked screen, sleep, an active call) and a screen-time summary that lives in
+  memory, resets at midnight and excludes the time the Mac was locked or asleep. A call is inferred from
+  the running state of the default input device, read-only, with no microphone access. The Live
+  Activity exists only while a break is due.
+- **`PluginWindowSnapping`** (permission `.accessibility`). `WindowSnapGeometry` is plain Swift: ten
+  zones, partitions without gaps for odd sizes, the visible frame of the display that holds the window
+  and the flip between AppKit's bottom-left and the Accessibility API's top-left origin. The macOS
+  bridge skips Notch Hub's own windows, minimized and full-screen windows and attributes that cannot
+  be set. The drag-to-top-edge watcher is off by default, is created only on opt-in and is detached in
+  `stop()`.
+- **`PluginTeleprompter`** (no permission). `TeleprompterPlayback` is a value type with no timer: the
+  position is a fraction anchored at a monotonic instant, so changing speed, font size or the hold
+  never makes the text jump. The model owns one sleeping task until the end of the script, and only
+  while the text really scrolls; views sample the position in a `TimelineView` that is paused
+  otherwise. The text is held when no surface shows it or the pointer is over it (if the user wants
+  that). One surface is active at a time: the expanded notch tab, or the optional window under the
+  camera. The script is a 64 KiB local file (`script.json`, folder 0700, atomic write, symbolic links
+  refused) edited in *Settings › Plugins*, because the notch panel never becomes key.
+  **Screen capture:** the window under the camera is always `sharingType = .none`. The script drawn
+  inside the notch is part of the host's window and follows *Hide from screen capture*, which is off by
+  default; the view says so. As in §5, neither is a guarantee against every capture tool.
+
+## 24. What the two waves changed in shared files
+
+- **Two shared files still conflict.** Plugin folders are discovered, so `Package.swift` conflicts
+  only through `pluginDependencies`, the one list that a plugin with a dependency beyond the SDK
+  edits: it conflicted once in these waves, when the merge of #85 met the line of #82 (the other
+  six merges did not touch it). `BuiltInPlugins.swift` conflicted in nine of the merges of `main`
+  into a branch, always additively: every plugin adds an `import` and a registration line at the end
+  of its group, and several branches add to the same group. Resolve both by keeping every line, then
+  run `swift build`: a plugin whose import or dependency was dropped fails to compile, and one whose
+  registration was dropped silently vanishes from the app. A new `Sources/Plugin<Name>` folder needs
+  the manifest cache cleared once (`rm -rf ~/Library/Caches/org.swift.swiftpm/manifests`).
+  Dependencies added in these waves: `PluginCloudUpload` on `PluginKeychain` and `PluginEqualizer` on
+  `PluginMediaCore`; `PluginPerAppAudio` needs nothing beyond the SDK.
+  Registration order is tab order. Each group now ends with: everyday, File Converter, Quick Calc,
+  Voice Capture, Cloud Upload, Color Picker & QR, Translate, Shortcuts, LAN Share and Teleprompter;
+  media, Per-App Audio and Equalizer; developer, Notch Terminal; system, Cleaning Lock, Eye Break and
+  Window Snapping. Voice Capture's registration is the only one that is more than one line, because
+  of its dispatcher (§22).
+- **Entitlements.** `Packaging/NotchHub.entitlements` gained `com.apple.security.device.audio-input`
+  for Voice Capture, which only matters for a hardened-runtime build (`DIST-02`). Calendars and
+  Reminders may need `com.apple.security.personal-information.calendars` and `.reminders` there as well; that
+  is unverified.
+- **Info.plist.** `NSLocalNetworkUsageDescription` now also says that Notch Hub serves a file you chose to
+  share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` still says that audio is recorded
+  only for the Audio Waveform plugin, although Per-App Audio and the Equalizer ask for the same permission:
+  the text must be updated before a release. Accessibility has no usage string, and Screen Recording
+  (QR scan) has none either.
+- **File-drop offers and routing.** The routing of §5 was built before Wave 4; these plugins are the
+  receivers it was built for. Each offer is as narrow as the plugin's real input:
+
+  | Plugin | Tile | Takes | At most |
+  | --- | --- | --- | --- |
+  | File Shelf | Shelf | anything | any number |
+  | Clipboard & OCR | Recognize Text | image extensions | 1 |
+  | File Converter | Convert | 19 extensions of images, audio, video and documents | 10 |
+  | Cloud Upload | Cloud Upload | 43 document, image, media and archive extensions | 1 |
+  | LAN Share (off by default) | LAN Share | anything | 1 |
+
+  The consequences follow from "a plugin qualifies only if it takes every file, and the open tab keeps
+  the drop":
+  - A single PNG or PDF qualifies for the shelf, Convert, Cloud Upload and, for an image, Recognize
+    Text, so the chooser appears. A folder, or a file type that no narrow offer lists, goes to
+    the shelf, and to LAN Share too if it is on (which then refuses a folder).
+  - **A drop on an open Cloud Upload tab uploads immediately, and a drop on an open LAN Share tab
+    starts serving immediately, without a chooser.** That is the rule for every open tab, and it is why LAN
+    Share is off by default and why Cloud Upload does nothing without a saved token. A "chooser
+    only" flag in `FileDropOffer` would remove the cases, and it is a core change that nobody has made.
+  - Several files go only to the shelf and to Convert (up to ten, if all are supported).
+
+## 25. Packaging and updates
 
 `Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
 holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, system audio
@@ -621,7 +846,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
   in System Settings shows up.
 
-## 21. Known gaps
+## 26. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -649,3 +874,24 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - Downloads, Weather, Bookmarks and Tasks & Planner were tested with fakes only. No real browser
   download, Open-Meteo request, CoreLocation fix, browser tab or calendar was involved, and the
   SwiftData store has not been opened by a second app version.
+- The 15 plugins of Waves 4 and 5 were tested with fakes only (the list of what has to be tried on a
+  real Mac is in [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md#hardware-verification-checklist)).
+  The three most likely to need a fix on first contact are the ones that act on the machine itself:
+  the Cleaning Lock event tap, the Process Taps of Per-App Audio and the Equalizer, and Window
+  Snapping through Accessibility.
+- The same code exists several times. Three plugins carry their own Core Audio Process Tap backend
+  (Waveform, Per-App Audio, Equalizer), and four plugins carry their own hardened `posix_spawn` runner
+  with a process group and `waitid(WNOWAIT)` (File Converter's `FFmpegRunner`, Shortcuts, Notch Terminal
+  and Voice Capture's whisper runner), next to `DevHubCore`'s `ProcessRunner`. Extracting them into one
+  shared module is an open follow-up.
+- `NSAudioCaptureUsageDescription` still names only the Audio Waveform plugin; Per-App Audio and
+  the Equalizer need it to say that they capture too.
+- While making the screenshots (not checked in the real app), the expanded views of Quick Calc (with a result and a history entry), Color
+  Picker (with a QR result next to a color and its swatches) and Notch Terminal (with a history) are
+  taller than the expanded notch and push the whole panel up, or squeeze the output of a command
+  to one line. The shots show states that fit. The expanded notch does not scroll a plugin's view.
+- Voice Capture's dispatcher (§22) reaches Timers, Bookmarks and Keep Awake through command keys held
+  as strings, so a renamed key breaks it without a compile error.
+- LAN Share's link is plain HTTP, a link previewer that makes a GET can use up the single download,
+  and the server has no loopback test; Cloud Upload and LAN Share take a drop on their open tab
+  without a chooser (§24). The review of each plugin lists more; they are in `BACKLOG.md`.

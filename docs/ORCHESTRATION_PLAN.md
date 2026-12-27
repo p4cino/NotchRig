@@ -16,17 +16,19 @@
 - **Wave 1 — Core, Media & `.app` Bundle (done):** `#24`, `#32`, `#29`, `#47`
 - **Wave 2 — System, Hardware, Core Audio (stage 1) & Dev Hub Quota (done):** `#44`, `#25`, `#37`, `#30`
 - **Wave 3 — Productivity & Daily Workflow (done):** `#27`, `#26`, `#31`, `#34` (prompts in [`docs/prompts/wave-3.md`](prompts/wave-3.md))
-- **Wave 4 (next) — Offline Utilities & Audio DSP:** `#46`, `#28`, `#38`, `#35`
-- **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing:** `#33`, `#40`, `#36`, `#45`
-- **Wave 6 — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
+- **Wave 4 — Offline Utilities & Audio DSP (done):** `#46`, `#28`, `#38`, `#35`
+- **Wave 5 — Voice Capture, Local Sharing, Teleprompter & Wellbeing (done):** `#33`, `#40`, `#36`, `#45`
+- **Wave 6 (next) — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 — Public SDK, Signing & Notarization:** `#41`, `#43`
 
-**Status (26 Dec 2026):** Waves 0, 0.5, 1, 2 and 3 are merged (`#48`–`#76`; the PRs that close Waves 2
-and 3 also add the screenshots and the docs). GitHub Actions do not start (the account's billing
-blocks them), so every merge so far was verified locally with the three commands of the quality gate
-below. Fix the billing before relying on CI again. Open: nothing of Waves 2 and 3 has met real
-hardware, a real browser or a real account (see the notes in the table), and the file-drop chooser
-(note 1 below) has not been tried with a real drag.
+**Status (27 Dec 2026):** Waves 0, 0.5, 1, 2, 3, 4 and 5 are merged (`#48`–`#87`; the PRs that close
+Waves 2, 3, 4 and 5 also add the screenshots and the docs). GitHub Actions do not start (the account's
+billing blocks them), so every merge so far was verified locally with the three commands of the quality
+gate below. Fix the billing before relying on CI again. Open: none of the plugins of Waves 2 to 5 has
+met real hardware, a real browser, a real account or a real drag from Finder; the checklist of what to
+try is [at the end of this file](#hardware-verification-checklist). The review follow-ups of Waves 4 and
+5 are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów*). Next: Wave 6 (`#39`, `#42`), and
+`#43` (signing and notarization) before the first release.
 
 ---
 
@@ -50,14 +52,14 @@ hardware, a real browser or a real account (see the notes in the table), and the
 | `#27` | `[PLG-PROD-01]` Tasks & Weekly Planner | `PluginTasksPlanner` | 3 | Merged in `#76`. SwiftData store behind `TaskStore`, calendar read-only after Connect Calendar, `TaskCapture` entry point for `#33`. Not tried with a real calendar. |
 | `#31` | `[PLG-FILE-02]` Downloads Activity | `PluginDownloadsActivity` | 3 | Merged in `#73`. Watches `~/Downloads` after Connect; adds `NSDownloadsFolderUsageDescription`. Not tried with real browser downloads. |
 | `#34` | `[PLG-COMM-04]` Compact Weather | `PluginWeather` | 3 | Merged in `#74`. Open-Meteo, rounded coordinates, 30-minute refresh while visible; adds the location entitlement. No real request or location fix was made. |
-| `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Adopts `FileDropReceiver` with a narrow `FileDropOffer`, not "anything" (routing is built: note 1 below). |
-| `#35` | `[PLG-UTIL-03]` Color Picker/QR, Translate & Shortcuts | `PluginColorPickerQR`, `PluginTranslate`, `PluginShortcuts` | 4 | Uses `PluginPermission.screenRecording`. 3 independent subagents in 1 thread. |
-| `#38` | `[PLG-UTIL-02]` Notch Terminal & Quick Calc | `PluginNotchTerminal`, `PluginQuickCalc` | 4 | Strict security review required for `PluginNotchTerminal` process execution. |
-| `#46` | `[PLG-SYS-03]` Per-App Audio & Equalizer | `PluginPerAppAudio`, `PluginEqualizer` | 4 | Reuses Process Tap pattern from `#25` and active-call detection from `#22`. |
-| `#33` | `[PLG-VOICE-01]` Offline Voice Capture (PL + EN) | `PluginVoiceCapture` | 5 | Run on a strong model. Integrates with `KeepAwake`, `Timers`, `Calendar`, `TasksPlanner`, `Bookmarks`. |
-| `#36` | `[PLG-COMM-03]` Teleprompter | `PluginTeleprompter` | 5 | Respects `NSPanel.sharingType = .none`. |
-| `#40` | `[PLG-UTIL-04]` LAN File Share (QR) | `PluginLANShare` | 5 | Uses `PluginPermission.localNetwork`. Strict HTTP/token/path-traversal review. |
-| `#45` | `[PLG-SYS-04]` Cleaning Lock, Eye Break, Snapping & Cloud | `PluginCleaningLock`, `PluginEyeBreak`, `PluginWindowSnapping`, `PluginCloudUpload` | 5 | 4 subagents in isolated worktrees. Critical review of `5× Esc` failsafe & `PluginKeychain` OAuth. |
+| `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Merged in `#80`. Narrow `FileDropOffer` (19 extensions, at most 10 files), `LocalOutputWorkspace` and `FFmpegRunner` (no shell, process group, `waitid(WNOWAIT)`), optional user-chosen `ffmpeg` for MP3. No permission. Not tried with a real drag, `ffmpeg` or HEIC and WebP encoders. |
+| `#35` | `[PLG-UTIL-03]` Color Picker/QR, Translate & Shortcuts | `PluginColorPickerQR`, `PluginTranslate`, `PluginShortcuts` | 4 | Merged in `#81`. `PluginColorPickerQR` asks for `.screenRecording` only for the QR scan; `PluginTranslate` uses installed language packs only and never downloads; `PluginShortcuts` runs `/usr/bin/shortcuts` without a shell. No SDK or Info.plist change. Not tried with a real eyedropper, language pack or shortcut. |
+| `#38` | `[PLG-UTIL-02]` Notch Terminal & Quick Calc | `PluginNotchTerminal`, `PluginQuickCalc` | 4 | Merged in `#83`. `PluginNotchTerminal` (direct argv, opt-in shell, 0600 history; reviewed twice, the first review failed on a PID-reuse race) and `PluginQuickCalc` (own parser; opt-in manual currency refresh from `api.frankfurter.app`). No permission. Not tried in a real panel (focus, IME). |
+| `#46` | `[PLG-SYS-03]` Per-App Audio & Equalizer | `PluginPerAppAudio`, `PluginEqualizer` | 4 | Merged in `#82`. `PluginPerAppAudio` and `PluginEqualizer`, each with its own Process Tap backend (no shared module), `PluginEqualizer` depends on `PluginMediaCore`; the two exclude each other's taps through `NotificationCenter`. `NSAudioCaptureUsageDescription` still names only the waveform. No real tap has been run. |
+| `#33` | `[PLG-VOICE-01]` Offline Voice Capture (PL + EN) | `PluginVoiceCapture` | 5 | Merged in `#84`. On-device Apple Speech or the user's `whisper.cpp`, Foundation Models or rule-based intents, mandatory confirmation for calendar, bookmark and Keep Awake; the dispatcher lives in `BuiltInPlugins.swift`; adds the `audio-input` entitlement. Not tried with a real microphone, model, Reminders or Calendar. |
+| `#36` | `[PLG-COMM-03]` Teleprompter | `PluginTeleprompter` | 5 | Merged in `#87`. Anchored-fraction playback, one sleeping task, optional window under the camera that is always `sharingType = .none` (the script inside the notch follows *Hide from screen capture*). No permission. Not tried on a notch Mac or over screen sharing. |
+| `#40` | `[PLG-UTIL-04]` LAN File Share (QR) | `PluginLANShare` | 5 | Merged in `#86`. Temporary token-gated HTTP server on one private IPv4 address after a drop; **disabled by default** because it serves files off the Mac; adds to `NSLocalNetworkUsageDescription`. Takes `anything`, one file, so a drop on its open tab starts serving without the chooser. Not tried on a real network. |
+| `#45` | `[PLG-SYS-04]` Cleaning Lock, Eye Break, Snapping & Cloud | `PluginCleaningLock`, `PluginEyeBreak`, `PluginWindowSnapping`, `PluginCloudUpload` | 5 | Merged in `#85`. `PluginCleaningLock` (5× Esc failsafe, hard-capped timeout, fails open), `PluginEyeBreak`, `PluginWindowSnapping` (Accessibility, drag-to-top off by default) and `PluginCloudUpload` (one file, 43 extensions, Keychain token, pinned HTTPS hosts; `PluginKeychain` dependency). Nothing was tried against the real system or a real account. |
 | `#39` | `[PLG-COMM-02]` Notifications (+ Inline Reply Spike) | `PluginNotifications` | 6 | Depends on `#24`. Spike `PLG-COMM-02b` must confirm public API boundaries first. |
 | `#42` | `[PLG-COMM-05]` Lock Screen Widgets (Spike) | RFC / Spike doc | 6 | Technical feasibility + Go / No-Go recommendation only; no SIP weakening. |
 | `#41` | `[DIST-03]` Public `NotchPluginSDK` & External Plugins | `NotchPluginSDK`, XPC loader | 7 | Stabilize after ~30 built-in plugins have validated the SDK contract. |
@@ -67,17 +69,21 @@ hardware, a real browser or a real account (see the notes in the table), and the
 
 ## Key Architectural Sequencing Notes
 
-1. **Multi-plugin `FileDropReceiver` routing (decided and built before Wave 4):** `#28`
-   (`PluginFileConverter`), `#40` (`PluginLANShare`) and `#45` (`PluginCloudUpload`) will join
+1. **Multi-plugin `FileDropReceiver` routing (built before Wave 4, used by Waves 4 and 5):** `#28`
+   (`PluginFileConverter`), `#40` (`PluginLANShare`) and `#45` (`PluginCloudUpload`) joined
    `PluginFileShelf` and `PluginClipboardOCR` as receivers. Each declares a `FileDropOffer` (tile title
    and icon, accepted name extensions, maximum number of files). A plugin is offered a drop only if it
    takes every file; the open tab keeps the drop; one qualifying plugin gets it; several make the
-   notch show a tile for each, and the files go to the tile they are dropped on (see ARCHITECTURE §5).
-   A new receiver must declare an offer that is as narrow as its real input; `#28` must not take
-   `anything`.
+   notch show a tile for each, and the files go to the tile they are dropped on (see ARCHITECTURE §5
+   and §24). Consequences seen in the offers: a single PNG or PDF now qualifies for four or five tiles,
+   so the chooser is the normal case; `#40` declared `anything` (one file) and `#45` 43 extensions
+   (one file), and a drop on their open tab uploads or serves at once, which is why LAN Share is off by
+   default. A "chooser only" flag in `FileDropOffer` would be a core change, not yet made.
 2. **Core Audio Process Tap sequencing (`#25` → `#46`):** Land `PluginAudioWaveform` (`#25`) in
    Wave 2 to validate macOS 26+ Process Tap setup, suspension, and teardown before building
-   `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4.
+   `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4. Done, but each of the three plugins
+   carries its own backend; a shared tap module is an open decision (ARCHITECTURE §26), and none of
+   them has run a real tap.
 3. **Shared `PluginKeychain`:** Non-DevHub plugins (`#30 PluginAIQuota`, `#45 PluginCloudUpload`, and
    future `SpotifyTokenStore`) import `PluginKeychain` directly rather than `DevHubCore`. Neither
    `NotchCore` nor `NotchPluginSDK` may ever depend on `PluginKeychain` or import `Security`.
@@ -85,7 +91,12 @@ hardware, a real browser or a real account (see the notes in the table), and the
    branch by merging `main` into it. Wave 0 and Wave 2 PRs needed a hand-made conflict resolution in
    `Package.swift` and `AppDelegate.swift` every time, so the wave-closing PR of Wave 2 removed the
    cause: `Package.swift` discovers `Sources/Plugin*` by itself, and `BuiltInPlugins.swift` registers
-   the plugins in four groups. Still check `main` locally after each merge while CI is unavailable.
+   the plugins in four groups. That was not enough for Waves 4 and 5: nine merges of `main` into a
+   branch still conflicted in `BuiltInPlugins.swift` (an `import` and a registration line at the end
+   of a group, always additive) and one in `Package.swift` (`pluginDependencies`). Keep every line
+   when resolving, run `swift build` after each merge (a dropped import fails to compile; a dropped
+   registration silently removes the plugin), and merge a wave's PRs one at a time. Still check `main`
+   locally after each merge while CI is unavailable.
 
 ---
 
@@ -99,9 +110,10 @@ hardware, a real browser or a real account (see the notes in the table), and the
 4. **Minimize merge conflicts inside a wave:** Feature PRs edit only their own `Sources/Plugin*`,
    `Tests/NotchCoreTests/<Plugin>/`, one registration line in `Sources/NotchHubApp/BuiltInPlugins.swift`
    and, only when the plugin needs a dependency beyond the SDK, one line in `pluginDependencies` in
-   `Package.swift`. Demo data, screenshots and the docs (`DemoHub.swift`, `ReadmeScreenshots.swift`,
+   `Package.swift`. Demo data, screenshots and the docs (`DemoHub.swift`, `DemoUtilities.swift`, `ReadmeScreenshots.swift`,
    `README.md`, `BACKLOG.md`, `ARCHITECTURE.md`, this plan) are updated once, in the PR that closes the
-   wave.
+   wave. A plugin that sends the user's files or data out of the Mac is off by default, or does nothing
+   until the user configured it, and its PR says exactly what leaves (README, *What leaves your Mac*).
 5. **Multi-plugin issues (`#44`, `#25`, `#35`, `#38`, `#45`, `#46`):** Define contracts and module
    scaffolding first, spawn one lightweight subagent per plugin module in isolated worktrees, then
    wire integration and run full verification in the parent thread.
@@ -114,6 +126,35 @@ hardware, a real browser or a real account (see the notes in the table), and the
    - PR description and GitHub comments in English with `**Author:** @p4cino`.
 
 ---
+
+## Hardware verification checklist
+
+Everything below ran only against fakes. Try it on a real Mac (a MacBook with a notch for the geometry
+and the Teleprompter), with a build from `Scripts/build-app.sh`, and write what fails as an issue.
+Rebuilding an ad-hoc app can invalidate a macOS permission, so grant it again before concluding that a
+feature is broken. Items marked **first** are the ones most likely to fail or to do harm, so try them
+first.
+
+| Area | Try | Expect |
+| --- | --- | --- |
+| **First** Cleaning Lock (`#45`) | Set the timeout to 30 s, then press *Start Cleaning Lock* and grant Accessibility. Type, click and use the trackpad. Press Esc five times fast. Start again and wait out the timeout. Start again and sleep the display, lock the screen, unplug a display. Focus a password field in another app and start | Keyboard and mouse are blocked and the overlay counts down on every display; five Esc, the timeout, sleep, screen lock and a display change each unlock; Secure Event Input makes it fail open before an overlay shows. Keep another way into the Mac (SSH, a second Mac) for the first try |
+| **First** Audio taps and EQ (`#25`, `#46`) | Press *Connect* in Waveform, Per-App Audio and Equalizer, and grant *System Audio Recording*. Play audio in two apps. Set one to 40%, mute the other, reset, quit one. Switch the output in System Settings; sleep and wake. Quit the app or disable the plugin | The prompt appears once per plugin; the volume and mute are heard and the original never plays twice; taps vanish on reset and quit; no `dev.notchhub.*` aggregate device is left in Audio MIDI Setup; no crash or silence after a route change |
+| **First** Headsets (`#46`) | Make a Bluetooth or USB headset with a microphone the default output, then open Per-App Audio and the Equalizer | Both refuse with the unsupported-output message and the microphone indicator never lights |
+| Equalizer | A/B *Flat* against the plugin off; *Bass Boost* on a track; bind a preset to Spotify and another to Apple Music and switch; start a FaceTime or Zoom call and end it; run it together with Per-App Audio | *Flat* is indistinguishable from off; presets are audible; the binding follows the player; the equalizer steps aside during the call and returns; no double processing or feedback with Per-App Audio |
+| Window Snapping (`#45`) | Snap in Finder, Safari, Terminal and an Electron app on one and on two displays, with the Dock on each side; snap a minimized and a full-screen window; turn *Drag to top* on and drag a window to the top edge | Accessibility is asked at the first snap; windows land exactly in the zone with no gap; minimized and full-screen windows are refused with a message; drag-to-top snaps and stays off until enabled |
+| Terminal (`#38`) | Press *Run Command…* and type, including Polish letters and an IME; run `ls`, a long output, `sleep 100` and press Stop; toggle Shell Mode and re-run a pinned command; disable the plugin while a command runs; share the screen | The panel takes keyboard focus and input; output is capped and clean; Stop ends the process group (check `pgrep`); a pinned command refuses to run in the other mode; disabling kills the command; the panel is hidden from the shared screen; `history.json` is 0600 in a 0700 folder |
+| Voice Capture (`#33`) | Grant microphone and speech recognition. Say one sentence of each kind in Polish and in English: task, note, reminder, calendar event, timer, bookmark, Keep Awake. Turn Wi-Fi off and repeat. Point to a real `whisper-cli` (its resolved Cellar path) and a `.bin` model. Turn on ⌥ Space | Reminders and Calendar prompts appear on the first reminder and event; calendar event, bookmark and Keep Awake wait for *Confirm*; it works offline, or says that the on-device model is missing and never uses the network; the temporary WAV is gone after each run; the new reminder and event really exist; ⌥ Space does not collide with Spotlight or the input source switch |
+| LAN Share (`#40`) | Turn the plugin on in Settings. Drop a PDF, allow the Local Network and firewall prompts, scan the QR code with a phone on the same Wi-Fi, and download. Try a second download, the timeout, *Stop*, and a denied prompt. Check `lsof -i` for the listening address; try the link over loopback and from another interface; send the link to an iPhone Messages preview | The file downloads with its name; the share ends after the first download or the timeout; a denied prompt shows a failure instead of *Starting…*; the port is bound to the Wi-Fi address only; a link previewer does not use up the single download (known risk) |
+| File drops (`#28`, `#40`, `#45`) | Drag from Finder onto the notch: one PNG, one PDF, three HEIC files, a folder, a mix of types. Repeat with the Cloud Upload and then the LAN Share tab open | The chooser lists exactly the plugins that take every file, tiles accept the drop, a drop elsewhere is refused; a drop on an open Cloud Upload or LAN Share tab acts at once (known) |
+| File Converter (`#28`) | Convert HEIC to JPG, MOV to MP4, a GIF, PDF to TXT and a Markdown file to PDF; choose a real `ffmpeg` and convert to MP3; cancel a long video; drag the result into Finder and Mail; *Clear* | Outputs open correctly; MP3 needs `ffmpeg` and says so; cancel kills `ffmpeg` (`pgrep`); *Clear* and disabling delete the temporary folder |
+| Cloud Upload (`#45`) | Create a Google Drive and a Dropbox access token, paste each, accept the Keychain prompt, drop a PDF; try an expired token, a file over 100 MiB and a revoked token | The upload completes and the link opens; the errors are readable and never show the token; no request is made before a drop |
+| Translate (`#35`) | Install the English and Polish packs in *System Settings › General › Language & Region › Translation Languages*, translate with Wi-Fi off; remove a pack and try again; look up a word | Offline translation works; a missing pack gives the message and no download or sheet; the dictionary shows the system dictionary |
+| Color Picker and QR (`#35`) | Pick colors on a P3 and an sRGB area; press *Scan QR on Screen*, grant Screen Recording, scan a QR code on a second display and on a 5K display; scan a code with a non-http link | Colors are right; the QR prompt appears at the first scan; a non-http or credential link is shown but cannot be opened |
+| Shortcuts (`#35`) | Refresh the list, pin three, run one with output and one that you cancel | The real list appears; the pinned ones run from the notch and the palette; cancel ends the process |
+| Quick Calc (`#38`) | Turn on manual refresh and press *Refresh* | One request to `api.frankfurter.app`, rates change, and nothing is requested before |
+| Eye Break (`#45`) | Let a break come due; start a FaceTime call; lock the screen; sleep | A countdown and the *Skip* pill; the timer pauses for the call, the lock and sleep and resumes after |
+| Teleprompter (`#36`) | On a Mac with a notch: write a script in *Settings › Plugins*, play it, hover, collapse the notch, open the window under the camera; share the screen in Zoom or Meet, and record with QuickTime; turn *Hide from screen capture* on and off | The script sits right under the camera and scrolls smoothly at 60 and 120 Hz; it holds when hovered and when the notch collapses, a moment after the animation starts; the window under the camera is never in the shared screen or recording; the in-notch script is visible there unless the setting is on |
+| Notch layout | Open every new plugin tab on a notch Mac and on an external display | Each view fits the expanded notch; Quick Calc with a result, Color Picker with a QR result and Terminal with history are suspected to be too tall |
 
 ## Wave Thread Prompts
 
@@ -133,11 +174,11 @@ lists are done or planned. What is not:
 
 | Gap | Where it is tracked | Proposed handling |
 | --- | --- | --- |
-| No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Move `#43` ahead of the first release (before Wave 5), and publish a first tag. The most visible gap. |
+| No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Move `#43` ahead of the first release (it was meant to land before Wave 5; Wave 5 is now done, so it is next), and publish a first tag. The most visible gap. |
 | Launcher: search apps, files and settings, snippets, from one shortcut | `PLG-UTIL-09` (`#68`), with `CORE-07` and `PLG-UTIL-08` | Needs the global shortcut first. |
 | Apple's camera island on the new MacBook Pro | `CORE-12` (`#66`) (spike) | Verify the hardware and its API before any design. |
 | Settings per display | `CORE-13` (`#67`) | Low priority. |
-| iPhone and Android companion | `PLG-COM-08` (`#71`) (spike) | After `#40`. |
+| iPhone and Android companion | `PLG-COM-08` (`#71`) (spike) | `#40` is merged, so it can start. |
 | "Playing Next" queue | `PLG-MEDIA-08` (`#69`) | After `PLG-MEDIA-03`. |
 | Music visualizer in the compact notch | `PLG-MEDIA-09` (`#70`) (spike) | Needs an SDK decision; the waveform stays expanded-only until then. |
 
