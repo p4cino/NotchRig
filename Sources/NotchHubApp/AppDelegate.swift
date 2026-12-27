@@ -41,8 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     hub.globalShortcut.setTriggerHandler { [weak self] in
       self?.toggleCommandPalette()
     }
-    hub.globalShortcut.reconcile()
     windowController.show()
+    hub.globalShortcut.reconcile()
     Task { await restoreFocusFilter() }
   }
 

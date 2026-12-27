@@ -239,13 +239,15 @@ might then delete the original.
 **Global shortcut.** The Command Palette supports an optional, user-configurable global shortcut
 (`CORE-07`, unset by default; recommended preset `⌥⇧Space`) backed by Carbon
 `RegisterEventHotKey` in `CarbonGlobalShortcutRegistrar`, which requires no Accessibility
-permission. `GlobalShortcut` and `GlobalShortcutController` live in pure Swift, reject bare keys,
-Shift-only chords, modifier key codes and unsupported key codes, and sanitize corrupt persisted
+permission. `GlobalShortcut` and `GlobalShortcutController` live in pure Swift and reject bare
+keys, Shift-only chords, modifier key codes, unsupported key codes and reserved single-Command
+system shortcuts (`⌘Q`, `⌘W`, `⌘H`, `⌘M`). `NotchSettings.Values` sanitizes corrupt persisted
 values back to `nil`. Pressing the shortcut calls `toggleCommandPalette()`. While recording a new
-shortcut in *Settings › General*, `ShortcutRecorderView` attaches a local `.keyDown` monitor only
-during capture and suspends the active global registration until capture finishes, is cancelled
-(Escape or focus loss) or cleared (Delete). `shutDown()` unregisters synchronously and drops late
-callbacks.
+shortcut in *Settings › General*, `ShortcutRecorderView` delegates capture state and its local
+`.keyDown` monitor to `ShortcutRecorderModel` (weakly captured, cleaned up synchronously on exit
+or `isolated deinit`) and suspends the active global registration until capture finishes, is
+cancelled (Escape or focus loss) or cleared (Delete). `shutDown()` unregisters synchronously and
+drops late callbacks.
 
 ## 6. Permissions
 

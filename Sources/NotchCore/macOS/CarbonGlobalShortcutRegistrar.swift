@@ -67,6 +67,7 @@
         &registeredRef
       )
       guard registerStatus == noErr, let registeredRef else {
+        box.isCancelled.withLock { $0 = true }
         RemoveEventHandler(installedHandler)
         Unmanaged<CallbackBox>.fromOpaque(userData).release()
         return .failure(.conflict(osStatus: registerStatus))

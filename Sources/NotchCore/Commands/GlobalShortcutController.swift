@@ -85,6 +85,7 @@ public final class GlobalShortcutController {
   ///
   /// Invalid shortcuts are ignored without changing persisted settings or active registration.
   public func setShortcut(_ shortcut: GlobalShortcut?) {
+    guard !isShutDown else { return }
     if let shortcut, !shortcut.isValid {
       return
     }
@@ -95,7 +96,7 @@ public final class GlobalShortcutController {
   /// Suspends the active global shortcut while recording a new combination so pressing it does
   /// not immediately toggle the Command Palette.
   public func setRecording(_ isRecording: Bool) {
-    guard self.isRecording != isRecording else { return }
+    guard !isShutDown, self.isRecording != isRecording else { return }
     self.isRecording = isRecording
     reconcile()
   }

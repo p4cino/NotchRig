@@ -63,6 +63,41 @@ struct GlobalShortcutTests {
           == .unsupportedKeyCode
       )
     }
+
+    // Unknown high modifier bits alone do not count as a primary modifier.
+    #expect(
+      GlobalShortcut(
+        keyCode: GlobalShortcutKey.space,
+        modifiers: GlobalShortcut.Modifiers(rawValue: 0x10)
+      ).validationError == .missingPrimaryModifier
+    )
+
+    // Reserved single-Command macOS shortcuts are rejected, including with extra unknown bits.
+    for keyCode in [
+      GlobalShortcutKey.q, GlobalShortcutKey.w, GlobalShortcutKey.h, GlobalShortcutKey.m,
+    ] {
+      #expect(
+        GlobalShortcut(keyCode: keyCode, modifiers: [.command]).validationError
+          == .reservedSystemShortcut
+      )
+      #expect(
+        GlobalShortcut(
+          keyCode: keyCode,
+          modifiers: GlobalShortcut.Modifiers(rawValue: 0x11)
+        ).validationError == .reservedSystemShortcut
+      )
+    }
+
+    // Additional modifiers make those keys valid non-reserved shortcuts.
+    #expect(
+      GlobalShortcut(keyCode: GlobalShortcutKey.q, modifiers: [.option, .command]).isValid
+    )
+    #expect(
+      GlobalShortcut(keyCode: GlobalShortcutKey.w, modifiers: [.control, .command]).isValid
+    )
+    #expect(
+      GlobalShortcut(keyCode: GlobalShortcutKey.h, modifiers: [.shift, .command]).isValid
+    )
   }
 
   @Test func formatsDisplayAndAccessibilityStringsInCanonicalOrder() {
@@ -145,6 +180,24 @@ struct GlobalShortcutTests {
     )
     #expect(modifierKey.values.commandPaletteShortcut == nil)
 
+    // Explicit null and non-object values fall back to nil while preserving other fields.
+    let explicitNull = load(
+      #"{"theme": "classicBlack", "commandPaletteShortcut": null}"#
+    )
+    #expect(explicitNull.values.theme == .classicBlack)
+    #expect(explicitNull.values.commandPaletteShortcut == nil)
+
+    let nonObject = load(
+      #"{"theme": "classicBlack", "commandPaletteShortcut": "option+shift+space"}"#
+    )
+    #expect(nonObject.values.theme == .classicBlack)
+    #expect(nonObject.values.commandPaletteShortcut == nil)
+
+    let reserved = load(
+      #"{"commandPaletteShortcut": {"keyCode": 12, "modifiers": 1}}"#
+    )
+    #expect(reserved.values.commandPaletteShortcut == nil)
+
     // Direct invalid assignment sanitizes to nil.
     let direct = NotchSettings(store: InMemoryStore())
     direct.values.commandPaletteShortcut = GlobalShortcut(
@@ -215,12 +268,30 @@ struct GlobalShortcutTests {
     registrar.simulateTrigger()
     #expect(triggers == 1)
 
+    // Invalid or reserved shortcut rejected without clobbering existing valid shortcut.
+    controller.setShortcut(GlobalShortcut(keyCode: GlobalShortcutKey.q, modifiers: [.command]))
+    #expect(controller.shortcut == recommended)
+    #expect(controller.status == .registered(recommended))
+    #expect(registrar.registerCalls == [recommended])
+    #expect(registrar.unregisterCount == 0)
+    #expect(NotchSettings(store: store).values.commandPaletteShortcut == recommended)
+
+    // Replacing the trigger handler while registered routes to the new handler without re-registering.
+    var replacementTriggers = 0
+    controller.setTriggerHandler { replacementTriggers += 1 }
+    #expect(registrar.registerCalls == [recommended])
+    #expect(registrar.unregisterCount == 0)
+    registrar.simulateTrigger()
+    #expect(triggers == 1)
+    #expect(replacementTriggers == 1)
+
     // Recording suspends registration and drops any late trigger callback.
     controller.setRecording(true)
     #expect(controller.status == .suspended(recommended))
     #expect(registrar.unregisterCount == 1)
     registrar.simulateTrigger()
     #expect(triggers == 1)
+    #expect(replacementTriggers == 1)
 
     // Updating shortcut while recording persists without double-registering the old shortcut.
     let alternate = GlobalShortcut(keyCode: GlobalShortcutKey.k, modifiers: [.control, .option])
@@ -233,11 +304,21 @@ struct GlobalShortcutTests {
     #expect(controller.status == .registered(alternate))
     #expect(registrar.registerCalls == [recommended, alternate])
 
+    // Clearing via setShortcut(nil) unregisters, persists nil, and sets disabled.
+    controller.setShortcut(nil)
+    #expect(controller.shortcut == nil)
+    #expect(controller.status == .disabled)
+    #expect(registrar.unregisterCount == 2)
+    #expect(NotchSettings(store: store).values.commandPaletteShortcut == nil)
+
     // External mutation + reconcile keeps state in sync.
+    settings.values.commandPaletteShortcut = recommended
+    controller.reconcile()
+    #expect(controller.status == .registered(recommended))
     settings.values.commandPaletteShortcut = nil
     controller.reconcile()
     #expect(controller.status == .disabled)
-    #expect(registrar.unregisterCount == 2)
+    #expect(registrar.unregisterCount == 3)
 
     // Recording when disabled remains disabled.
     controller.setRecording(true)
@@ -287,6 +368,18 @@ struct GlobalShortcutTests {
 
     staleCallback?()
     #expect(triggers == 0)
+
+    let alternate = GlobalShortcut(keyCode: GlobalShortcutKey.k, modifiers: [.control, .option])
+    controller.setShortcut(alternate)
+    #expect(settings.values.commandPaletteShortcut == .recommendedCommandPalette)
+    #expect(controller.status == .disabled)
+    #expect(registrar.registerCalls.count == 1)
+
+    controller.setRecording(true)
+    #expect(controller.status == .disabled)
+    controller.setRecording(false)
+    #expect(controller.status == .disabled)
+    #expect(registrar.registerCalls.count == 1)
 
     controller.reconcile()
     #expect(registrar.registerCalls.count == 1)

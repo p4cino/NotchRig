@@ -86,6 +86,9 @@ public enum GlobalShortcutKey {
   /// Largest supported ANSI virtual key code (`kVK_UpArrow`).
   public static let maxValidKeyCode: UInt32 = 126
 
+  /// Keys reserved by macOS when pressed with Command alone (Quit, Close Window, Hide, Minimize).
+  static let reservedCommandKeys: Set<UInt32> = [q, w, h, m]
+
   struct Label: Sendable {
     let display: String
     let spoken: String
@@ -178,6 +181,8 @@ public enum GlobalShortcutValidationError: Error, Equatable, Sendable {
   case missingPrimaryModifier
   /// The virtual key code is a modifier key, out of range, or not in the supported key map.
   case unsupportedKeyCode
+  /// Single-Command shortcuts reserved by macOS (`⌘Q`, `⌘W`, `⌘H`, `⌘M`).
+  case reservedSystemShortcut
 }
 
 /// User-configurable key combination for a global shortcut.
@@ -192,6 +197,7 @@ public struct GlobalShortcut: Hashable, Codable, Sendable {
     public static let shift = Self(rawValue: 1 << 3)
 
     private static let knownMask: UInt8 = 0xF
+    static let known = Self(rawValue: knownMask)
     static let primary: Self = [.command, .option, .control]
 
     public init(rawValue: UInt8) {
@@ -234,6 +240,11 @@ public struct GlobalShortcut: Hashable, Codable, Sendable {
     }
     if modifiers.intersection(Modifiers.primary).isEmpty {
       return .missingPrimaryModifier
+    }
+    if modifiers.intersection(Modifiers.known) == [.command],
+      GlobalShortcutKey.reservedCommandKeys.contains(keyCode)
+    {
+      return .reservedSystemShortcut
     }
     return nil
   }
