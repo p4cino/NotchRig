@@ -23,6 +23,7 @@ import PluginGitPRMonitor
 import PluginHardwareAlerts
 import PluginJira
 import PluginKeepAwake
+import PluginLANShare
 import PluginLyrics
 import PluginMediaCore
 import PluginMicMute
@@ -88,6 +89,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
     try hub.plugins.register(TranslatePlugin.self) { TranslatePlugin() }
     try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
+    try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
