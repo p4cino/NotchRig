@@ -16,6 +16,8 @@ final class VoiceCaptureModel {
   private(set) var hotkeyConflict = false
   private(set) var isHotkeyRegistered = false
   let modelManager: VoiceModelManager
+  /// Insert-into-active-app flow for dictations (PLG-VOICE-06).
+  let insertion: VoiceInsertionModel
 
   var preferences: VoiceCapturePreferences {
     didSet {
@@ -50,6 +52,7 @@ final class VoiceCaptureModel {
   @ObservationIgnored private var captureTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
   @ObservationIgnored private var clearTask: Task<Void, Never>?
+  @ObservationIgnored private var captureMode: VoiceCaptureMode = .command
 
   init(
     context: PluginContext,
@@ -61,7 +64,8 @@ final class VoiceCaptureModel {
     hotkey: any VoiceHotkeyRegistrar,
     time: VoiceTimeSource,
     modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
-    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+    insertServices: VoiceInsertServices? = nil
   ) {
     self.context = context
     self.transcriber = transcriber
@@ -75,6 +79,11 @@ final class VoiceCaptureModel {
       modelsDirectory: modelsDirectory,
       downloader: modelDownloader
     )
+    self.insertion = VoiceInsertionModel(
+      context: context,
+      services: insertServices ?? .unavailable,
+      time: time
+    )
     preferences = context.preference(forKey: Self.preferencesKey) ?? VoiceCapturePreferences()
 
     self.modelManager.bind(
@@ -87,6 +96,10 @@ final class VoiceCaptureModel {
         self.preferences.whisperModelPath = ""
       }
     )
+
+    self.insertion.bind(onChange: { [weak self] in
+      self?.insertionDidChange()
+    })
 
     // Register global hotkey ONLY when the user explicitly opted in via Settings.
     if preferences.hotkeyEnabled {
@@ -114,8 +127,30 @@ final class VoiceCaptureModel {
     }
   }
 
-  /// Starts a lazy, fully offline capture cycle.
+  /// Starts a lazy, fully offline capture cycle that is parsed into an action.
   func beginCapture() {
+    startCapture(mode: .command)
+  }
+
+  /// Starts a dictation: the transcript is kept for "Insert into active app" instead of being parsed.
+  func beginDictation() {
+    startCapture(mode: .dictation)
+  }
+
+  /// Entry point of the Dictate command: starts, or stops listening when already listening.
+  func triggerDictation() {
+    guard !isStopped, context.isActive else { return }
+    switch phase {
+    case .idle, .completed, .failed:
+      beginDictation()
+    case .listening:
+      finishListening()
+    case .transcribing, .awaitingConfirmation, .executing:
+      break
+    }
+  }
+
+  private func startCapture(mode: VoiceCaptureMode) {
     guard !isStopped, context.isActive else { return }
     if case .listening = phase { return }
     if case .transcribing = phase { return }
@@ -142,12 +177,19 @@ final class VoiceCaptureModel {
       return
     }
 
+    captureMode = mode
+    switch mode {
+    case .dictation: insertion.beginDictation()
+    case .command: insertion.discard()
+    }
+
     phase = .listening(partialTranscript: "")
     publishListeningActivity(partial: "")
     refreshCommands()
 
     captureTask = context.run { [weak self] in
-      await self?.runCaptureFlow(preferences: activePreferences, generation: currentGeneration)
+      await self?.runCaptureFlow(
+        preferences: activePreferences, mode: mode, generation: currentGeneration)
     }
   }
 
@@ -185,6 +227,7 @@ final class VoiceCaptureModel {
     generation += 1
     cancelBackgroundTasks()
     transcriber.stop()
+    insertion.discard()
     phase = .idle
     context.endActivity(key: Self.activityKey)
     refreshCommands()
@@ -198,6 +241,7 @@ final class VoiceCaptureModel {
     generation += 1
     cancelBackgroundTasks()
     modelManager.stop()
+    insertion.stop()
     transcriber.stop()
     hotkey.unregister()
     isHotkeyRegistered = false
@@ -208,8 +252,11 @@ final class VoiceCaptureModel {
 
   // MARK: Capture & parse pipeline
 
-  private func runCaptureFlow(preferences: VoiceCapturePreferences, generation expected: Int) async
-  {
+  private func runCaptureFlow(
+    preferences: VoiceCapturePreferences,
+    mode: VoiceCaptureMode,
+    generation expected: Int
+  ) async {
     // 1. Lazily request Microphone permission through PluginContext.
     do {
       let micGranted = try await context.requestAccess(to: .microphone) { [permissions] in
@@ -286,6 +333,14 @@ final class VoiceCaptureModel {
     let trimmed = VoiceTextSanitizer.cleanField(transcript, maxLength: VoiceIntent.maxNotesLength)
     guard !trimmed.isEmpty else {
       fail(.emptyTranscript)
+      return
+    }
+
+    // A dictation keeps the text for insertion and skips intent parsing and execution.
+    if mode == .dictation {
+      phase = .idle
+      insertion.receive(transcript: trimmed)
+      refreshCommands()
       return
     }
 
@@ -624,6 +679,22 @@ final class VoiceCaptureModel {
     }
   }
 
+  /// Keeps the Command Palette and the Live Activity in step with the insertion state.
+  private func insertionDidChange() {
+    guard !isStopped, context.isActive else { return }
+    refreshCommands()
+    // Never clobber the activity of a capture that is in progress.
+    switch phase {
+    case .idle, .completed, .failed: break
+    case .listening, .transcribing, .awaitingConfirmation, .executing: return
+    }
+    if insertion.hasPending {
+      context.publish(insertionActivity())
+    } else if case .idle = phase {
+      context.endActivity(key: Self.activityKey)
+    }
+  }
+
   private func refreshCommands() {
     var commands: [PluginCommand] = [
       PluginCommand(
@@ -633,7 +704,15 @@ final class VoiceCaptureModel {
         systemImage: "mic"
       ) { [weak self] in
         self?.triggerFromShortcut()
-      }
+      },
+      PluginCommand(
+        key: "voice.dictate",
+        title: "Dictate into Active App",
+        keywords: ["voice", "dictate", "dictation", "insert", "type", "podyktuj", "wstaw"],
+        systemImage: "text.cursor"
+      ) { [weak self] in
+        self?.triggerDictation()
+      },
     ]
 
     switch phase {
@@ -694,6 +773,13 @@ final class VoiceCaptureModel {
       break
     }
 
+    commands.append(contentsOf: insertionCommands())
     context.setCommands(commands)
   }
+}
+
+/// Whether a capture is parsed into an action or kept as text to insert.
+enum VoiceCaptureMode: Equatable, Sendable {
+  case command
+  case dictation
 }
