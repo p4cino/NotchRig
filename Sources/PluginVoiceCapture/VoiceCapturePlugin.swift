@@ -1,3 +1,4 @@
+import Foundation
 import NotchPluginSDK
 
 #if os(macOS)
@@ -33,6 +34,30 @@ public final class VoiceCapturePlugin: NotchPlugin {
     let dispatcher: VoicePluginDispatcher
     let hotkey: any VoiceHotkeyRegistrar
     let time: VoiceTimeSource
+    let modelDownloader: any VoiceModelDownloader
+    let modelsDirectory: URL
+
+    init(
+      transcriber: any VoiceTranscriber,
+      intentParser: any VoiceIntentParser,
+      permissions: any VoicePermissionBridge,
+      eventKit: any VoiceEventKitStore,
+      dispatcher: VoicePluginDispatcher,
+      hotkey: any VoiceHotkeyRegistrar,
+      time: VoiceTimeSource,
+      modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
+      modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+    ) {
+      self.transcriber = transcriber
+      self.intentParser = intentParser
+      self.permissions = permissions
+      self.eventKit = eventKit
+      self.dispatcher = dispatcher
+      self.hotkey = hotkey
+      self.time = time
+      self.modelDownloader = modelDownloader
+      self.modelsDirectory = modelsDirectory
+    }
   }
 
   init(makeServices: @escaping @MainActor () -> Services) {
@@ -49,7 +74,9 @@ public final class VoiceCapturePlugin: NotchPlugin {
       eventKit: services.eventKit,
       dispatcher: services.dispatcher,
       hotkey: services.hotkey,
-      time: services.time
+      time: services.time,
+      modelDownloader: services.modelDownloader,
+      modelsDirectory: services.modelsDirectory
     )
   }
 
@@ -68,7 +95,9 @@ public final class VoiceCapturePlugin: NotchPlugin {
           eventKit: EventKitVoiceStore(),
           dispatcher: dispatcher,
           hotkey: CarbonHotkeyRegistrar(),
-          time: .system
+          time: .system,
+          modelDownloader: URLSessionVoiceModelDownloader(),
+          modelsDirectory: VoiceModelManager.defaultModelsDirectory()
         )
       })
     }

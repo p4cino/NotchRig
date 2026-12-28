@@ -15,6 +15,7 @@ final class VoiceCaptureModel {
   private(set) var phase: VoiceCapturePhase = .idle
   private(set) var hotkeyConflict = false
   private(set) var isHotkeyRegistered = false
+  let modelManager: VoiceModelManager
 
   var preferences: VoiceCapturePreferences {
     didSet {
@@ -58,7 +59,9 @@ final class VoiceCaptureModel {
     eventKit: any VoiceEventKitStore,
     dispatcher: VoicePluginDispatcher,
     hotkey: any VoiceHotkeyRegistrar,
-    time: VoiceTimeSource
+    time: VoiceTimeSource,
+    modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
+    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
   ) {
     self.context = context
     self.transcriber = transcriber
@@ -68,7 +71,22 @@ final class VoiceCaptureModel {
     self.dispatcher = dispatcher
     self.hotkey = hotkey
     self.time = time
+    self.modelManager = VoiceModelManager(
+      modelsDirectory: modelsDirectory,
+      downloader: modelDownloader
+    )
     preferences = context.preference(forKey: Self.preferencesKey) ?? VoiceCapturePreferences()
+
+    self.modelManager.bind(
+      onSelectModel: { [weak self] path in
+        guard let self, !self.isStopped else { return }
+        self.preferences.whisperModelPath = path
+      },
+      onClearModelPath: { [weak self] in
+        guard let self, !self.isStopped else { return }
+        self.preferences.whisperModelPath = ""
+      }
+    )
 
     // Register global hotkey ONLY when the user explicitly opted in via Settings.
     if preferences.hotkeyEnabled {
@@ -179,6 +197,7 @@ final class VoiceCaptureModel {
     isStopped = true
     generation += 1
     cancelBackgroundTasks()
+    modelManager.stop()
     transcriber.stop()
     hotkey.unregister()
     isHotkeyRegistered = false
