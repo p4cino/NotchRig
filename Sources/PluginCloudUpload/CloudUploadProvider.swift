@@ -22,8 +22,19 @@ public enum CloudProviderID: String, CaseIterable, Codable, Sendable, Identifiab
     }
   }
 
+  /// The access token the user pasted by hand (the manual path).
   public var keychainItem: KeychainItem {
     KeychainItem(service: keychainService, account: CloudUploadConstants.keychainAccount)
+  }
+
+  /// JSON token set (access token, refresh token, expiry) written by the OAuth flow.
+  var oauthTokenSetItem: KeychainItem {
+    KeychainItem(service: keychainService, account: CloudUploadConstants.oauthTokenSetAccount)
+  }
+
+  /// Optional client secret that Google issues with a "Desktop app" client; the user enters it.
+  var oauthClientSecretItem: KeychainItem {
+    KeychainItem(service: keychainService, account: CloudUploadConstants.oauthClientSecretAccount)
   }
 
   /// Exact pinned upload/API hosts permitted for this provider.
@@ -55,6 +66,12 @@ public enum CloudProviderID: String, CaseIterable, Codable, Sendable, Identifiab
 /// Shared constants and strict security limits for `PluginCloudUpload`.
 public enum CloudUploadConstants {
   public static let keychainAccount = "oauth-access-token"
+  static let oauthTokenSetAccount = "oauth-token-set"
+  static let oauthClientSecretAccount = "oauth-client-secret"
+  /// Browser sign-in has to finish within this time or the loopback listener closes.
+  static let oauthSignInTimeout: Duration = .seconds(120)
+  /// An access token this close to its expiry is refreshed before the request is sent.
+  static let oauthRefreshSkew: TimeInterval = 120
   /// 100 MiB hard upload cap.
   public static let maxFileBytes = 100 * 1024 * 1024
   /// 256 KiB hard HTTP response cap.
@@ -66,6 +83,16 @@ public enum CloudUploadConstants {
     "content.dropboxapi.com",
     "api.dropboxapi.com",
   ]
+
+  /// Hosts the app itself contacts: upload/share APIs plus the token and revoke endpoints. The
+  /// authorization pages (`accounts.google.com`, `www.dropbox.com`) are only opened in the browser.
+  static let allAllowedHTTPHosts: Set<String> = {
+    var hosts = allAllowedAPIHosts
+    for provider in CloudProviderID.allCases {
+      hosts.formUnion(provider.oauthEndpointHosts)
+    }
+    return hosts
+  }()
 
   /// Narrow set of common uploadable document, image, media, and archive extensions (lowercase,
   /// without leading dot). Never `.anything`.
@@ -108,14 +135,32 @@ public enum CloudUploadConstants {
 /// Persisted preferences for `PluginCloudUpload` (NEVER contains OAuth tokens).
 public struct CloudUploadConfiguration: Codable, Hashable, Sendable {
   public var selectedProvider: CloudProviderID
+  /// Providers that have a manually pasted token in the Keychain.
   public var configuredProviders: Set<CloudProviderID>
+  /// Providers connected through the OAuth flow (the tokens themselves are in the Keychain).
+  public var oauthConnectedProviders: Set<CloudProviderID>
+  /// The user's own OAuth client IDs by provider raw value. A client ID is public, not a secret.
+  public var oauthClientIDs: [String: String]
 
   public init(
     selectedProvider: CloudProviderID = .googleDrive,
-    configuredProviders: Set<CloudProviderID> = []
+    configuredProviders: Set<CloudProviderID> = [],
+    oauthConnectedProviders: Set<CloudProviderID> = [],
+    oauthClientIDs: [String: String] = [:]
   ) {
     self.selectedProvider = selectedProvider
     self.configuredProviders = configuredProviders
+    self.oauthConnectedProviders = oauthConnectedProviders
+    self.oauthClientIDs = oauthClientIDs
+  }
+
+  /// Whether an upload to `provider` has any credential to try.
+  public func hasCredential(for provider: CloudProviderID) -> Bool {
+    configuredProviders.contains(provider) || oauthConnectedProviders.contains(provider)
+  }
+
+  public func oauthClientID(for provider: CloudProviderID) -> String? {
+    oauthClientIDs[provider.rawValue]
   }
 
   public init(from decoder: any Decoder) throws {
@@ -124,6 +169,11 @@ public struct CloudUploadConfiguration: Codable, Hashable, Sendable {
       try container.decodeIfPresent(CloudProviderID.self, forKey: .selectedProvider) ?? .googleDrive
     self.configuredProviders =
       try container.decodeIfPresent(Set<CloudProviderID>.self, forKey: .configuredProviders) ?? []
+    self.oauthConnectedProviders =
+      try container.decodeIfPresent(Set<CloudProviderID>.self, forKey: .oauthConnectedProviders)
+      ?? []
+    self.oauthClientIDs =
+      try container.decodeIfPresent([String: String].self, forKey: .oauthClientIDs) ?? [:]
   }
 }
 
@@ -164,11 +214,24 @@ public enum CloudUploadError: Error, Hashable, Sendable, CustomStringConvertible
   case unreadableResponse
   case uploadInProgress
   case cancelled
+  // OAuth connect / refresh (PLG-UTIL-13). No case carries a code, token or response text.
+  case oauthClientIDMissing(CloudProviderID)
+  case oauthInvalidClientID
+  case oauthBusy
+  case oauthBrowserFailed
+  case oauthListenerFailed
+  case oauthTimedOut
+  case oauthDenied
+  case oauthCallbackInvalid
+  case oauthInsufficientScope(CloudProviderID)
+  case oauthRejected(CloudOAuthErrorCode)
+  /// The stored grant is dead (revoked or expired refresh token); the user has to connect again.
+  case oauthReconnectRequired(CloudProviderID)
 
   public var description: String {
     switch self {
     case .notConfigured(let provider):
-      "Add a \(provider.title) OAuth access token in Settings › Plugins before uploading."
+      "Connect \(provider.title) (or paste an access token) in Settings › Plugins before uploading."
     case .invalidTokenFormat:
       "Token must be non-empty ASCII text with no spaces or line breaks."
     case .keychain:
@@ -207,6 +270,28 @@ public enum CloudUploadError: Error, Hashable, Sendable, CustomStringConvertible
       "Another upload is already running. Cancel it first."
     case .cancelled:
       "Upload cancelled."
+    case .oauthClientIDMissing(let provider):
+      "Enter your own \(provider.title) client ID in Settings › Plugins, then press Connect."
+    case .oauthInvalidClientID:
+      "The client ID must be non-empty ASCII text with no spaces or line breaks (256 characters at most)."
+    case .oauthBusy:
+      "Another sign-in or upload is already running. Wait for it or cancel it first."
+    case .oauthBrowserFailed:
+      "Could not open your browser for sign-in."
+    case .oauthListenerFailed:
+      "Could not start the local sign-in listener on 127.0.0.1."
+    case .oauthTimedOut:
+      "Sign-in was not completed within 2 minutes. Press Connect to try again."
+    case .oauthDenied:
+      "Access was not granted in the browser."
+    case .oauthCallbackInvalid:
+      "The sign-in response was not valid and was ignored."
+    case .oauthInsufficientScope(let provider):
+      "\(provider.title) did not grant the permissions Notch Hub needs. Connect again and allow them all."
+    case .oauthRejected(let code):
+      code.description
+    case .oauthReconnectRequired(let provider):
+      "\(provider.title) access has expired or was revoked. Press Connect to sign in again."
     }
   }
 }

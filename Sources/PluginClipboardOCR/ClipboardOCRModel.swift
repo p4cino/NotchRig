@@ -57,6 +57,9 @@ final class ClipboardOCRModel {
     items.contains { $0.isImage }
   }
 
+  /// "Recognize Text from Screen": its own state machine, so this file stays about the clipboard.
+  @ObservationIgnored let screenOCR: ScreenOCRModel
+
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let services: ClipboardServices
   @ObservationIgnored private var store: ClipboardHistoryStore
@@ -80,6 +83,8 @@ final class ClipboardOCRModel {
       context.preference(ClipboardConfiguration.self, forKey: Self.configurationKey)
       ?? ClipboardConfiguration()
     self.configuration = loadedConfig
+    self.screenOCR = ScreenOCRModel(
+      context: context, services: services.screenOCR, time: services.time)
 
     let now = services.time.now()
     var initialStore = ClipboardHistoryStore(items: services.storage.loadItems())
@@ -96,6 +101,16 @@ final class ClipboardOCRModel {
     if !evicted.isEmpty {
       deleteImageBlobs(evicted)
       persistItems()
+    }
+
+    screenOCR.languagesProvider = { [weak self] in
+      (self?.configuration.ocrLanguagePreset ?? .polishAndEnglish).languages
+    }
+    screenOCR.onChange = { [weak self] in
+      self?.refreshCommands()
+    }
+    screenOCR.copyHandler = { [weak self] text in
+      self?.copyScreenText(text)
     }
 
     services.environmentObserver.start(
@@ -122,6 +137,7 @@ final class ClipboardOCRModel {
     stopWatcher()
     cancelImageCapture()
     cancelOCR()
+    screenOCR.stop()
     pickerTask?.cancel()
     pickerTask = nil
     noticeTask?.cancel()
@@ -286,6 +302,15 @@ final class ClipboardOCRModel {
       },
       sourceItemID: nil
     )
+  }
+
+  /// Puts recognised screen text on the clipboard. It runs only when the user presses Copy, and the
+  /// write is recorded as our own so the history does not pick it up again.
+  private func copyScreenText(_ text: String) {
+    guard !isStopped else { return }
+    let writtenCount = services.pasteboard.writeString(text)
+    recordSelfWrite(changeCount: writtenCount)
+    showNotice("Copied screen text.")
   }
 
   func cancelOCR() {
@@ -663,6 +688,8 @@ final class ClipboardOCRModel {
         )
       )
     }
+
+    commands.append(contentsOf: screenOCR.commands())
 
     if isRunningOCR {
       commands.append(

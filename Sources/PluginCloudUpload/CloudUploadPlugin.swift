@@ -1,13 +1,15 @@
 import Foundation
 import NotchPluginSDK
+import OAuthLoopback
 import PluginKeychain
 
 #if os(macOS)
   import SwiftUI
 #endif
 
-/// Quick single-file drag-to-notch uploader for Google Drive and Dropbox using user-supplied OAuth
-/// tokens stored exclusively in the Keychain.
+/// Quick single-file drag-to-notch uploader for Google Drive and Dropbox. The user connects their
+/// own OAuth client (Authorization Code + PKCE, loopback redirect) or pastes a token by hand; the
+/// tokens are stored exclusively in the Keychain.
 public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.cloud-upload"),
@@ -24,6 +26,10 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   private let keychain: any KeychainStore
   private let httpClient: any CloudUploadHTTPClient
   private let fileReader: any CloudUploadFileReading
+  private let redirectListener: any OAuthLoopbackListening
+  private let browser: any CloudOAuthBrowserOpening
+  private let random: any CloudOAuthRandomSource
+  private let sleep: CloudOAuthFlow.Sleeper
   private let now: @MainActor @Sendable () -> Date
 
   #if os(macOS)
@@ -32,6 +38,9 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
         keychain: SystemKeychain(),
         httpClient: URLSessionCloudUploadHTTPClient(),
         fileReader: POSIXCloudUploadFileReader(),
+        redirectListener: NetworkOAuthLoopbackListener(
+          unavailable: CloudUploadError.oauthListenerFailed),
+        browser: WorkspaceCloudOAuthBrowserOpener(),
         now: { Date() }
       )
     }
@@ -41,11 +50,19 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
     keychain: any KeychainStore,
     httpClient: any CloudUploadHTTPClient,
     fileReader: any CloudUploadFileReading,
+    redirectListener: any OAuthLoopbackListening = CloudOAuthUnavailableListener(),
+    browser: any CloudOAuthBrowserOpening = CloudOAuthUnavailableBrowser(),
+    random: any CloudOAuthRandomSource = CloudOAuthSystemRandomSource(),
+    sleep: @escaping CloudOAuthFlow.Sleeper = { try await Task.sleep(for: $0) },
     now: @escaping @MainActor @Sendable () -> Date = { Date() }
   ) {
     self.keychain = keychain
     self.httpClient = httpClient
     self.fileReader = fileReader
+    self.redirectListener = redirectListener
+    self.browser = browser
+    self.random = random
+    self.sleep = sleep
     self.now = now
   }
 
@@ -55,6 +72,10 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
       keychain: keychain,
       httpClient: httpClient,
       fileReader: fileReader,
+      redirectListener: redirectListener,
+      browser: browser,
+      random: random,
+      sleep: sleep,
       now: now
     )
   }

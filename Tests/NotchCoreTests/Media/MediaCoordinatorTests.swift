@@ -31,7 +31,7 @@ struct MediaCoordinatorTests {
     try await start()
     #expect(SpotifyPlugin.manifest.isEnabledByDefault)
     #expect(AppleMusicPlugin.manifest.isEnabledByDefault)
-    #expect(SpotifyPlugin.manifest.permissions == [.automation])
+    #expect(SpotifyPlugin.manifest.permissions == [.automation, .keychain])
     #expect(AppleMusicPlugin.manifest.permissions == [.automation])
     #expect(media.sessions.map(\.id) == [music, spotify])
 

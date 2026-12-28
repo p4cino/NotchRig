@@ -10,6 +10,8 @@ public struct MediaSession: Identifiable, Hashable, Sendable {
   public internal(set) var artwork: Data?
   /// Why the last action failed. The next successful action clears it.
   public internal(set) var error: MediaError?
+  /// Tracks that play next, for a source that exposes its queue. Empty otherwise.
+  public internal(set) var upNext: [MediaTrack] = []
 
   public var id: MediaSource.ID { source.id }
   public var snapshot: PlaybackSnapshot? { state.snapshot }
@@ -36,6 +38,8 @@ public final class MediaCoordinator {
   public private(set) var activeSource: MediaSource.ID?
 
   @ObservationIgnored private var attachments: [MediaSource.ID: Attachment] = [:]
+  /// Sources whose "Playing Next" list is on screen, also while their plugin is detached.
+  @ObservationIgnored private var visibleQueues: Set<MediaSource.ID> = []
   @ObservationIgnored private var artworkCache = ArtworkCache()
   @ObservationIgnored private let clock: MediaClock
   @ObservationIgnored private let fetchArtwork: ArtworkFetcher
@@ -68,6 +72,13 @@ public final class MediaCoordinator {
     provider.start { [weak self, weak attachment] state in
       guard let self, let attachment, attachments[source.id] === attachment else { return }
       update(source.id, to: state)
+    }
+    (provider as? any MediaQueueProvider)?.observeQueue { [weak self, weak attachment] tracks in
+      guard let self, let attachment, attachments[source.id] === attachment else { return }
+      modify(source.id) { $0.upNext = Array(tracks.prefix(MediaSession.maximumUpNextCount)) }
+    }
+    if visibleQueues.contains(source.id) {
+      (provider as? any MediaQueueProvider)?.queueVisibilityDidChange(isVisible: true)
     }
     refreshContributions()
   }
@@ -122,6 +133,19 @@ public final class MediaCoordinator {
   public func refresh(_ source: MediaSource.ID) {
     modify(source) { $0.error = nil }
     attachments[source]?.provider.refresh()
+  }
+
+  /// Tells a source that exposes its queue whether the "Playing Next" list is on screen. The
+  /// source reads the queue only while it is.
+  public func setQueueVisible(_ isVisible: Bool, for source: MediaSource.ID) {
+    guard visibleQueues.contains(source) != isVisible else { return }
+    if isVisible {
+      visibleQueues.insert(source)
+    } else {
+      visibleQueues.remove(source)
+    }
+    (attachments[source]?.provider as? any MediaQueueProvider)?
+      .queueVisibilityDidChange(isVisible: isVisible)
   }
 
   /// Runs actions of one source in order, so that a slow one cannot overtake the next.

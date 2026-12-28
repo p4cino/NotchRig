@@ -3,35 +3,60 @@
   import SwiftUI
 
   /// The expanded notch content of a media plugin: its own player, with a switcher to the others.
-  public struct NowPlayingView: View {
-    private static let artworkSize: CGFloat = 116
+  ///
+  /// Below the player it lists the tracks that play next, for a source that exposes its queue.
+  public struct NowPlayingView<QueueStatus: View>: View {
+    private static var artworkSize: CGFloat { 116 }
 
     private let media: MediaCoordinator
     private let home: MediaSource.ID
+    private let queueStatus: QueueStatus
 
     /// Source picked in the switcher. It may disappear, because its plugin can be disabled.
     @State private var selection: MediaSource.ID?
 
-    /// - Parameter home: The source of the plugin whose tab this is.
-    public init(media: MediaCoordinator, home: MediaSource.ID) {
+    /// - Parameters:
+    ///   - home: The source of the plugin whose tab this is.
+    ///   - queueStatus: Shown under the player for `home` only, for what the queue needs from the
+    ///     user, such as signing in. It is empty when there is nothing to ask.
+    public init(
+      media: MediaCoordinator,
+      home: MediaSource.ID,
+      @ViewBuilder queueStatus: () -> QueueStatus
+    ) {
       self.media = media
       self.home = home
+      self.queueStatus = queueStatus()
     }
 
     public var body: some View {
       if let session = selection.flatMap(media.session) ?? media.session(home) {
-        HStack(spacing: 16) {
-          ArtworkView(data: session.artwork, size: Self.artworkSize)
-          VStack(alignment: .leading, spacing: 8) {
-            if media.sessions.count > 1 {
-              sourcePicker(selected: session.id)
+        VStack(alignment: .leading, spacing: 6) {
+          HStack(spacing: 16) {
+            ArtworkView(data: session.artwork, size: Self.artworkSize)
+            VStack(alignment: .leading, spacing: 8) {
+              if media.sessions.count > 1 {
+                sourcePicker(selected: session.id)
+              }
+              details(of: session)
             }
-            details(of: session)
+            .frame(maxWidth: .infinity, alignment: .leading)
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
+          if !session.upNext.isEmpty {
+            UpNextList(tracks: session.upNext)
+          }
+          if session.id == home {
+            queueStatus
+          }
         }
         .task(id: session.id) { media.refresh(session.id) }
         .task(id: session.snapshot.flatMap(ArtworkKey.init)) { media.loadArtwork(for: session.id) }
+        .onAppear { media.setQueueVisible(true, for: session.id) }
+        .onDisappear { media.setQueueVisible(false, for: session.id) }
+        .onChange(of: session.id) { old, new in
+          media.setQueueVisible(false, for: old)
+          media.setQueueVisible(true, for: new)
+        }
       }
     }
 
@@ -125,6 +150,43 @@
       Text(text)
         .font(.caption)
         .foregroundStyle(.red)
+    }
+  }
+
+  extension NowPlayingView where QueueStatus == EmptyView {
+    /// - Parameter home: The source of the plugin whose tab this is.
+    public init(media: MediaCoordinator, home: MediaSource.ID) {
+      self.init(media: media, home: home) { EmptyView() }
+    }
+  }
+
+  /// "Playing Next": a short list that scrolls, so it never pushes the player out of the notch.
+  private struct UpNextList: View {
+    let tracks: [MediaTrack]
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Playing Next")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.secondary)
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
+              Text(line(for: track))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
+          .font(.caption)
+        }
+        .scrollIndicators(.hidden)
+        .frame(maxHeight: 40)
+      }
+      .accessibilityElement(children: .contain)
+    }
+
+    private func line(for track: MediaTrack) -> String {
+      track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)"
     }
   }
 
