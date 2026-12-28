@@ -11,7 +11,8 @@ public final class AIAgentsPlugin: NotchPlugin {
     id: PluginID("dev.notchhub.ai-agents"),
     name: "AI Agents",
     shortName: "Agents",
-    summary: "Claude Code, Cursor, Antigravity and Codex with live progress, Approve and Deny.",
+    summary:
+      "Claude Code, Cursor, Antigravity, Codex and your own CLIs with live progress, Approve and Deny.",
     category: .developer,
     systemImage: "sparkles"
   )
@@ -19,6 +20,7 @@ public final class AIAgentsPlugin: NotchPlugin {
   private(set) var model: AgentsModel?
   private let hub: DevHub
   private let makeRunner: AgentsModel.MakeRunner
+  private let makeCustomRunner: AgentsModel.MakeCustomRunner
 
   public convenience init(hub: DevHub) {
     self.init(hub: hub) { template, tools in
@@ -26,13 +28,18 @@ public final class AIAgentsPlugin: NotchPlugin {
     }
   }
 
-  init(hub: DevHub, makeRunner: @escaping AgentsModel.MakeRunner) {
+  init(
+    hub: DevHub, makeRunner: @escaping AgentsModel.MakeRunner,
+    makeCustomRunner: @escaping AgentsModel.MakeCustomRunner = AgentsModel.defaultCustomRunner
+  ) {
     self.hub = hub
     self.makeRunner = makeRunner
+    self.makeCustomRunner = makeCustomRunner
   }
 
   public func start(context: PluginContext) {
-    let model = AgentsModel(context: context, makeRunner: makeRunner)
+    let model = AgentsModel(
+      context: context, makeRunner: makeRunner, makeCustomRunner: makeCustomRunner)
     self.model = model
     hub.connect(agents: model)
   }
