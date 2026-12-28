@@ -147,10 +147,10 @@ public final class VoiceModelManager {
     let task = Task { @MainActor [weak self] in
       var installedAtomically = false
       defer {
-        if !installedAtomically {
-          try? Self.unlinkNonDirectory(at: partURL.path)
-        }
-        if let self, self.generation == currentGeneration {
+        if let self, self.isCurrent(currentGeneration) {
+          if !installedAtomically {
+            try? Self.unlinkNonDirectory(at: partURL.path)
+          }
           self.activeDownloadTask = nil
           self.activeModelID = nil
           self.activePartURL = nil
@@ -186,12 +186,10 @@ public final class VoiceModelManager {
           self.states[model.id] = .installed
         }
       } catch is CancellationError {
-        try? Self.unlinkNonDirectory(at: partURL.path)
         if let self, self.isCurrent(currentGeneration) {
           self.states[model.id] = self.restoredIdleOrInstalledState(for: model)
         }
       } catch let error as VoiceModelError {
-        try? Self.unlinkNonDirectory(at: partURL.path)
         if let self, self.isCurrent(currentGeneration) {
           if error == .cancelled {
             self.states[model.id] = self.restoredIdleOrInstalledState(for: model)
@@ -200,7 +198,6 @@ public final class VoiceModelManager {
           }
         }
       } catch {
-        try? Self.unlinkNonDirectory(at: partURL.path)
         if let self, self.isCurrent(currentGeneration) {
           self.states[model.id] = .failed(
             VoiceModelError.network(error.localizedDescription).userMessage)

@@ -9,19 +9,13 @@
   final class URLSessionVoiceModelDownloader: VoiceModelDownloader, Sendable {
     private static let progressStepBytes: Int64 = 256 * 1024
 
-    private let activeTransfers = Mutex<[String: ActiveTransfer]>([:])
-
-    private final class ActiveTransfer: Sendable {
-      let cancelHandler: @Sendable () -> Void
-
-      init(cancelHandler: @escaping @Sendable () -> Void) {
-        self.cancelHandler = cancelHandler
-      }
-
-      func cancel() {
-        cancelHandler()
-      }
+    private struct ActiveTransfer: Sendable {
+      let token: UUID
+      let session: URLSession
+      let delegate: StreamDelegate
     }
+
+    private let activeTransfers = Mutex<[String: ActiveTransfer]>([:])
 
     func download(
       _ model: VoiceModelSpec,
@@ -53,118 +47,129 @@
       request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
 
       let transferID = model.id
+      let token = UUID()
+      let delegate = StreamDelegate(
+        model: model,
+        destinationPartURL: destinationPartURL,
+        onProgress: onProgress
+      )
+      let session = URLSession(configuration: config, delegate: delegate, delegateQueue: queue)
+      let transfer = ActiveTransfer(token: token, session: session, delegate: delegate)
+
+      let alreadyCancelled = activeTransfers.withLock { transfers -> Bool in
+        if Task.isCancelled { return true }
+        transfers[transferID] = transfer
+        return false
+      }
+
+      if alreadyCancelled {
+        session.invalidateAndCancel()
+        delegate.finishIfPending(with: .failure(VoiceModelError.cancelled))
+        throw VoiceModelError.cancelled
+      }
+
+      defer {
+        _ = activeTransfers.withLock { transfers in
+          if transfers[transferID]?.token == token {
+            return transfers.removeValue(forKey: transferID)
+          }
+          return nil
+        }
+        session.finishTasksAndInvalidate()
+      }
 
       try await withTaskCancellationHandler {
-        try await withCheckedThrowingContinuation {
-          (continuation: CheckedContinuation<Void, any Error>) in
-          let delegate = StreamDelegate(
-            model: model,
-            destinationPartURL: destinationPartURL,
-            onProgress: onProgress,
-            continuation: continuation,
-            onFinished: { [weak self] in
-              _ = self?.activeTransfers.withLock { $0.removeValue(forKey: transferID) }
-            }
-          )
-          let session = URLSession(configuration: config, delegate: delegate, delegateQueue: queue)
-          let dataTask = session.dataTask(with: request)
-          delegate.attach(session: session, task: dataTask)
-
-          let transfer = ActiveTransfer {
-            delegate.cancelSynchronously()
-          }
-          let alreadyCancelled = activeTransfers.withLock { transfers -> Bool in
-            if Task.isCancelled { return true }
-            transfers[transferID] = transfer
-            return false
-          }
-
-          if alreadyCancelled {
-            delegate.failBeforeStart(VoiceModelError.cancelled)
-          } else {
-            dataTask.resume()
-          }
-        }
+        try await delegate.perform(session: session, request: request)
       } onCancel: {
-        cancel(modelID: transferID)
+        cancel(modelID: transferID, token: token)
       }
     }
 
     func cancel(modelID: String) {
-      let transfer = activeTransfers.withLock { $0.removeValue(forKey: modelID) }
-      transfer?.cancel()
+      let removed = activeTransfers.withLock { $0.removeValue(forKey: modelID) }
+      guard let removed else { return }
+      removed.session.invalidateAndCancel()
+      removed.delegate.finishIfPending(with: .failure(VoiceModelError.cancelled))
+    }
+
+    private func cancel(modelID: String, token: UUID) {
+      let removed = activeTransfers.withLock { transfers -> ActiveTransfer? in
+        guard transfers[modelID]?.token == token else { return nil }
+        return transfers.removeValue(forKey: modelID)
+      }
+      guard let removed else { return }
+      removed.session.invalidateAndCancel()
+      removed.delegate.finishIfPending(with: .failure(VoiceModelError.cancelled))
     }
 
     /// Serializes URLSession callbacks on a single-threaded `OperationQueue` while guarding
     /// cross-thread cancellation and continuation completion under `Mutex`.
-    private final class StreamDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-      private struct State {
+    private final class StreamDelegate: NSObject, URLSessionDataDelegate, Sendable {
+      private struct State: Sendable {
         var fd: Int32 = -1
         var bytesWritten: Int64 = 0
         var lastReportedBytes: Int64 = 0
-        var terminalError: (any Error)?
+        var terminalError: VoiceModelError?
         var didComplete = false
-        var session: URLSession?
-        var task: URLSessionDataTask?
+        var continuation: CheckedContinuation<Void, any Error>?
       }
 
       private let model: VoiceModelSpec
       private let destinationPartURL: URL
       private let onProgress: @Sendable (_ bytesReceived: Int64) -> Void
-      private let continuation: CheckedContinuation<Void, any Error>
-      private let onFinished: @Sendable () -> Void
       private let state = Mutex(State())
 
       init(
         model: VoiceModelSpec,
         destinationPartURL: URL,
-        onProgress: @escaping @Sendable (_ bytesReceived: Int64) -> Void,
-        continuation: CheckedContinuation<Void, any Error>,
-        onFinished: @escaping @Sendable () -> Void
+        onProgress: @escaping @Sendable (_ bytesReceived: Int64) -> Void
       ) {
         self.model = model
         self.destinationPartURL = destinationPartURL
         self.onProgress = onProgress
-        self.continuation = continuation
-        self.onFinished = onFinished
       }
 
-      func attach(session: URLSession, task: URLSessionDataTask) {
-        state.withLock { s in
-          s.session = session
-          s.task = task
-        }
-      }
-
-      func failBeforeStart(_ error: VoiceModelError) {
-        let shouldResume = state.withLock { s -> (Bool, URLSession?) in
-          guard !s.didComplete else { return (false, nil) }
-          s.didComplete = true
-          s.terminalError = error
-          let session = s.session
-          s.session = nil
-          s.task = nil
-          return (true, session)
-        }
-        guard shouldResume.0 else { return }
-        shouldResume.1?.invalidateAndCancel()
-        onFinished()
-        continuation.resume(throwing: error)
-      }
-
-      func cancelSynchronously() {
-        let (session, task) = state.withLock { s -> (URLSession?, URLSessionDataTask?) in
-          if s.terminalError == nil {
-            s.terminalError = VoiceModelError.cancelled
+      func perform(session: URLSession, request: URLRequest) async throws {
+        try await withCheckedThrowingContinuation {
+          (continuation: CheckedContinuation<Void, any Error>) in
+          let earlyError: VoiceModelError? = state.withLock { s in
+            if s.didComplete {
+              return s.terminalError ?? .cancelled
+            }
+            s.continuation = continuation
+            return nil
           }
+          if let earlyError {
+            continuation.resume(throwing: earlyError)
+            return
+          }
+          let task = session.dataTask(with: request)
+          task.resume()
+        }
+      }
+
+      func finishIfPending(with result: Result<Void, VoiceModelError>) {
+        let continuation = state.withLock { s -> CheckedContinuation<Void, any Error>? in
           if s.fd >= 0 {
             close(s.fd)
             s.fd = -1
           }
-          return (s.session, s.task)
+          if case .failure(let error) = result, s.terminalError == nil {
+            s.terminalError = error
+          }
+          guard !s.didComplete else { return nil }
+          s.didComplete = true
+          let cont = s.continuation
+          s.continuation = nil
+          return cont
         }
-        task?.cancel()
-        session?.invalidateAndCancel()
+        guard let continuation else { return }
+        switch result {
+        case .success:
+          continuation.resume(returning: ())
+        case .failure(let error):
+          continuation.resume(throwing: error)
+        }
       }
 
       func urlSession(
@@ -177,7 +182,7 @@
         guard let nextURL = request.url, VoiceModelRedirectPolicy.isAllowedDownloadURL(nextURL)
         else {
           let host = request.url?.host ?? "unknown"
-          failAndCancel(VoiceModelError.redirectRejected(host), session: session, task: task)
+          failAndCancel(.redirectRejected(host), session: session, task: task)
           completionHandler(nil)
           return
         }
@@ -198,7 +203,7 @@
       ) {
         guard let http = response as? HTTPURLResponse else {
           failAndCancel(
-            VoiceModelError.network("Unexpected non-HTTP response."),
+            .network("Unexpected non-HTTP response."),
             session: session,
             task: dataTask
           )
@@ -208,7 +213,7 @@
 
         if let finalURL = http.url, !VoiceModelRedirectPolicy.isAllowedDownloadURL(finalURL) {
           failAndCancel(
-            VoiceModelError.redirectRejected(finalURL.host ?? "unknown"),
+            .redirectRejected(finalURL.host ?? "unknown"),
             session: session,
             task: dataTask
           )
@@ -217,11 +222,7 @@
         }
 
         guard http.statusCode == 200 else {
-          failAndCancel(
-            VoiceModelError.httpStatus(http.statusCode),
-            session: session,
-            task: dataTask
-          )
+          failAndCancel(.httpStatus(http.statusCode), session: session, task: dataTask)
           completionHandler(.cancel)
           return
         }
@@ -229,7 +230,7 @@
         let expectedLength = http.expectedContentLength
         if expectedLength != NSURLSessionTransferSizeUnknown && expectedLength != model.exactBytes {
           failAndCancel(
-            VoiceModelError.sizeMismatch(expected: model.exactBytes, actual: expectedLength),
+            .sizeMismatch(expected: model.exactBytes, actual: expectedLength),
             session: session,
             task: dataTask
           )
@@ -254,7 +255,7 @@
         _ = fchmod(fd, 0o600)
 
         let shouldCancel = state.withLock { s -> Bool in
-          if s.terminalError != nil {
+          if s.terminalError != nil || s.didComplete {
             close(fd)
             return true
           }
@@ -282,7 +283,7 @@
         }
 
         let action = state.withLock { s -> ChunkAction in
-          guard s.terminalError == nil, s.fd >= 0 else { return .ignore }
+          guard s.terminalError == nil, !s.didComplete, s.fd >= 0 else { return .ignore }
           let nextTotal = s.bytesWritten &+ Int64(data.count)
           guard nextTotal >= s.bytesWritten, nextTotal <= model.exactBytes else {
             let err = VoiceModelError.sizeMismatch(expected: model.exactBytes, actual: nextTotal)
@@ -319,9 +320,10 @@
           if let reportBytes { onProgress(reportBytes) }
         case .ignore:
           break
-        case .fail:
+        case .fail(let error):
           dataTask.cancel()
           session.invalidateAndCancel()
+          finishIfPending(with: .failure(error))
         }
       }
 
@@ -330,46 +332,27 @@
         task: URLSessionTask,
         didCompleteWithError error: (any Error)?
       ) {
-        let outcome = state.withLock {
-          s -> (completed: Bool, error: (any Error)?, session: URLSession?) in
+        let outcome = state.withLock { s -> Result<Void, VoiceModelError> in
           if s.fd >= 0 {
             close(s.fd)
             s.fd = -1
           }
-          guard !s.didComplete else { return (true, nil, nil) }
-          s.didComplete = true
-          let storedSession = s.session
-          s.session = nil
-          s.task = nil
-
           if let recorded = s.terminalError {
-            return (false, recorded, storedSession)
+            return .failure(recorded)
           }
           if let error {
             let nsError = error as NSError
             if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-              return (false, VoiceModelError.cancelled, storedSession)
+              return .failure(.cancelled)
             }
-            return (false, VoiceModelError.network(error.localizedDescription), storedSession)
+            return .failure(.network(error.localizedDescription))
           }
           if s.bytesWritten != model.exactBytes {
-            return (
-              false,
-              VoiceModelError.sizeMismatch(expected: model.exactBytes, actual: s.bytesWritten),
-              storedSession
-            )
+            return .failure(.sizeMismatch(expected: model.exactBytes, actual: s.bytesWritten))
           }
-          return (false, nil, storedSession)
+          return .success(())
         }
-
-        guard !outcome.completed else { return }
-        outcome.session?.finishTasksAndInvalidate()
-        onFinished()
-        if let finalError = outcome.error {
-          continuation.resume(throwing: finalError)
-        } else {
-          continuation.resume(returning: ())
-        }
+        finishIfPending(with: outcome)
       }
 
       private func failAndCancel(
@@ -388,6 +371,7 @@
         }
         task.cancel()
         session.invalidateAndCancel()
+        finishIfPending(with: .failure(error))
       }
     }
   }

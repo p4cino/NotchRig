@@ -505,10 +505,171 @@ struct VoiceModelManagerTests {
     #expect(!FileManager.default.fileExists(atPath: partURL.path))
     #expect(!manager.isBusy)
     #expect(downloader.state.withLock { $0.cancelCalls } == 1)
+    // Release gen 1 and verify late completion does not recreate or install files.
     downloader.release()
     await task2?.value
     #expect(!FileManager.default.fileExists(atPath: partURL.path))
     #expect(!FileManager.default.fileExists(atPath: finalURL.path))
+  }
+
+  @Test func cancellingThenImmediatelyRestartingSameModelPreservesNewPartFile() async throws {
+    final class SequentialGateDownloader: VoiceModelDownloader, Sendable {
+      struct State {
+        var callCount = 0
+        var firstStarted: CheckedContinuation<Void, Never>?
+        var firstAllowUnwind: CheckedContinuation<Void, Never>?
+        var firstCancelled = false
+        var firstUnwindReleased = false
+        var secondStarted: CheckedContinuation<Void, Never>?
+        var secondRelease: CheckedContinuation<Void, Never>?
+        var secondReleased = false
+      }
+
+      let payload: Data
+      let state = Mutex(State())
+
+      init(payload: Data) {
+        self.payload = payload
+      }
+
+      func download(
+        _ model: VoiceModelSpec,
+        to destinationPartURL: URL,
+        onProgress: @escaping @Sendable (_ bytesReceived: Int64) -> Void
+      ) async throws {
+        let attempt = state.withLock { s -> Int in
+          s.callCount += 1
+          return s.callCount
+        }
+        if attempt == 1 {
+          try Data("gen1-partial".utf8).write(to: destinationPartURL)
+          let starter = state.withLock { s -> CheckedContinuation<Void, Never>? in
+            let c = s.firstStarted
+            s.firstStarted = nil
+            return c
+          }
+          starter?.resume()
+
+          // Wait explicitly until the test allows gen 1 to unwind after gen 2 has written .part.
+          await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            let alreadyReleased = state.withLock { s -> Bool in
+              if s.firstUnwindReleased { return true }
+              s.firstAllowUnwind = cont
+              return false
+            }
+            if alreadyReleased {
+              cont.resume()
+            }
+          }
+          throw CancellationError()
+        } else {
+          try payload.write(to: destinationPartURL)
+          onProgress(Int64(payload.count))
+          let starter = state.withLock { s -> CheckedContinuation<Void, Never>? in
+            let c = s.secondStarted
+            s.secondStarted = nil
+            return c
+          }
+          starter?.resume()
+
+          await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            let alreadyReleased = state.withLock { s -> Bool in
+              if s.secondReleased { return true }
+              s.secondRelease = cont
+              return false
+            }
+            if alreadyReleased {
+              cont.resume()
+            }
+          }
+        }
+      }
+
+      func cancel(modelID: String) {
+        state.withLock { $0.firstCancelled = true }
+      }
+
+      func waitForFirstStart() async {
+        await withCheckedContinuation { cont in
+          let ready = state.withLock { s -> Bool in
+            if s.callCount >= 1 { return true }
+            s.firstStarted = cont
+            return false
+          }
+          if ready { cont.resume() }
+        }
+      }
+
+      func waitForSecondStart() async {
+        await withCheckedContinuation { cont in
+          let ready = state.withLock { s -> Bool in
+            if s.callCount >= 2 { return true }
+            s.secondStarted = cont
+            return false
+          }
+          if ready { cont.resume() }
+        }
+      }
+
+      func allowFirstToUnwind() {
+        let cont = state.withLock { s -> CheckedContinuation<Void, Never>? in
+          s.firstUnwindReleased = true
+          let c = s.firstAllowUnwind
+          s.firstAllowUnwind = nil
+          return c
+        }
+        cont?.resume()
+      }
+
+      func releaseSecond() {
+        let cont = state.withLock { s -> CheckedContinuation<Void, Never>? in
+          s.secondReleased = true
+          let c = s.secondRelease
+          s.secondRelease = nil
+          return c
+        }
+        cont?.resume()
+      }
+    }
+
+    let tempRoot = try makeTempDir()
+    defer { try? FileManager.default.removeItem(at: tempRoot) }
+    let modelsDir = tempRoot.appendingPathComponent("VoiceModels", isDirectory: true)
+    let payload = Data("generation-two-verified-model-bytes".utf8)
+    let spec = makeSpec(payload: payload)
+    let downloader = SequentialGateDownloader(payload: payload)
+    let manager = VoiceModelManager(
+      catalog: [spec], modelsDirectory: modelsDir, downloader: downloader)
+    let partURL = modelsDir.appendingPathComponent("\(spec.fileName).part")
+    let finalURL = modelsDir.appendingPathComponent(spec.fileName)
+
+    let task1 = manager.download(spec)
+    await downloader.waitForFirstStart()
+    #expect(FileManager.default.fileExists(atPath: partURL.path))
+
+    // Cancel gen 1 and immediately restart gen 2 before gen 1 unwinds on @MainActor.
+    manager.cancel(spec)
+    #expect(!FileManager.default.fileExists(atPath: partURL.path))
+
+    let task2 = manager.download(spec)
+    await downloader.waitForSecondStart()
+    #expect(try Data(contentsOf: partURL) == payload)
+
+    // Now let gen 1 finish unwinding: it must NOT delete gen 2's active .part file or state.
+    downloader.allowFirstToUnwind()
+    await task1?.value
+    #expect(manager.isBusy)
+    #expect(manager.activeModelID == spec.id)
+    #expect(FileManager.default.fileExists(atPath: partURL.path))
+    #expect(try Data(contentsOf: partURL) == payload)
+
+    // Finish gen 2 and verify clean atomic installation.
+    downloader.releaseSecond()
+    await task2?.value
+    #expect(manager.state(for: spec) == .installed)
+    #expect(!manager.isBusy)
+    #expect(!FileManager.default.fileExists(atPath: partURL.path))
+    #expect(try Data(contentsOf: finalURL) == payload)
   }
 
   @Test func symlinkTraversalAndNonRegularFilesAreRefusedOnUseAndDelete() throws {
