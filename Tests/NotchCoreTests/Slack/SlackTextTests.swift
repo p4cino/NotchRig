@@ -44,7 +44,12 @@ struct SlackTextTests {
     #expect(preview.unicodeScalars.count <= SlackText.previewLimit * 4 + 1)
     #expect(preview.hasPrefix("ok"))
     #expect(SlackText.label(zalgo, limit: 20).unicodeScalars.count <= 81)
-    // Ordinary accents are untouched.
+    // One character with a few dozen marks is cut as well, so it cannot grow tall.
+    let tall = "a" + String(repeating: "\u{0300}", count: 40)
+    #expect(SlackText.preview("x " + tall + " y") == "x…")
+    // The longest real emoji sequences and ordinary accents are untouched.
+    let kiss = "👩🏽\u{200D}❤\u{FE0F}\u{200D}💋\u{200D}👨🏿"
+    #expect(SlackText.preview("go " + kiss) == "go " + kiss)
     #expect(SlackText.preview("café żółć") == "café żółć")
   }
 

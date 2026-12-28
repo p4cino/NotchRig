@@ -73,6 +73,9 @@ final class SlackModel {
   /// Bumped whenever the token changes. Work that began under an older token is dropped.
   @ObservationIgnored private var tokenEpoch: UInt64 = 0
   @ObservationIgnored private var actionSerial: UInt64 = 0
+  /// Token saves and removals in flight. While one runs, nothing polls or writes: a request could
+  /// otherwise read the old token from the Keychain and keep it.
+  @ObservationIgnored private var tokenUpdates = 0
   @ObservationIgnored private var failures = 0
   @ObservationIgnored private var lastPoll: Date?
   @ObservationIgnored private var retryNotBefore: Date?
@@ -83,7 +86,8 @@ final class SlackModel {
   /// The token, kept for the session so that a poll does not read the Keychain every time.
   @ObservationIgnored private var token: String?
   @ObservationIgnored private var identity: SlackIdentity?
-  @ObservationIgnored private var names: [String: String] = [:]
+  /// Observed, so that a name that arrives after the list was drawn appears at once.
+  private var names: [String: String] = [:]
   /// Authors whose name could not be looked up. They are not asked about again in this session.
   @ObservationIgnored private var unresolvedAuthors: Set<String> = []
   /// Set when Slack refused every lookup (a missing scope): none is tried again.
@@ -157,7 +161,7 @@ final class SlackModel {
   // MARK: Polling
 
   private func reconcile() {
-    guard !isShutDown else { return }
+    guard !isShutDown, tokenUpdates == 0 else { return }
     let wanted = SlackPollPlanner.interval(
       hasToken: configuration.hasToken, isHalted: isHalted, isTabVisible: isTabVisible,
       alertsEnabled: configuration.mentionAlertsEnabled)
@@ -224,6 +228,10 @@ final class SlackModel {
     guard !isShutDown else { return }
     guard configuration.hasToken else {
       notice = SlackError.missingToken.description
+      return
+    }
+    guard tokenUpdates == 0 else {
+      notice = "The token is being updated. Try again in a moment."
       return
     }
     if let pause = pauseRemaining() {
@@ -396,11 +404,15 @@ final class SlackModel {
         case .missingScope, .forbidden, .blockedRequest, .keychain, .missingToken:
           areNameLookupsUnavailable = true
           return nil
-        default:
+        case .api(let code) where code.hasPrefix("user_"):
+          // The user does not exist or is not visible: asking again changes nothing.
           rememberUnresolved(author)
+        default:
+          // Possibly transient: the handle is shown for now, the next poll may try again.
+          continue
         }
       } catch {
-        rememberUnresolved(author)
+        continue
       }
     }
     return nil
@@ -492,6 +504,10 @@ final class SlackModel {
     guard !isShutDown else { return }
     guard configuration.hasToken else {
       notice = SlackError.missingToken.description
+      return
+    }
+    guard tokenUpdates == 0 else {
+      notice = "The token is being updated. Try again in a moment."
       return
     }
     guard !isBusy else { return }
@@ -590,33 +606,51 @@ final class SlackModel {
       retryNotBefore = nil
       retryNotedAt = nil
     }
+    tokenUpdates += 1
     keychainTask = context.run { [weak self, context, keychain] in
       await previous?.value
-      guard !Task.isCancelled else { return }
-      do {
-        _ = try await context.requestAccess(to: .keychain) {
-          try await update(keychain)
-          return true
-        }
-        guard !Task.isCancelled, let self, !isShutDown else { return }
-        notice = success
-        isHalted = false
-        status = .idle
-        clearData()
-        // Another token may belong to another workspace: its first poll draws a new line instead
-        // of judging against the old account's.
-        seen = SlackSeenState()
-        persistSeen()
-        forgetNames()
-        announcedUpTo = 0
-        if !stores { lastPoll = nil }
-        configuration.hasToken = stores
-        reconcile()
-      } catch {
-        guard !Task.isCancelled, let self, !isShutDown else { return }
-        notice = (error as? KeychainError)?.description ?? "The Keychain request failed."
-        reconcile()
+      let finished = await self?.writeToken(
+        context: context, keychain: keychain, notice: success, stores: stores, update)
+      guard let self else { return }
+      tokenUpdates -= 1
+      // Polling resumes only now: until here no request could read the old token.
+      if finished == true { reconcile() }
+    }
+  }
+
+  /// The Keychain write and its consequences. Returns whether the model should look at polling
+  /// again.
+  private func writeToken(
+    context: PluginContext, keychain: any KeychainStore, notice success: String, stores: Bool,
+    _ update: @Sendable (any KeychainStore) async throws -> Void
+  ) async -> Bool {
+    guard !Task.isCancelled else { return false }
+    do {
+      _ = try await context.requestAccess(to: .keychain) {
+        try await update(keychain)
+        return true
       }
+      guard !Task.isCancelled, !isShutDown else { return false }
+      tokenEpoch &+= 1
+      token = nil
+      identity = nil
+      notice = success
+      isHalted = false
+      status = .idle
+      clearData()
+      // Another token may belong to another workspace: its first poll draws a new line instead
+      // of judging against the old account's.
+      seen = SlackSeenState()
+      persistSeen()
+      forgetNames()
+      announcedUpTo = 0
+      if !stores { lastPoll = nil }
+      configuration.hasToken = stores
+      return true
+    } catch {
+      guard !Task.isCancelled, !isShutDown else { return false }
+      notice = (error as? KeychainError)?.description ?? "The Keychain request failed."
+      return true
     }
   }
 

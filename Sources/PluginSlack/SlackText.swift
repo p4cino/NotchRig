@@ -9,9 +9,11 @@ enum SlackText {
   static let previewLimit = 120
   /// How much of a message is looked at, in Unicode scalars. Anything past it can never be shown.
   private static let inputLimit = 2_000
-  /// A shown character may stack many combining marks; this bounds the scalars per character
-  /// that are shown.
+  /// A shown character may stack many combining marks. On average four scalars per character are
+  /// shown, and no single character may have more than `maximumClusterScalars` (the longest
+  /// emoji sequences have ten).
   private static let scalarsPerCharacter = 4
+  private static let maximumClusterScalars = 12
 
   /// Removes control characters (Unicode `Cc`) and format characters (`Cf`, including bidi marks).
   /// Line breaks and tabs become spaces, so that a message cannot add lines of its own.
@@ -96,8 +98,8 @@ enum SlackText {
     text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 
-  /// At most `limit` characters, and at most four scalars per character, so that one character
-  /// built from thousands of combining marks cannot get through. A cut is marked with "…".
+  /// At most `limit` characters, four scalars per character on average and twelve for any one,
+  /// so that a character built from combining marks cannot get through. A cut is marked with "…".
   static func truncated(_ text: String, to limit: Int) -> String {
     var kept = text.startIndex
     var characters = 0
@@ -105,7 +107,11 @@ enum SlackText {
     while kept < text.endIndex {
       let next = text.index(after: kept)
       let cost = text.unicodeScalars.distance(from: kept, to: next)
-      if characters == limit || scalars + cost > limit * scalarsPerCharacter { break }
+      if characters == limit || cost > maximumClusterScalars
+        || scalars + cost > limit * scalarsPerCharacter
+      {
+        break
+      }
       characters += 1
       scalars += cost
       kept = next

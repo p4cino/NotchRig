@@ -658,3 +658,101 @@ struct SlackModelReviewRegressionTests {
     #expect(fake.mentionCalls == 3)
   }
 }
+
+/// A Keychain whose writes wait for `release()`, so a test can act while a token is being saved.
+actor SlackSlowKeychain: KeychainStore {
+  private var secrets: [KeychainItem: String]
+  private var waiters: [CheckedContinuation<Void, Never>] = []
+  private var isOpen = false
+
+  init(_ secrets: [KeychainItem: String]) { self.secrets = secrets }
+
+  func secret(for item: KeychainItem) async -> String? { secrets[item] }
+
+  func setSecret(_ secret: String, for item: KeychainItem) async {
+    if !isOpen { await withCheckedContinuation { waiters.append($0) } }
+    secrets[item] = secret
+  }
+
+  func removeSecret(for item: KeychainItem) async { secrets[item] = nil }
+
+  func release() {
+    isOpen = true
+    for waiter in waiters { waiter.resume() }
+    waiters = []
+  }
+}
+
+struct SlackModelTokenRaceTests {
+  @MainActor
+  @Test func nothingPollsOrWritesWhileATokenIsBeingSaved() async throws {
+    let keychain = SlackSlowKeychain([SlackModel.keychainItem: slackToken])
+    let fixture = try SlackFixture(keychain: keychain)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    let replacement = "xoxp-9876543210-NEWNEWNEW-fedcba"
+
+    #expect(model.saveToken(replacement))
+    await settle()
+    // The write is stuck. Opening the tab, Refresh and a status all wait.
+    model.tabDidAppear()
+    model.refresh()
+    model.clearStatus()
+    await settle()
+    #expect(fake.requestCount == 0)
+    #expect(!model.isPolling)
+    #expect(model.notice?.contains("being updated") == true)
+
+    await keychain.release()
+    try await waitUntil { fake.mentionCalls == 1 }
+    // The poll that follows used the new token, never the old one.
+    #expect(fake.read(\.tokens).allSatisfy { $0 == replacement })
+  }
+}
+
+struct SlackModelReviewTwoTests {
+  @MainActor
+  @Test func resolvedNamesAreObservedAfterTheList() async throws {
+    let service = SlackFakeService(mentions: [slackMention(1, at: 978_307_100, author: "U2")])
+    service.set { $0.names = ["U2": "Ada L"] }
+    let fixture = try SlackFixture(service: service)
+    let model = try opened(fixture)
+    let changed = Box<Bool>()
+    withObservationTracking {
+      _ = model.authorName(of: slackMention(1, at: 978_307_100, author: "U2"))
+    } onChange: {
+      changed.set(true)
+    }
+    try await answered(fixture, searches: 1)
+    #expect(changed.value == true)
+  }
+
+  @MainActor
+  @Test func aTransientLookupFailureIsTriedAgainButAMissingUserIsNot() async throws {
+    let mentions = [
+      slackMention(1, at: 978_307_100, author: "U1"),
+      slackMention(2, at: 978_307_100, author: "U2"),
+    ]
+    let service = SlackFakeService(mentions: mentions)
+    service.set { $0.nameError = .network }
+    let fixture = try SlackFixture(service: service)
+    _ = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    #expect(service.read(\.nameCalls) == ["U1", "U2"])
+
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { service.mentionCalls == 2 }
+    await settle()
+    #expect(service.read(\.nameCalls).count == 4, "network errors are not remembered")
+
+    service.set { $0.nameError = .api(code: "user_not_found") }
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { service.mentionCalls == 3 }
+    await settle()
+    let afterMissing = service.read(\.nameCalls).count
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { service.mentionCalls == 4 }
+    await settle()
+    #expect(service.read(\.nameCalls).count == afterMissing, "a missing user is remembered")
+  }
+}
