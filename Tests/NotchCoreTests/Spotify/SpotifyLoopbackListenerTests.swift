@@ -44,6 +44,10 @@
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return "no socket" }
         defer { close(descriptor) }
+        // A server that already closed must not kill the test process with SIGPIPE.
+        var noSignal: Int32 = 1
+        setsockopt(
+          descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
         var timeout = timeval(tv_sec: 3, tv_usec: 0)
         setsockopt(
           descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
@@ -69,6 +73,12 @@
       }.value
     }
 
+    /// Closing a listener takes effect asynchronously: a late connection is either refused or
+    /// accepted and dropped without an answer. Either way nothing answers it.
+    private func isUnanswered(_ answer: String) -> Bool {
+      answer == "refused" || answer.isEmpty
+    }
+
     @Test(.timeLimit(.minutes(1))) func listensOnTheLoopbackAddressOnAPortOfItsOwn() async throws {
       let (session, port) = try await open()
       defer { session.close() }
@@ -88,8 +98,8 @@
       let url = try await waiting.value
       #expect(url.path == "/callback")
       #expect(url.query == "code=abc&state=expected-state")
-      // One request only: nobody listens any more.
-      #expect(await get(port) == "refused")
+      // One request only: nobody answers any more.
+      #expect(isUnanswered(await get(port)))
       session.close()
     }
 
@@ -119,7 +129,7 @@
       try await Task.sleep(for: .milliseconds(50))
       waiting.cancel()
       await #expect(throws: CancellationError.self) { try await waiting.value }
-      #expect(await get(port) == "refused")
+      #expect(isUnanswered(await get(port)))
     }
 
     @Test(.timeLimit(.minutes(1))) func closingTheSessionEndsTheWaitAndTheSocket() async throws {
@@ -129,7 +139,7 @@
       session.close()
       session.close()
       await #expect(throws: CancellationError.self) { try await waiting.value }
-      #expect(await get(port) == "refused")
+      #expect(isUnanswered(await get(port)))
       await #expect(throws: CancellationError.self) {
         try await session.callback(accepting: { _ in true })
       }
