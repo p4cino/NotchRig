@@ -1,4 +1,5 @@
 import DevHubCore
+import Foundation
 import NotchPluginSDK
 
 #if os(macOS)
@@ -6,14 +7,14 @@ import NotchPluginSDK
   import SwiftUI
 #endif
 
-/// Shows open pull requests and their CI status from GitHub, and puts failing checks and new
-/// review requests in the notch.
+/// Shows open pull or merge requests and their CI status from GitHub or GitLab, and puts failing
+/// checks and new review requests in the notch.
 public final class GitPRMonitorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.gitprmonitor"),
     name: "Pull Requests",
     shortName: "PRs",
-    summary: "Your open GitHub pull requests, CI status and review requests.",
+    summary: "Your open GitHub or GitLab pull/merge requests, CI status and review requests.",
     category: .developer,
     systemImage: "arrow.triangle.pull",
     permissions: [.keychain]
@@ -30,7 +31,16 @@ public final class GitPRMonitorPlugin: NotchPlugin {
       self.init(
         keychain: SystemKeychain(),
         makeProvider: { token, options in
-          GitHubProvider(token: token, http: URLSessionPRHTTPClient(), options: options)
+          switch options.provider {
+          case .github:
+            GitHubProvider(token: token, http: URLSessionPRHTTPClient(), options: options)
+          case .gitlab:
+            GitLabProvider(
+              token: token,
+              baseURL: options.gitlabBaseURL.isEmpty ? nil : URL(string: options.gitlabBaseURL),
+              http: URLSessionPRHTTPClient(maxResponseBytes: GitLabProvider.maximumResponseBytes),
+              options: options)
+          }
         },
         clock: .system,
         opener: { NSWorkspace.shared.open($0) }

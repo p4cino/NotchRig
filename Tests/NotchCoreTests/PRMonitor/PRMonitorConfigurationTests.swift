@@ -154,4 +154,126 @@ struct PRMonitorConfigurationTests {
       ])
     #expect(max(CIState.passing, CIState.pending) == .pending)
   }
+
+  // MARK: GitLab and backwards compatibility
+
+  @Test func oldJSONDefaultsToGitHubAndPreservesConnectedState() throws {
+    let legacy = #"{"refreshInterval":180,"repositories":"octo/hello","isConnected":true}"#
+    let decoded = try JSONDecoder().decode(PRMonitorConfiguration.self, from: Data(legacy.utf8))
+    #expect(decoded.provider == .github)
+    #expect(decoded.gitlabBaseURL == "https://gitlab.com")
+    #expect(decoded.isConnected)
+    #expect(decoded.connectedProviders == [.github])
+    #expect(decoded.refreshInterval == 180)
+    #expect(decoded.repositories == "octo/hello")
+  }
+
+  @Test func legacyGitLabJSONWithoutConnectedProvidersConnectsGitLab() throws {
+    let json =
+      #"{"provider":"gitlab","gitlabBaseURL":"https://git.corp.example","isConnected":true}"#
+    let decoded = try JSONDecoder().decode(PRMonitorConfiguration.self, from: Data(json.utf8))
+    #expect(decoded.provider == .gitlab)
+    #expect(decoded.gitlabBaseURL == "https://git.corp.example")
+    #expect(decoded.isConnected)
+    #expect(decoded.connectedProviders == [.gitlab])
+  }
+
+  @Test func unknownProviderFallsBackAndUnknownConnectedEntriesAreIgnored() throws {
+    let json = #"{"provider":"bitbucket","connectedProviders":["gitlab","bitbucket"]}"#
+    let decoded = try JSONDecoder().decode(PRMonitorConfiguration.self, from: Data(json.utf8))
+    #expect(decoded.provider == .github)
+    #expect(decoded.connectedProviders == [.gitlab])
+    #expect(!decoded.isConnected)
+  }
+
+  @Test func roundTripKeepsBothConnectedProvidersAndGitLabURL() throws {
+    var config = PRMonitorConfiguration()
+    config.isConnected = true
+    config.provider = .gitlab
+    config.gitlabBaseURL = "https://gitlab.acme.example:8443"
+    config.repositories = "group/subgroup/project"
+    config.isConnected = true
+
+    let data = try JSONEncoder().encode(config)
+    let decoded = try JSONDecoder().decode(PRMonitorConfiguration.self, from: data)
+    #expect(decoded == config)
+    #expect(decoded.connectedProviders == [.github, .gitlab])
+  }
+
+  @Test(arguments: [
+    ("https://gitlab.com", "https://gitlab.com"),
+    ("https://GITLAB.COM/", "https://gitlab.com"),
+    ("  https://gitlab.corp.example:8443/  ", "https://gitlab.corp.example:8443"),
+    ("https://gitlab.corp.example:443", "https://gitlab.corp.example"),
+    ("https://git.corp.internal", "https://git.corp.internal"),
+    ("https://gitlab.xn--bcher-kva.example", "https://gitlab.xn--bcher-kva.example"),
+  ])
+  func validatesAndCanonicalizesGitLabBaseURL(_ input: String, expected: String) {
+    #expect(PRMonitorConfiguration.validatedGitLabBaseURL(input)?.absoluteString == expected)
+  }
+
+  @Test(arguments: [
+    "",
+    "gitlab.com",
+    "http://gitlab.com",
+    "ftp://gitlab.com",
+    "https://",
+    "https://user:pass@gitlab.com",
+    "https://user@gitlab.com",
+    "https://@gitlab.com",
+    "https://gitlab.com/gitlab",
+    "https://gitlab.com/api/v4",
+    "https://gitlab.com//",
+    "https://gitlab.com/.",
+    "https://gitlab.com?foo=bar",
+    "https://gitlab.com?",
+    "https://gitlab.com#frag",
+    "https://gitlab.com#",
+    "https://gitlab.com:",
+    "https://gitlab.com:0",
+    "https://gitlab.com:70000",
+    "https://localhost",
+    "https://localhost:8443",
+    "https://sub.localhost",
+    "https://127.0.0.1",
+    "https://0.0.0.0",
+    "https://169.254.169.254",
+    "https://[::1]",
+    "https://2130706433",
+    "https://0x7f000001",
+    "https://0x7f.0.0.1",
+    "https://evil.example\\@gitlab.com",
+    "https://gitlab..com",
+    "https://-gitlab.com",
+    "https://gitlab.com-",
+    "https://gitlab.com.",
+    "https://gitlab\n.com",
+  ])
+  func rejectsInvalidGitLabBaseURLs(_ input: String) {
+    #expect(PRMonitorConfiguration.validatedGitLabBaseURL(input) == nil, "accepted \(input)")
+  }
+
+  @Test func allowsNestedGitLabProjectPathsWhileKeepingGitHubStrict() {
+    #expect(PRMonitorConfiguration.isValidRepository("group/project", provider: .gitlab))
+    #expect(PRMonitorConfiguration.isValidRepository("group/subgroup/project", provider: .gitlab))
+    #expect(PRMonitorConfiguration.isValidRepository("a/b/c/d/e", provider: .gitlab))
+    #expect(!PRMonitorConfiguration.isValidRepository("group/subgroup/project", provider: .github))
+    #expect(!PRMonitorConfiguration.isValidRepository("group/../project", provider: .gitlab))
+    #expect(!PRMonitorConfiguration.isValidRepository("group/./project", provider: .gitlab))
+    #expect(!PRMonitorConfiguration.isValidRepository("group//project", provider: .gitlab))
+    #expect(!PRMonitorConfiguration.isValidRepository("single", provider: .gitlab))
+    let tooDeep = (1...21).map { "g\($0)" }.joined(separator: "/")
+    #expect(!PRMonitorConfiguration.isValidRepository(tooDeep, provider: .gitlab))
+
+    var config = PRMonitorConfiguration()
+    config.provider = .gitlab
+    config.repositories = "org/team/app, bad, org/../x"
+    #expect(config.repositoryList == ["org/team/app"])
+    #expect(config.invalidRepositoryEntries == ["bad", "org/../x"])
+    #expect(config.fetchOptions.provider == .gitlab)
+    #expect(config.fetchOptions.gitlabBaseURL == "https://gitlab.com")
+
+    config.gitlabBaseURL = "http://gitlab.com"
+    #expect(config.fetchOptions.gitlabBaseURL == "")
+  }
 }

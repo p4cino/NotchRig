@@ -27,6 +27,15 @@ final class PRMonitorModel {
   static let seenKey = "seen-reviews"
   static let keychainItem = KeychainItem(
     service: "dev.notchhub.gitprmonitor", account: "github.com")
+  static let gitlabKeychainItem = KeychainItem(
+    service: "dev.notchhub.gitprmonitor.gitlab", account: "gitlab")
+
+  static func keychainItem(for provider: PRProviderKind) -> KeychainItem {
+    switch provider {
+    case .github: keychainItem
+    case .gitlab: gitlabKeychainItem
+    }
+  }
   /// Settings edits take effect after this pause, so typing does not cause a request per key.
   static let editDebounce: TimeInterval = 2
 
@@ -82,16 +91,17 @@ final class PRMonitorModel {
   func begin() {
     context.setCommands([
       PluginCommand(
-        key: "refresh", title: "Refresh Pull Requests", keywords: ["github", "ci", "checks"],
+        key: "refresh", title: "Refresh Pull Requests",
+        keywords: ["github", "gitlab", "ci", "checks"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() },
       PluginCommand(
         key: PRActivityPlanner.openFailingCommandKey, title: "Open Pull Request With Failing CI",
-        keywords: ["github", "checks", "failed"], systemImage: "xmark.octagon"
+        keywords: ["github", "gitlab", "checks", "failed"], systemImage: "xmark.octagon"
       ) { [weak self] in self?.openFailing() },
       PluginCommand(
         key: PRActivityPlanner.openReviewCommandKey, title: "Open Requested Review",
-        keywords: ["github", "review"], systemImage: "eye"
+        keywords: ["github", "gitlab", "review"], systemImage: "eye"
       ) { [weak self] in self?.openUnreadReview() },
     ])
     if configuration.isConnected {
@@ -118,7 +128,7 @@ final class PRMonitorModel {
   /// Polls now, unless a poll is already running.
   func refresh() {
     guard configuration.isConnected else {
-      notice = PRMonitorError.missingToken.description
+      notice = PRMonitorError.missingToken.description(for: configuration.provider)
       return
     }
     guard state != .loading else { return }
@@ -163,6 +173,9 @@ final class PRMonitorModel {
 
   /// Returns the seconds to wait, or `nil` to stop polling.
   private func pollOnce() async -> TimeInterval? {
+    if configuration.provider == .gitlab, configuration.validatedGitLabBaseURL == nil {
+      return handleFailure(PRMonitorError.invalidBaseURL)
+    }
     if !configuration.invalidRepositoryEntries.isEmpty, configuration.repositoryList.isEmpty {
       // An empty list means "all repositories", which is not what a mistyped one asked for.
       return handleFailure(PRMonitorError.invalidRepositories)
@@ -191,7 +204,10 @@ final class PRMonitorModel {
   private func handleFailure(_ error: any Error) -> TimeInterval? {
     let failure = error as? PRMonitorError ?? .network
     consecutiveFailures += 1
-    state = .failed((error as? any UserFacingError)?.description ?? failure.description)
+    state = .failed(
+      (error as? PRMonitorError)?.description(for: configuration.provider)
+        ?? (error as? any UserFacingError)?.description
+        ?? failure.description(for: configuration.provider))
     switch failure {
     case .unauthorized, .missingToken, .keychain:
       // Whatever was shown belongs to a token that no longer works.
@@ -250,9 +266,21 @@ final class PRMonitorModel {
   // MARK: Opening
 
   func open(_ pullRequest: PullRequest) {
-    // The parser only accepts github.com, but a link from the network is checked again here.
-    guard pullRequest.url.scheme == "https", pullRequest.url.host?.lowercased() == "github.com"
-    else { return }
+    // Links from the network are checked again before opening.
+    switch configuration.provider {
+    case .github:
+      guard let components = URLComponents(url: pullRequest.url, resolvingAgainstBaseURL: false),
+        components.scheme?.lowercased() == "https",
+        components.host?.lowercased() == "github.com",
+        components.user == nil,
+        components.password == nil,
+        components.port == nil
+      else { return }
+    case .gitlab:
+      guard let baseURL = configuration.validatedGitLabBaseURL,
+        GitLabParser.isTrustedURL(pullRequest.url, matching: baseURL)
+      else { return }
+    }
     opener(pullRequest.url)
   }
 
@@ -278,7 +306,7 @@ final class PRMonitorModel {
     // Header values may not contain spaces or control characters. This also rejects a pasted
     // `Authorization: Bearer …` line, which would otherwise fail with a confusing error.
     guard token.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else {
-      notice = "That does not look like a GitHub token."
+      notice = "That does not look like a \(configuration.provider.title) token."
       return
     }
     updateKeychain(notice: "The token is saved in the Keychain.", connects: true) {
@@ -302,15 +330,17 @@ final class PRMonitorModel {
     previous?.cancel()
     stopPolling()
     forgetCredentials()
+    let targetProvider = configuration.provider
+    let item = Self.keychainItem(for: targetProvider)
     keychainTask = context.run { [weak self, context, keychain] in
       await previous?.value
       guard !Task.isCancelled else { return }
       do {
         _ = try await context.requestAccess(to: .keychain) {
-          try await update(keychain, Self.keychainItem)
+          try await update(keychain, item)
           return true
         }
-        guard !Task.isCancelled, let self else { return }
+        guard !Task.isCancelled, let self, configuration.provider == targetProvider else { return }
         credentialGeneration &+= 1
         cachedToken = nil
         cachedProvider = nil
@@ -320,7 +350,7 @@ final class PRMonitorModel {
         // Saving a new token while connected changes nothing in the configuration.
         if connects, wasConnected { startPolling() }
       } catch {
-        guard !Task.isCancelled, let self else { return }
+        guard !Task.isCancelled, let self, configuration.provider == targetProvider else { return }
         notice = error.userMessage
         // The Keychain still holds whatever it held before, so keep watching with it.
         if configuration.isConnected { startPolling() }
@@ -330,12 +360,13 @@ final class PRMonitorModel {
 
   private func currentProvider() async throws -> any PullRequestProvider {
     if let cachedProvider { return cachedProvider }
+    let providerKind = configuration.provider
     let generation = credentialGeneration
     let token = try await currentToken()
     try Task.checkCancellation()
     let provider = makeProvider(token, configuration.fetchOptions)
-    // The token may have been replaced while the Keychain was being read.
-    if credentialGeneration == generation {
+    // The token or provider may have changed while the Keychain was being read.
+    if credentialGeneration == generation, configuration.provider == providerKind {
       cachedProvider = provider
     }
     return provider
@@ -343,19 +374,21 @@ final class PRMonitorModel {
 
   private func currentToken() async throws -> String {
     if let cachedToken { return cachedToken }
+    let providerKind = configuration.provider
+    let item = Self.keychainItem(for: providerKind)
     let generation = credentialGeneration
     var token: String?
     do {
       _ = try await context.requestAccess(to: .keychain) { [keychain] in
-        token = try await keychain.secret(for: Self.keychainItem)
+        token = try await keychain.secret(for: item)
         return token != nil
       }
     } catch is KeychainError {
       throw PRMonitorError.keychain
     }
     guard let token, !token.isEmpty else { throw PRMonitorError.missingToken }
-    // The token may have been replaced while macOS was asking for permission.
-    if credentialGeneration == generation {
+    // The token or provider may have been replaced while macOS was asking for permission.
+    if credentialGeneration == generation, configuration.provider == providerKind {
       cachedToken = token
     }
     return token
@@ -372,6 +405,43 @@ final class PRMonitorModel {
   private func configurationChanged(from old: PRMonitorConfiguration) {
     guard configuration != old else { return }
     saveConfiguration()
+    if configuration.provider != old.provider {
+      stopPolling()
+      keychainTask?.cancel()
+      keychainTask = nil
+      forgetCredentials()
+      clearData()
+      state = .idle
+      consecutiveFailures = 0
+      notice = nil
+      if configuration.isConnected {
+        startPolling()
+      }
+      return
+    }
+    if configuration.provider == .gitlab,
+      configuration.validatedGitLabBaseURL != old.validatedGitLabBaseURL
+    {
+      stopPolling()
+      keychainTask?.cancel()
+      keychainTask = nil
+      forgetCredentials()
+      clearData()
+      state = .idle
+      consecutiveFailures = 0
+      if old.isConnected, let oldURL = old.validatedGitLabBaseURL,
+        oldURL != configuration.validatedGitLabBaseURL
+      {
+        // Set notice after flipping `isConnected` so the connection branch leaves it intact.
+        configuration.isConnected = false
+        notice = "GitLab host changed. Save a token for this host in Settings › Plugins."
+        return
+      }
+      if configuration.isConnected {
+        startPolling(after: Self.editDebounce)
+      }
+      return
+    }
     if configuration.isConnected != old.isConnected {
       if configuration.isConnected {
         startPolling()

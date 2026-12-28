@@ -18,7 +18,7 @@
 
     private var header: some View {
       HStack(spacing: 8) {
-        Text("Pull Requests")
+        Text(isGitLab ? "Merge Requests" : "Pull Requests")
           .font(.subheadline.weight(.semibold))
           .lineLimit(1)
         if let summary {
@@ -58,14 +58,20 @@
 
     @ViewBuilder private var content: some View {
       if !model.configuration.isConnected {
-        message("Add a GitHub token in Settings › Plugins.", systemImage: "gearshape")
+        message(
+          "Add a \(model.configuration.provider.title) token in Settings › Plugins.",
+          systemImage: "gearshape")
       } else if let snapshot = model.snapshot {
         if snapshot.authored.isEmpty && snapshot.reviewRequests.isEmpty {
-          message("No open pull requests.", systemImage: "checkmark.circle")
+          message(
+            isGitLab ? "No open merge requests." : "No open pull requests.",
+            systemImage: "checkmark.circle")
         } else {
           ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-              section("Your pull requests", snapshot.authored, isReviewList: false)
+              section(
+                isGitLab ? "Your merge requests" : "Your pull requests",
+                snapshot.authored, isReviewList: false)
               section("Review requested", snapshot.reviewRequests, isReviewList: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,6 +80,10 @@
       } else if model.state == .loading {
         ProgressView().controlSize(.small)
       }
+    }
+
+    private var isGitLab: Bool {
+      model.configuration.provider == .gitlab
     }
 
     private func section(

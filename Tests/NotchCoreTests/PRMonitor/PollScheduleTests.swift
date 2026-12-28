@@ -51,7 +51,7 @@ struct PollScheduleTests {
 
   // MARK: Stop
 
-  @Test(arguments: [PRMonitorError.missingToken, .unauthorized])
+  @Test(arguments: [PRMonitorError.missingToken, .unauthorized, .invalidBaseURL])
   func authenticationErrorsStopPolling(error: PRMonitorError) {
     #expect(failureDelay(error, failures: 1) == nil)
     #expect(failureDelay(error, failures: 9) == nil)
