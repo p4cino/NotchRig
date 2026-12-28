@@ -15,6 +15,7 @@ import PluginCleaningLock
 import PluginClipboardOCR
 import PluginCloudUpload
 import PluginColorPickerQR
+import PluginDisks
 import PluginDownloadsActivity
 import PluginEqualizer
 import PluginEyeBreak
@@ -229,5 +230,6 @@ struct BuiltInPlugins {
     try hub.plugins.register(CleaningLockPlugin.self) { CleaningLockPlugin() }
     try hub.plugins.register(EyeBreakPlugin.self) { EyeBreakPlugin() }
     try hub.plugins.register(WindowSnappingPlugin.self) { WindowSnappingPlugin() }
+    try hub.plugins.register(DisksPlugin.self) { DisksPlugin() }
   }
 }
