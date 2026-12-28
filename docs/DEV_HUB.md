@@ -163,7 +163,7 @@ git branch -d feat/<KEY>-<slug>
 
 A runner is a template: an executable, an array of arguments and an output format. Add or change
 runners in *Settings › Plugins › AI Agents*; no code is needed if the CLI speaks one of the three
-known `stream-json` formats.
+known `stream-json` formats, and any other CLI can be added as a [custom agent](#custom-agents).
 
 | Runner | Command line |
 | --- | --- |
@@ -188,6 +188,34 @@ always allowed there do not ask.
 **Cursor (`--force`) and Antigravity (`--mode auto`) do not ask.** They run commands on their own
 with your user's rights. Use Claude Code when you want to approve each step.
 
+### Custom Agents
+
+For a CLI that is not in the table, add a **custom agent** in *Settings › Plugins › AI Agents ›
+Custom Agents* (`PLG-DEV-07`). It has a name, an absolute path to the program, one **template per
+argument**, and the names of the environment variables to pass through. The editor validates as you
+type and shows a test render with made-up sample values; the test render starts nothing.
+
+- **Placeholders:** `{ticket.key}`, `{ticket.title}`, `{ticket.description}`, `{prompt}` and
+  `{worktree}`. `{{` and `}}` are literal braces. One template is exactly one argument; nothing is
+  split, quoted, evaluated or re-read, and there is no shell. A value is capped at 100 000 bytes.
+- **The `--` rule.** `{ticket.title}`, `{ticket.description}` and `{prompt}` are free text, so they
+  may start an argument only after a lone `--` argument. Before `--`, attach them with an equals sign
+  (`--prompt={prompt}`). `-p{prompt}` and `--{prompt}` are rejected. `{ticket.key}` and `{worktree}`
+  are safe anywhere. Whether your CLI honours `--` or `--opt=value` is for you to check.
+- **Environment:** only `PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TMPDIR`, the names you list and
+  the push guard. Library-injection and interpreter variables (`DYLD_*`, `LD_*`, `NODE_OPTIONS`,
+  `BASH_ENV`, `GIT_SSH_COMMAND` and similar) cannot be listed. There is no standard input.
+- **First run needs your approval.** A new or edited definition (a rename does not count) shows an
+  approval in the notch with the exact command: the program, the working directory, each argument
+  quoted on its own line with control and bidirectional characters written out, and the variable
+  names. Deny or disable the plugin and nothing starts. Choosing `/bin/sh` or an interpreter as the
+  program is allowed, because you wrote the command and see it.
+- **Output:** each line becomes progress and the last lines become the result; exit status 0 is
+  success. In the apply stage there is no ticket text, so `{ticket.title}` and
+  `{ticket.description}` are empty there.
+- Unlike Claude Code, a custom agent has no per-action approvals in the notch (only the first-run
+  approval above): once approved, it runs with your user's rights.
+
 ## Security invariants
 
 Changes to the Dev Hub must keep these true. Tests cover the ones marked ✓.
@@ -208,6 +236,9 @@ Changes to the Dev Hub must keep these true. Tests cover the ones marked ✓.
   cannot start with `-`. Paths follow `--`, and refs are written in full where Git allows it.
 - ✓ A folder or link that is not the ticket's own worktree is never reused or removed.
 - ✓ Agents run with a push guard that makes `git push origin` fail.
+- ✓ A custom agent's free-text placeholders can start an argument only after `--` or behind an `=`,
+  decided from the template alone, so no ticket can change what an option is.
+- ✓ A new or edited custom agent runs only after the exact command was approved in the notch.
 
 **Untrusted text**
 

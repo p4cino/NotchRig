@@ -19,6 +19,7 @@
   @testable import PluginClipboardOCR
   @testable import PluginCloudUpload
   @testable import PluginColorPickerQR
+  @testable import PluginDisks
   @testable import PluginDownloadsActivity
   @testable import PluginEqualizer
   @testable import PluginEyeBreak
@@ -29,13 +30,17 @@
   @testable import PluginJira
   @testable import PluginKeepAwake
   @testable import PluginLANShare
+  @testable import PluginLauncher
   @testable import PluginLyrics
+  @testable import PluginMeetingStatus
   @testable import PluginMicMute
   @testable import PluginNotchTerminal
   @testable import PluginNotifications
   @testable import PluginPerAppAudio
   @testable import PluginQuickCalc
   @testable import PluginShortcuts
+  @testable import PluginSlack
+  @testable import PluginSpotify
   @testable import PluginTeleprompter
   @testable import PluginSystemHUD
   @testable import PluginSystemMonitor
@@ -95,6 +100,9 @@
 
       try await shoot(CalendarPlugin.manifest, as: "expanded-calendar")
       try await shoot(ClipboardOCRPlugin.manifest, as: "expanded-clipboard")
+      try await demo.recognizeScreenText()
+      try await shoot(ClipboardOCRPlugin.manifest, as: "expanded-screen-ocr")
+      try demo.dismissScreenText()
       try await shoot(CameraMirrorPlugin.manifest, as: "expanded-camera")
 
       try await demo.startDownloads()
@@ -106,6 +114,8 @@
       try await shoot(BookmarksPlugin.manifest, as: "expanded-bookmarks")
       try await demo.connectPlanner()
       try await shoot(TasksPlannerPlugin.manifest, as: "expanded-tasks")
+      try await demo.connectReminders()
+      try await shoot(TasksPlannerPlugin.manifest, as: "expanded-tasks-reminders")
 
       try demo.utilities.stagePhotos()
       try await shoot(FileConverterPlugin.manifest, as: "expanded-converter")
@@ -117,6 +127,12 @@
       try await shoot(VoiceCapturePlugin.manifest, as: "expanded-voice")
       try demo.utilities.dismissVoiceCommand()
 
+      try await demo.utilities.hearDictation()
+      try await shoot(VoiceCapturePlugin.manifest, as: "expanded-voice-dictation")
+      try demo.utilities.dismissDictation()
+
+      try await demo.utilities.showCloudUploadConnect()
+      try await shoot(CloudUploadPlugin.manifest, as: "expanded-cloud-upload-connect")
       try await demo.utilities.uploadReport()
       try await shoot(CloudUploadPlugin.manifest, as: "expanded-cloud-upload")
 
@@ -139,7 +155,22 @@
       try await shoot(NotificationsPlugin.manifest, as: "expanded-notifications")
       try demo.utilities.clearNotifications()
 
+      try await demo.tools.showLauncherResults()
+      try await shoot(LauncherPlugin.manifest, as: "expanded-launcher")
+      try demo.tools.clearLauncher()
+
+      try await demo.tools.startMeetingCall()
+      try await shoot(MeetingStatusPlugin.manifest, as: "expanded-meeting-status")
+      try await demo.tools.endMeetingCall()
+
+      try await demo.tools.showSlackMentions()
+      try await shoot(SlackPlugin.manifest, as: "expanded-slack")
+
       try await shoot(AppleMusicPlugin.manifest, as: "expanded-media")
+
+      try await demo.tools.playSpotify()
+      try await shoot(SpotifyPlugin.manifest, as: "expanded-spotify-queue")
+      try demo.tools.stopSpotify()
 
       try await demo.playYouTubeMusic()
       try await shoot(YouTubeMusicPlugin.manifest, as: "expanded-youtube-music")
@@ -195,8 +226,16 @@
       try await shoot(EyeBreakPlugin.manifest, as: "expanded-eye-break")
       try demo.utilities.stopEyeBreak()
 
+      // The tab picks its section when its view is created, so leave and come back to it.
+      host.selectedPlugin = WindowSnappingPlugin.manifest.id
+      try await Task.sleep(for: .milliseconds(500))
+      try demo.utilities.showMovementReminder()
+      try await shoot(EyeBreakPlugin.manifest, as: "expanded-breaks-movement")
+      try demo.utilities.stopMovementReminders()
+
       try await demo.utilities.snapWindow()
       try await shoot(WindowSnappingPlugin.manifest, as: "expanded-window-snapping")
+      try await shoot(DisksPlugin.manifest, as: "expanded-disks")
 
       try await demo.startAgents()
       try await shoot(JiraPlugin.manifest, as: "expanded-devhub")
@@ -207,6 +246,7 @@
 
       try await stage.captureSettings(tab: 0, to: folder.appending(path: "settings-general.png"))
       try await stage.captureSettings(tab: 1, to: folder.appending(path: "settings-plugins.png"))
+      try await stage.captureOnboarding(to: folder.appending(path: "onboarding.png"))
     }
   }
 
@@ -309,6 +349,33 @@
         let tabs = try #require(Self.tabView(in: window.contentView))
         tabs.selectTabViewItem(at: index)
       }
+      try await Task.sleep(for: Self.settlingTime)
+      try await ProcessRunner().output(
+        of: ProcessCommand(
+          executable: URL(filePath: "/usr/sbin/screencapture"),
+          arguments: [
+            "-x", "-o", "-l", "\(window.windowNumber)", file.path(percentEncoded: false),
+          ],
+          environment: [:]))
+    }
+
+    /// Saves the first-run onboarding window as the app builds it, over the demo's plugins, with
+    /// nothing applied: no button is pressed and the window is not closed (closing counts as Skip).
+    func captureOnboarding(to file: URL) async throws {
+      panel.orderOut(nil)
+      defer { panel.orderFrontRegardless() }
+      let controller = hub.makeOnboardingController()
+      let window = NSWindow(
+        contentViewController: NSHostingController(
+          rootView: OnboardingView(controller: controller) {}))
+      window.title = NotchStrings.string("Welcome to Notch Hub")
+      window.styleMask = [.titled, .closable]
+      window.isReleasedWhenClosed = false
+      window.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 3)
+      window.setFrameTopLeftPoint(
+        NSPoint(x: screen.frame.midX - window.frame.width / 2, y: screen.frame.maxY - 80))
+      window.orderFrontRegardless()
+      defer { window.orderOut(nil) }
       try await Task.sleep(for: Self.settlingTime)
       try await ProcessRunner().output(
         of: ProcessCommand(

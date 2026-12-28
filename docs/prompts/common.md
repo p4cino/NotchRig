@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after PR #89 (live Mac QA fixes).
+It is rewritten after each wave with what the wave taught. Last updated after the P2 batch (PRs #112–#125).
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -95,9 +95,36 @@ RULES OF THE CODEBASE
 - Swift `6.4.4` `@preconcurrency` actor-isolation diagnostics (`#ActorIsolatedCall`) print as
   warnings without failing `-warnings-as-errors`; inspect build stderr on both debug and release
   builds and fix any pure helpers by marking them `nonisolated`.
+- Shared code between two plugins: when a second plugin needs what the first one already has (the
+  `127.0.0.1` OAuth redirect listener of Spotify, needed by Cloud Upload), move it *verbatim* into a
+  library target that is not named `Plugin*` (`Sources/OAuthLoopback`), keep the first plugin's tests
+  unchanged as the proof of the move, and have the *second* PR do it. A library like this must not
+  import `NotchCore` or a plugin. Do the same when wiring that lives in the app target needs tests
+  (`Sources/VoiceCaptureWiring`).
+- A contract between plugins held in strings (command keys) belongs to the target plugin as public
+  constants. Add a test that starts the real target plugin on a real `NotchHub` and asks for the key
+  (`VoiceCommandRoutesTests`), and check it by mutation.
+- OAuth, loopback listeners and anything that builds a command line from untrusted text needed three
+  to seven review rounds in the P2 batch (custom agent templates: three; Slack: seven; insertion into
+  the active app: four). Plan for them: give the reviewer the diff and the rules, not your conclusions,
+  and put the invariants (host pinning, one accepted request, no token in any error text, the `--`
+  rule) in tests that fail by mutation.
 - The screenshot demo reuses your test fakes, so keep them `internal` (not `private`), named with
   your plugin's prefix, and free of real I/O. Tell the orchestrator in "For the orchestrator" which
   state looks best and fits the expanded notch.
+- Four agents building and testing on one Mac overload it (load average above 60): subprocess
+  timeouts of about 195 s appear in suites nobody touched and tests that assert a call count right
+  after a call without settling fail one run in six. Known flakes, each green on a rerun:
+  `AIQuotaModelTests.refreshPollsEveryReadyProviderAgainAtOnce` (`sleeperCount == 2`),
+  `ProcessShortcutsRunnerTests.cancelAllKillsGrandchildProcessGroupWithSIGKILL`,
+  `LocalAPISocketLoopbackTests`, `URLSessionWeatherHTTPClientTests`,
+  `ZipArchiveServiceTests.damagedArchivesNeverCrash` and
+  `WorktreeOpenSpecPluginTests.stopsWhenTheAgentWroteNoProposal`. Run at most two heavy threads at a
+  time, never two gates in one worktree, and rerun a failing test alone before concluding anything.
+  Do not add a test that waits on real time.
+- Merging a batch in sequence conflicts only in `Sources/NotchHubApp/BuiltInPlugins.swift` and
+  `Package.swift` (`pluginDependencies`, the test target's dependency list), always additively: keep
+  both sides and build.
 - Tests: state logic, lifecycle (start/stop leaves nothing behind), disabled behavior, permission
   denied, edge cases and failure paths, all with fakes and manual clocks (no real hardware, network,
   Keychain or sleep). New tests go in `Tests/NotchCoreTests/<Name>/` and must not be flaky: run

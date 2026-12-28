@@ -46,6 +46,8 @@
     // Voice
     private let voiceTranscriber = VoiceCaptureFakeTranscriber()
     private let voiceDispatch = VoiceCaptureDispatchRecorder()
+    /// The app that dictation inserts into, and everything that insertion would touch.
+    private let voiceInsert = VoiceInsertFakePlatform()
 
     // Cloud upload
     private let uploadKeychain = CloudUploadFakeKeychain()
@@ -129,12 +131,14 @@
 
       let transcriber = voiceTranscriber
       let dispatch = voiceDispatch
+      let insert = voiceInsert.services
       try hub.plugins.register(VoiceCapturePlugin.self) {
         VoiceCapturePlugin(makeServices: {
           VoiceCapturePlugin.Services(
             transcriber: transcriber, intentParser: VoiceCaptureFakeParser(),
             permissions: VoiceCaptureFakePermissions(), eventKit: VoiceCaptureFakeEventKit(),
-            dispatcher: dispatch.dispatcher, hotkey: VoiceCaptureFakeHotkey(), time: .system)
+            dispatcher: dispatch.dispatcher, hotkey: VoiceCaptureFakeHotkey(), time: .system,
+            insert: insert)
         })
       }
 
@@ -325,6 +329,20 @@
       try #require(try plugin(VoiceCapturePlugin.self).model).cancel()
     }
 
+    /// A sentence dictated while Notes is in front, waiting for Insert.
+    func hearDictation() async throws {
+      voiceTranscriber.state.withLock {
+        $0.result = .success("Let's move the design review to Thursday and invite the whole team.")
+      }
+      let model = try #require(try plugin(VoiceCapturePlugin.self).model)
+      model.beginDictation()
+      try await waitUntil { model.insertion.hasPending }
+    }
+
+    func dismissDictation() throws {
+      try #require(try plugin(VoiceCapturePlugin.self).model).cancel()
+    }
+
     /// Four colors picked in a row.
     func pickColors() async throws {
       let model = try #require(try plugin(ColorPickerQRPlugin.self).model)
@@ -361,6 +379,14 @@
       for name in ["Start Focus Session", "Morning Routine", "Toggle Dark Mode"] {
         model.togglePin(name)
       }
+    }
+
+    /// Nothing is connected: the tab asks for Google Drive to be connected in Settings. The only
+    /// button that connects an account is there, so this is how far the tab itself goes.
+    func showCloudUploadConnect() async throws {
+      let model = try #require(try plugin(CloudUploadPlugin.self).model)
+      await model.removeToken(for: .googleDrive)
+      model.selectProvider(.googleDrive)
     }
 
     /// A Google Drive token is saved and a PDF is dropped on the notch.
@@ -444,6 +470,19 @@
 
     func stopEyeBreak() throws {
       try #require(try plugin(EyeBreakPlugin.self).model).resetTimer()
+    }
+
+    /// The Movement section with a reminder on screen. The tab opens on it for as long as one is
+    /// due.
+    func showMovementReminder() throws {
+      let movement = try #require(try plugin(EyeBreakPlugin.self).movementModel)
+      movement.startReminders()
+      movement.remindNow()
+      try #require(movement.state.isDue)
+    }
+
+    func stopMovementReminders() throws {
+      try #require(try plugin(EyeBreakPlugin.self).movementModel).stopReminders()
     }
 
     func snapWindow() async throws {
