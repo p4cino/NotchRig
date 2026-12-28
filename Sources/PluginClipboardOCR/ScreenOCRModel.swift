@@ -14,7 +14,8 @@ final class ScreenOCRModel {
   static let copyCommandKey = "clipboard.ocr.screen.copy"
   static let settingsCommandKey = "clipboard.ocr.screen.settings"
   static let activityKey = "screen-ocr"
-  /// How long the result stays in the activity strip after a run that started from the palette.
+  /// How long the result stays in the activity strip, so a run started from the Command Palette is
+  /// not silent. It also ends on Copy, Close, a new run and stop.
   static let resultActivityLifetime: TimeInterval = 30
   static let problemActivityLifetime: TimeInterval = 12
   /// Gives the window server a moment to drop the overlay before the screen is captured.
@@ -63,9 +64,10 @@ final class ScreenOCRModel {
 
   // MARK: User actions
 
-  /// Starts a run. A run that is already going is replaced.
+  /// Starts a run. A run that is already going is replaced, except while the system prompt is open:
+  /// a second request would only stack another prompt.
   func recognizeFromScreen() {
-    guard !isStopped else { return }
+    guard !isStopped, state != .requestingPermission else { return }
     invalidateRun()
     endActivity()
     isCopied = false

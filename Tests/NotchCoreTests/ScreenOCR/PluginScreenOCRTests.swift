@@ -51,12 +51,18 @@ struct PluginScreenOCRTests {
   private func recognizeSample(
     selection: ScreenOCRSelection = .screenOCRSample
   ) async throws {
+    let settleSleeps = settleSleepCount
     perform(ScreenOCRModel.startCommandKey)
     try await wait { screen.selector.isShowing }
     screen.selector.complete(selection)
-    try await wait { clock.sleeperCount > 1 }
+    try await wait { settleSleepCount > settleSleeps }
     await clock.advance(by: ScreenOCRModel.captureSettleDelay)
     try await wait { !(try! screenModel().state.isBusy) }
+  }
+
+  /// How many times the model has waited for the overlay to leave the screen before capturing.
+  private var settleSleepCount: Int {
+    clock.recordedSleepDurations.filter { $0 == ScreenOCRModel.captureSettleDelay }.count
   }
 
   // MARK: Start-up and lifecycle
@@ -94,10 +100,11 @@ struct PluginScreenOCRTests {
 
   @Test func disablingWhileRecognizingReleasesTheImageAndDropsTheResult() async throws {
     screen.recognizer.gate.close()
+    let settleSleeps = settleSleepCount
     perform(ScreenOCRModel.startCommandKey)
     try await wait { screen.selector.isShowing }
     screen.selector.complete(.screenOCRSample)
-    try await wait { clock.sleeperCount > 1 }
+    try await wait { settleSleepCount > settleSleeps }
     await clock.advance(by: ScreenOCRModel.captureSettleDelay)
     try await wait { screen.recognizer.gate.waiterCount == 1 }
     let image = try #require(screen.capturer.images.first)
@@ -246,10 +253,11 @@ struct PluginScreenOCRTests {
 
   @Test func cancellingWhileRecognizingDropsTheResultAndReleasesTheImage() async throws {
     screen.recognizer.gate.close()
+    let settleSleeps = settleSleepCount
     perform(ScreenOCRModel.startCommandKey)
     try await wait { screen.selector.isShowing }
     screen.selector.complete(.screenOCRSample)
-    try await wait { clock.sleeperCount > 1 }
+    try await wait { settleSleepCount > settleSleeps }
     await clock.advance(by: ScreenOCRModel.captureSettleDelay)
     try await wait { screen.recognizer.gate.waiterCount == 1 }
     let image = try #require(screen.capturer.images.first)
@@ -264,10 +272,11 @@ struct PluginScreenOCRTests {
   @Test func aCaptureThatFinishesAfterCancellingIsStillReleased() async throws {
     screen.capturer.setIgnoresCancellation(true)
     screen.capturer.gate.close()
+    let settleSleeps = settleSleepCount
     perform(ScreenOCRModel.startCommandKey)
     try await wait { screen.selector.isShowing }
     screen.selector.complete(.screenOCRSample)
-    try await wait { clock.sleeperCount > 1 }
+    try await wait { settleSleepCount > settleSleeps }
     await clock.advance(by: ScreenOCRModel.captureSettleDelay)
     try await wait { screen.capturer.gate.waiterCount == 1 }
 
@@ -337,6 +346,21 @@ struct PluginScreenOCRTests {
     try await wait { later.screen.selector.isShowing }
     #expect(later.screen.permission.requestCount == 1)
     #expect(try later.screenModel().state == .selecting)
+  }
+
+  @Test func triggeringAgainWhileThePromptIsOpenDoesNotStackAnotherRequest() async throws {
+    let prompted = try PluginScreenOCRTests(permissionGranted: false)
+    prompted.screen.permission.gate.close()
+    prompted.perform(ScreenOCRModel.startCommandKey)
+    try await wait { prompted.screen.permission.gate.waiterCount == 1 }
+
+    prompted.perform(ScreenOCRModel.startCommandKey)
+    await settle()
+    #expect(prompted.screen.permission.requestCount == 1)
+    #expect(try prompted.screenModel().state == .requestingPermission)
+    prompted.screen.permission.gate.open()
+    try await wait { (try? prompted.screenModel().state) == .failed(.permissionDenied) }
+    #expect(prompted.screen.permission.requestCount == 1)
   }
 
   @Test func disablingWhileThePromptIsOpenDiscardsTheGrant() async throws {

@@ -12,7 +12,9 @@
         case .idle:
           EmptyView()
         case .requestingPermission:
-          progress("Waiting for the Screen Recording permission…")
+          progress(
+            "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac."
+          )
         case .selecting:
           progress("Drag over the text on your screen. Esc cancels.")
         case .recognizing:
