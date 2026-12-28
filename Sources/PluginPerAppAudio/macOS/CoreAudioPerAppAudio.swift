@@ -3,6 +3,7 @@
   import CoreAudio
   import Foundation
   import NotchPluginSDK
+  import PluginMediaCore
 
   extension PerAppAudioPlugin {
     public convenience init() {
@@ -522,18 +523,13 @@
   /// in the same app process excludes them from its global tap (plugins cannot import each other).
   @MainActor
   final class NotificationPerAppAudioExclusionPublisher: PerAppAudioTapExclusionPublisher {
-    static let excludedChangedNotification = Notification.Name(
-      "dev.notchhub.audio.perAppTappedProcesses")
-    static let requestExcludedNotification = Notification.Name(
-      "dev.notchhub.audio.requestPerAppTappedProcesses")
-
     private var lastPublished: Set<UInt32> = []
     private var requestToken: (any NSObjectProtocol)?
     private var isStopped = false
 
     init() {
       requestToken = NotificationCenter.default.addObserver(
-        forName: Self.requestExcludedNotification,
+        forName: AudioTapExclusionChannel.requestNotification,
         object: nil,
         queue: .main
       ) { [weak self] _ in
@@ -573,9 +569,9 @@
 
     private func post(_ ids: Set<UInt32>) {
       NotificationCenter.default.post(
-        name: Self.excludedChangedNotification,
+        name: AudioTapExclusionChannel.changedNotification,
         object: nil,
-        userInfo: ["objectIDs": ids.sorted()]
+        userInfo: AudioTapExclusionChannel.userInfo(for: ids)
       )
     }
   }

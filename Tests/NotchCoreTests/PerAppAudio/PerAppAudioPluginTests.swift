@@ -216,6 +216,49 @@ struct PerAppAudioPluginTests {
     #expect(model.activeTapCount == 1)
   }
 
+  @Test func routeChangeRebuildsTapsWithoutPublishingAnEmptyExclusionSetInBetween() async throws {
+    let fixture = PerAppAudioFixture()
+    fixture.processes.processes = [spotify]
+    try fixture.register()
+    let model = try fixture.model
+
+    try await fixture.connect(answering: true)
+    model.setVolume(0.5, for: spotify.bundleID)
+    #expect(fixture.exclusions.published == [Set(spotify.objectIDs)])
+
+    fixture.recorder.clear()
+    fixture.routes.fire()
+    try await waitUntil { fixture.clock.sleeperCount == 1 }
+    await fixture.clock.advance(by: PerAppAudioModel.routeSettleTime)
+    try await waitUntil { fixture.recorder.backendsMade == 1 }
+
+    #expect(model.activeTapCount == 1)
+    // Each change makes the Equalizer rebuild its own tap, so an empty set between the old taps
+    // and the new ones would cost it a second rebuild. The set did not change: nothing is sent.
+    #expect(fixture.exclusions.published == [Set(spotify.objectIDs)])
+  }
+
+  @Test func routeChangeThatCannotRebuildTheTapReleasesTheExclusionOnce() async throws {
+    let fixture = PerAppAudioFixture()
+    fixture.processes.processes = [spotify]
+    try fixture.register()
+    let model = try fixture.model
+
+    try await fixture.connect(answering: true)
+    model.setVolume(0.5, for: spotify.bundleID)
+    #expect(fixture.exclusions.published == [Set(spotify.objectIDs)])
+
+    // The new output cannot be tapped, so the Equalizer must get the processes back.
+    fixture.recorder.setFailure(at: .createAggregate, error: .unsupportedOutputDevice)
+    fixture.routes.fire()
+    try await waitUntil { fixture.clock.sleeperCount == 1 }
+    await fixture.clock.advance(by: PerAppAudioModel.routeSettleTime)
+    try await waitUntil { model.isOutputUnsupported }
+
+    #expect(model.activeTapCount == 0)
+    #expect(fixture.exclusions.published == [Set(spotify.objectIDs), []])
+  }
+
   @Test func unsupportedDuplexOutputSetsFlagWithoutCrashing() async throws {
     let fixture = PerAppAudioFixture()
     fixture.processes.processes = [spotify]
