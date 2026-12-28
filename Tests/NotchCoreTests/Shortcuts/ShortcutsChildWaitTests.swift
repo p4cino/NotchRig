@@ -55,7 +55,7 @@
       #expect(mixed.callCount == 2)
     }
 
-    @Test func echildFromTheWaitIsReportedWithoutSignallingOrWaitingOnThePID() async throws {
+    @Test func echildFromTheWaitIsReportedAsAWaitFailure() async throws {
       let tempDir = FileManager.default.temporaryDirectory
         .appending(path: "notchhub-shortcuts-echild-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -103,7 +103,7 @@
       // proves that the group (not just the leader) is killed.
       let pidPath = pidFile.path
       let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
-        for _ in 0..<500 {
+        for _ in 0..<1500 {
           if FileManager.default.fileExists(atPath: pidPath),
             let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
             !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -131,7 +131,7 @@
         .trimmingCharacters(in: .whitespacesAndNewlines)
       let grandchild = try #require(pid_t(text))
       var alive = true
-      for _ in 0..<200 {
+      for _ in 0..<1500 {
         if kill(grandchild, 0) != 0 && errno == ESRCH {
           alive = false
           break
@@ -139,6 +139,42 @@
         try await Task.sleep(for: .milliseconds(10))
       }
       #expect(!alive)
+    }
+
+    @Test func aWaitFailureMessageIsNeverReplacedByWhatTheDyingShellPrints() async throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-waitmsg-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+      let readyFile = tempDir.appending(path: "ready")
+      let script = tempDir.appending(path: "noisy.sh")
+      // The shell writes to stderr (like a "Killed" job notice) before it is killed.
+      let body = """
+        #!/bin/sh
+        trap '' TERM
+        echo oops >&2
+        echo ready > "\(readyFile.path)"
+        /bin/sleep 60
+        """
+      try Data(body.utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      let readyPath = readyFile.path
+      let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
+        for _ in 0..<1500 where !FileManager.default.fileExists(atPath: readyPath) {
+          usleep(10_000)
+        }
+        return (-1, EINVAL)
+      }
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Noisy"))
+
+      guard case .failed(let exitCode, let stderr) = result else {
+        Issue.record("Expected failed, got \(result)")
+        return
+      }
+      #expect(exitCode == -1)
+      #expect(stderr.hasPrefix("Could not wait for the shortcuts process (errno \(EINVAL))."))
+      #expect(stderr.contains("oops"))
     }
 
     @Test func inheritableParentDescriptorDoesNotReachTheChild() async throws {

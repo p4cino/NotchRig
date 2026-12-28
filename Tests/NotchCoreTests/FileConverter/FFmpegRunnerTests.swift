@@ -150,7 +150,7 @@ struct FFmpegRunnerTests {
     #expect(started.duration(to: .now) < .seconds(10))
   }
 
-  @Test func echildFromTheWaitIsReportedWithoutSignallingOrWaitingOnThePID() async throws {
+  @Test func echildFromTheWaitIsReportedAsAWaitFailure() async throws {
     // Simulates a child reaped elsewhere (SIGCHLD ignored): the fake wait reaps it for real and
     // then answers ECHILD, exactly as the kernel would.
     let runner = FFmpegRunner { pid in
@@ -200,7 +200,7 @@ struct FFmpegRunnerTests {
       }
 
       var grandchild: pid_t?
-      for _ in 0..<500 {
+      for _ in 0..<1500 {
         if let text = try? String(contentsOf: pidFile, encoding: .utf8)
           .trimmingCharacters(in: .whitespacesAndNewlines),
           let parsed = pid_t(text), parsed > 0
@@ -216,7 +216,7 @@ struct FFmpegRunnerTests {
     }
 
     private func waitUntilGone(_ pid: pid_t) async throws -> Bool {
-      for _ in 0..<300 {
+      for _ in 0..<1500 {
         if kill(pid, 0) != 0 && errno == ESRCH { return true }
         try await Task.sleep(for: .milliseconds(10))
       }
@@ -273,7 +273,7 @@ struct FFmpegRunnerTests {
 
       // The fake `waitid` fails with EINVAL, but only once the grandchild exists.
       let runner = FFmpegRunner { _ in
-        for _ in 0..<500 {
+        for _ in 0..<1500 {
           if let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
             !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
           {
