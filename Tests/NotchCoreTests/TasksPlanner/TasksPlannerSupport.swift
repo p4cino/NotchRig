@@ -226,6 +226,111 @@ final class MockPlannerEventSource: PlannerEventSource {
   }
 }
 
+/// A reminders database controlled by a test. It records everything the plugin asks of it.
+@MainActor
+final class MockPlannerReminderSource: PlannerReminderSource {
+  var access: PlannerReminderAccess {
+    accessReads += 1
+    return storedAccess
+  }
+  var storedAccess: PlannerReminderAccess
+  var answersPrompt: @MainActor () async throws -> Bool = { true }
+  var stored: [PlannerReminder] = []
+  var fetchError: (any Error)?
+  var setCompletedError: (any Error)?
+  var createError: (any Error)?
+  /// Runs while reminders are being fetched, after the fetch count was incremented.
+  var duringFetch: @MainActor () async -> Void = {}
+  /// Runs during `setCompleted` before mutating `stored`.
+  var duringSetCompleted: @MainActor () async -> Void = {}
+  /// Runs during `createReminder` before mutating `stored`.
+  var duringCreate: @MainActor () async -> Void = {}
+
+  private(set) var accessReads = 0
+  private(set) var prompts = 0
+  private(set) var fetches = 0
+  private(set) var completedUpdates: [(id: String, isCompleted: Bool)] = []
+  private(set) var createdRequests: [(title: String, dueDate: Date?)] = []
+  private(set) var startObservingCalls = 0
+  private(set) var stopObservingCalls = 0
+  private(set) var isObserving = false
+  private var onChange: (@MainActor () -> Void)?
+
+  var touched: Bool {
+    accessReads > 0 || prompts > 0 || fetches > 0 || !completedUpdates.isEmpty
+      || !createdRequests.isEmpty || startObservingCalls > 0 || stopObservingCalls > 0
+  }
+
+  init(access: PlannerReminderAccess = .undetermined) {
+    storedAccess = access
+  }
+
+  func requestAccess() async throws -> Bool {
+    prompts += 1
+    let isGranted = try await answersPrompt()
+    storedAccess = isGranted ? .granted : .denied
+    return isGranted
+  }
+
+  func fetchReminders() async throws -> [PlannerReminder] {
+    fetches += 1
+    let snapshot = stored
+    let error = fetchError
+    await duringFetch()
+    if let error { throw error }
+    return snapshot
+  }
+
+  func setCompleted(id: String, isCompleted: Bool) async throws {
+    completedUpdates.append((id: id, isCompleted: isCompleted))
+    let error = setCompletedError
+    await duringSetCompleted()
+    if let error { throw error }
+    guard let index = stored.firstIndex(where: { $0.id == id }) else {
+      throw PlannerReminderError.notFound
+    }
+    stored[index].isCompleted = isCompleted
+  }
+
+  func createReminder(title: String, dueDate: Date?) async throws -> PlannerReminder {
+    createdRequests.append((title: title, dueDate: dueDate))
+    let error = createError
+    await duringCreate()
+    if let error { throw error }
+    let created = PlannerReminder(
+      id: "rem-\(createdRequests.count)",
+      title: title,
+      dueDate: dueDate,
+      isCompleted: false,
+      listName: "Reminders",
+      priority: 0
+    )
+    stored.append(created)
+    return created
+  }
+
+  func startObservingChanges(_ onChange: @escaping @MainActor () -> Void) {
+    startObservingCalls += 1
+    isObserving = true
+    self.onChange = onChange
+  }
+
+  func stopObserving() {
+    stopObservingCalls += 1
+    isObserving = false
+    onChange = nil
+  }
+
+  func postChange() {
+    onChange?()
+  }
+
+  /// Delivers a stale callback even after `stopObserving()` to verify late-callback guards.
+  func fireCallback(_ callback: @MainActor () -> Void) {
+    callback()
+  }
+}
+
 @MainActor
 final class FakeQuickAddPresenter: QuickAddPresenting {
   typealias Submit = @MainActor (String, QuickAddTarget) -> QuickAddOutcome
@@ -255,6 +360,7 @@ final class PlannerFixture {
   let hub: NotchHub
   let store: FakeTaskStore
   let source: MockPlannerEventSource
+  let reminderSource: MockPlannerReminderSource
   let presenter = FakeQuickAddPresenter()
   private(set) var pluginsCreated = 0
   private(set) var storesOpened = 0
@@ -271,15 +377,24 @@ final class PlannerFixture {
     /// Whether the user has already pressed Connect Calendar in an earlier session. Defaults to
     /// whether access is granted, so that tests of loading events need not press the button.
     connected: Bool? = nil,
+    reminderAccess: PlannerReminderAccess = .undetermined,
+    remindersConnected: Bool? = nil,
     store: FakeTaskStore = FakeTaskStore()
   ) {
     self.clock = PlannerTestClock(now ?? calendar.moment(2026, 1, 14, 12), calendar: calendar)
     self.store = store
     self.source = MockPlannerEventSource(access: access)
+    self.reminderSource = MockPlannerReminderSource(access: reminderAccess)
     hub = NotchHub(store: preferences)
     if connected ?? (access == .granted) {
       try? preferences.setValue(
         true, forKey: "plugin.\(TasksPlannerPlugin.manifest.id).\(TasksPlannerModel.connectedKey)")
+    }
+    if remindersConnected ?? (reminderAccess == .granted) {
+      try? preferences.setValue(
+        true,
+        forKey:
+          "plugin.\(TasksPlannerPlugin.manifest.id).\(TasksPlannerModel.remindersConnectedKey)")
     }
   }
 
@@ -294,7 +409,8 @@ final class PlannerFixture {
           storesOpened += 1
           return store
         },
-        source: source, presenter: presenter, environment: environment)
+        source: source, reminderSource: reminderSource, presenter: presenter,
+        environment: environment)
     }
   }
 

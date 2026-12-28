@@ -28,9 +28,12 @@ final class TasksPlannerModel {
   static let changeDelay: TimeInterval = 0.5
 
   static let connectedKey = "calendarConnected"
+  static let remindersConnectedKey = "remindersConnected"
 
   private static let privacySettings = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+  private static let remindersPrivacySettings = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")
 
   private(set) var storage = Storage.notLoaded
   private(set) var tasks: [PlannerTask] = []
@@ -48,36 +51,53 @@ final class TasksPlannerModel {
   private(set) var isCalendarConnected: Bool
   /// The events of `week`. Empty without access.
   private(set) var events: [PlannerEvent] = []
+  /// What the planner last learned about Reminders authorization. Unknown until the user connects.
+  private(set) var reminderAccess = PlannerReminderAccess.undetermined
+  /// The user pressed Connect Reminders in the planner, so the planner may access Reminders.
+  private(set) var isRemindersConnected: Bool
+  /// Open/due reminders fetched from the reminder source. Empty when disconnected or denied.
+  private(set) var reminders: [PlannerReminder] = []
+  /// A short user-facing message about the last reminder operation that failed, or `nil`.
+  private(set) var reminderError: String?
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let makeStore: @MainActor () throws -> any TaskStore
   @ObservationIgnored private let source: any PlannerEventSource
+  @ObservationIgnored private let reminderSource: any PlannerReminderSource
   @ObservationIgnored private let presenter: any QuickAddPresenting
   @ObservationIgnored private let environment: PlannerEnvironment
   @ObservationIgnored private var store: (any TaskStore)?
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var isPlannerVisible = false
   @ObservationIgnored private var isRequestingAccess = false
+  @ObservationIgnored private var isRequestingReminderAccess = false
+  @ObservationIgnored private var isObservingReminders = false
   /// Bumped whenever a result that is still on its way would be outdated.
   @ObservationIgnored private var loadGeneration = 0
+  @ObservationIgnored private var reminderLoadGeneration = 0
   @ObservationIgnored private var dayTimer: Task<Void, Never>?
   @ObservationIgnored private var timeObserver: Task<Void, Never>?
   @ObservationIgnored private var eventObserver: Task<Void, Never>?
   @ObservationIgnored private var loader: Task<Void, Never>?
+  @ObservationIgnored private var reminderLoader: Task<Void, Never>?
 
   init(
     context: PluginContext,
     makeStore: @escaping @MainActor () throws -> any TaskStore,
     source: any PlannerEventSource,
+    reminderSource: any PlannerReminderSource = NoOpReminderSource(),
     presenter: any QuickAddPresenting,
     environment: PlannerEnvironment
   ) {
     self.context = context
     self.makeStore = makeStore
     self.source = source
+    self.reminderSource = reminderSource
     self.presenter = presenter
     self.environment = environment
     isCalendarConnected = context.preference(Bool.self, forKey: Self.connectedKey) ?? false
+    isRemindersConnected =
+      context.preference(Bool.self, forKey: Self.remindersConnectedKey) ?? false
     let calendar = environment.gregorian
     let today = PlannerDay(environment.now(), in: calendar)
     self.today = today
@@ -91,6 +111,11 @@ final class TasksPlannerModel {
   /// Most recently edited first.
   var sortedNotes: [PlannerNote] {
     notes.sorted { ($1.updatedAt, $0.id.uuidString) < ($0.updatedAt, $1.id.uuidString) }
+  }
+
+  /// Open reminders first, then earliest due date, then highest priority.
+  var sortedReminders: [PlannerReminder] {
+    reminders.sorted { $0.sortOrder < $1.sortOrder }
   }
 
   /// The day whose details are shown.
@@ -112,6 +137,9 @@ final class TasksPlannerModel {
 
   func stop() {
     isStopped = true
+    isPlannerVisible = false
+    isRequestingAccess = false
+    isRequestingReminderAccess = false
     cancelWatchers()
     loadGeneration += 1
     presenter.dismiss()
@@ -119,6 +147,8 @@ final class TasksPlannerModel {
     tasks = []
     notes = []
     events = []
+    reminders = []
+    reminderError = nil
   }
 
   /// The planner came on screen. Safe to call more than once.
@@ -126,6 +156,7 @@ final class TasksPlannerModel {
     guard !isStopped else { return }
     isPlannerVisible = true
     lastError = nil
+    reminderError = nil
     loadIfNeeded()
     refreshClock()
     armDayTimer()
@@ -133,6 +164,10 @@ final class TasksPlannerModel {
     if isCalendarConnected {
       refreshAccess()
       applyAccess()
+    }
+    if isRemindersConnected {
+      refreshReminderAccess()
+      applyReminderAccess()
     }
   }
 
@@ -148,6 +183,7 @@ final class TasksPlannerModel {
       task?.cancel()
     }
     (dayTimer, timeObserver, eventObserver, loader) = (nil, nil, nil, nil)
+    stopReminderWatchers()
   }
 
   // MARK: Storage
@@ -449,6 +485,7 @@ final class TasksPlannerModel {
     refreshClock()
     armDayTimer()
     loadEvents()
+    loadReminders()
   }
 
   // MARK: Calendar events (read-only)
@@ -541,6 +578,241 @@ final class TasksPlannerModel {
         return
       }
       events = found
+    }
+  }
+
+  // MARK: Reminders (EventKit)
+
+  /// Responds to the user pressing Connect Reminders: prompts, or opens System Settings if macOS
+  /// would no longer show a prompt. The only caller of the reminders prompt, and the first thing
+  /// that touches the reminder source.
+  func connectReminders() {
+    guard !isStopped else { return }
+    refreshReminderAccess()
+    switch reminderAccess {
+    case .undetermined:
+      requestReminderAccess()
+    case .denied:
+      reminderError = PlannerReminderError.accessDenied.message
+      Self.remindersPrivacySettings.map(environment.open)
+    case .granted:
+      remindersConnectionSucceeded()
+    }
+  }
+
+  private func requestReminderAccess() {
+    guard !isRequestingReminderAccess else { return }
+    isRequestingReminderAccess = true
+    context.run { [weak self, context, reminderSource] in
+      let outcome: Result<Bool, any Error>
+      do {
+        let isGranted = try await context.requestAccess(to: .reminders) {
+          try await reminderSource.requestAccess()
+        }
+        outcome = .success(isGranted)
+      } catch {
+        outcome = .failure(error)
+      }
+      guard !Task.isCancelled, let self, !self.isStopped else { return }
+      self.isRequestingReminderAccess = false
+      switch outcome {
+      case .success(let isGranted):
+        self.refreshReminderAccess(granted: isGranted)
+        if self.reminderAccess == .granted {
+          self.remindersConnectionSucceeded()
+        } else {
+          self.reminderError = PlannerReminderError.accessDenied.message
+          self.applyReminderAccess()
+        }
+      case .failure(PluginContextError.inactive), .failure(is CancellationError):
+        return
+      case .failure(let error):
+        self.refreshReminderAccess()
+        self.reminderError =
+          (error as? PlannerReminderError)?.message
+          ?? (self.reminderAccess == .denied
+            ? PlannerReminderError.accessDenied.message : "Couldn't connect to Reminders.")
+        self.applyReminderAccess()
+      }
+    }
+  }
+
+  private func remindersConnectionSucceeded() {
+    isRemindersConnected = true
+    reminderError = nil
+    try? context.setPreference(true, forKey: Self.remindersConnectedKey)
+    applyReminderAccess()
+  }
+
+  private func refreshReminderAccess(granted: Bool? = nil) {
+    reminderAccess = granted == true ? .granted : reminderSource.access
+  }
+
+  private func applyReminderAccess() {
+    guard !isStopped else { return }
+    if reminderAccess == .granted && isRemindersConnected {
+      if isPlannerVisible {
+        observeReminderChanges()
+        loadReminders()
+      }
+    } else {
+      stopReminderWatchers()
+      reminders = []
+    }
+  }
+
+  private func observeReminderChanges() {
+    guard !isObservingReminders else { return }
+    isObservingReminders = true
+    reminderSource.startObservingChanges { [weak self] in
+      self?.loadReminders(after: Self.changeDelay)
+    }
+  }
+
+  private func stopReminderWatchers() {
+    if isObservingReminders {
+      reminderSource.stopObserving()
+      isObservingReminders = false
+    }
+    reminderLoader?.cancel()
+    reminderLoader = nil
+    reminderLoadGeneration += 1
+  }
+
+  private func loadReminders(after delay: TimeInterval = 0) {
+    guard reminderAccess == .granted, isRemindersConnected, isPlannerVisible, !isStopped else {
+      return
+    }
+    reminderLoadGeneration += 1
+    let generation = reminderLoadGeneration
+    reminderLoader?.cancel()
+    reminderLoader = context.run { [weak self, reminderSource, environment] in
+      if delay > 0 {
+        do {
+          try await environment.sleep(delay)
+        } catch {
+          return
+        }
+      }
+      do {
+        let found = try await reminderSource.fetchReminders()
+        guard !Task.isCancelled,
+          let self,
+          !self.isStopped,
+          generation == self.reminderLoadGeneration,
+          self.isPlannerVisible,
+          self.isRemindersConnected,
+          self.reminderAccess == .granted
+        else { return }
+        self.reminders = found.sorted { $0.sortOrder < $1.sortOrder }
+        self.reminderError = nil
+      } catch is CancellationError {
+        return
+      } catch {
+        guard !Task.isCancelled,
+          let self,
+          !self.isStopped,
+          generation == self.reminderLoadGeneration,
+          self.isPlannerVisible
+        else { return }
+        self.reminderError = (error as? PlannerReminderError ?? .unavailable).message
+      }
+    }
+  }
+
+  /// Fire-and-forget wrapper for SwiftUI row buttons, owned by `context` so `stop()` cancels it.
+  func toggleReminder(_ id: String, isCompleted: Bool) {
+    guard !isStopped else { return }
+    context.run { [weak self] in
+      _ = await self?.setReminderCompleted(id, isCompleted)
+    }
+  }
+
+  @discardableResult
+  func setReminderCompleted(_ id: String, _ isCompleted: Bool) async -> Bool {
+    guard !isStopped else {
+      reminderError = PlannerError.notRunning.message
+      return false
+    }
+    guard isRemindersConnected, reminderAccess == .granted else {
+      reminderError = PlannerReminderError.accessDenied.message
+      return false
+    }
+    do {
+      try await reminderSource.setCompleted(id: id, isCompleted: isCompleted)
+      guard !Task.isCancelled,
+        !isStopped,
+        isRemindersConnected,
+        reminderAccess == .granted
+      else { return false }
+      if let index = reminders.firstIndex(where: { $0.id == id }) {
+        reminders[index].isCompleted = isCompleted
+        reminders.sort { $0.sortOrder < $1.sortOrder }
+      }
+      reminderError = nil
+      return true
+    } catch is CancellationError {
+      return false
+    } catch {
+      guard !Task.isCancelled, !isStopped else { return false }
+      reminderError = (error as? PlannerReminderError ?? .saveFailed).message
+      return false
+    }
+  }
+
+  @discardableResult
+  func addReminder(title raw: String, dueDay: PlannerDay?) async -> PlannerReminder? {
+    if let dueDay, !dueDay.isValid(in: calendar) {
+      reminderError = PlannerError.invalidDay.message
+      return nil
+    }
+    return await addReminder(title: raw, dueDate: dueDay?.start(in: calendar))
+  }
+
+  @discardableResult
+  func addReminder(title raw: String, dueDate: Date? = nil) async -> PlannerReminder? {
+    guard !isStopped else {
+      reminderError = PlannerError.notRunning.message
+      return nil
+    }
+    let title: String
+    do {
+      title = try PlannerInput.title(raw)
+    } catch .empty {
+      reminderError = PlannerReminderError.emptyTitle.message
+      return nil
+    } catch .tooLong {
+      reminderError = PlannerReminderError.titleTooLong.message
+      return nil
+    } catch {
+      reminderError = PlannerReminderError.saveFailed.message
+      return nil
+    }
+    guard isRemindersConnected, reminderAccess == .granted else {
+      reminderError = PlannerReminderError.accessDenied.message
+      return nil
+    }
+    do {
+      let created = try await reminderSource.createReminder(title: title, dueDate: dueDate)
+      guard !Task.isCancelled,
+        !isStopped,
+        isRemindersConnected,
+        reminderAccess == .granted
+      else { return nil }
+      if let existing = reminders.firstIndex(where: { $0.id == created.id }) {
+        reminders[existing] = created
+      } else {
+        reminders.append(created)
+      }
+      reminders.sort { $0.sortOrder < $1.sortOrder }
+      reminderError = nil
+      return created
+    } catch is CancellationError {
+      return nil
+    } catch {
+      guard !Task.isCancelled, !isStopped else { return nil }
+      reminderError = (error as? PlannerReminderError ?? .saveFailed).message
+      return nil
     }
   }
 }

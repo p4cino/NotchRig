@@ -18,10 +18,11 @@
       VStack(alignment: .leading, spacing: 8) {
         header
         content
-        if let error = model.lastError {
+        if let error = model.lastError ?? model.reminderError {
           Text(error)
             .font(.caption)
             .foregroundStyle(.red)
+            .lineLimit(1)
         }
       }
       .onAppear { model.plannerDidAppear() }
