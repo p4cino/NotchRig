@@ -108,12 +108,47 @@ struct VoiceCommandRoutesTests {
 
   // MARK: The dispatcher built on those routes
 
-  @Test func theTimerIntentsStartTheirTimers() {
+  private func timersModel() throws -> TimersModel {
+    let plugin = try #require(hub.plugins.activePlugin(TimersPlugin.manifest.id) as? TimersPlugin)
+    return try #require(plugin.model)
+  }
+
+  private func keepAwakeModel() throws -> KeepAwakeModel {
+    let plugin = try #require(
+      hub.plugins.activePlugin(KeepAwakePlugin.manifest.id) as? KeepAwakePlugin)
+    return try #require(plugin.model)
+  }
+
+  @Test func theFocusIntentStartsAFocusTimer() throws {
     let dispatcher = VoiceDispatcherFactory.make(hub: hub)
     #expect(dispatcher.startTimer(.focus) == .performed)
+    #expect(try timersModel().session?.kind == .focus)
     #expect(hub.activities.ranked.count == 1)
+  }
+
+  @Test func thePomodoroIntentStartsAPomodoro() throws {
+    let dispatcher = VoiceDispatcherFactory.make(hub: hub)
     #expect(dispatcher.startTimer(.pomodoro) == .performed)
+    let kind = try #require(try timersModel().session?.kind)
+    guard case .pomodoro = kind else {
+      Issue.record("Expected a Pomodoro session, got \(kind)")
+      return
+    }
     #expect(hub.activities.ranked.count == 1)
+  }
+
+  @Test(arguments: [
+    (VoiceKeepAwakeAction.fifteenMinutes, KeepAwakePreset.fifteenMinutes),
+    (.thirtyMinutes, .thirtyMinutes),
+    (.oneHour, .oneHour),
+    (.indefinite, .indefinite),
+  ])
+  func eachKeepAwakeDurationStartsItsOwnPreset(
+    action: VoiceKeepAwakeAction, preset: KeepAwakePreset
+  ) throws {
+    let dispatcher = VoiceDispatcherFactory.make(hub: hub)
+    #expect(dispatcher.keepAwake(action) == .performed)
+    #expect(try keepAwakeModel().session?.preset == preset)
   }
 
   @Test func theKeepAwakeIntentsStartAndStopASession() {
