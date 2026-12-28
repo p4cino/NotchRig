@@ -196,4 +196,31 @@ struct VoiceRecordingModelTests {
     #expect(rig.host.activities[VoiceCaptureModel.activityKey]?.content == .text("Recording…"))
     rig.model.cancel()
   }
+
+  @Test func recordingAgainIsRefusedWhileTheNoteIsWithAnAgent() async throws {
+    let rig = try makeRig()
+    rig.model.beginRecording()
+    await voiceSummaryWait { rig.model.workspace.isOpen }
+    rig.handoff.holds = true
+    let workspace = rig.model.workspace
+    workspace.selectedRunnerID = "claude"
+    workspace.agentDirectoryText = FileManager.default.temporaryDirectory.path(
+      percentEncoded: false)
+    workspace.sendToAgent()
+    await voiceSummaryWait { !rig.handoff.requests.isEmpty }
+    #expect(workspace.isAgentRunning)
+
+    // Neither the button nor the Command Palette may replace the note under a running agent.
+    rig.model.beginRecording()
+    #expect(rig.host.performCommand("voice.record"))
+    #expect(rig.transcriber.state.withLock { $0.transcribeCalls } == 1)
+    #expect(rig.model.phase == .idle)
+    #expect(workspace.isAgentRunning)
+
+    workspace.cancelAgent()
+    await voiceSummaryWait { !workspace.isAgentRunning }
+    rig.model.beginRecording()
+    await voiceSummaryWait { rig.transcriber.state.withLock { $0.transcribeCalls } == 2 }
+    #expect(rig.transcriber.state.withLock { $0.transcribeCalls } == 2)
+  }
 }

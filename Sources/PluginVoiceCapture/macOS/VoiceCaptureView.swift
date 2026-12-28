@@ -76,8 +76,13 @@
             .font(.caption)
             .foregroundStyle(.orange)
             .lineLimit(3)
-          Button("Try Again", systemImage: "mic.fill", action: model.retryCapture)
-            .buttonStyle(.notchProminent)
+          HStack(spacing: 8) {
+            Button("Try Again", systemImage: "mic.fill", action: model.retryCapture)
+              .buttonStyle(.notchProminent)
+            if model.workspace.isOpen {
+              Button("Back to Note", systemImage: "text.alignleft", action: model.cancel)
+            }
+          }
         }
       }
     }
@@ -92,10 +97,13 @@
 
     private var startContent: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Text("Speak a command in Polish or English. Audio stays on this Mac.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(2)
+        Text(
+          "Speak a command in Polish or English, or record a note of up to 30 seconds. "
+            + "Audio stays on this Mac."
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(2)
         HStack(spacing: 8) {
           Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
             .buttonStyle(.notchProminent)

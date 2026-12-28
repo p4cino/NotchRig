@@ -471,9 +471,33 @@ struct VoiceTranscriptWorkspaceTests {
     h.workspace.sendToAgent()
     #expect(h.handoff.requests.count == 1)
     h.workspace.cancelAgent()
-    await voiceSummaryWait { h.handoff.cancelledRuns == 1 }
+    #expect(h.workspace.agentState == .stopping(runnerName: "Claude Code"))
+    // A new run waits until the old one has really ended.
+    #expect(h.workspace.isAgentRunning)
+    h.workspace.sendToAgent()
+    #expect(h.handoff.requests.count == 1)
+    await voiceSummaryWait { h.workspace.agentState == .idle }
     #expect(h.handoff.cancelledRuns == 1)
     #expect(h.workspace.agentState == .idle)
+    #expect(!h.workspace.isAgentRunning)
+  }
+
+  @Test func aFailedSecondSummaryLeavesNoStaleSummaryToSend() async {
+    let h = VoiceSummaryHarness()
+    await summarized(h)
+    #expect(h.workspace.summary != nil)
+    h.summarizer.state.withLock { $0.result = .failure(VoiceSummaryError.refused) }
+    h.summarize()
+    await voiceSummaryWait { h.workspace.summaryState == .failed(.refused) }
+    #expect(h.workspace.summary == nil)
+    #expect(h.workspace.actionItems.isEmpty)
+    #expect(h.workspace.agentPromptPreview != nil)
+    h.workspace.agentSource = .summary
+    #expect(h.workspace.agentPromptPreview == nil)
+    h.workspace.selectedRunnerID = "claude"
+    h.workspace.agentDirectoryText = "/Users/me/project"
+    h.workspace.sendToAgent()
+    #expect(h.handoff.requests.isEmpty)
   }
 
   @Test func stopCancelsTheRunningAgentAndLateAnswersAreDropped() async {

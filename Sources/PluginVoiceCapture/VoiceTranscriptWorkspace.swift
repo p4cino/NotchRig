@@ -35,6 +35,8 @@ final class VoiceTranscriptWorkspace {
   enum AgentState: Equatable {
     case idle
     case running(runnerName: String)
+    /// Stop was pressed and the agent is shutting down. A new run waits for it.
+    case stopping(runnerName: String)
     case finished(runnerName: String)
     case failed(String)
   }
@@ -63,9 +65,12 @@ final class VoiceTranscriptWorkspace {
 
   var hasText: Bool { !VoiceTranscriptText.normalized(transcript).isEmpty }
   var isSummarizing: Bool { summaryState == .summarizing }
+  /// True from "Send" until the agent has ended, also while it is stopping.
   var isAgentRunning: Bool {
-    if case .running = agentState { return true }
-    return false
+    switch agentState {
+    case .running, .stopping: true
+    case .idle, .finished, .failed: false
+    }
   }
   var pendingActionItemCount: Int {
     actionItems.filter { $0.status != .added }.count
@@ -91,6 +96,9 @@ final class VoiceTranscriptWorkspace {
   @ObservationIgnored private let probe: @Sendable (String) -> VoiceAgentDirectory.Kind
 
   @ObservationIgnored private var isStopped = false
+  /// Titles already added to the Tasks & Planner from this recording, so a second summary does
+  /// not offer them again. Held in memory only.
+  @ObservationIgnored private var addedKeys = Set<String>()
   @ObservationIgnored private var summaryGeneration = 0
   @ObservationIgnored private var agentGeneration = 0
   @ObservationIgnored private var folderGeneration = 0
@@ -155,6 +163,7 @@ final class VoiceTranscriptWorkspace {
     summary = nil
     actionItems = []
     taskMessage = nil
+    addedKeys = []
     agentSource = .transcript
     selectedRunnerID = nil
     agentDirectoryText = ""
@@ -185,6 +194,10 @@ final class VoiceTranscriptWorkspace {
       summaryState = .unavailable(reason)
       return
     }
+    // The old summary does not describe the text any more once a new one is asked for.
+    summary = nil
+    actionItems = []
+    taskMessage = nil
     summaryState = .summarizing
     summaryTask = context.run { [weak self, summarizer] in
       let outcome: Result<VoiceSummaryResult, VoiceSummaryError>
@@ -263,15 +276,11 @@ final class VoiceTranscriptWorkspace {
   private func apply(_ result: VoiceSummaryResult) {
     // A task that is already in the Tasks & Planner stays marked, so "Add All" after a second
     // summary does not add it again.
-    let added = Set(
-      actionItems.filter { $0.status == .added }.map {
-        VoiceTextSanitizer.foldForMatching($0.title)
-      })
     summary = result
     actionItems = result.actionItems.map {
       VoiceActionItemDraft(
         id: UUID(), title: $0,
-        status: added.contains(VoiceTextSanitizer.foldForMatching($0)) ? .added : .pending)
+        status: addedKeys.contains(VoiceTextSanitizer.foldForMatching($0)) ? .added : .pending)
     }
     taskMessage = nil
     summaryState = .ready
@@ -344,6 +353,7 @@ final class VoiceTranscriptWorkspace {
     case .performed:
       actionItems[index].title = title
       actionItems[index].status = .added
+      addedKeys.insert(VoiceTextSanitizer.foldForMatching(title))
     case .unavailable(let name):
       actionItems[index].status = .failed(VoiceCaptureError.pluginUnavailable(name).userMessage)
     case .failed(let message):
@@ -413,17 +423,16 @@ final class VoiceTranscriptWorkspace {
 
   /// Stops the run that this hand-off started.
   func cancelAgent() {
-    guard isAgentRunning else { return }
-    agentGeneration += 1
+    guard case .running(let name) = agentState else { return }
+    // The task stays until the agent has really ended, so a new run cannot overlap this one.
     agentTask?.cancel()
-    agentTask = nil
-    agentState = .idle
+    agentState = .stopping(runnerName: name)
   }
 
   func dismissAgentMessage() {
     switch agentState {
     case .finished, .failed: agentState = .idle
-    case .idle, .running: break
+    case .idle, .running, .stopping: break
     }
   }
 
@@ -432,6 +441,10 @@ final class VoiceTranscriptWorkspace {
   ) {
     guard !isStopped, context.isActive, agentGeneration == expected, isAgentRunning else { return }
     agentTask = nil
+    if case .stopping = agentState {
+      agentState = .idle
+      return
+    }
     switch failure {
     case nil: agentState = .finished(runnerName: runnerName)
     case .cancelled?: agentState = .idle

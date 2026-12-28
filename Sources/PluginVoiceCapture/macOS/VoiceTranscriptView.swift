@@ -230,13 +230,15 @@
         } else {
           HStack(spacing: 8) {
             Picker("Agent", selection: $workspace.selectedRunnerID) {
-              Text("Choose…").tag(String?.none)
+              Text("Choose agent…").tag(String?.none)
               ForEach(runners) { Text($0.name).tag(Optional($0.id)) }
             }
+            .labelsHidden()
             .frame(maxWidth: 200)
             Picker("Send", selection: $workspace.agentSource) {
               ForEach(VoiceAgentPromptSource.allCases, id: \.self) { Text($0.title).tag($0) }
             }
+            .labelsHidden()
             .pickerStyle(.segmented)
             .frame(maxWidth: 180)
             Spacer(minLength: 0)
@@ -250,6 +252,7 @@
             .font(.callout)
             Button("Choose…", action: workspace.chooseAgentDirectory)
           }
+          // The exact text the agent receives, under the header that explains it.
           ScrollView(.vertical) {
             Text(workspace.agentPromptPreview ?? "Nothing to send yet.")
               .font(.caption.monospaced())
@@ -273,18 +276,21 @@
             .disabled(workspace.agentPromptPreview == nil)
           Text(
             "The text goes to the agent you choose, which may send it to a cloud service. "
-              + "The agent asks for approval as usual."
+              + "Each agent applies its own permission settings; some run commands without asking."
           )
           .font(.caption2)
           .foregroundStyle(.secondary)
           .lineLimit(2)
         case .running(let name):
           ProgressView().controlSize(.small)
-          Text("\(name) is running. Approve or deny in AI Agents.")
+          Text("\(name) is running. Check AI Agents for approval requests.")
             .font(.caption)
             .lineLimit(1)
           Spacer(minLength: 0)
           Button("Stop", systemImage: "stop.circle", action: workspace.cancelAgent)
+        case .stopping(let name):
+          ProgressView().controlSize(.small)
+          Text("Stopping \(name)…").font(.caption)
         case .finished(let name):
           Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
           Text("\(name) finished.").font(.caption)

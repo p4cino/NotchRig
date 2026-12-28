@@ -169,6 +169,9 @@ final class VoiceCaptureModel {
     if case .transcribing = phase { return }
     if case .executing = phase { return }
 
+    // Recording again replaces the open note, and that would cancel an agent it started.
+    if mode == .recording, workspace.isAgentRunning { return }
+
     lastCaptureMode = mode
     cancelBackgroundTasks()
     generation += 1
