@@ -51,7 +51,7 @@ struct PluginClipboardOCRTests {
   @Test func manifestMatchesProductivitySpec() throws {
     let manifest = ClipboardOCRPlugin.manifest
     #expect(manifest.isEnabledByDefault)
-    #expect(manifest.permissions.isEmpty)
+    #expect(manifest.permissions == [.screenRecording])
     #expect(manifest.shortName == "Clipboard")
     #expect(manifest.category == .productivity)
   }
@@ -65,7 +65,10 @@ struct PluginClipboardOCRTests {
     #expect(fakes.pasteboard.readMetadataCount == 0)
     #expect(fakes.pasteboard.readPayloadCount == 0)
     #expect(fakes.clock.sleeperCount == 1)
-    #expect(commandKeys == ["clipboard.clear", "clipboard.pause", "clipboard.ocr.file"])
+    #expect(
+      commandKeys == [
+        "clipboard.clear", "clipboard.pause", "clipboard.ocr.file", "clipboard.ocr.screen",
+      ])
   }
 
   @Test func disablingStopsSynchronouslyReleasesModelAndCancelsOCR() async throws {
