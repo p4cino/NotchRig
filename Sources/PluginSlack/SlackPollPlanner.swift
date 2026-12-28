@@ -26,7 +26,8 @@ enum SlackPollPlanner {
   static func initialDelay(lastPoll: Date?, now: Date, interval: TimeInterval) -> TimeInterval {
     guard let lastPoll else { return 0 }
     let spacing = interval > visibleInterval ? interval : minimumSpacing
-    return max(0, lastPoll.addingTimeInterval(spacing).timeIntervalSince(now))
+    // A clock that was set back since the last poll must not stretch the wait beyond the spacing.
+    return min(max(0, lastPoll.addingTimeInterval(spacing).timeIntervalSince(now)), spacing)
   }
 
   // MARK: Back-off

@@ -27,6 +27,27 @@ struct SlackTextTests {
     #expect(SlackText.label(family) == "👨👩👧")
   }
 
+  @Test func theJoinerIsKeptOnlyInsideAnEmojiSequence() {
+    let heart = "❤\u{FE0F}\u{200D}🔥"
+    #expect(SlackText.preview(heart) == heart)
+    #expect(SlackText.preview("a\u{200D}b") == "ab")
+    #expect(SlackText.preview("a\u{200D}🔥") == "a🔥")
+    #expect(SlackText.preview("🔥\u{200D}b") == "🔥b")
+    #expect(SlackText.preview("\u{200D}🔥") == "🔥")
+    #expect(SlackText.preview("🔥\u{200D}") == "🔥")
+    #expect(SlackText.preview("1\u{200D}2") == "12", "digits are not emoji here")
+  }
+
+  @Test func aCharacterBuiltFromThousandsOfCombiningMarksIsNotShown() {
+    let zalgo = "a" + String(repeating: "\u{0300}", count: 5_000)
+    let preview = SlackText.preview("ok " + zalgo + " end")
+    #expect(preview.unicodeScalars.count <= SlackText.previewLimit * 4 + 1)
+    #expect(preview.hasPrefix("ok"))
+    #expect(SlackText.label(zalgo, limit: 20).unicodeScalars.count <= 81)
+    // Ordinary accents are untouched.
+    #expect(SlackText.preview("café żółć") == "café żółć")
+  }
+
   @Test func aMessageIsCutAfterOneHundredTwentyCharacters() {
     let text = String(repeating: "x", count: 300)
     let preview = SlackText.preview(text)
@@ -83,6 +104,12 @@ struct SlackTextTests {
     #expect(SlackText.permalink("https://notslack.com/x") == nil)
     #expect(SlackText.permalink("https://user:pw@acme.slack.com/x") == nil)
     #expect(SlackText.permalink("https://acme.slack.com:8443/x") == nil)
+    #expect(SlackText.permalink("https://evil.com%5C.slack.com/x") == nil)
+    #expect(SlackText.permalink("https://evil.com%2Eslack.com/x") == nil)
+    #expect(SlackText.permalink("https://ex\u{E4}mple.slack.com/x") == nil)
+    #expect(SlackText.permalink("https://a_b.slack.com/x") == nil)
+    #expect(
+      SlackText.permalink("https://acme.slack.com/archives/C1/p1?thread_ts=1.2&cid=C1") != nil)
     #expect(SlackText.permalink("javascript:alert(1)") == nil)
     #expect(SlackText.permalink("slack://channel?id=C1") == nil)
     #expect(SlackText.permalink(nil) == nil)
@@ -121,6 +148,21 @@ struct SlackModelsTests {
     #expect(try #require(preset.status(now: now)).expiresAt == now.addingTimeInterval(45 * 60))
     let open = SlackStatusPreset(name: "Away", text: "Away", emoji: "", durationMinutes: nil)
     #expect(try #require(open.status(now: now)).expiresAt == nil)
+  }
+
+  @Test func aHugeOrNegativeDurationTypedInSettingsNeverTrapsOrSendsThePast() throws {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var preset = SlackStatusPreset(name: "x", text: "x", emoji: "")
+    for minutes in [Int.max, 99_999_999_999_999, 0, -5, Int.min] {
+      preset.durationMinutes = minutes
+      let expiry = try #require(preset.status(now: now)?.expiresAt)
+      #expect(expiry >= now.addingTimeInterval(60))
+      #expect(expiry <= now.addingTimeInterval(1_440 * 60))
+    }
+    #expect(SlackWebAPI.unixSeconds(Date(timeIntervalSince1970: 1e300)) == 4_102_444_800)
+    #expect(SlackWebAPI.unixSeconds(Date(timeIntervalSince1970: -1e300)) == 0)
+    #expect(SlackWebAPI.unixSeconds(Date(timeIntervalSince1970: .nan)) == 0)
+    #expect(SlackWebAPI.unixSeconds(Date(timeIntervalSince1970: 1_800_000_000.9)) == 1_800_000_000)
   }
 
   @Test func presetValuesAreClamped() {

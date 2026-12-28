@@ -7,20 +7,29 @@ import Foundation
 enum SlackText {
   /// Characters of a message shown in the list.
   static let previewLimit = 120
-  /// How much of a message is looked at. Anything past it can never be shown.
+  /// How much of a message is looked at, in Unicode scalars. Anything past it can never be shown.
   private static let inputLimit = 2_000
+  /// A shown character may stack many combining marks; this bounds the scalars per character
+  /// that are shown.
+  private static let scalarsPerCharacter = 4
 
   /// Removes control characters (Unicode `Cc`) and format characters (`Cf`, including bidi marks).
   /// Line breaks and tabs become spaces, so that a message cannot add lines of its own.
-  /// `allowJoiner` keeps U+200D so emoji sequences survive; identifiers never need it.
-  static func stripped(_ raw: some StringProtocol, allowJoiner: Bool = false) -> String {
+  /// `allowJoiner` keeps U+200D only inside an emoji sequence, so emoji survive; identifiers
+  /// never need it. At most `maxScalars` scalars of `raw` are read.
+  static func stripped(
+    _ raw: some StringProtocol, allowJoiner: Bool = false, maxScalars: Int = inputLimit
+  ) -> String {
+    let input = Array(raw.unicodeScalars.prefix(maxScalars))
     var scalars = String.UnicodeScalarView()
-    for scalar in raw.unicodeScalars {
+    for (index, scalar) in input.enumerated() {
       switch scalar.properties.generalCategory {
       case .control:
         if scalar == "\n" || scalar == "\t" || scalar == "\r" { scalars.append(" ") }
       case .format:
-        if allowJoiner, scalar == "\u{200D}" { scalars.append(scalar) }
+        if allowJoiner, scalar == "\u{200D}", isInsideEmoji(input, at: index) {
+          scalars.append(scalar)
+        }
       case .lineSeparator, .paragraphSeparator:
         scalars.append(" ")
       default:
@@ -30,14 +39,25 @@ enum SlackText {
     return String(scalars)
   }
 
+  /// A joiner between two emoji (optionally after a variation selector) glues them together.
+  private static func isInsideEmoji(_ scalars: [Unicode.Scalar], at index: Int) -> Bool {
+    func isEmoji(_ scalar: Unicode.Scalar) -> Bool {
+      scalar.value > 0x7F && scalar.properties.isEmoji
+    }
+    guard index > 0, index + 1 < scalars.count, isEmoji(scalars[index + 1]) else { return false }
+    let previous = scalars[index - 1]
+    return isEmoji(previous) || previous.properties.isVariationSelector
+  }
+
   /// One short line of text that is not a message: a channel, a name, a team.
   static func label(_ raw: String, limit: Int = 60) -> String {
-    truncated(collapsed(stripped(raw.prefix(limit * 4))), to: limit)
+    let clean = stripped(raw, maxScalars: limit * scalarsPerCharacter)
+    return truncated(collapsed(clean), to: limit)
   }
 
   /// The first `limit` characters of a message as plain text on one line.
   static func preview(_ raw: String, limit: Int = previewLimit) -> String {
-    let clean = stripped(raw.prefix(inputLimit), allowJoiner: true)
+    let clean = stripped(raw, allowJoiner: true)
     return truncated(collapsed(plain(fromSlackMarkup: clean)), to: limit)
   }
 
@@ -76,11 +96,22 @@ enum SlackText {
     text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 
+  /// At most `limit` characters, and at most four scalars per character, so that one character
+  /// built from thousands of combining marks cannot get through. A cut is marked with "…".
   static func truncated(_ text: String, to limit: Int) -> String {
-    guard let end = text.index(text.startIndex, offsetBy: limit, limitedBy: text.endIndex),
-      end < text.endIndex
-    else { return text }
-    return text[..<end].trimmingCharacters(in: .whitespaces) + "…"
+    var kept = text.startIndex
+    var characters = 0
+    var scalars = 0
+    while kept < text.endIndex {
+      let next = text.index(after: kept)
+      let cost = text.unicodeScalars.distance(from: kept, to: next)
+      if characters == limit || scalars + cost > limit * scalarsPerCharacter { break }
+      characters += 1
+      scalars += cost
+      kept = next
+    }
+    guard kept < text.endIndex else { return text }
+    return text[..<kept].trimmingCharacters(in: .whitespaces) + "…"
   }
 
   // MARK: Time
@@ -106,6 +137,12 @@ enum SlackText {
       let components = URLComponents(string: raw),
       components.scheme == "https",
       let host = components.host?.lowercased(),
+      // Plain ASCII, exactly as written: percent-encoding in the host is how a look-alike host
+      // would slip past the suffix check.
+      components.percentEncodedHost?.lowercased() == host,
+      host.utf8.allSatisfy({
+        ($0 >= 0x61 && $0 <= 0x7A) || ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2E || $0 == 0x2D
+      }),
       host == "slack.com" || host.hasSuffix(".slack.com"),
       components.user == nil, components.password == nil, components.port == nil
     else { return nil }

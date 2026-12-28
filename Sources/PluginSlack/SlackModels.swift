@@ -128,9 +128,13 @@ struct SlackStatusPreset: Codable, Hashable, Identifiable, Sendable {
 
   /// The status this preset sets at `now`.
   func status(now: Date) -> SlackStatus? {
-    SlackStatus(
+    // The settings field writes the number as typed, so the range is enforced here too.
+    let minutes = durationMinutes.map {
+      min(max($0, Self.durationRange.lowerBound), Self.durationRange.upperBound)
+    }
+    return SlackStatus(
       text: text, emoji: emoji,
-      expiresAt: durationMinutes.map { now.addingTimeInterval(TimeInterval($0) * 60) })
+      expiresAt: minutes.map { now.addingTimeInterval(TimeInterval($0) * 60) })
   }
 
   static let defaults = [

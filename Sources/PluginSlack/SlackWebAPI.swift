@@ -93,7 +93,7 @@ struct SlackWebAPI: SlackService {
     let profile: [String: Any] = [
       "status_text": status.text,
       "status_emoji": status.emoji,
-      "status_expiration": status.expiresAt.map { Int($0.timeIntervalSince1970) } ?? 0,
+      "status_expiration": status.expiresAt.map(Self.unixSeconds) ?? 0,
     ]
     guard
       let json = try? JSONSerialization.data(withJSONObject: profile, options: [.sortedKeys]),
@@ -104,6 +104,14 @@ struct SlackWebAPI: SlackService {
 
   func setPresence(token: String, presence: SlackPresence) async throws {
     _ = try await call(.usersSetPresence, token: token, form: [("presence", presence.rawValue)])
+  }
+
+  /// Whole seconds since 1970, kept inside a range where the conversion cannot trap. A status
+  /// that ends in the past or beyond 2100 is not something a preset can mean.
+  static func unixSeconds(_ date: Date) -> Int {
+    let seconds = date.timeIntervalSince1970
+    guard seconds.isFinite else { return 0 }
+    return Int(min(max(seconds, 0), 4_102_444_800))
   }
 
   // MARK: Queries

@@ -40,10 +40,10 @@ struct SlackPollPlannerTests {
     #expect(
       SlackPollPlanner.initialDelay(lastPoll: now.addingTimeInterval(-500), now: now, interval: 120)
         == 0)
-    // A clock that moved back does not produce a huge wait.
-    #expect(
-      SlackPollPlanner.initialDelay(lastPoll: now.addingTimeInterval(500), now: now, interval: 120)
-        == 620)
+    // A clock that was set back never stretches the wait past the spacing.
+    let future = now.addingTimeInterval(86_400)
+    #expect(SlackPollPlanner.initialDelay(lastPoll: future, now: now, interval: 120) == 120)
+    #expect(SlackPollPlanner.initialDelay(lastPoll: future, now: now, interval: 30) == 10)
   }
 
   @Test func successKeepsTheInterval() {

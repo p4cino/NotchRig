@@ -62,6 +62,8 @@ final class SlackModel {
   @ObservationIgnored private let clock: SlackClock
   @ObservationIgnored private var pollTask: Task<Void, Never>?
   @ObservationIgnored private var pollInterval: TimeInterval?
+  /// `false` for the single poll of a Refresh that nothing else wants polling for.
+  @ObservationIgnored private var pollRepeats = true
   @ObservationIgnored private var actionTask: Task<Void, Never>?
   @ObservationIgnored private var keychainTask: Task<Void, Never>?
   @ObservationIgnored private var activityTask: Task<Void, Never>?
@@ -74,12 +76,18 @@ final class SlackModel {
   @ObservationIgnored private var failures = 0
   @ObservationIgnored private var lastPoll: Date?
   @ObservationIgnored private var retryNotBefore: Date?
+  /// When `retryNotBefore` was noted. A clock that is set back past it voids the pause.
+  @ObservationIgnored private var retryNotedAt: Date?
   /// A problem only the user can fix stops polling until they save a token or press Refresh.
   @ObservationIgnored private var isHalted = false
   /// The token, kept for the session so that a poll does not read the Keychain every time.
   @ObservationIgnored private var token: String?
   @ObservationIgnored private var identity: SlackIdentity?
   @ObservationIgnored private var names: [String: String] = [:]
+  /// Authors whose name could not be looked up. They are not asked about again in this session.
+  @ObservationIgnored private var unresolvedAuthors: Set<String> = []
+  /// Set when Slack refused every lookup (a missing scope): none is tried again.
+  @ObservationIgnored private var areNameLookupsUnavailable = false
   @ObservationIgnored private var seen: SlackSeenState
   @ObservationIgnored private var announcedUpTo: Double = 0
   @ObservationIgnored private var isAlertShown = false
@@ -124,7 +132,7 @@ final class SlackModel {
     token = nil
     identity = nil
     mentions = []
-    names = [:]
+    forgetNames()
     context.endActivity(key: SlackActivityPlanner.key)
   }
 
@@ -157,7 +165,8 @@ final class SlackModel {
       if pollTask != nil { stopPolling() }
       return
     }
-    if pollTask != nil, pollInterval == wanted { return }
+    // A single poll started by Refresh is replaced: the tab or the alerts want a loop.
+    if pollTask != nil, pollInterval == wanted, pollRepeats { return }
     startPolling(interval: wanted)
   }
 
@@ -165,7 +174,7 @@ final class SlackModel {
     stopPolling()
     guard !isShutDown else { return }
     pollInterval = interval
-    failures = 0
+    pollRepeats = repeats
     let generation = pollGeneration
     let clock = clock
     let delay = SlackPollPlanner.initialDelay(
@@ -191,6 +200,7 @@ final class SlackModel {
     if pollGeneration == generation {
       pollTask = nil
       pollInterval = nil
+      pollRepeats = true
     }
   }
 
@@ -199,6 +209,7 @@ final class SlackModel {
     pollTask?.cancel()
     pollTask = nil
     pollInterval = nil
+    pollRepeats = true
     // The request that was cancelled will never report back.
     if status == .loading { status = .idle }
   }
@@ -215,14 +226,15 @@ final class SlackModel {
       notice = SlackError.missingToken.description
       return
     }
-    if let until = retryNotBefore, until > clock.now() {
+    if let pause = pauseRemaining() {
       notice =
         "Slack is limiting requests. Notch Hub will ask again at "
-        + until.formatted(date: .omitted, time: .shortened) + "."
+        + clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened) + "."
       return
     }
     notice = nil
     isHalted = false
+    failures = 0
     guard status != .loading else { return }
     let wanted = SlackPollPlanner.interval(
       hasToken: true, isHalted: false, isTabVisible: isTabVisible,
@@ -231,15 +243,25 @@ final class SlackModel {
     startPolling(interval: wanted ?? SlackPollPlanner.visibleInterval, repeats: wanted != nil)
   }
 
+  /// Seconds left of a pause Slack asked for, or `nil`. Wall-clock dates can move, so the wait is
+  /// never longer than the longest pause Slack's limits can ask for.
+  private func pauseRemaining() -> TimeInterval? {
+    guard let until = retryNotBefore else { return nil }
+    let now = clock.now()
+    let remaining = min(until.timeIntervalSince(now), SlackPollPlanner.maximumRateLimitWait)
+    if remaining <= 0 || retryNotedAt.map({ now < $0 }) == true {
+      retryNotBefore = nil
+      retryNotedAt = nil
+      return nil
+    }
+    return remaining
+  }
+
   /// Returns the seconds to wait, or `nil` to stop polling.
   private func pollOnce(_ generation: UInt64, interval: TimeInterval) async -> TimeInterval? {
     guard isCurrentPoll(generation) else { return nil }
     // However this poll was started, a rate limit that was announced still holds.
-    if let until = retryNotBefore {
-      let wait = until.timeIntervalSince(clock.now())
-      if wait > 0 { return wait }
-      retryNotBefore = nil
-    }
+    if let wait = pauseRemaining() { return wait }
     status = .loading
     lastPoll = clock.now()
     let epoch = tokenEpoch
@@ -253,7 +275,10 @@ final class SlackModel {
       retryNotBefore = nil
       status = .loaded(at: clock.now())
       apply(found)
-      await resolveNames(token: token, generation: generation, epoch: epoch)
+      if let fatal = await resolveNames(token: token, generation: generation, epoch: epoch) {
+        guard isCurrentPoll(generation), tokenEpoch == epoch else { return nil }
+        return handlePollFailure(fatal, interval: interval)
+      }
       return SlackPollPlanner.delay(after: .success, interval: interval, now: clock.now())
     } catch is CancellationError {
       return nil
@@ -285,6 +310,7 @@ final class SlackModel {
     let now = clock.now()
     let end = until ?? now.addingTimeInterval(SlackWebAPI.defaultRetryAfter)
     retryNotBefore = min(end, now.addingTimeInterval(SlackPollPlanner.maximumRateLimitWait))
+    retryNotedAt = now
   }
 
   private func discardTokenIfRejected(_ failure: SlackError) {
@@ -338,25 +364,57 @@ final class SlackModel {
     return mention.authorHandle.isEmpty ? "Someone" : mention.authorHandle
   }
 
-  private func resolveNames(token: String, generation: UInt64, epoch: UInt64) async {
+  /// Looks up a few author names. Returns an error only when the token itself was rejected;
+  /// anything else is a reason to stop looking up, not to fail the poll.
+  private func resolveNames(token: String, generation: UInt64, epoch: UInt64) async -> SlackError? {
     var lookups = 0
-    for mention in mentions where !mention.authorID.isEmpty && names[mention.authorID] == nil {
-      guard lookups < Self.maximumNameLookupsPerPoll, isCurrentPoll(generation) else { return }
-      lookups += 1
-      do {
-        let name = try await service.displayName(token: token, userID: mention.authorID)
-        guard isCurrentPoll(generation), tokenEpoch == epoch else { return }
-        if names.count >= Self.maximumCachedNames { names = [:] }
-        names[mention.authorID] = name
-      } catch SlackError.rateLimited {
-        return
-      } catch is CancellationError {
-        return
-      } catch {
-        // The handle from the search result is shown instead.
+    for mention in mentions {
+      let author = mention.authorID
+      guard !author.isEmpty, names[author] == nil, !unresolvedAuthors.contains(author) else {
         continue
       }
+      guard !areNameLookupsUnavailable, lookups < Self.maximumNameLookupsPerPoll,
+        isCurrentPoll(generation), tokenEpoch == epoch
+      else { return nil }
+      lookups += 1
+      do {
+        let name = try await service.displayName(token: token, userID: author)
+        guard isCurrentPoll(generation), tokenEpoch == epoch else { return nil }
+        if names.count >= Self.maximumCachedNames { names = [:] }
+        names[author] = name
+      } catch is CancellationError {
+        return nil
+      } catch SlackError.unauthorized {
+        return .unauthorized
+      } catch let error as SlackError {
+        guard isCurrentPoll(generation), tokenEpoch == epoch else { return nil }
+        switch error {
+        case .rateLimited:
+          // Honoured like any other limit: the next poll waits for it.
+          noteRateLimit(error)
+          return nil
+        case .missingScope, .forbidden, .blockedRequest, .keychain, .missingToken:
+          areNameLookupsUnavailable = true
+          return nil
+        default:
+          rememberUnresolved(author)
+        }
+      } catch {
+        rememberUnresolved(author)
+      }
     }
+    return nil
+  }
+
+  private func rememberUnresolved(_ author: String) {
+    if unresolvedAuthors.count >= Self.maximumCachedNames { unresolvedAuthors = [] }
+    unresolvedAuthors.insert(author)
+  }
+
+  private func forgetNames() {
+    names = [:]
+    unresolvedAuthors = []
+    areNameLookupsUnavailable = false
   }
 
   // MARK: The alert
@@ -437,10 +495,10 @@ final class SlackModel {
       return
     }
     guard !isBusy else { return }
-    if let until = retryNotBefore, until > clock.now() {
+    if let pause = pauseRemaining() {
       notice =
         "Slack is limiting requests. Try again at "
-        + until.formatted(date: .omitted, time: .shortened) + "."
+        + clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened) + "."
       return
     }
     isBusy = true
@@ -526,7 +584,12 @@ final class SlackModel {
     tokenEpoch &+= 1
     token = nil
     identity = nil
-    retryNotBefore = nil
+    failures = 0
+    // A pause Slack asked for outlives a changed token; only removing the token ends it.
+    if !stores {
+      retryNotBefore = nil
+      retryNotedAt = nil
+    }
     keychainTask = context.run { [weak self, context, keychain] in
       await previous?.value
       guard !Task.isCancelled else { return }
@@ -540,13 +603,13 @@ final class SlackModel {
         isHalted = false
         status = .idle
         clearData()
-        if !stores {
-          seen = SlackSeenState()
-          persistSeen()
-          names = [:]
-          announcedUpTo = 0
-          lastPoll = nil
-        }
+        // Another token may belong to another workspace: its first poll draws a new line instead
+        // of judging against the old account's.
+        seen = SlackSeenState()
+        persistSeen()
+        forgetNames()
+        announcedUpTo = 0
+        if !stores { lastPoll = nil }
         configuration.hasToken = stores
         reconcile()
       } catch {

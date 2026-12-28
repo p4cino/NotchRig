@@ -473,3 +473,188 @@ struct SlackModelMentionTests {
     #expect(fixture.fake?.read(\.nameCalls).isEmpty == true)
   }
 }
+
+struct SlackModelReviewRegressionTests {
+  @MainActor
+  @Test func aRateLimitFromANameLookupPausesTheNextPoll() async throws {
+    let service = SlackFakeService(mentions: [slackMention(1, at: 978_307_100, author: "U2")])
+    service.set { $0.nameError = .rateLimited(until: Date(timeIntervalSinceReferenceDate: 300)) }
+    let fixture = try SlackFixture(service: service)
+    _ = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    #expect(service.read(\.nameCalls).count == 1)
+
+    await fixture.clock.advance(by: 30)
+    await fixture.clock.advance(by: 30)
+    #expect(service.mentionCalls == 1, "the pause Slack asked for holds")
+    await fixture.clock.advance(by: 241)
+    try await waitUntil { service.mentionCalls == 2 }
+  }
+
+  @MainActor
+  @Test func lookupsThatFailAreNotRepeatedEveryPoll() async throws {
+    let mentions = (1...3).map { slackMention($0, at: 978_307_100, author: "U\($0)") }
+    let service = SlackFakeService(mentions: mentions)  // no names known: every lookup fails
+    let fixture = try SlackFixture(service: service)
+    _ = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    #expect(service.read(\.nameCalls).count == 3)
+
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { service.mentionCalls == 2 }
+    await settle()
+    #expect(service.read(\.nameCalls).count == 3)
+  }
+
+  @MainActor
+  @Test func aMissingUsersReadScopeStopsAllLookups() async throws {
+    let mentions = (1...4).map { slackMention($0, at: 978_307_100, author: "U\($0)") }
+    let service = SlackFakeService(mentions: mentions)
+    service.set { $0.nameError = .missingScope }
+    let fixture = try SlackFixture(service: service)
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    #expect(service.read(\.nameCalls).count == 1)
+    #expect(model.isPolling, "the list still works without names")
+    #expect(model.mentions.count == 4)
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { service.mentionCalls == 2 }
+    await settle()
+    #expect(service.read(\.nameCalls).count == 1)
+  }
+
+  @MainActor
+  @Test func aRejectedTokenInANameLookupHaltsPolling() async throws {
+    let service = SlackFakeService(mentions: [slackMention(1, at: 978_307_100, author: "U2")])
+    service.set { $0.nameError = .unauthorized }
+    let fixture = try SlackFixture(service: service)
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    try await waitUntil { !model.isPolling }
+    #expect(model.status == .failed(SlackError.unauthorized.description))
+    #expect(model.mentions.isEmpty)
+    #expect(fixture.clock.sleeperCount == 0)
+  }
+
+  @MainActor
+  @Test func openingTheTabWhileARefreshIsInFlightStillStartsTheLoop() async throws {
+    let gated = SlackGatedService(result: [])
+    let fixture = try SlackFixture(service: gated)
+    let model = try #require(fixture.model)
+    model.refresh()
+    try await waitUntil { gated.startedCount == 1 }
+    model.tabDidAppear()
+    gated.release()
+    gated.release()
+    await settle()
+    try await waitUntil { model.isPolling && fixture.clock.sleeperCount == 1 }
+    #expect(model.isPolling)
+    // The loop that replaced the single poll runs every thirty seconds, with the usual spacing.
+    await fixture.clock.advance(by: 10)
+    try await waitUntil { gated.startedCount >= 2 }
+  }
+
+  @MainActor
+  @Test func aRefreshWithNothingElseWantingPollsExactlyOnce() async throws {
+    let fixture = try SlackFixture()
+    let model = try #require(fixture.model)
+    model.refresh()
+    try await answered(fixture, searches: 1)
+    #expect(!model.isPolling)
+    #expect(fixture.clock.sleeperCount == 0)
+    await fixture.clock.advance(by: 3_600)
+    #expect(fixture.fake?.mentionCalls == 1)
+  }
+
+  @MainActor
+  @Test func aClockSetBackDoesNotStallPolling() async throws {
+    let fixture = try SlackFixture()
+    let fake = try #require(fixture.fake)
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    model.tabDidDisappear()
+    await settle()
+
+    fixture.clock.setBack(by: 86_400)
+    model.tabDidAppear()
+    await settle()
+    await fixture.clock.advance(by: 10)
+    try await waitUntil { fake.mentionCalls == 2 }
+  }
+
+  @MainActor
+  @Test func aClockSetBackVoidsARateLimitPause() async throws {
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [
+        .failure(.rateLimited(until: Date(timeIntervalSinceReferenceDate: 90))), .success([]),
+      ]))
+    let fake = try #require(fixture.fake)
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    model.refresh()
+    #expect(model.notice?.contains("limiting") == true)
+
+    fixture.clock.setBack(by: 86_400)
+    model.refresh()
+    try await waitUntil { fake.mentionCalls == 2 }
+  }
+
+  @MainActor
+  @Test func aReplacedTokenDrawsANewReadLineInsteadOfAlerting() async throws {
+    let fixture = try SlackFixture(
+      alerts: true, seen: 978_307_000,
+      service: SlackFakeService(mentions: [slackMention(1, at: 978_307_190)]))
+    let model = try #require(fixture.model)
+    try await answered(fixture, searches: 1)
+    await fixture.clock.advance(by: SlackActivityPlanner.lifetime)
+    #expect(fixture.activity == nil)
+
+    // Another workspace's token: what is older than now was not missed.
+    fixture.fake?.set { $0.mentionResults = [.success([slackMention(7, at: 978_307_150)])] }
+    #expect(model.saveToken("xoxp-9876543210-OTHERWORKSPACE-fedcba"))
+    try await waitUntil { await fixture.storedToken == "xoxp-9876543210-OTHERWORKSPACE-fedcba" }
+    await settle()
+    // The background poll keeps its two-minute spacing from the last one.
+    await fixture.clock.advance(by: 100)
+    try await waitUntil { fixture.fake?.mentionCalls == 2 }
+    await settle()
+    #expect(model.unreadCount == 0)
+    #expect(fixture.activity == nil)
+  }
+
+  @MainActor
+  @Test func replacingTheTokenKeepsAPauseSlackAskedFor() async throws {
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [
+        .failure(.rateLimited(until: Date(timeIntervalSinceReferenceDate: 600)))
+      ]))
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    #expect(model.saveToken("xoxp-9876543210-NEWNEWNEW-fedcba"))
+    try await waitUntil { await fixture.storedToken == "xoxp-9876543210-NEWNEWNEW-fedcba" }
+    await settle()
+    model.refresh()
+    #expect(model.notice?.contains("limiting") == true)
+  }
+
+  @MainActor
+  @Test func failuresKeepBackingOffAcrossTabToggles() async throws {
+    let fixture = try SlackFixture(service: SlackFakeService(mentions: [.failure(.network)]))
+    let fake = try #require(fixture.fake)
+    let model = try opened(fixture)
+    try await answered(fixture, searches: 1)
+    await fixture.clock.advance(by: 30)
+    try await waitUntil { fake.mentionCalls == 2 }
+    await settle()
+
+    model.tabDidDisappear()
+    model.tabDidAppear()
+    await settle()
+    await fixture.clock.advance(by: 10)
+    try await waitUntil { fake.mentionCalls == 3 }
+    await settle()
+    // Third failure in a row: the next wait is 120 s, not 30.
+    await fixture.clock.advance(by: 100)
+    #expect(fake.mentionCalls == 3)
+  }
+}
