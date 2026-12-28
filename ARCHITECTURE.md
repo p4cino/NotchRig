@@ -901,6 +901,22 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   cap). `SettingsView` shows an explicit *Trust & Enable…* confirmation dialog with SDK version,
   sanitized path, permissions and hash prefix. See [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md)
   and `Examples/SampleExternalPlugin/`.
+- **`PluginLauncher` (`#68`, `PLG-UTIL-08`, `PLG-UTIL-09`):** Standalone `.productivity` plugin
+  (`isEnabledByDefault = true`, zero permissions declared, zero prompts or scans at `start()`)
+  combining instant search over lazily loaded applications (`/Applications`, `/System/Applications`,
+  `~/Applications`, `/System/Library/CoreServices/Applications`), curated macOS 26/27 System
+  Settings panes (`SystemSettingsCatalog`, strictly validated `x-apple.systempreferences:` URLs
+  matched against the allowlist), and clipboard text snippets (`PLG-UTIL-08`, sanitized,
+  length-capped, atomic JSON store in a `0700` directory / `0600` file with symlink refusal,
+  regular-file and 8 MiB checks, and damaged-file quarantine as `snippets.damaged.json`). Local
+  file search uses `NSMetadataQuery` (`NSMetadataQueryUserHomeScope`, filename predicate without
+  custom content indexing, generation-guarded streaming results, synchronous teardown of query and
+  notification observers in `stop()`). Opens targets via `NSWorkspace.shared.open` and copies
+  snippets via `NSPasteboard.general` with zero Accessibility permission. Provides a `608×192 pt`
+  expanded notch view (`ScrollView(.vertical)` with pinned header/footer), a floating keyboard-focus
+  panel modeled on `QuickCalcInputPanel`, Command Palette actions (`Open Launcher`, `Add Snippet…`),
+  and an optional opt-in Carbon global shortcut toggle (`⌥⇧L`, default OFF, distinct signature
+  `"NHLN"` / `0x4E48_4C4E`, `Mutex`-guarded `CallbackBox`, `isolated deinit`).
 
 ## 27. Known gaps
 
@@ -949,6 +965,10 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - `PluginNotifications` and the *Settings › Plugins › External Plugins* trust dialog have not been
   tried interactively in the running packaged `.app` bundle, and `release.yml`'s Developer ID path
   has not run against real Apple credentials.
+- `PluginLauncher` (`#68`, `PLG-UTIL-08`/`PLG-UTIL-09`) is tested with fakes only; interactive
+  verification on a real Mac (`NSMetadataQuery` streaming and protected-folder behavior, lazy app
+  index scan, `x-apple.systempreferences:` pane handoff, clipboard snippet insertion, floating panel
+  focus/Esc handling, and opt-in `⌥⇧L` Carbon hotkey registration/conflict handling) is still open.
 - Voice Capture's dispatcher (§22) reaches Timers, Bookmarks and Keep Awake through command keys held
   as strings, so a renamed key breaks it without a compile error.
 - LAN Share's link is plain HTTP, and a link previewer that makes a GET can use up the single
