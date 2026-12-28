@@ -1,0 +1,647 @@
+import Foundation
+import NotchPluginSDK
+import Observation
+import PluginKeychain
+
+/// Time, replaceable in tests.
+struct SlackClock: Sendable {
+  var now: @MainActor @Sendable () -> Date
+  /// Throws `CancellationError` when the surrounding task is cancelled.
+  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
+
+  static let system = Self(
+    now: { Date() },
+    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
+  )
+}
+
+/// Mentions, the status presets and the polling behind them.
+///
+/// Nothing here touches the Keychain or the network until the user saved a token **and** either
+/// opens the tab, turns mention alerts on, or presses a button that talks to Slack. There is one
+/// polling task, started from `context.run`, so disabling the plugin cancels it and nothing can
+/// make a request afterwards. Messages live in memory only.
+@Observable
+@MainActor
+final class SlackModel {
+  enum Status: Hashable, Sendable {
+    case idle
+    case loading
+    case loaded(at: Date)
+    case failed(String)
+  }
+
+  static let configurationKey = "configuration"
+  static let seenKey = "seen"
+  static let refreshCommandKey = "refresh"
+  static let markReadCommandKey = "markRead"
+  static let clearStatusCommandKey = "clearStatus"
+  static let presetCommandPrefix = "preset."
+  /// Where the token lives. These names belong to this plugin alone.
+  nonisolated static let keychainItem = KeychainItem(
+    service: "dev.notchhub.slack", account: "user-token")
+  /// Author names that are looked up per poll, so a busy channel cannot cause a burst.
+  static let maximumNameLookupsPerPoll = 5
+  static let maximumCachedNames = 200
+
+  private(set) var mentions: [SlackMention] = []
+  private(set) var status = Status.idle
+  /// Feedback from Settings, the tab or a command.
+  private(set) var notice: String?
+  private(set) var isBusy = false
+  private(set) var presence = SlackPresence.auto
+  private(set) var unreadCount = 0
+  private(set) var isTabVisible = false
+  var configuration: SlackConfiguration {
+    didSet { configurationChanged(from: oldValue) }
+  }
+
+  @ObservationIgnored private let context: PluginContext
+  @ObservationIgnored private let keychain: any KeychainStore
+  @ObservationIgnored private let service: any SlackService
+  @ObservationIgnored private let clock: SlackClock
+  @ObservationIgnored private var pollTask: Task<Void, Never>?
+  @ObservationIgnored private var pollInterval: TimeInterval?
+  @ObservationIgnored private var actionTask: Task<Void, Never>?
+  @ObservationIgnored private var keychainTask: Task<Void, Never>?
+  @ObservationIgnored private var activityTask: Task<Void, Never>?
+  /// Bumped whenever polling restarts or stops. A poll that finishes under an older number
+  /// belongs to a loop nobody waits for any more and is dropped.
+  @ObservationIgnored private var pollGeneration: UInt64 = 0
+  /// Bumped whenever the token changes. Work that began under an older token is dropped.
+  @ObservationIgnored private var tokenEpoch: UInt64 = 0
+  @ObservationIgnored private var actionSerial: UInt64 = 0
+  @ObservationIgnored private var failures = 0
+  @ObservationIgnored private var lastPoll: Date?
+  @ObservationIgnored private var retryNotBefore: Date?
+  /// A problem only the user can fix stops polling until they save a token or press Refresh.
+  @ObservationIgnored private var isHalted = false
+  /// The token, kept for the session so that a poll does not read the Keychain every time.
+  @ObservationIgnored private var token: String?
+  @ObservationIgnored private var identity: SlackIdentity?
+  @ObservationIgnored private var names: [String: String] = [:]
+  @ObservationIgnored private var seen: SlackSeenState
+  @ObservationIgnored private var announcedUpTo: Double = 0
+  @ObservationIgnored private var isAlertShown = false
+  @ObservationIgnored private var isShutDown = false
+
+  init(
+    context: PluginContext, keychain: any KeychainStore, service: any SlackService,
+    clock: SlackClock
+  ) {
+    self.context = context
+    self.keychain = keychain
+    self.service = service
+    self.clock = clock
+    configuration = context.preference(forKey: Self.configurationKey) ?? SlackConfiguration()
+    seen = context.preference(forKey: Self.seenKey) ?? SlackSeenState()
+  }
+
+  var isPolling: Bool { pollTask != nil }
+
+  // MARK: Lifecycle
+
+  /// Registers the commands, and polls only if the user already asked for alerts. Nothing here
+  /// touches the Keychain or the network otherwise.
+  func begin() {
+    publishCommands()
+    reconcile()
+  }
+
+  /// Cancels everything the host cannot see. The context is still valid here.
+  func shutDown() {
+    isShutDown = true
+    pollGeneration &+= 1
+    tokenEpoch &+= 1
+    pollTask?.cancel()
+    pollTask = nil
+    actionTask?.cancel()
+    actionTask = nil
+    keychainTask?.cancel()
+    keychainTask = nil
+    activityTask?.cancel()
+    activityTask = nil
+    token = nil
+    identity = nil
+    mentions = []
+    names = [:]
+    context.endActivity(key: SlackActivityPlanner.key)
+  }
+
+  // MARK: The tab
+
+  /// The tab came on screen: poll now and every 30 seconds while it stays.
+  func tabDidAppear() {
+    guard !isShutDown, !isTabVisible else { return }
+    isTabVisible = true
+    endAlert()
+    reconcile()
+  }
+
+  /// The tab left the screen. Leaving counts as having read what was there.
+  func tabDidDisappear() {
+    guard !isShutDown, isTabVisible else { return }
+    isTabVisible = false
+    markRead()
+    reconcile()
+  }
+
+  // MARK: Polling
+
+  private func reconcile() {
+    guard !isShutDown else { return }
+    let wanted = SlackPollPlanner.interval(
+      hasToken: configuration.hasToken, isHalted: isHalted, isTabVisible: isTabVisible,
+      alertsEnabled: configuration.mentionAlertsEnabled)
+    guard let wanted else {
+      if pollTask != nil { stopPolling() }
+      return
+    }
+    if pollTask != nil, pollInterval == wanted { return }
+    startPolling(interval: wanted)
+  }
+
+  private func startPolling(interval: TimeInterval, repeats: Bool = true) {
+    stopPolling()
+    guard !isShutDown else { return }
+    pollInterval = interval
+    failures = 0
+    let generation = pollGeneration
+    let clock = clock
+    let delay = SlackPollPlanner.initialDelay(
+      lastPoll: lastPoll, now: clock.now(), interval: interval)
+    pollTask = context.run { [weak self] in
+      if delay > 0, (try? await clock.sleep(delay)) == nil {
+        self?.pollLoopEnded(generation)
+        return
+      }
+      while !Task.isCancelled {
+        // `nil` means the model is gone, or that retrying cannot help until the user acts.
+        guard let wait = await self?.pollOnce(generation, interval: interval) else { break }
+        if !repeats { break }
+        if (try? await clock.sleep(wait)) == nil { break }
+      }
+      self?.pollLoopEnded(generation)
+    }
+  }
+
+  /// A loop that ends by itself (rejected token) must not leave `isPolling` set. A loop that was
+  /// replaced belongs to an older generation and leaves its successor alone.
+  private func pollLoopEnded(_ generation: UInt64) {
+    if pollGeneration == generation {
+      pollTask = nil
+      pollInterval = nil
+    }
+  }
+
+  private func stopPolling() {
+    pollGeneration &+= 1
+    pollTask?.cancel()
+    pollTask = nil
+    pollInterval = nil
+    // The request that was cancelled will never report back.
+    if status == .loading { status = .idle }
+  }
+
+  private func isCurrentPoll(_ generation: UInt64) -> Bool {
+    !isShutDown && context.isActive && pollGeneration == generation
+  }
+
+  /// Polls now, unless Slack asked to be left alone. Also the way out of a halt. When neither the
+  /// tab nor the alerts want polling, this is one poll and then silence.
+  func refresh() {
+    guard !isShutDown else { return }
+    guard configuration.hasToken else {
+      notice = SlackError.missingToken.description
+      return
+    }
+    if let until = retryNotBefore, until > clock.now() {
+      notice =
+        "Slack is limiting requests. Notch Hub will ask again at "
+        + until.formatted(date: .omitted, time: .shortened) + "."
+      return
+    }
+    notice = nil
+    isHalted = false
+    guard status != .loading else { return }
+    let wanted = SlackPollPlanner.interval(
+      hasToken: true, isHalted: false, isTabVisible: isTabVisible,
+      alertsEnabled: configuration.mentionAlertsEnabled)
+    lastPoll = nil
+    startPolling(interval: wanted ?? SlackPollPlanner.visibleInterval, repeats: wanted != nil)
+  }
+
+  /// Returns the seconds to wait, or `nil` to stop polling.
+  private func pollOnce(_ generation: UInt64, interval: TimeInterval) async -> TimeInterval? {
+    guard isCurrentPoll(generation) else { return nil }
+    // However this poll was started, a rate limit that was announced still holds.
+    if let until = retryNotBefore {
+      let wait = until.timeIntervalSince(clock.now())
+      if wait > 0 { return wait }
+      retryNotBefore = nil
+    }
+    status = .loading
+    lastPoll = clock.now()
+    let epoch = tokenEpoch
+    do {
+      let token = try await currentToken(epoch: epoch)
+      let identity = try await currentIdentity(token: token, epoch: epoch)
+      let found = try await service.mentions(token: token, userID: identity.userID)
+      try Task.checkCancellation()
+      guard isCurrentPoll(generation), tokenEpoch == epoch else { return nil }
+      failures = 0
+      retryNotBefore = nil
+      status = .loaded(at: clock.now())
+      apply(found)
+      await resolveNames(token: token, generation: generation, epoch: epoch)
+      return SlackPollPlanner.delay(after: .success, interval: interval, now: clock.now())
+    } catch is CancellationError {
+      return nil
+    } catch PluginContextError.inactive {
+      return nil
+    } catch {
+      // A newer poll owns the state now.
+      guard !Task.isCancelled, isCurrentPoll(generation), tokenEpoch == epoch else { return nil }
+      return handlePollFailure(error, interval: interval)
+    }
+  }
+
+  private func handlePollFailure(_ error: any Error, interval: TimeInterval) -> TimeInterval? {
+    // Only the cases of `SlackError` have text that is safe to show. Anything else might echo a
+    // URL or a header.
+    let failure = error as? SlackError ?? .network
+    failures += 1
+    status = .failed(failure.description)
+    noteRateLimit(failure)
+    discardTokenIfRejected(failure)
+    if failure.needsUserAction { isHalted = true }
+    return SlackPollPlanner.delay(
+      after: .failure(failure, consecutiveFailures: failures), interval: interval,
+      now: clock.now())
+  }
+
+  private func noteRateLimit(_ failure: SlackError) {
+    guard case .rateLimited(let until) = failure else { return }
+    let now = clock.now()
+    let end = until ?? now.addingTimeInterval(SlackWebAPI.defaultRetryAfter)
+    retryNotBefore = min(end, now.addingTimeInterval(SlackPollPlanner.maximumRateLimitWait))
+  }
+
+  private func discardTokenIfRejected(_ failure: SlackError) {
+    switch failure {
+    case .unauthorized, .missingToken, .keychain:
+      // Whatever was shown belongs to a token that no longer works.
+      token = nil
+      identity = nil
+      clearData()
+    default:
+      break
+    }
+  }
+
+  // MARK: Mentions
+
+  private func apply(_ found: [SlackMention]) {
+    mentions = found
+    if seen.timestamp == nil {
+      // The first poll only draws the line: what is already there was not missed.
+      seen.timestamp = clock.now().timeIntervalSince1970
+      persistSeen()
+    }
+    recomputeUnread()
+    publishAlert()
+  }
+
+  private func recomputeUnread() {
+    let line = seen.timestamp ?? .infinity
+    unreadCount = mentions.filter { $0.timestamp > line }.count
+  }
+
+  /// Marks everything shown as read and ends the alert.
+  func markRead() {
+    guard !isShutDown else { return }
+    if let newest = mentions.map(\.timestamp).max(), newest > (seen.timestamp ?? 0) {
+      seen.timestamp = newest
+      persistSeen()
+    }
+    announcedUpTo = max(announcedUpTo, seen.timestamp ?? 0)
+    recomputeUnread()
+    endAlert()
+  }
+
+  func isUnread(_ mention: SlackMention) -> Bool {
+    mention.timestamp > (seen.timestamp ?? .infinity)
+  }
+
+  func authorName(of mention: SlackMention) -> String {
+    if let name = names[mention.authorID] { return name }
+    return mention.authorHandle.isEmpty ? "Someone" : mention.authorHandle
+  }
+
+  private func resolveNames(token: String, generation: UInt64, epoch: UInt64) async {
+    var lookups = 0
+    for mention in mentions where !mention.authorID.isEmpty && names[mention.authorID] == nil {
+      guard lookups < Self.maximumNameLookupsPerPoll, isCurrentPoll(generation) else { return }
+      lookups += 1
+      do {
+        let name = try await service.displayName(token: token, userID: mention.authorID)
+        guard isCurrentPoll(generation), tokenEpoch == epoch else { return }
+        if names.count >= Self.maximumCachedNames { names = [:] }
+        names[mention.authorID] = name
+      } catch SlackError.rateLimited {
+        return
+      } catch is CancellationError {
+        return
+      } catch {
+        // The handle from the search result is shown instead.
+        continue
+      }
+    }
+  }
+
+  // MARK: The alert
+
+  private func publishAlert() {
+    guard !isShutDown else { return }
+    let line = seen.timestamp ?? .infinity
+    let alert = SlackPollPlanner.alert(
+      unreadTimestamps: mentions.map(\.timestamp).filter { $0 > line },
+      announcedUpTo: announcedUpTo, alertsEnabled: configuration.mentionAlertsEnabled,
+      isTabVisible: isTabVisible)
+    guard let alert else { return }
+    announcedUpTo = alert.newest
+    isAlertShown = true
+    context.publish(SlackActivityPlanner.activity(unreadCount: alert.unreadCount))
+    // The only timer: armed while the alert is on screen, gone with it.
+    activityTask?.cancel()
+    let clock = clock
+    activityTask = context.run { [weak self] in
+      guard (try? await clock.sleep(SlackActivityPlanner.lifetime)) != nil else { return }
+      self?.endAlert()
+    }
+  }
+
+  private func endAlert() {
+    activityTask?.cancel()
+    activityTask = nil
+    guard isAlertShown else { return }
+    isAlertShown = false
+    context.endActivity(key: SlackActivityPlanner.key)
+  }
+
+  private func clearData() {
+    mentions = []
+    unreadCount = 0
+    endAlert()
+  }
+
+  // MARK: Status and presence
+
+  func apply(_ preset: SlackStatusPreset) {
+    guard let status = preset.status(now: clock.now()) else {
+      notice = "“\(preset.name)” has a status text or emoji Slack would not accept."
+      return
+    }
+    setStatus(status, done: preset.name.isEmpty ? "Status set." : "Status: \(preset.name).")
+  }
+
+  func clearStatus() {
+    setStatus(.cleared, done: "Status cleared.")
+  }
+
+  private func setStatus(_ status: SlackStatus, done: String) {
+    perform(done: done) { service, token in
+      try await service.setStatus(token: token, status: status)
+    }
+  }
+
+  func setPresence(_ presence: SlackPresence) {
+    perform(done: presence == .away ? "You appear away." : "Presence is automatic.") {
+      service, token in
+      try await service.setPresence(token: token, presence: presence)
+    } onSuccess: { [weak self] in
+      self?.presence = presence
+    }
+  }
+
+  /// One write at a time. A request that may already have reached Slack is never cancelled to
+  /// make room for another.
+  private func perform(
+    done: String,
+    _ work: @escaping @Sendable (any SlackService, String) async throws -> Void,
+    onSuccess: @escaping @MainActor () -> Void = {}
+  ) {
+    guard !isShutDown else { return }
+    guard configuration.hasToken else {
+      notice = SlackError.missingToken.description
+      return
+    }
+    guard !isBusy else { return }
+    if let until = retryNotBefore, until > clock.now() {
+      notice =
+        "Slack is limiting requests. Try again at "
+        + until.formatted(date: .omitted, time: .shortened) + "."
+      return
+    }
+    isBusy = true
+    notice = nil
+    actionSerial &+= 1
+    let serial = actionSerial
+    let epoch = tokenEpoch
+    actionTask = context.run { [weak self] in
+      defer { self?.finishAction(serial) }
+      do {
+        guard let self else { return }
+        let token = try await currentToken(epoch: epoch)
+        try await work(service, token)
+        guard !isShutDown, tokenEpoch == epoch else { return }
+        notice = done
+        onSuccess()
+      } catch is CancellationError {
+        return
+      } catch PluginContextError.inactive {
+        return
+      } catch {
+        guard let self, !isShutDown, tokenEpoch == epoch else { return }
+        handleActionFailure(error)
+      }
+    }
+  }
+
+  private func finishAction(_ serial: UInt64) {
+    guard actionSerial == serial else { return }
+    isBusy = false
+    actionTask = nil
+  }
+
+  private func handleActionFailure(_ error: any Error) {
+    let failure = error as? SlackError ?? .network
+    notice = failure.description
+    noteRateLimit(failure)
+    switch failure {
+    case .unauthorized, .keychain:
+      discardTokenIfRejected(failure)
+      isHalted = true
+      status = .failed(failure.description)
+      reconcile()
+    default:
+      break
+    }
+  }
+
+  // MARK: The token
+
+  /// Returns whether the text was accepted for saving, so a form can keep what the user pasted
+  /// when it was not.
+  @discardableResult
+  func saveToken(_ pasted: String) -> Bool {
+    let candidate = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let problem = SlackToken.problem(with: candidate) {
+      notice = problem
+      return false
+    }
+    updateKeychain(notice: "The token is saved in the Keychain.", stores: true) { keychain in
+      try await keychain.setSecret(candidate, for: Self.keychainItem)
+    }
+    return true
+  }
+
+  func removeToken() {
+    updateKeychain(notice: "The token is removed.", stores: false) { keychain in
+      try await keychain.removeSecret(for: Self.keychainItem)
+    }
+  }
+
+  private func updateKeychain(
+    notice success: String, stores: Bool,
+    _ update: @escaping @Sendable (any KeychainStore) async throws -> Void
+  ) {
+    guard !isShutDown else { return }
+    let previous = keychainTask
+    previous?.cancel()
+    stopPolling()
+    actionTask?.cancel()
+    actionTask = nil
+    isBusy = false
+    tokenEpoch &+= 1
+    token = nil
+    identity = nil
+    retryNotBefore = nil
+    keychainTask = context.run { [weak self, context, keychain] in
+      await previous?.value
+      guard !Task.isCancelled else { return }
+      do {
+        _ = try await context.requestAccess(to: .keychain) {
+          try await update(keychain)
+          return true
+        }
+        guard !Task.isCancelled, let self, !isShutDown else { return }
+        notice = success
+        isHalted = false
+        status = .idle
+        clearData()
+        if !stores {
+          seen = SlackSeenState()
+          persistSeen()
+          names = [:]
+          announcedUpTo = 0
+          lastPoll = nil
+        }
+        configuration.hasToken = stores
+        reconcile()
+      } catch {
+        guard !Task.isCancelled, let self, !isShutDown else { return }
+        notice = (error as? KeychainError)?.description ?? "The Keychain request failed."
+        reconcile()
+      }
+    }
+  }
+
+  private func currentToken(epoch: UInt64) async throws -> String {
+    if let token { return token }
+    var secret: String?
+    do {
+      _ = try await context.requestAccess(to: .keychain) { [keychain] in
+        secret = try await keychain.secret(for: Self.keychainItem)
+        return secret != nil
+      }
+    } catch is KeychainError {
+      throw SlackError.keychain
+    }
+    try Task.checkCancellation()
+    // The token may have been replaced while the Keychain was being read.
+    guard !isShutDown, tokenEpoch == epoch else { throw CancellationError() }
+    guard let secret, !secret.isEmpty else { throw SlackError.missingToken }
+    token = secret
+    return secret
+  }
+
+  private func currentIdentity(token: String, epoch: UInt64) async throws -> SlackIdentity {
+    if let identity { return identity }
+    let found = try await service.authenticate(token: token)
+    try Task.checkCancellation()
+    guard !isShutDown, tokenEpoch == epoch else { throw CancellationError() }
+    identity = found
+    return found
+  }
+
+  // MARK: Settings and commands
+
+  private func configurationChanged(from old: SlackConfiguration) {
+    guard configuration != old, !isShutDown else { return }
+    do {
+      try context.setPreference(configuration, forKey: Self.configurationKey)
+    } catch PluginContextError.inactive {
+      // A settings view can outlive the plugin by one update; its last write is obsolete.
+    } catch {
+      assertionFailure("SlackConfiguration must always be encodable: \(error)")
+    }
+    if configuration.presets != old.presets { publishCommands() }
+    if configuration.mentionAlertsEnabled != old.mentionAlertsEnabled {
+      if !configuration.mentionAlertsEnabled { endAlert() }
+      reconcile()
+    } else if configuration.hasToken != old.hasToken {
+      reconcile()
+    }
+  }
+
+  private func persistSeen() {
+    do {
+      try context.setPreference(seen, forKey: Self.seenKey)
+    } catch PluginContextError.inactive {
+    } catch {
+      assertionFailure("SlackSeenState must always be encodable: \(error)")
+    }
+  }
+
+  private func publishCommands() {
+    var commands = [
+      PluginCommand(
+        key: Self.refreshCommandKey, title: "Refresh Slack Mentions",
+        keywords: ["slack", "mentions", "messages"], systemImage: "arrow.clockwise"
+      ) { [weak self] in self?.refresh() },
+      PluginCommand(
+        key: Self.markReadCommandKey, title: "Mark Slack Mentions Read",
+        keywords: ["slack", "unread"], systemImage: "checkmark.circle"
+      ) { [weak self] in self?.markRead() },
+      PluginCommand(
+        key: Self.clearStatusCommandKey, title: "Clear Slack Status",
+        keywords: ["slack", "status"], systemImage: "xmark.circle"
+      ) { [weak self] in self?.clearStatus() },
+    ]
+    for preset in configuration.presets where !preset.name.isEmpty {
+      let id = preset.id
+      commands.append(
+        PluginCommand(
+          key: Self.presetCommandPrefix + id.uuidString, title: "Slack Status: \(preset.name)",
+          keywords: ["slack", "status", preset.text], systemImage: "face.smiling"
+        ) { [weak self] in
+          guard let self, let preset = configuration.presets.first(where: { $0.id == id }) else {
+            return
+          }
+          apply(preset)
+        })
+    }
+    context.setCommands(commands)
+  }
+}

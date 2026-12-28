@@ -34,6 +34,7 @@ import PluginNotifications
 import PluginPerAppAudio
 import PluginQuickCalc
 import PluginShortcuts
+import PluginSlack
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
@@ -98,6 +99,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
     try hub.plugins.register(LauncherPlugin.self) { LauncherPlugin() }
     try hub.plugins.register(LocalAPIPlugin.self) { LocalAPIPlugin() }
+    try hub.plugins.register(SlackPlugin.self) { SlackPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
