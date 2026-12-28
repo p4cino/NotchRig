@@ -37,6 +37,7 @@ import PluginNotifications
 import PluginPerAppAudio
 import PluginQuickCalc
 import PluginShortcuts
+import PluginSlack
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
@@ -117,6 +118,14 @@ struct BuiltInPlugins {
     try hub.plugins.register(LauncherPlugin.self) { LauncherPlugin() }
     try hub.plugins.register(LocalAPIPlugin.self) { LocalAPIPlugin() }
     try hub.plugins.register(MeetingStatusPlugin.self) { MeetingStatusPlugin() }
+    // Slack sets a status during calls only if the user asks for it. A plugin cannot import
+    // another plugin, so the call signal is read here, from Meeting Status, when it is running.
+    try hub.plugins.register(SlackPlugin.self) { [weak hub] in
+      SlackPlugin {
+        let meeting = hub?.plugins.activePlugin(MeetingStatusPlugin.manifest.id)
+        return (meeting as? any MeetingStatusProviding)?.isInCall
+      }
+    }
   }
 
   /// Players, lyrics and audio.
