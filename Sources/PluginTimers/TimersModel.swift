@@ -6,21 +6,27 @@ import Observation
 @Observable
 @MainActor
 final class TimersModel {
-  enum SessionKind: Hashable, Sendable {
+  enum SessionKind: Hashable, Codable, Sendable {
     case focus
     case pomodoro(PomodoroPhase)
   }
 
-  struct Session: Hashable, Sendable {
+  struct Session: Hashable, Codable, Sendable {
     var kind: SessionKind
     var countdown: Countdown
   }
 
   static let configurationKey = "configuration"
+  static let sessionKey = "activeSession"
+  static let stopwatchKey = "activeStopwatch"
   static let completionNoticeDuration: TimeInterval = 8
+  /// Expired timers older than this threshold on restore do not emit a stale alert.
+  static let staleCompletionThreshold: TimeInterval = 3600
 
   private(set) var session: Session?
   private(set) var stopwatch: Stopwatch?
+  private(set) var notificationStatusMessage: String?
+  private(set) var isRequestingNotificationPermission = false
   var configuration: TimersConfiguration {
     didSet {
       if configuration != oldValue {
@@ -31,14 +37,85 @@ final class TimersModel {
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let time: TimeSource
-  /// Waits for the current countdown to end. At most one exists, and none while paused or idle.
+  @ObservationIgnored private let notifier: any TimerNotifier
+  /// Waits for the current countdown or completion notice to end. At most one exists.
   @ObservationIgnored private var driver: Task<Void, Never>?
+  @ObservationIgnored private var pendingPermissionTask: Task<Void, Never>?
 
-  init(context: PluginContext, time: TimeSource) {
+  init(
+    context: PluginContext,
+    time: TimeSource,
+    notifier: any TimerNotifier = NoOpTimerNotifier()
+  ) {
     self.context = context
     self.time = time
+    self.notifier = notifier
     configuration = context.preference(forKey: Self.configurationKey) ?? TimersConfiguration()
+    let now = time.now()
+    restoreSession(at: now)
+    restoreStopwatch()
     refreshCommands()
+  }
+
+  /// Cancels scheduled tasks while leaving persisted active timer state intact for restore.
+  func stop() {
+    driver?.cancel()
+    driver = nil
+    pendingPermissionTask?.cancel()
+    pendingPermissionTask = nil
+    isRequestingNotificationPermission = false
+  }
+
+  // MARK: Notification preferences
+
+  /// Updates `notifyOnCompletion`, requesting OS notification permission only when turning it on.
+  func setNotifyOnCompletion(_ enabled: Bool) {
+    if !enabled {
+      pendingPermissionTask?.cancel()
+      pendingPermissionTask = nil
+      isRequestingNotificationPermission = false
+      notificationStatusMessage = nil
+      configuration.notifyOnCompletion = false
+      return
+    }
+    guard !configuration.notifyOnCompletion, !isRequestingNotificationPermission else { return }
+    notificationStatusMessage = nil
+    isRequestingNotificationPermission = true
+    pendingPermissionTask = context.run { [weak self] in
+      await self?.requestNotificationAuthorization()
+    }
+  }
+
+  @discardableResult
+  func requestNotificationAuthorization() async -> Bool {
+    defer {
+      isRequestingNotificationPermission = false
+      pendingPermissionTask = nil
+    }
+    do {
+      let granted = try await context.requestAccess(to: .notifications) { [notifier] in
+        await notifier.requestAuthorization()
+      }
+      guard !Task.isCancelled else { return false }
+      if granted {
+        configuration.notifyOnCompletion = true
+        notificationStatusMessage = nil
+        return true
+      } else {
+        configuration.notifyOnCompletion = false
+        notificationStatusMessage =
+          "Notifications are unavailable or denied. Enable them in System Settings to receive alerts."
+        return false
+      }
+    } catch PluginContextError.inactive {
+      configuration.notifyOnCompletion = false
+      notificationStatusMessage = nil
+      return false
+    } catch {
+      configuration.notifyOnCompletion = false
+      notificationStatusMessage = "Could not enable notifications."
+      return false
+    }
   }
 
   // MARK: Focus timer and Pomodoro
@@ -52,7 +129,7 @@ final class TimersModel {
     begin(pomodoroSession(.first))
   }
 
-  /// Ends the current Pomodoro phase early.
+  /// Ends the current Pomodoro phase early without firing completion alerts.
   func skipPhase() {
     guard case .pomodoro(let phase) = session?.kind else { return }
     begin(pomodoroSession(phase.next(configuration)))
@@ -71,7 +148,11 @@ final class TimersModel {
   func cancelSession() {
     driver?.cancel()
     driver = nil
+    let hadSession = session != nil
     session = nil
+    if hadSession {
+      saveSession(nil)
+    }
     context.endActivity(key: ActivityKey.session)
     refreshCommands()
   }
@@ -102,13 +183,98 @@ final class TimersModel {
     setStopwatch(nil)
   }
 
+  // MARK: Restoration
+
+  /// Advances an expired running Pomodoro phase modulo one full cycle duration in O(1) time.
+  ///
+  /// Starting from the phase immediately following `phase` at its original completion boundary,
+  /// `overdue` is reduced modulo `PomodoroPhase.cycleDuration(configuration)` and then walked
+  /// across at most `2 * roundsBeforeLongBreak` phases to find the exact active phase and
+  /// remaining time.
+  static func advancedPomodoro(
+    from phase: PomodoroPhase,
+    overdue: TimeInterval,
+    configuration: TimersConfiguration,
+    at now: Date
+  ) -> Session {
+    let maxSteps = max(1, configuration.roundsBeforeLongBreak) * 2
+    let cycleDuration = PomodoroPhase.cycleDuration(configuration)
+    guard overdue.isFinite, overdue >= 0, cycleDuration.isFinite, cycleDuration > 0 else {
+      let next = phase.next(configuration)
+      return Session(
+        kind: .pomodoro(next),
+        countdown: Countdown(duration: next.duration(configuration), startingAt: now)
+      )
+    }
+    var current = phase.next(configuration)
+    var offset = overdue.truncatingRemainder(dividingBy: cycleDuration)
+    for _ in 0..<maxSteps {
+      let duration = current.duration(configuration)
+      if offset < duration {
+        return Session(
+          kind: .pomodoro(current),
+          countdown: Countdown(duration: duration, remaining: duration - offset, at: now)
+        )
+      }
+      offset -= duration
+      current = current.next(configuration)
+    }
+    // Floating-point remainder landed on a phase boundary; start the current phase fresh.
+    return Session(
+      kind: .pomodoro(current),
+      countdown: Countdown(duration: current.duration(configuration), startingAt: now)
+    )
+  }
+
+  private func restoreSession(at now: Date) {
+    guard let saved: Session = context.preference(forKey: Self.sessionKey) else { return }
+    if saved.countdown.isPaused || saved.countdown.remaining(at: now) > 0 {
+      begin(saved, persist: false)
+      return
+    }
+    let overdue: TimeInterval
+    if case .running(let endsAt) = saved.countdown.phase {
+      overdue = max(0, now.timeIntervalSince(endsAt))
+    } else {
+      overdue = 0
+    }
+    switch saved.kind {
+    case .focus:
+      // Clear persisted state before scheduling async notice dismissal so relaunch cannot repeat it.
+      saveSession(nil)
+      session = nil
+      context.publish(.focusComplete)
+      if overdue <= Self.staleCompletionThreshold {
+        deliverCompletionAlert(title: "Focus Complete", body: "Your focus session has ended.")
+      }
+      armCompletionNoticeDismissal()
+    case .pomodoro(let phase):
+      let advanced = Self.advancedPomodoro(
+        from: phase, overdue: overdue, configuration: configuration, at: now)
+      begin(advanced, persist: true)
+      if overdue <= Self.staleCompletionThreshold, case .pomodoro(let nextPhase) = advanced.kind {
+        let alert = Self.pomodoroAlert(transitioningTo: nextPhase)
+        deliverCompletionAlert(title: alert.title, body: alert.body)
+      }
+    }
+  }
+
+  private func restoreStopwatch() {
+    guard let saved: Stopwatch = context.preference(forKey: Self.stopwatchKey) else { return }
+    stopwatch = saved
+    context.publish(saved.liveActivity)
+  }
+
   // MARK: Session driver
 
   /// Makes `newSession` current and restarts the driver to match it.
-  private func begin(_ newSession: Session) {
+  private func begin(_ newSession: Session, persist: Bool = true) {
     driver?.cancel()
     driver = nil
     session = newSession
+    if persist {
+      saveSession(newSession)
+    }
     context.publish(newSession.liveActivity(at: time.now()))
     refreshCommands()
     if !newSession.countdown.isPaused {
@@ -134,7 +300,10 @@ final class TimersModel {
   private func completeCountdown() async {
     switch session?.kind {
     case .pomodoro(let phase):
-      begin(pomodoroSession(phase.next(configuration)))
+      let nextPhase = phase.next(configuration)
+      begin(pomodoroSession(nextPhase))
+      let alert = Self.pomodoroAlert(transitioningTo: nextPhase)
+      deliverCompletionAlert(title: alert.title, body: alert.body)
     case .focus:
       await finishFocus()
     case nil:
@@ -144,15 +313,61 @@ final class TimersModel {
 
   private func finishFocus() async {
     session = nil
+    saveSession(nil)
     refreshCommands()
     context.publish(.focusComplete)
+    deliverCompletionAlert(title: "Focus Complete", body: "Your focus session has ended.")
     do {
       try await time.sleep(Self.completionNoticeDuration)
     } catch {
       return
     }
     guard !Task.isCancelled else { return }
+    driver = nil
     context.endActivity(key: ActivityKey.session)
+  }
+
+  private func armCompletionNoticeDismissal() {
+    driver?.cancel()
+    driver = context.run { [weak self, time] in
+      do {
+        try await time.sleep(Self.completionNoticeDuration)
+      } catch {
+        return
+      }
+      guard !Task.isCancelled else { return }
+      self?.finishNotice()
+    }
+  }
+
+  private func finishNotice() {
+    driver = nil
+    context.endActivity(key: ActivityKey.session)
+  }
+
+  private func deliverCompletionAlert(title: String, body: String) {
+    if configuration.notifyOnCompletion {
+      notifier.notifyCompletion(
+        title: title,
+        body: body,
+        playSound: configuration.playSoundOnCompletion
+      )
+    } else if configuration.playSoundOnCompletion {
+      notifier.playSoundOnly()
+    }
+  }
+
+  private static func pomodoroAlert(transitioningTo phase: PomodoroPhase) -> (
+    title: String, body: String
+  ) {
+    switch phase {
+    case .shortBreak:
+      ("Focus Complete", "Time for a short break.")
+    case .longBreak:
+      ("Focus Complete", "Time for a long break.")
+    case .focus(let round):
+      ("Break Over", "Starting Pomodoro \(round).")
+    }
   }
 
   private func pomodoroSession(_ phase: PomodoroPhase) -> Session {
@@ -161,7 +376,11 @@ final class TimersModel {
   }
 
   private func setStopwatch(_ newValue: Stopwatch?) {
+    let changed = stopwatch != newValue
     stopwatch = newValue
+    if changed {
+      saveStopwatch(newValue)
+    }
     if let newValue {
       context.publish(newValue.liveActivity)
     } else {
@@ -170,13 +389,28 @@ final class TimersModel {
     refreshCommands()
   }
 
+  // MARK: Persistence
+
   private func saveConfiguration() {
+    savePreference(configuration, forKey: Self.configurationKey)
+  }
+
+  // `PluginContext` does not expose key deletion, so cleared slots store JSON `null` (read back as `nil`).
+  private func saveSession(_ value: Session?) {
+    savePreference(value, forKey: Self.sessionKey)
+  }
+
+  private func saveStopwatch(_ value: Stopwatch?) {
+    savePreference(value, forKey: Self.stopwatchKey)
+  }
+
+  private func savePreference(_ value: some Encodable, forKey key: String) {
     do {
-      try context.setPreference(configuration, forKey: Self.configurationKey)
+      try context.setPreference(value, forKey: key)
     } catch PluginContextError.inactive {
-      // A settings view can outlive the plugin by one update; its last write is obsolete.
+      // A settings view or teardown call can outlive the plugin by one update; ignore it.
     } catch {
-      assertionFailure("TimersConfiguration must always be encodable: \(error)")
+      assertionFailure("Timer preference '\(key)' must always be encodable: \(error)")
     }
   }
 

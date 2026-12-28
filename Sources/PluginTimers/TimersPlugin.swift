@@ -11,25 +11,33 @@ public final class TimersPlugin: NotchPlugin {
     name: "Timers",
     summary: "Focus timer, Pomodoro and stopwatch.",
     category: .productivity,
-    systemImage: "timer"
+    systemImage: "timer",
+    permissions: [.notifications]
   )
 
   private(set) var model: TimersModel?
   private let time: TimeSource
+  private let notifier: any TimerNotifier
 
   public convenience init() {
-    self.init(time: .system)
+    #if os(macOS)
+      self.init(time: .system, notifier: MacTimerNotifier())
+    #else
+      self.init(time: .system, notifier: NoOpTimerNotifier())
+    #endif
   }
 
-  init(time: TimeSource) {
+  init(time: TimeSource, notifier: any TimerNotifier = NoOpTimerNotifier()) {
     self.time = time
+    self.notifier = notifier
   }
 
   public func start(context: PluginContext) {
-    model = TimersModel(context: context, time: time)
+    model = TimersModel(context: context, time: time, notifier: notifier)
   }
 
   public func stop() {
+    model?.stop()
     model = nil
   }
 

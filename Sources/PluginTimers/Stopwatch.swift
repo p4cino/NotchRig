@@ -1,8 +1,8 @@
 import Foundation
 
 /// A pausable stopwatch. Pure state: every transition takes the current time.
-struct Stopwatch: Hashable, Sendable {
-  enum Phase: Hashable, Sendable {
+struct Stopwatch: Hashable, Codable, Sendable {
+  enum Phase: Hashable, Codable, Sendable {
     /// `since` is shifted back by earlier laps of running time, so elapsed time is always
     /// `now - since`.
     case running(since: Date)
