@@ -93,6 +93,7 @@ final class VoiceTranscriptWorkspace {
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var summaryGeneration = 0
   @ObservationIgnored private var agentGeneration = 0
+  @ObservationIgnored private var folderGeneration = 0
   @ObservationIgnored private var summaryTask: Task<Void, Never>?
   @ObservationIgnored private var agentTask: Task<Void, Never>?
   @ObservationIgnored private var folderTask: Task<Void, Never>?
@@ -141,6 +142,7 @@ final class VoiceTranscriptWorkspace {
   private func reset() {
     summaryGeneration += 1
     agentGeneration += 1
+    folderGeneration += 1
     summaryTask?.cancel()
     summaryTask = nil
     agentTask?.cancel()
@@ -259,8 +261,18 @@ final class VoiceTranscriptWorkspace {
   }
 
   private func apply(_ result: VoiceSummaryResult) {
+    // A task that is already in the Tasks & Planner stays marked, so "Add All" after a second
+    // summary does not add it again.
+    let added = Set(
+      actionItems.filter { $0.status == .added }.map {
+        VoiceTextSanitizer.foldForMatching($0.title)
+      })
     summary = result
-    actionItems = result.actionItems.map { VoiceActionItemDraft(id: UUID(), title: $0) }
+    actionItems = result.actionItems.map {
+      VoiceActionItemDraft(
+        id: UUID(), title: $0,
+        status: added.contains(VoiceTextSanitizer.foldForMatching($0)) ? .added : .pending)
+    }
     taskMessage = nil
     summaryState = .ready
   }
@@ -314,7 +326,7 @@ final class VoiceTranscriptWorkspace {
       return false
     }.count
     if let problem {
-      taskMessage = problem
+      taskMessage = added > 0 ? "Added \(added). \(problem)" : problem
     } else if failed > 0 {
       taskMessage = "Added \(added), \(failed) could not be added."
     } else {
@@ -345,18 +357,17 @@ final class VoiceTranscriptWorkspace {
   /// Opens the folder panel. The user pressed "Choose…".
   func chooseAgentDirectory() {
     guard !isStopped, context.isActive, isOpen, folderTask == nil else { return }
-    let generation = agentGeneration
+    // The panel does not block the notch, so the user can press other buttons while it is open.
+    // Only a reset (discard, a new recording, stop) makes its answer obsolete.
+    let generation = folderGeneration
     folderTask = context.run { [weak self, folderChooser] in
       let url = await folderChooser.chooseFolder()
-      guard let self, !Task.isCancelled, !self.isStopped, self.agentGeneration == generation else {
-        return
-      }
+      guard let self, self.folderGeneration == generation else { return }
       self.folderTask = nil
-      if let url {
-        var path = url.path(percentEncoded: false)
-        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        self.agentDirectoryText = path
-      }
+      guard !Task.isCancelled, !self.isStopped, let url else { return }
+      var path = url.path(percentEncoded: false)
+      while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+      self.agentDirectoryText = path
     }
   }
 
@@ -383,8 +394,7 @@ final class VoiceTranscriptWorkspace {
       return
     }
     let request = VoiceAgentRequest(
-      title: VoiceAgentPromptBuilder.title(
-        from: agentSource == .summary ? (summary?.summary ?? "") : transcript),
+      title: VoiceAgentPromptBuilder.runTitle,
       runnerID: runner.id, prompt: prompt, directory: directory)
 
     agentGeneration += 1

@@ -192,7 +192,7 @@ final class VoiceCaptureModel {
     }
 
     phase = .listening(partialTranscript: "")
-    publishListeningActivity(partial: "")
+    publishListeningActivity(partial: "", isRecording: mode == .recording)
     refreshCommands()
 
     captureTask = context.run { [weak self] in
@@ -311,7 +311,8 @@ final class VoiceCaptureModel {
           guard case .listening = self.phase else { return }
           let clean = VoiceTextSanitizer.cleanField(partial, maxLength: VoiceIntent.maxNotesLength)
           self.phase = .listening(partialTranscript: clean)
-          self.publishListeningActivity(partial: clean)
+          // A dictated note is private: the notch strip shows no words of it.
+          self.publishListeningActivity(partial: clean, isRecording: mode == .recording)
         },
         onTranscribing: { [weak self] in
           guard let self, self.isCurrent(expected) else { return }
@@ -646,13 +647,14 @@ final class VoiceCaptureModel {
     clearTask = nil
   }
 
-  private func publishListeningActivity(partial: String) {
+  private func publishListeningActivity(partial: String, isRecording: Bool = false) {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
         title: "Listening",
         systemImage: "mic.fill",
-        content: .text(partial.isEmpty ? "Speak command…" : partial),
+        content: .text(
+          isRecording ? "Recording…" : (partial.isEmpty ? "Speak command…" : partial)),
         priority: .timeSensitive,
         action: LiveActivity.Action(title: "Stop", commandKey: "voice.stop")
       )

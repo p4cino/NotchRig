@@ -53,13 +53,8 @@ struct VoiceAgentHandoffLogicTests {
         source: .summary, transcript: "text", summary: "  ", actionItems: ["x"]) == nil)
   }
 
-  @Test func titleIsShortOneLineAndPrefixed() {
-    let title = VoiceAgentPromptBuilder.title(
-      from: "  Fix\nthe login\u{0} screen " + String(repeating: "x ", count: 80))
-    #expect(title.hasPrefix("Voice: Fix the login screen"))
-    #expect(title.count <= 56)
-    #expect(!title.contains("\n"))
-    #expect(VoiceAgentPromptBuilder.title(from: "  ") == "Voice note")
+  @Test func runTitleIsFixedSoNoWordsOfTheNoteShowOnScreen() {
+    #expect(VoiceAgentPromptBuilder.runTitle == "Voice note")
   }
 
   // MARK: Directory

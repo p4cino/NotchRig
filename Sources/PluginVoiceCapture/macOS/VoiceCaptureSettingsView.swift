@@ -33,7 +33,7 @@
         availabilityNote
 
         Toggle(
-          "Use Apple Foundation Models for intent parsing",
+          "Use Apple Foundation Models for intent parsing and summaries",
           isOn: $model.preferences.useFoundationModels
         )
         Text("Falls back automatically to the deterministic PL/EN parser when unavailable.")

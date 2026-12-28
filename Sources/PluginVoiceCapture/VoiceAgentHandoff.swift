@@ -135,12 +135,9 @@ enum VoiceAgentPromptBuilder {
     return header + "\n\n" + body
   }
 
-  /// The run's title in the agents' list: short, on one line, from the first words.
-  static func title(from text: String) -> String {
-    let excerpt = VoiceSummaryValidator.truncated(
-      VoiceTextSanitizer.cleanField(text, maxLength: 200), to: 48)
-    return excerpt.isEmpty ? "Voice note" : "Voice: \(excerpt)"
-  }
+  /// The run's title in the agents' list, the notch and the Command Palette. Fixed on purpose:
+  /// those places are visible to anyone looking at the screen, and the transcript is private.
+  static let runTitle = "Voice note"
 }
 
 /// Turns the folder the user typed into a directory, or says why not.

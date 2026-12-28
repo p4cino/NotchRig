@@ -32,10 +32,13 @@
           .labelsHidden()
           .frame(maxWidth: 260)
           Spacer(minLength: 8)
+          // While an agent runs, "Stop" on the Agent tab is the way out: these would cancel it.
           Button("Record Again", systemImage: "waveform", action: model.beginRecording)
             .controlSize(.small)
+            .disabled(workspace.isAgentRunning)
           Button("Discard", systemImage: "trash", action: workspace.discard)
             .controlSize(.small)
+            .disabled(workspace.isAgentRunning)
         }
         switch tab {
         case .transcript: transcriptTab
@@ -67,9 +70,6 @@
           }
           .disabled(!workspace.hasText)
           Spacer(minLength: 8)
-          Text("Stays on this Mac")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
         }
         .controlSize(.small)
       }
@@ -271,9 +271,13 @@
           Button("Send to Agent", systemImage: "paperplane", action: workspace.sendToAgent)
             .buttonStyle(.notchProminent)
             .disabled(workspace.agentPromptPreview == nil)
-          Text("The agent asks for approval as usual.")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+          Text(
+            "The text goes to the agent you choose, which may send it to a cloud service. "
+              + "The agent asks for approval as usual."
+          )
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+          .lineLimit(2)
         case .running(let name):
           ProgressView().controlSize(.small)
           Text("\(name) is running. Approve or deny in AI Agents.")

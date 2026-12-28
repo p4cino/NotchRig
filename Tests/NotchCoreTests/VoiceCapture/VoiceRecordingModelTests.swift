@@ -184,4 +184,16 @@ struct VoiceRecordingModelTests {
     await voiceSummaryWait { rig.model.workspace.isOpen }
     #expect(rig.model.workspace.isOpen)
   }
+
+  @Test func theNotchStripShowsNoWordsOfADictatedNote() async throws {
+    let rig = try makeRig()
+    rig.transcriber.state.withLock {
+      $0.partials = ["my private dictation"]
+      $0.holdUntilFinished = true
+    }
+    rig.model.beginRecording()
+    await voiceSummaryWait { rig.transcriber.state.withLock { $0.pendingContinuation != nil } }
+    #expect(rig.host.activities[VoiceCaptureModel.activityKey]?.content == .text("Recording…"))
+    rig.model.cancel()
+  }
 }

@@ -8,7 +8,7 @@ import Synchronization
 final class VoiceSummaryFakeSummarizer: VoiceSummarizer, Sendable {
   struct State {
     var availability: VoiceSummarizerAvailability = .available
-    var result: Result<VoiceSummaryResult, VoiceSummaryError> = .success(
+    var result: Result<VoiceSummaryResult, any Error> = .success(
       VoiceSummaryResult(
         summary: "A short summary.", actionItems: ["Call Anna", "Send the report"],
         source: .foundationModels))
@@ -100,10 +100,26 @@ final class VoiceAgentFakeHandoff: VoiceAgentHandoff {
 @MainActor
 final class VoiceAgentFakeFolderChooser: VoiceFolderChooser {
   var result: URL?
+  var holds = false
   private(set) var calls = 0
+  private var pending: CheckedContinuation<Void, Never>?
 
   func chooseFolder() async -> URL? {
     calls += 1
+    if holds {
+      await withCheckedContinuation { continuation in
+        pending = continuation
+      }
+    }
     return result
+  }
+
+  var isPanelOpen: Bool { pending != nil }
+
+  /// Closes the panel the user had open.
+  func closePanel() {
+    let continuation = pending
+    pending = nil
+    continuation?.resume()
   }
 }

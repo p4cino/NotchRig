@@ -15,13 +15,13 @@ final class VoiceSummaryHarness {
   let workspace: VoiceTranscriptWorkspace
   private(set) var probedPaths: [String] = []
 
-  init() {
+  init(dispatcher: VoicePluginDispatcher? = nil) {
     context = PluginContext(
       manifest: VoiceCapturePlugin.manifest, host: host, store: VoiceCaptureMemoryStore())
     workspace = VoiceTranscriptWorkspace(
       context: context,
       summarizer: summarizer,
-      dispatcher: recorder.dispatcher,
+      dispatcher: dispatcher ?? recorder.dispatcher,
       agentHandoff: handoff,
       folderChooser: chooser,
       homeDirectory: "/Users/me",
@@ -130,7 +130,7 @@ struct VoiceTranscriptWorkspaceTests {
 
   @Test func modelFailureOffersFallback() async {
     let h = VoiceSummaryHarness()
-    h.summarizer.state.withLock { $0.result = .failure(.refused) }
+    h.summarizer.state.withLock { $0.result = .failure(VoiceSummaryError.refused) }
     h.workspace.open(transcript: "We met. Don't forget to pay.")
     h.summarize()
     await voiceSummaryWait { h.workspace.summaryState == .failed(.refused) }
@@ -140,14 +140,28 @@ struct VoiceTranscriptWorkspaceTests {
     #expect(h.workspace.actionItems.map(\.title) == ["Pay"])
   }
 
-  @Test func unexpectedErrorBecomesGenericFailure() async {
-    struct Boom: Error {}
+  @Test func aModelThatIsNotReadyReportsUnavailableNotAFailure() async {
     let h = VoiceSummaryHarness()
-    h.summarizer.state.withLock { $0.result = .failure(.unavailable(.modelNotReady)) }
+    h.summarizer.state.withLock {
+      $0.result = .failure(VoiceSummaryError.unavailable(.modelNotReady))
+    }
     h.workspace.open(transcript: "text")
     h.summarize()
     await voiceSummaryWait { h.workspace.summaryState != .summarizing }
     #expect(h.workspace.summaryState == .unavailable(.modelNotReady))
+  }
+
+  @Test func anyOtherErrorBecomesAGenericFailureWithoutItsText() async {
+    struct Boom: Error, CustomStringConvertible {
+      var description: String { "secret transcript words" }
+    }
+    let h = VoiceSummaryHarness()
+    h.summarizer.state.withLock { $0.result = .failure(Boom()) }
+    h.workspace.open(transcript: "text")
+    h.summarize()
+    await voiceSummaryWait { h.workspace.summaryState != .summarizing }
+    #expect(h.workspace.summaryState == .failed(.failed))
+    #expect(!VoiceSummaryError.failed.userMessage.contains("secret"))
   }
 
   @Test func emptyTextIsRefusedWithoutAskingTheModel() {
@@ -264,6 +278,33 @@ struct VoiceTranscriptWorkspaceTests {
     #expect(h.recorder.tasks.count == 2)
   }
 
+  @Test func summarizingAgainDoesNotOfferAlreadyAddedTasksAgain() async {
+    let h = VoiceSummaryHarness()
+    await summarized(h)
+    h.workspace.addActionItem(h.workspace.actionItems[0].id)
+    h.summarize()
+    await voiceSummaryWait { h.workspace.summaryState == .ready }
+    #expect(h.workspace.actionItems.map(\.status) == [.added, .pending])
+    h.workspace.addAllActionItems()
+    #expect(h.recorder.tasks.map(\.title) == ["Call Anna", "Send the report"])
+  }
+
+  @Test func addAllKeepsTheCountWhenTheTasksPluginTurnsOffHalfway() async {
+    let calls = Box<Int>()
+    var dispatcher = VoicePluginDispatcher.unavailable
+    dispatcher.addTask = { _, _ in
+      let call = (calls.value ?? 0) + 1
+      calls.set(call)
+      return call == 1 ? .performed : .unavailable(pluginName: "Tasks & Planner")
+    }
+    let h = VoiceSummaryHarness(dispatcher: dispatcher)
+    await summarized(h)
+    h.workspace.addAllActionItems()
+    #expect(h.workspace.taskMessage == "Added 1. Tasks & Planner plugin is disabled.")
+    #expect(h.workspace.actionItems.map(\.status).first == .added)
+    #expect(calls.value == 2)
+  }
+
   @Test func removedAndEmptyItemsAreNotAdded() async throws {
     let h = VoiceSummaryHarness()
     await summarized(h)
@@ -323,7 +364,8 @@ struct VoiceTranscriptWorkspaceTests {
     #expect(request.directory.path(percentEncoded: false) == "/Users/me/project")
     #expect(request.prompt.hasPrefix(VoiceAgentPromptBuilder.transcriptHeader))
     #expect(request.prompt.hasSuffix("Please add dark mode. $(touch /tmp/x)"))
-    #expect(request.title.hasPrefix("Voice: Please add dark mode"))
+    #expect(request.title == "Voice note")
+    #expect(!request.title.contains("dark mode"))
   }
 
   @Test func editedTranscriptIsWhatIsSent() async throws {
@@ -460,5 +502,61 @@ struct VoiceTranscriptWorkspaceTests {
     await voiceSummaryWait { false }
     #expect(h.workspace.agentDirectoryText == "/Users/me/project")
     #expect(h.chooser.calls == 2)
+  }
+
+  @Test func sendingOrStoppingAnAgentWhileThePanelIsOpenDoesNotBreakTheFolderButton() async {
+    let h = VoiceSummaryHarness()
+    h.chooser.holds = true
+    ready(h, directory: "")
+    h.chooser.result = URL(fileURLWithPath: "/Users/me/project")
+    h.workspace.chooseAgentDirectory()
+    await voiceSummaryWait { h.chooser.isPanelOpen }
+    // The user presses Send while the panel is open: it fails (no folder yet) and bumps nothing
+    // that matters to the panel.
+    h.workspace.sendToAgent()
+    guard case .failed = h.workspace.agentState else {
+      Issue.record("Expected a failure")
+      return
+    }
+    h.workspace.cancelAgent()
+    h.chooser.closePanel()
+    await voiceSummaryWait { h.workspace.agentDirectoryText == "/Users/me/project" }
+    #expect(h.workspace.agentDirectoryText == "/Users/me/project")
+
+    // The button works again.
+    h.chooser.holds = false
+    h.workspace.agentDirectoryText = ""
+    h.workspace.chooseAgentDirectory()
+    await voiceSummaryWait { h.workspace.agentDirectoryText == "/Users/me/project" }
+    #expect(h.chooser.calls == 2)
+  }
+
+  @Test func aFolderChosenAfterDiscardOrStopIsDropped() async {
+    let h = VoiceSummaryHarness()
+    h.chooser.holds = true
+    ready(h, directory: "")
+    h.chooser.result = URL(fileURLWithPath: "/Users/me/project")
+    h.workspace.chooseAgentDirectory()
+    await voiceSummaryWait { h.chooser.isPanelOpen }
+    h.workspace.discard()
+    h.chooser.closePanel()
+    await voiceSummaryWait { false }
+    #expect(h.workspace.agentDirectoryText.isEmpty)
+
+    // A new recording can use the button, even though the old panel's task ended late.
+    ready(h, directory: "")
+    h.chooser.holds = false
+    h.workspace.chooseAgentDirectory()
+    await voiceSummaryWait { h.workspace.agentDirectoryText == "/Users/me/project" }
+    #expect(h.workspace.agentDirectoryText == "/Users/me/project")
+
+    h.chooser.holds = true
+    h.workspace.agentDirectoryText = ""
+    h.workspace.chooseAgentDirectory()
+    await voiceSummaryWait { h.chooser.isPanelOpen }
+    h.workspace.stop()
+    h.chooser.closePanel()
+    await voiceSummaryWait { false }
+    #expect(h.workspace.agentDirectoryText.isEmpty)
   }
 }

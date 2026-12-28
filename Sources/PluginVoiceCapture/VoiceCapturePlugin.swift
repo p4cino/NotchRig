@@ -99,7 +99,9 @@ public final class VoiceCapturePlugin: NotchPlugin {
   }
 
   #if os(macOS)
+    /// Creates the plugin with the real on-device services.
     ///
+    /// - Parameter dispatcher: Routes tasks and notes to the sibling plugins.
     /// - Parameter agentHandoff: Resolves the AI Agents plugin when the user sends a transcript to
     ///   an agent. The default has no agents.
     public convenience init(
