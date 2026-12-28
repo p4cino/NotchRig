@@ -13,12 +13,16 @@
     func present(model: LauncherModel, hideFromScreenCapture: Bool) {
       dismiss()
       let panel = LauncherPanel(hideFromScreenCapture: hideFromScreenCapture)
-      let content = LauncherPanelContentView(
-        model: model,
-        onClose: { [weak self, weak model] in
-          model?.isPresentingAddSnippet = false
+      let close: @MainActor () -> Void = { [weak self, weak model] in
+        if let model {
+          model.dismissLauncher()
+        } else {
           self?.dismiss()
         }
+      }
+      let content = LauncherPanelContentView(
+        model: model,
+        onClose: close
       )
       .frame(width: Self.width)
       .background(.regularMaterial, in: .rect(cornerRadius: 16))
@@ -26,10 +30,7 @@
       let hosting = NSHostingView(rootView: content)
       panel.contentView = hosting
       panel.setContentSize(hosting.fittingSize)
-      panel.onClose = { [weak self, weak model] in
-        model?.isPresentingAddSnippet = false
-        self?.dismiss()
-      }
+      panel.onClose = close
       position(panel)
       self.panel = panel
       panel.makeKeyAndOrderFront(nil)

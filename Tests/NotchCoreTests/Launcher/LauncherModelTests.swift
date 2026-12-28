@@ -172,6 +172,33 @@ struct LauncherModelTests {
     #expect(model.fileSearchStatus == .idle)
   }
 
+  @Test func dismissLauncherCancelsActiveFileSearchAndDropsLateResults() throws {
+    let fixture = try LauncherFixture()
+    let model = try fixture.model()
+
+    model.presentLauncher()
+    model.query = "notes"
+    let activeGen = try #require(fixture.fileSearch.startedQueries.last?.generation)
+    #expect(fixture.presenter.isPresented)
+    #expect(model.fileSearchStatus == .searching)
+
+    let stopsBeforeDismiss = fixture.fileSearch.stopCalls
+    model.dismissLauncher()
+
+    #expect(!fixture.presenter.isPresented)
+    #expect(!model.isPresentingAddSnippet)
+    #expect(fixture.fileSearch.stopCalls > stopsBeforeDismiss)
+    #expect(model.fileSearchStatus == .idle)
+
+    fixture.fileSearch.emitResults(
+      [LauncherFileMatch(name: "notes-after-close.txt", path: "/Users/me/notes-after-close.txt")],
+      generation: activeGen,
+      isFinal: true
+    )
+    #expect(model.fileMatches.isEmpty)
+    #expect(model.fileSearchStatus == .idle)
+  }
+
   // MARK: Activation, clipboard snippets & failure paths
 
   @Test func activatesItemsThroughInjectedOpenerAndCopiesSnippets() async throws {
