@@ -10,7 +10,9 @@ import NotchPluginSDK
 /// Supports on-device Apple Speech (`requiresOnDeviceRecognition = true`) or a user-configured local
 /// `whisper.cpp` CLI + `.bin` model, with optional Apple Foundation Models intent parsing and a
 /// deterministic pure-Swift fallback. All permissions are requested lazily on user action, and
-/// Calendar events, Bookmarks, and Keep Awake always require explicit confirmation.
+/// Calendar events, Bookmarks, and Keep Awake always require explicit confirmation. A dictation can
+/// be inserted into the app that was frontmost when it started; Accessibility is requested only
+/// after the user presses Insert.
 public final class VoiceCapturePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.voice-capture"),
@@ -20,7 +22,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
     category: .productivity,
     systemImage: "mic",
     isEnabledByDefault: true,
-    permissions: [.microphone, .speechRecognition, .reminders, .calendars]
+    permissions: [.microphone, .speechRecognition, .reminders, .calendars, .accessibility]
   )
 
   private(set) var model: VoiceCaptureModel?
@@ -36,6 +38,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
     let time: VoiceTimeSource
     let modelDownloader: any VoiceModelDownloader
     let modelsDirectory: URL
+    let insert: VoiceInsertServices?
 
     init(
       transcriber: any VoiceTranscriber,
@@ -46,8 +49,10 @@ public final class VoiceCapturePlugin: NotchPlugin {
       hotkey: any VoiceHotkeyRegistrar,
       time: VoiceTimeSource,
       modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
-      modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+      modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+      insert: VoiceInsertServices? = nil
     ) {
+      self.insert = insert
       self.transcriber = transcriber
       self.intentParser = intentParser
       self.permissions = permissions
@@ -76,7 +81,8 @@ public final class VoiceCapturePlugin: NotchPlugin {
       hotkey: services.hotkey,
       time: services.time,
       modelDownloader: services.modelDownloader,
-      modelsDirectory: services.modelsDirectory
+      modelsDirectory: services.modelsDirectory,
+      insertServices: services.insert
     )
   }
 
@@ -97,7 +103,8 @@ public final class VoiceCapturePlugin: NotchPlugin {
           hotkey: CarbonHotkeyRegistrar(),
           time: .system,
           modelDownloader: URLSessionVoiceModelDownloader(),
-          modelsDirectory: VoiceModelManager.defaultModelsDirectory()
+          modelsDirectory: VoiceModelManager.defaultModelsDirectory(),
+          insert: SystemVoiceInsertServices.make()
         )
       })
     }

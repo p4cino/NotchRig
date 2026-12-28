@@ -36,6 +36,16 @@
     }
 
     @ViewBuilder private var contentCard: some View {
+      if model.insertion.hasPending {
+        VoiceInsertCard(insertion: model.insertion)
+      } else if case .inserted(let method) = model.insertion.state {
+        VoiceInsertedRow(method: method, notice: model.insertion.clipboardNotice)
+      } else {
+        phaseCard
+      }
+    }
+
+    @ViewBuilder private var phaseCard: some View {
       switch model.phase {
       case .idle:
         idleContent
@@ -91,6 +101,7 @@
         HStack(spacing: 8) {
           Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
             .buttonStyle(.notchProminent)
+          Button("Dictate", systemImage: "text.cursor", action: model.beginDictation)
           if model.hotkeyConflict {
             Text("⌥ Space conflict")
               .font(.caption2)
