@@ -11,7 +11,7 @@ public final class AIAgentsPlugin: NotchPlugin {
     id: PluginID("dev.notchhub.ai-agents"),
     name: "AI Agents",
     shortName: "Agents",
-    summary: "Claude Code, Cursor and Antigravity with live progress, Approve and Deny.",
+    summary: "Claude Code, Cursor, Antigravity and Codex with live progress, Approve and Deny.",
     category: .developer,
     systemImage: "sparkles"
   )

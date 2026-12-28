@@ -39,7 +39,7 @@ struct AIAgentsPluginTests {
     #expect(AIAgentsPlugin.manifest.isEnabledByDefault)
     let model = try start { _, _ in }
     #expect(devHub.agents === model)
-    #expect(model.runners.map(\.id) == ["claude", "cursor", "antigravity"])
+    #expect(model.runners.map(\.id) == ["claude", "cursor", "antigravity", "codex"])
     #expect(hub.activities.ranked.isEmpty)
     #expect(hub.commands.search("").isEmpty)
   }

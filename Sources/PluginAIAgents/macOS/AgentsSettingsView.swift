@@ -16,6 +16,10 @@
       }
       HStack {
         Button("Add Runner", action: addRunner)
+        Button("Add Missing Built-ins") {
+          model.configuration.addMissingBuiltInTemplates()
+        }
+        .disabled(model.configuration.missingBuiltInTemplates.isEmpty)
         Button("Restore Built-in Runners", action: restoreBuiltIn)
       }
       TextField(
