@@ -92,8 +92,7 @@ struct AIQuotaModelEdgeTests {
     let fixture = try AIQuotaFixture(
       configuration: quotaConfiguration(claude: true), providers: [provider])
     let model = try #require(fixture.model)
-    try await waitUntil { provider.callCount == 1 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 1)
 
     model.refresh()
     await settle()
@@ -115,8 +114,7 @@ struct AIQuotaModelEdgeTests {
     let fixture = try AIQuotaFixture(
       configuration: quotaConfiguration(claude: true), providers: [provider])
     let model = try #require(fixture.model)
-    try await waitUntil { provider.callCount == 1 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 1)
     model.refresh()
     await settle()
     #expect(provider.callCount == 1)

@@ -10,11 +10,63 @@ final class TestClock {
     let continuation: CheckedContinuation<Void, any Error>
   }
 
+  private struct Waiter {
+    let condition: @MainActor () -> Bool
+    let continuation: CheckedContinuation<Bool, Never>
+    let guardTask: Task<Void, Never>
+  }
+
   private(set) var now = Date(timeIntervalSinceReferenceDate: 0)
   private var sleepers: [UUID: Sleeper] = [:]
+  private var waiters: [UUID: Waiter] = [:]
 
   /// Number of tasks currently waiting on the clock.
   var sleeperCount: Int { sleepers.count }
+
+  /// When each task that waits on the clock wants to wake, earliest first. A test that expects a
+  /// task to be rescheduled compares this with the exact deadline, which an old sleeper that is
+  /// still being cancelled cannot have.
+  var pendingDeadlines: [Date] { sleepers.values.map(\.deadline).sorted() }
+
+  /// How many sleeps have ever started, woken or cancelled ones included. A test that expects a
+  /// task to sleep *again* compares it with the value from before, because the old sleeper may
+  /// still be registered while its cancellation is on its way.
+  private(set) var sleepsStarted = 0
+
+  /// Suspends until `condition` holds. It is checked at once and again after every change of the
+  /// sleepers (a sleep starts, is woken or is cancelled), so nothing is guessed with yields or
+  /// sleeps. `false` means it still did not hold after `limit`: a guard that turns a broken run
+  /// into a failure instead of a hang, never what a passing test waits for.
+  func wait(
+    until condition: @escaping @MainActor () -> Bool, limit: Duration = .seconds(60)
+  ) async -> Bool {
+    if condition() { return true }
+    return await withCheckedContinuation { continuation in
+      let id = UUID()
+      let guardTask = Task { [weak self] in
+        try? await Task.sleep(for: limit)
+        self?.finishWaiter(id, result: false)
+      }
+      waiters[id] = Waiter(condition: condition, continuation: continuation, guardTask: guardTask)
+    }
+  }
+
+  /// Suspends until exactly `count` tasks wait on the clock. See `wait(until:limit:)`.
+  func waitForSleepers(_ count: Int) async -> Bool {
+    await wait { [self] in sleeperCount == count }
+  }
+
+  private func finishWaiter(_ id: UUID, result: Bool) {
+    guard let waiter = waiters.removeValue(forKey: id) else { return }
+    waiter.guardTask.cancel()
+    waiter.continuation.resume(returning: result)
+  }
+
+  private func sleepersChanged() {
+    for (id, waiter) in waiters where waiter.condition() {
+      finishWaiter(id, result: true)
+    }
+  }
 
   var timeSource: TimeSource {
     TimeSource(
@@ -30,6 +82,7 @@ final class TestClock {
       sleepers[id] = nil
       sleeper.continuation.resume()
     }
+    sleepersChanged()
     await settle()
   }
 
@@ -45,10 +98,13 @@ final class TestClock {
       try Task.checkCancellation()
       try await withCheckedThrowingContinuation {
         sleepers[id] = Sleeper(deadline: deadline, continuation: $0)
+        sleepsStarted += 1
+        sleepersChanged()
       }
     } onCancel: {
       Task { @MainActor in
         self.sleepers.removeValue(forKey: id)?.continuation.resume(throwing: CancellationError())
+        self.sleepersChanged()
       }
     }
   }
