@@ -42,6 +42,8 @@
     let hub: NotchHub
     /// The plugins of Waves 4 and 5.
     let utilities: DemoUtilities
+    /// Launcher, Meeting Status, Slack, Disks and the Spotify queue.
+    let tools: DemoTools
 
     private let store = InMemoryStore()
     private let clock = OffsetClock()
@@ -56,18 +58,17 @@
     private let hardwareClock = ManualAlertClock()
     private let downloads: FakeDownloadsFolder
     private let bookmarkLibrary: BookmarkLibrary
-    private let taskStore = FakeTaskStore(
-      tasks: DemoProductivity.tasks(), notes: DemoProductivity.notes())
-    private let plannerEvents = MockPlannerEventSource(access: .granted)
+    private let planner = DemoPlanner()
+    private let clipboard = DemoClipboard()
     private var media: MediaCoordinator?
     private let repository: TemporaryRepository
 
     init() async throws {
       hub = NotchHub(store: store)
       utilities = DemoUtilities(hub: hub)
+      tools = DemoTools(hub: hub, store: store)
       downloads = FakeDownloadsFolder(clock: TestClock())
       bookmarkLibrary = try DemoProductivity.bookmarks()
-      plannerEvents.stored = DemoProductivity.events()
       repository = try await TemporaryRepository()
       try repository.installOpenSpec()
       try registerEveryday()
@@ -296,9 +297,26 @@
 
     /// Presses Connect Calendar in the planner, which reads events once the view is on screen.
     func connectPlanner() async throws {
-      let model = try #require(try plugin(TasksPlannerPlugin.self).model)
-      model.connectCalendar()
-      await settle()
+      await planner.connectCalendar(try plannerModel())
+    }
+
+    /// Presses Connect Reminders in the planner, after the inbox has been emptied into the week.
+    func connectReminders() async throws {
+      try await planner.connectReminders(try plannerModel())
+    }
+
+    private func plannerModel() throws -> TasksPlannerModel {
+      try #require(try plugin(TasksPlannerPlugin.self).model)
+    }
+
+    /// "Recognize Text from Screen" in Clipboard & OCR, finished on a fake selection.
+    func recognizeScreenText() async throws {
+      let model = try #require(try plugin(ClipboardOCRPlugin.self).model)
+      try await clipboard.recognizeScreenText(in: model.screenOCR)
+    }
+
+    func dismissScreenText() throws {
+      try #require(try plugin(ClipboardOCRPlugin.self).model).screenOCR.dismiss()
     }
 
     private func downloadsModel() throws -> DownloadsModel {
@@ -340,8 +358,9 @@
             calendar: .current, now: time.now, sleep: time.sleep, open: { _ in }))
       }
 
+      let clipboardServices = clipboard.services(thumbnail: (try? Self.coverPNG()) ?? Data())
       try hub.plugins.register(ClipboardOCRPlugin.self) {
-        ClipboardOCRPlugin(services: Self.clipboardServices())
+        ClipboardOCRPlugin(services: clipboardServices)
       }
       try hub.plugins.register(CameraMirrorPlugin.self) {
         CameraMirrorPlugin(source: MockCameraSource(access: .granted), open: { _ in })
@@ -367,18 +386,10 @@
             sleep: { try await Task.sleep(for: .seconds($0)) })
         })
       }
-      let taskStore = taskStore
-      let plannerEvents = plannerEvents
-      try hub.plugins.register(TasksPlannerPlugin.self) {
-        TasksPlannerPlugin(
-          makeStore: { taskStore }, source: plannerEvents, presenter: FakeQuickAddPresenter(),
-          environment: PlannerEnvironment(
-            calendar: { .current }, now: { Date() },
-            sleep: { try await Task.sleep(for: .seconds($0)) },
-            observeTimeChanges: { _ in try? await Task.sleep(for: .seconds(1_000_000)) },
-            open: { _ in }))
-      }
+      let planner = planner
+      try hub.plugins.register(TasksPlannerPlugin.self) { planner.makePlugin() }
       try utilities.registerEveryday()
+      try tools.registerEveryday()
     }
 
     private func registerMedia() throws {
@@ -386,12 +397,8 @@
       let media = MediaCoordinator { _ in cover }
       self.media = media
       let youTubeBridge = youTubeBridge
-      let spotify = FakePlayerBridge()
-      spotify.isRunning = false
       let music = try Self.musicBridge()
-      try hub.plugins.register(SpotifyPlugin.self) {
-        SpotifyPlugin(media: media, clock: .system) { spotify }
-      }
+      try tools.registerSpotify(media: media)
       try hub.plugins.register(AppleMusicPlugin.self) {
         AppleMusicPlugin(media: media, clock: .system) { music }
       }
@@ -482,6 +489,7 @@
         HardwareAlertsPlugin(source: hardware, clock: hardwareClock.alertClock)
       }
       try utilities.registerSystem()
+      try tools.registerSystem()
     }
 
     // MARK: The outside world
@@ -497,34 +505,6 @@
       default:
         nil
       }
-    }
-
-    /// Clipboard history of a day of work. The pasteboard itself is empty and never read.
-    private static func clipboardServices() -> ClipboardServices {
-      let now = Date()
-      let thumbnail = (try? coverPNG()) ?? Data()
-      func item(_ content: ClipboardContent, minutes: Double, pinned: Bool = false, app: String)
-        -> ClipboardItem
-      {
-        ClipboardItem(
-          content: content, contentHash: UUID().uuidString,
-          capturedAt: now.addingTimeInterval(-minutes * 60), isPinned: pinned,
-          sourceAppBundleID: app)
-      }
-      let scan = ClipboardImageInfo(
-        width: 1_284, height: 862, byteCount: 412_000, thumbnailPNG: thumbnail,
-        ocrText: "Invoice 2026/12/0417\nTotal due: 1 249,00 PLN\nPayment by 2027-01-15")
-      let storage = InMemoryClipboardStorage(items: [
-        item(.text("brew install --cask notch-hub"), minutes: 2, app: "com.apple.Terminal"),
-        item(
-          .link(URL(string: "https://github.com/acme/mobile-app/pull/482")!), minutes: 9,
-          app: "com.apple.Safari"),
-        item(.image(scan), minutes: 17, app: "com.apple.screencaptureui"),
-        item(
-          .text("Ship the passkey flow behind a flag, then enable it for 10% of users."),
-          minutes: 48, pinned: true, app: "com.apple.Notes"),
-      ])
-      return makeFakeClipboardServices(storage: storage).services
     }
 
     private static func calendarSource() -> MockCalendarSource {

@@ -16,10 +16,11 @@ graph TD
   App --> Calendar[PluginCalendar]
   App --> Call[PluginCameraMirror, PluginMicMute]
   App --> Players[PluginSpotify, PluginAppleMusic, PluginYouTubeMusic, PluginLyrics]
+  Players -.->|Spotify only| OAuth[OAuthLoopback]
   App --> Clip[PluginClipboardOCR]
   App --> Dev[PluginJira, PluginWorktreeOpenSpec, PluginAIAgents]
   App --> PRs[PluginGitPRMonitor]
-  App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery]
+  App --> Sys[PluginSystemHUD, PluginKeepAwake, PluginBattery, PluginDisks]
   App --> HW[PluginBluetoothBattery, PluginSystemMonitor, PluginHardwareAlerts]
   App --> Audio[PluginAudioOutput, PluginAudioWaveform]
   App --> Quota[PluginAIQuota]
@@ -30,6 +31,14 @@ graph TD
   App --> DSP[PluginPerAppAudio, PluginEqualizer]
   App --> Care[PluginCleaningLock, PluginEyeBreak, PluginWindowSnapping]
   App --> Extra[PluginLauncher, PluginLocalAPI]
+  App --> Comm[PluginMeetingStatus, PluginSlack]
+  App --> Wiring[VoiceCaptureWiring]
+  Wiring --> Voice
+  Wiring --> DevHubCore
+  Wiring --> Core
+  Wiring --> Timers
+  Wiring --> Daily
+  Wiring --> Sys
   App -.-> Future[Other Plugin* modules]
   CLI[NotchCTL] --> Extra
   Core --> SDK[NotchPluginSDK]
@@ -55,9 +64,13 @@ graph TD
   Tools --> SDK
   Share --> SDK
   Share -.->|Cloud Upload only| Keychain
+  Share -.->|Cloud Upload only| OAuth
+  Comm --> SDK
+  Comm -.->|Slack only| Keychain
+  Players -.->|Spotify only| Keychain
   Voice --> SDK
   DSP --> SDK
-  DSP -.->|Equalizer only| Media
+  DSP -.-> Media
   Care --> SDK
   Extra --> SDK
   Future -.-> SDK
@@ -69,8 +82,10 @@ graph TD
 | `NotchPluginSDK` | `NotchPlugin`, `PluginContext`, value types | Depend on any other module |
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
-| `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
+| `PluginMediaCore` | Playback model, `MediaProvider`, `MediaQueueProvider`, `MediaCoordinator` and the player UI shared by the media plugins, and `AudioTapExclusionChannel` (the one definition of the notification by which Per-App Audio tells the Equalizer which processes to skip) | Import `NotchCore` or a plugin |
 | `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
+| `OAuthLoopback` | The `127.0.0.1` redirect listener of OAuth sign-ins: request reader, answer page, `OAuthLoopbackListening`/`OAuthLoopbackSession`, and the Network.framework listener under `macOS/` (§28.1). Not a plugin | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
+| `VoiceCaptureWiring` | The composition of Voice Capture with the plugins it drives: `VoiceDispatcherFactory`, the exhaustive `VoiceCommandRoutes` table and `DevHubVoiceAgentHandoff` (§22). Not a plugin; it exists so that the app target's wiring can be tested | Be imported by a plugin |
 | `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `NotchCTL` | Standalone, Linux-compatible `notchctl` CLI executable (depends only on `PluginLocalAPI`) | Import `NotchCore`, AppKit, or SwiftUI |
 | `NotchHubApp` | Startup, the list of built-in plugins (`BuiltInPlugins.swift`) and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
@@ -85,9 +100,10 @@ example, `NotchPresentation` computes the window's frame, material and corner ra
 **Adding a plugin touches no shared line.** `Package.swift` makes a target of every folder
 `Sources/Plugin<Name>` that is not a shared library (`PluginKeychain`, `PluginMediaCore`) and links
 it into the app. Only a dependency beyond `NotchPluginSDK` is listed, in `pluginDependencies`.
-`BuiltInPlugins.swift` registers all **45** built-in plugins (every `Sources/Plugin*` folder
+`BuiltInPlugins.swift` registers all **48** built-in plugins (every `Sources/Plugin*` folder
 excluding the shared libraries `PluginKeychain` and `PluginMediaCore`) in four groups (everyday:
-22, media: 8, developer: 6, system: 9); the order of registration is the order of the tabs, and a
+24, media: 8, developer: 6, system: 10). `OAuthLoopback` and `VoiceCaptureWiring` do not start with
+`Plugin`, so `Package.swift` does not treat them as plugins; the order of registration is the order of the tabs, and a
 new plugin goes at the end of its group. Parallel branches that each add a plugin therefore do not
 conflict.
 
@@ -126,6 +142,12 @@ cooperative, so long loops must check for it.
 Only explicit user choices are stored. A plugin the user never touched follows its
 `isEnabledByDefault`.
 
+**First run (`CORE-11`, PR #113).** `PluginRegistry.deferActivation()` registers plugins without
+creating any of them, until `resumeActivation()`. On a first run `AppDelegate` defers before
+`BuiltInPlugins.registerAll()`, shows the onboarding window and resumes after *Done*, *Skip* or
+closing the window, so a plugin that the user switches off in the window is never instantiated, and
+nothing in that window requests a permission. See §28.4.
+
 ## 3. Concurrency
 
 - Plugins, the registry, the coordinators and all UI state are `@MainActor`. Values that cross
@@ -140,7 +162,7 @@ Only explicit user choices are stored. A plugin the user never touched follows i
   configured (Pull Requests for GitHub and GitLab, AI Quota, never faster than minutes), the
   Bluetooth battery read while an accessory is connected, the size of a download in progress
   (Downloads, once a second, only while one runs), the forecast (Weather, at most every 30 minutes,
-  only while its view is open), the break timer (Eye Break: one sleeping task while the work or
+  only while its view is open), the break timer (Breaks, formerly Eye Break: one sleeping task while the work or
   break interval runs), the script (Teleprompter: one sleeping task until the end of the script and a
   frame callback, both only while the text scrolls on a surface that shows it), and single-task
   expiries (LAN Share, Cleaning Lock, Voice Capture's confirmation, and `PluginLocalAPI` TTL expiry:
@@ -148,7 +170,12 @@ Only explicit user choices are stored. A plugin the user never touched follows i
   idle polling include `PluginLocalAPI` (`DispatchSource` Unix socket IO, zero network) and
   `PluginTasksPlanner` (coalesced EventKit store-change notifications for Calendar and Reminders).
   Voice Capture model downloads (`PLG-VOICE-04`) touch the network only when the user presses
-  *Download*. A plugin with nothing armed or configured has no task.
+  *Download*. The P2 batch added more, each with one armed task at most and nothing at rest: the
+  Spotify queue (every 20 s while the *Playing Next* list is visible and the user is signed in, at
+  least 5 s between reads), Slack (every 30 s while its tab is visible, every 2 minutes while mention
+  alerts are on, none otherwise), Breaks (one sleeping task for the next movement deadline), Meeting
+  Status (one sleeping task only while a 3 s or 8 s debounce is pending) and Disks (expiry timers of
+  a visible activity). A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -169,6 +196,16 @@ activity never changes its place, so refreshes do not reshuffle the notch.
 
 Smart Context comes from the frontmost app's bundle identifier, which needs no permission. A Focus
 filter can override it and hide activities below a chosen priority. Critical activities always pass.
+The Focus filter can also hide chosen plugins (`CORE-10`, PR #112): `FocusFilterPolicy` is plain
+Swift (`init(timeSensitiveOnly:context:hiddenCategories:hiddenPlugins:allowedPlugins:)` maps the
+Focus parameters, an empty or missing allowlist means no allowlist, `hiddenPlugins(among:)` gives the
+ids it hides) and `FocusPluginCatalog` is the list behind the picker, which also offers discovered
+external plugins and resolves a saved id even when that plugin is absent. A hidden plugin loses its
+tab, its Command Palette commands (`NotchHub.searchCommands`) and its non-critical activities, on top
+of the per-display hidden plugins (`CORE-13`), which it never writes to. Nothing is disabled, started,
+stopped or stored: the policy is only the in-memory `NotchHub.focusPolicy`, so when the system performs
+the intent with its defaults at the end of a Focus everything is back, including the selected tab.
+A critical activity of a hidden plugin still shows and its button works.
 
 An activity can carry one button (`LiveActivity.Action`). It names a command of the same plugin
 rather than holding a closure, so activities stay comparable values and the button dies with the
@@ -279,6 +316,11 @@ let isAllowed = try await context.requestAccess(to: .camera) {
 ```
 
 The plugin supplies the system call, so the core never links AVFoundation, EventKit or Security.
+Accessibility, Screen Recording and the Keychain go the same way (Voice Capture asks for
+Accessibility after the first *Insert into Active App* press, Clipboard & OCR for Screen Recording
+after the first *Recognize Text from Screen*; the user-facing list is the README's *Permissions*
+section). A plugin that reads only a device flag needs none: Meeting Status and Disks declare no
+permission.
 Built-in plugins share the app's process, so this boundary is enforced by API design and review, not
 by a sandbox. Untrusted external plugins need process isolation (epic E8).
 
@@ -356,9 +398,13 @@ observer or task.
 - **Artwork** is loaded only when it is shown. Spotify supplies an HTTPS URL, and the
   cover is downloaded from it. This is the only network request; Music exports the cover locally.
 
-`PluginSpotify` also defines the parts of a future queue (`PLG-MEDIA-03`): the PKCE request, the
-`SpotifyQueue` protocol and `SpotifyTokenStore`, whose implementation must use the Keychain. No
-sign-in exists yet. The Client ID is a preference because it is public in the PKCE flow.
+**The queue (`PLG-MEDIA-03`, PR #118).** `PluginSpotify` reads Spotify's *Playing Next* list through
+OAuth Authorization Code + PKCE with the user's own Client ID, and the shared model is
+`MediaSession.upNext` in `PluginMediaCore`. Any source can fill it by adopting `MediaQueueProvider`
+(`observeQueue(onChange:)` and `queueVisibilityDidChange(isVisible:)`, driven by
+`MediaCoordinator.setQueueVisible(_:for:)`), without touching the coordinator or the views;
+`NowPlayingView` shows at most about three rows under the player plus a status row supplied by the
+plugin (sign-in prompt, waiting, error). The sign-in, token and network rules are in §28.1 and §28.2.
 
 The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
 
@@ -422,6 +468,13 @@ protocol AgentRunner: Sendable {
 }
 ```
 
+**Custom agents (`PLG-DEV-07`, PR #116).** A user can define an agent in *Settings › Plugins › AI
+Agents › Custom Agents* (`CustomAgentDefinition`: name, absolute executable path, an argument array of
+templates, environment variable names to pass through). `CustomAgentRunner` reuses `ProcessRunning`,
+cancellation and teardown of the built-in pipeline, and a generic line decoder turns output into
+progress and the last lines into the result. The rules, all pure Swift and tested with hostile text,
+are in §28.5.
+
 **Workflow.** OpenSpec's propose workflow always ends after planning, so *Propose + Apply* is two
 agent runs. The proposal on disk, not the agent's answer, decides whether the first one succeeded.
 
@@ -449,6 +502,9 @@ protocol (`CameraSource`, `MicrophoneControl`), so the state logic is tested on 
   `0x4E48_4D4D`, recommended `⌥⇧M`, unset by default, zero Accessibility permission) toggles mute
   and is suspended while recording a new shortcut in settings.
 
+`PluginMeetingStatus` (`PLG-COM-02`, PR #120) answers "is the user in a call?" without listening.
+Details in §28.3.
+
 ## 13. System plugins
 
 Three independent plugins (`PluginSystemHUD`, `PluginKeepAwake`, `PluginBattery`) expose system
@@ -468,6 +524,8 @@ controls and status without requesting macOS permissions or polling while idle:
 - **`PluginBattery`** reads `IOPSCopyPowerSourcesInfo` and optional `AppleSmartBattery` wattage,
   and observes changes via `IOPSNotificationCreateRunLoopSource`,
   `NSProcessInfoPowerStateDidChange`, and `NSWorkspace.didWakeNotification`.
+
+`PluginDisks` (`PLG-SYS-04`, PR #115), the fourth system plugin, is in §28.3.
 
 Each macOS bridge removes its CoreAudio listener blocks, detaches and invalidates its
 `CFRunLoopSource`, releases IOKit objects and power assertions, and unregisters notification
@@ -544,6 +602,21 @@ searches; search folds case and diacritics, including the Polish `ł`.
   text recognizer, clock), so the tests and the README screenshots never touch the real clipboard.
 - The plugin also takes one dropped image file (`FileDropReceiver`, as "Recognize Text"), by the rules
   of file drops in §5.
+- **Recognize Text from Screen (`PLG-UTIL-07`, PR #114).** A toolbar button and the palette command
+  `clipboard.ocr.screen` open a dimmed overlay on every display; the user drags a rectangle. The
+  region is captured once with ScreenCaptureKit (`SCScreenshotManager.captureImage`, the overlay's
+  windows excluded, Retina-sharp) and read by Vision on the device, using the language preset of the
+  file OCR. The `CGImage` lives in one task and is released on success, failure, cancel and `stop()`:
+  no PNG encoding, no temp file, nothing sent. The text is copied only when the user presses *Copy*,
+  and that write is marked as our own so the history does not record it. The manifest now declares
+  `.screenRecording`, requested through `context.requestAccess` only after the user triggers the
+  command and only if `CGPreflightScreenCaptureAccess()` is false; a second trigger while the system
+  prompt is open is ignored, and a denial shows *Open System Settings* and *Try Again*. The overlay
+  follows the host's *Hide from screen capture* setting, read each time it opens (a closure from
+  `BuiltInPlugins.swift`). Pure logic (`ScreenOCRGeometry`, `ScreenOCRTextProcessor`, `ScreenOCRModel`
+  with generation guards after every `await`) compiles on Linux; AppKit, ScreenCaptureKit and the
+  overlay are under `macOS/` behind injected protocols. Vision is therefore used by two modules:
+  this one and `PluginColorPickerQR` (QR codes).
 
 ## 16. Accessories and hardware
 
@@ -684,7 +757,15 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   size cap; `FFmpegRunner` never uses a shell, restricts the protocols and spawns with
   `posix_spawn` in its own process group, kills the group on cancel and in `stop()`, and waits with
   `waitid(WNOWAIT)` so that a recycled PID is never signalled. Its offer is the 19 extensions it can
-  read and at most 10 files.
+  read and at most 10 files. Hardening 1 (PR #125) added limits for what a hostile file can cost: still
+  images up to 16 384 px per side and 64 MP, GIF frames up to 8 192 px and 16 MP, checked from the size
+  that ImageIO reports from the header *before* the pixels are decoded (a missing size is refused
+  too); `-format_whitelist` before `-i` so that `concat`, `hls` and playlist demuxers are refused;
+  RTF decoded off the main actor; 500 pages at most for TXT, Markdown and RTF to PDF; a partly failed
+  batch drops the inputs that already produced a result; and the drag source offers only `.copy`. The
+  `waitid` loop retries only `EINTR` (`ECHILD` is reported without signalling the PID, any other error
+  kills the group), as in Shortcuts and Notch Terminal, which also got a per-cycle byte cap on the
+  output drain and an `EINTR` retry in `waitpid`.
 - **`PluginQuickCalc`** (no permission). A hand-written recursive-descent evaluator (never
   `NSExpression`), eight unit families and a currency converter with bundled, user-editable reference
   rates. The one network call is a manual *Refresh* behind a setting that is off: a pinned HTTPS URL
@@ -712,11 +793,13 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   `PATH`, `HOME`, `USER`, `LANG`, `TERM=dumb` and `TMPDIR`. Output is capped at 256 KiB and stripped of
   escape sequences and bidi controls before it is shown. History is at most 50 entries in a 0600 file
   in a 0700 folder; the output is saved only if the user turns that on.
-- **`PluginCloudUpload`** (permission `.keychain`; depends on `PluginKeychain`). One dropped file of
-  43 common document, image, media and archive types, up to 100 MiB, uploaded to Google Drive
-  or Dropbox with an OAuth access token that the user pasted and that lives only in the Keychain
-  (`dev.notchhub.cloudupload.gdrive` and `.dropbox`). The upload starts as soon as the file is
-  dropped, so the plugin does nothing without a saved token. `URLSessionCloudUploadHTTPClient` pins
+- **`PluginCloudUpload`** (permission `.keychain`; depends on `PluginKeychain` and `OAuthLoopback`).
+  One dropped file of 43 common document, image, media and archive types, up to 100 MiB, uploaded to
+  Google Drive or Dropbox with an OAuth access token that lives only in the Keychain
+  (`dev.notchhub.cloudupload.gdrive` and `.dropbox`): either one that the user pasted
+  (`oauth-access-token`) or one obtained by *Connect Google Drive* / *Connect Dropbox* (PKCE with the
+  user's own client ID, §28.1). The upload starts as soon as the file is
+  dropped, so the plugin does nothing without a saved token or a completed sign-in. `URLSessionCloudUploadHTTPClient` pins
   the hosts in the request and again in the response delegate, refuses every redirect, caps the
   response at 256 KiB and sends the token only in the `Authorization` header; share links are
   validated as HTTPS on the provider's host. Drive never gets a `permissions.create` call.
@@ -734,7 +817,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 
 ## 21. Per-app audio and the equalizer
 
-Both plugins (permission `.audioCapture`; only the equalizer depends on `PluginMediaCore`) use a Core
+Both plugins (permission `.audioCapture`; both depend on `PluginMediaCore`, for the equalizer's player binding and, since Hardening 2, for the `AudioTapExclusionChannel` that carries the exclusion notification of the two plugins) use a Core
 Audio Process Tap like the waveform of §17 and keep its rules: `start()` creates nothing, *Connect* is an opt-in
 that survives only for the same build, and teardown is always `stopIO`, `destroyAggregateDevice`,
 `destroyTap`. The real-time block is built in a `nonisolated static` function, allocates nothing and
@@ -763,10 +846,12 @@ Core Audio backend.
 
 ## 22. Voice Capture and its dispatcher
 
-`PluginVoiceCapture` (permissions `.microphone`, `.speechRecognition`, `.reminders`, `.calendars`)
-turns a sentence in Polish or English into one of seven intents: reminder, calendar event, task, quick
-note, timer, bookmark and Keep Awake. Each prompt is requested only when the user triggers the matching
-action.
+`PluginVoiceCapture` (permissions `.microphone`, `.speechRecognition`, `.reminders`, `.calendars`,
+`.accessibility`) turns a sentence in Polish or English into one of seven intents: reminder, calendar
+event, task, quick note, timer, bookmark and Keep Awake. Each prompt is requested only when the user
+triggers the matching action. `VoiceCaptureMode` has three cases: `.command` (the above), `.dictation`
+(insert into the active app, §28.6) and `.recording` (a note that can be summarized and sent to an
+agent, §28.6).
 
 - **Transcription** sits behind `VoiceTranscriber`. `AppleSpeechTranscriber` checks
   `supportsOnDeviceRecognition`, sets `requiresOnDeviceRecognition = true` and fails with
@@ -793,16 +878,22 @@ action.
   advances the generation before it awaits, so a double tap or the timeout cannot execute twice.
 - **The global shortcut** (⌥ Space, a Carbon hot key) is off by default and never registered at
   `start()` unless the user turned it on; a conflict is shown, not thrown.
-- **The dispatcher lives in `BuiltInPlugins.swift`.** The plugin may not import `PluginTasksPlanner`,
-  `PluginTimers`, `PluginBookmarks` or `PluginKeepAwake`, so it receives a `VoicePluginDispatcher`: five
-  closures built in `BuiltInPlugins.makeVoiceDispatcher(hub:)`, each holding the hub weakly.
-  Tasks and notes go through `hub.plugins.activePlugin(...) as? any TaskCapture` (the protocol of
-  §19). The timer, the bookmark and Keep Awake go through `hub.commands.perform` with the command
-  keys of the target plugin (`focus.start`, `pomodoro.start`, `BookmarksPlugin.CommandKey.saveCurrentTab`,
-  `keepawake.*`). A disabled target answers `unavailable(pluginName:)`, which the view reports. This
-  is a contract held in strings: renaming a command key in the target breaks voice silently, so a
-  test of each key belongs with the key. The timer always runs the configured focus length, not a
-  spoken duration.
+- **The dispatcher lives in `Sources/VoiceCaptureWiring`** (Hardening 3, PR #124). The plugin may not
+  import `PluginTasksPlanner`, `PluginTimers`, `PluginBookmarks` or `PluginKeepAwake`, so it receives
+  a `VoicePluginDispatcher`: five closures built by `VoiceDispatcherFactory.make(hub:)`, each holding
+  the hub weakly (`BuiltInPlugins.swift` only calls the factory). Tasks and notes go through
+  `hub.plugins.activePlugin(...) as? any TaskCapture` (the protocol of §19). The timer, the bookmark
+  and Keep Awake go through `hub.commands.perform`. The command keys are owned by the target plugins
+  as public constants (`TimersPlugin.CommandKey`, `KeepAwakePlugin.CommandKey`,
+  `BookmarksPlugin.CommandKey`), which the plugins' own registration uses too, and `VoiceCommandRoutes`
+  maps every `VoiceTimerKind`, `VoiceKeepAwakeAction` and the bookmark to a `ContributionID` through
+  an exhaustive `switch`, so a new case without a route does not compile. `VoiceCommandRoutesTests`
+  starts a real target plugin on a real `NotchHub` for each key the dispatcher can emit and requires a
+  command registered under exactly that key, so renaming a key in the target fails a test. A disabled
+  target answers `unavailable(pluginName:)`, which the view reports. The timer still runs the
+  configured focus length, not a spoken duration: commands carry no parameters, so fixing it needs a
+  parameterised entry point in Timers.
+- **Dictation insertion, summaries and the agent hand-off** (PRs #121, #122) are described in §28.6.
 
 ## 23. Wellbeing, windows and the Teleprompter
 
@@ -814,11 +905,12 @@ action.
   (it is never re-enabled), on Secure Event Input, sleep, screen lock and a display change. The
   failsafe uses a monotonic clock, so changing the wall clock cannot extend the lock. The callback is a
   `nonisolated static` trampoline with a `Mutex`-guarded bridge, and the event mask is explicit.
-- **`PluginEyeBreak`** (no permission). A pure scheduler for the 20-20-20 rule with several pause
-  reasons (the user, a locked screen, sleep, an active call) and a screen-time summary that lives in
-  memory, resets at midnight and excludes the time the Mac was locked or asleep. A call is inferred from
-  the running state of the default input device, read-only, with no microphone access. The Live
-  Activity exists only while a break is due.
+- **`PluginEyeBreak`**, shown as **Breaks** since `PLG-WELL-01` (PR #117; the manifest id
+  `dev.notchhub.eye-break` is unchanged; no permission). A pure scheduler for the 20-20-20 rule with
+  several pause reasons (the user, a locked screen, sleep, an active call) and a screen-time summary
+  that lives in memory, resets at midnight and excludes the time the Mac was locked or asleep. A call
+  is inferred from the running state of the default input device, read-only, with no microphone
+  access. The Live Activity exists only while a break is due. The movement half is in §28.3.
 - **`PluginWindowSnapping`** (permission `.accessibility`). `WindowSnapGeometry` is plain Swift: ten
   zones, partitions without gaps for odd sizes, the visible frame of the display that holds the window
   and the flip between AppKit's bottom-left and the Accessibility API's top-left origin. The macOS
@@ -849,12 +941,19 @@ action.
   registration was dropped silently vanishes from the app. A new `Sources/Plugin<Name>` folder needs
   the manifest cache cleared once (`rm -rf ~/Library/Caches/org.swift.swiftpm/manifests`).
   Dependencies added in these waves: `PluginCloudUpload` on `PluginKeychain` and `PluginEqualizer` on
-  `PluginMediaCore`; `PluginPerAppAudio` needs nothing beyond the SDK.
-  Registration order is tab order. Each group now ends with: everyday, File Converter, Quick Calc,
-  Voice Capture, Cloud Upload, Color Picker & QR, Translate, Shortcuts, LAN Share and Teleprompter;
-  media, Per-App Audio and Equalizer; developer, Notch Terminal; system, Cleaning Lock, Eye Break and
-  Window Snapping. Voice Capture's registration is the only one that is more than one line, because
-  of its dispatcher (§22).
+  `PluginMediaCore`; `PluginPerAppAudio` later gained the same dependency (PR #126). The P2 batch added
+  `PluginSpotify` on `PluginKeychain` and `OAuthLoopback`, `PluginCloudUpload` on `OAuthLoopback`,
+  `PluginSlack` on `PluginKeychain`, and two non-plugin targets (`OAuthLoopback`,
+  `VoiceCaptureWiring`).
+  Registration order is tab order. After Waves 4 and 5 each group ended with: everyday, File
+  Converter, Quick Calc, Voice Capture, Cloud Upload, Color Picker & QR, Translate, Shortcuts, LAN
+  Share and Teleprompter; media, Per-App Audio and Equalizer; developer, Notch Terminal; system,
+  Cleaning Lock, Eye Break and Window Snapping. The P2 batch added Meeting Status and Slack at the end
+  of everyday and Disks at the end of system. Voice Capture's registration is still more than one
+  line, but only because it passes the dispatcher and the agent hand-off that
+  `VoiceCaptureWiring` builds (§22); the keys themselves no longer live there. The P2 batch
+  merged in sequence conflicted only in `BuiltInPlugins.swift` and `Package.swift`
+  (`pluginDependencies` and the test target's dependencies), always additively.
 - **Entitlements.** `Packaging/NotchHub.entitlements` gained `com.apple.security.device.audio-input`
   for Voice Capture, which only matters for a hardened-runtime build (`DIST-02`). Calendars and
   Reminders may need `com.apple.security.personal-information.calendars` and `.reminders` there as well; that
@@ -862,8 +961,7 @@ action.
 - **Info.plist.** `NSLocalNetworkUsageDescription` now also says that Notch Hub serves a file you chose to
   share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App
   Audio and Equalizer, promising that capture starts only after pressing *Connect* and nothing is
-  stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan) has none
-  either.
+  stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan and *Recognize Text from Screen*) has none either.
 - **File-drop offers and routing.** The routing of §5 was built before Wave 4; these plugins are the
   receivers it was built for. Each offer is as narrow as the plugin's real input:
 
@@ -949,7 +1047,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - **`PluginLauncher` (`#68`, `PLG-UTIL-08`, `PLG-UTIL-09`):** Standalone `.productivity` plugin
   (`isEnabledByDefault = true`, zero permissions declared, zero prompts or scans at `start()`)
   combining instant search over lazily loaded applications (`/Applications`, `/System/Applications`,
-  `~/Applications`, `/System/Library/CoreServices/Applications`), curated macOS 26/27 System
+  `~/Applications`, `/System/Library/CoreServices/Applications`) (a symlink is followed only if its real path ends inside one of the system or user application roots, compared by whole path components, and an allow-list entry that is itself a link is not trusted, so Safari behind its Cryptex link is listed; PR #126), curated macOS 26/27 System
   Settings panes (`SystemSettingsCatalog`, strictly validated `x-apple.systempreferences:` URLs
   matched against the allowlist), and clipboard text snippets (`PLG-UTIL-08`, sanitized,
   length-capped, atomic JSON store in a `0700` directory / `0600` file with symlink refusal,
@@ -995,13 +1093,258 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
 - **`CORE-09` — English and Polish String Catalogs (PR `#110`).** `Package.swift` sets
   `defaultLocalization: "en"`, processes `NotchCore/Resources` only on macOS (`exclude: ["Resources"]`
   off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchHubApp/Resources`.
-  `Localizable.xcstrings` covers 143 keys in `NotchCore` and 11 in `NotchHubApp`, all with `en` and
+  `Localizable.xcstrings` covered 143 keys in `NotchCore` (166 now) and 11 in `NotchHubApp`, all with `en` and
   `pl` `translated` units and matching printf specifiers. `NotchStrings` (pure Swift; returns the
   English key off macOS) and `AppStrings` check `Contents/Resources/NotchHub_*.bundle` before
   `Bundle.module`, and `Scripts/build-app.sh` verifies compiled `en.lproj` and `pl.lproj`
   `Localizable.strings` in both bundles before replacing the output `.app`.
 
-## 28. Known gaps
+## 28. P2 closing batch
+
+PRs `#112`–`#126` closed the P2 backlog items below. Everything ran against fakes, one real loopback
+socket and the offscreen layout checks; nothing ran with a real account, device, microphone, screen
+capture or Mac Focus (see §29 and the checklist in `docs/ORCHESTRATION_PLAN.md`).
+
+### 28.1 OAuth loopback and PKCE (`PLG-MEDIA-03`, `PLG-UTIL-13`; PRs #118, #119)
+
+Spotify and Cloud Upload sign in with Authorization Code + PKCE (S256) and the **user's own client
+ID**: no client secret of ours exists and there is no shared app registration. The browser opens only
+after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect Dropbox*.
+
+- **Redirect:** `http://127.0.0.1:<ephemeral port>/callback`, not a custom URL scheme. A scheme would
+  need a `CFBundleURLTypes` entry and an app-delegate hook in `NotchCore`, and any other app could
+  register it; a loopback port exists only for one sign-in attempt. The user registers
+  `http://127.0.0.1/callback` (no port) in the provider's dashboard.
+- **Shared module `OAuthLoopback`.** Spotify's listener came first (#118); Cloud Upload (#119) did
+  not write a second one: the listener, request reader and answer page moved verbatim into the new
+  library, and both plugins use it (`PluginSpotify` through typealiases, the "unavailable" error
+  injected). It binds IPv4 loopback only, answers only `GET /callback` whose single `Host` header is
+  exactly `127.0.0.1:<port>` (DNS-rebinding guard), caps the head at 8 KiB, reads for 5 s per
+  connection, keeps at most four connections (the oldest idle one is evicted) and accepts exactly one
+  request whose `state` matches (constant-time compare, exactly one `state`); anything else gets a
+  static page and changes nothing. After the accepted request it stops listening; the page reflects
+  nothing from the request. A timer closes it (Spotify 180 s, Cloud Upload 2 minutes); cancel and
+  `stop()` close it synchronously. The reader, URL and state logic are pure and compile on Linux; the
+  `Network.framework` listener is under `macOS/`.
+- **PKCE primitives are not shared.** Spotify injects CryptoKit and `SecRandomCopyBytes` (state 256
+  bit, verifier 512 bit, no fallback); Cloud Upload has pure-Swift `CloudOAuthPKCE`,
+  `CloudOAuthSHA256` and `CloudOAuthEncoding`. They can converge later; the redirect part is the
+  only shared code.
+- **Hosts.** Spotify: `accounts.spotify.com` (token) and `api.spotify.com`; Google Drive:
+  `accounts.google.com` (browser only), `oauth2.googleapis.com` (token, revoke), `www.googleapis.com`;
+  Dropbox: `www.dropbox.com` (browser only), `api.dropboxapi.com` / `api.dropbox.com` (token, revoke),
+  `content.dropboxapi.com`. HTTPS only, hosts pinned in the request and the response, no port or
+  credentials, redirects refused, ephemeral `URLSession` (no cookies, cache or credentials).
+- **Scopes.** Spotify `user-read-playback-state` and `user-read-currently-playing` only (queue is
+  read-only, so tap-to-play would need `user-modify-playback-state`, which is not requested). Google
+  `drive.file`; Dropbox `files.content.write` and `sharing.write`, and a granted `scope` missing one
+  of them is refused.
+- **Google "Desktop app" secret.** Google's token endpoint asks for a client secret even with PKCE.
+  Cloud Upload's settings have an optional field; the user's own value lives only in the Keychain
+  (`oauth-client-secret`) and goes only to Google's token endpoint. Dropbox needs none.
+- **Open decisions** (§29): whether Spotify's dashboard accepts the portless loopback URI, whether
+  Google completes without the secret, Dropbox's `sharing.read` for the `list_shared_links` fallback.
+
+### 28.2 Tokens and refresh
+
+- **Storage.** One JSON secret per provider in the Keychain through `PluginKeychain`, requested
+  through `context.requestAccess(to: .keychain)`: Spotify `dev.notchhub.spotify` / `oauth-session`
+  (access and refresh token, expiry, and the Client ID they belong to); Cloud Upload
+  `dev.notchhub.cloudupload.gdrive` and `.dropbox` / `oauth-token-set` and `oauth-client-secret`,
+  next to the manual `oauth-access-token`, which is never refreshed or migrated; Slack
+  `dev.notchhub.slack` / `user-token`. Preferences hold only the public client ID and a "connected"
+  flag, so `start()` never reads the Keychain.
+- **Refresh.** `SpotifyAccount` (an actor) refreshes on demand, single-flight (Spotify may rotate the
+  refresh token), and an epoch plus ordered disconnect stop a refresh in flight from bringing tokens
+  back after Disconnect. Cloud Upload refreshes 120 s before expiry and once after a 401, with no
+  retry loop. A revoked or dead refresh token (`invalid_grant`) deletes the tokens and asks the user
+  to sign in again. Changing the Client ID ends the session. Disconnect deletes the tokens (and the
+  Google secret), keeps a manually pasted token, and revokes best effort.
+- **Hygiene.** Stored tokens are re-validated (printable ASCII, bounded) before they reach a header or
+  form; errors are closed enums with fixed text (a server `error` is mapped to a case, never echoed);
+  `SpotifyTokens`, `SpotifyAuthorization` and `CloudUploadCredential` print redacted; nothing is
+  logged. Token responses are parsed strictly (bearer, `expires_in` bounds, a refresh token on the
+  first exchange).
+- **Known limits** (reviewers' low items): a refresh that finishes in the instant of a Disconnect could
+  rewrite the Cloud Upload token item; an upload started while Disconnect waits on the Keychain skips
+  the revoke; Dropbox's revoke uses the stored access token, usually expired, so the grant may stay
+  valid there; if `stop()` lands while the listener is binding, the socket closes one main-actor hop
+  later; a Disconnect interrupted by disabling the plugin leaves the Spotify Keychain item until the
+  next Disconnect or sign-in.
+
+### 28.3 Media queue, Slack, Disks, Meeting Status and Breaks
+
+- **`MediaQueueProvider` and the Spotify queue.** `GET /v1/me/player/queue` fills
+  `MediaSession.upNext` (at most 50 entries, text cleaned and bounded per entry). The list is read
+  once when it appears; while a track plays again every 20 s and on every track or state change,
+  never closer than 5 s apart (the players' notifications are distributed and any process can post
+  them), honouring `Retry-After` and exponential back-off, and a non-recoverable error (403,
+  malformed answer, Keychain) stops polling until the next appearance. `SpotifyPlugin.init` keeps its
+  signature; the queue is enabled by an optional `services:` parameter. This is also
+  `PLG-MEDIA-08`'s shared model: richer UI and other sources are not built.
+- **`PluginSlack`** (`dev.notchhub.slack`, communication, `.keychain`; PR #123). A **user token the
+  user creates** (`xoxp-`; bot and app-level tokens are refused before saving): no OAuth app of ours,
+  no bot, no Events API server. Web API over HTTPS to `https://slack.com/api/` only, URLs built from a
+  closed `Method` enum: `auth.test`, `search.messages` (`search:read`, two fixed searches per poll,
+  `<@USERID>` and `to:me`, 20 results each; the ID is whitelisted to `[0-9A-Z]{1,32}`), `users.info`
+  (`users:read`, cached, at most 5 per poll), `users.profile.set` (`users.profile:write`) and
+  `users.setPresence` (`users:write`). The token is sent only as `Authorization: Bearer` in a POST.
+  Every Slack string is stripped of control, format and bidi characters, collapsed to one line, its
+  markup turned into plain text and bounded, and views use `Text(verbatim:)`; a permalink is a `Link`
+  only for `https://slack.com` or `*.slack.com`. Polling: 30 s while the tab is visible, 2 minutes
+  while mention alerts are on, otherwise none; at least 10 s from the last poll; 429 honours
+  `Retry-After`; a rejected token, missing scope or workspace that forbids user tokens halts polling
+  until a new token or *Refresh*. Messages live in memory; the only persisted values are settings,
+  presets and a "read line" timestamp. An optional, off-by-default automation sets a preset while a
+  call is on: `BuiltInPlugins.swift` hands `SlackPlugin` a closure that reads
+  `MeetingStatusProviding.isInCall` of the Meeting Status plugin (plugins cannot import each other);
+  it is read inside `withObservationTracking` (no timer), the previous status is not restored (no
+  profile-read scope) and the preset's duration is the safety net. Not done: Focus-driven status (no
+  Focus signal reaches a plugin), posting messages (`chat:write` not requested).
+- **`PluginDisks`** (`dev.notchhub.disks`, system, no permission; PR #115). `NSWorkspace` didMount,
+  willUnmount, didUnmount and didRenameVolume observers, registered in `start()` and removed in
+  `stop()`; no polling (free space is read at start, on mount events and when the tab is shown, at
+  most every 10 s). A short Live Activity ("<name> connected") ends after 6 s, at most two at once. The
+  pure `DiskFilter` never lists system paths and skips internal fixed disks; network shares (whose
+  capacity is not read unless the setting is on, because a stale share can block) and disk images
+  (told apart through DiskArbitration metadata) are opt-in. Eject is `unmountAndEjectDevice(at:)`
+  behind `DiskEjecting`, never forced; failure shows macOS's own error text on the row. The source
+  reads `URL.resourceValues` only, never contents. Pure model, filter, formatting and eject-result
+  mapping compile on Linux; AppKit and DiskArbitration are under `macOS/`.
+- **`PluginMeetingStatus`** (`dev.notchhub.meeting-status`, communication, no permission; PR #120).
+  Event-driven only: CoreAudio `kAudioDevicePropertyDeviceIsRunningSomewhere` on devices without
+  output streams (a headset or AirPods turn that flag on for playback too, so duplex devices are
+  covered by the per-process `kAudioProcessPropertyIsRunningInput` instead), listeners on the device
+  and process lists, `AVCaptureDevice.isInUseByAnotherApplication` through KVO plus connect and
+  disconnect, and `NSWorkspace` will-sleep and did-wake. It opens no audio stream or capture session,
+  so neither TCC prompt can appear (argued from the headers and a Mac run of the CoreAudio reads; the
+  camera read was not run). A signal must hold 3 s to become a call and a gap under 8 s does not end
+  one; the only timer is one sleeping task while a debounce is pending. The call ends at will-sleep,
+  and Notch Hub's own PID is excluded. Minutes per day for 7 days are in memory; the opt-in *Keep
+  daily totals after restart* persists only `{"yyyy-MM-dd": seconds}`. `MeetingStatusProviding` (two
+  read-only properties) is public in the plugin module and is what Slack reads through the app.
+  `PluginEyeBreak` and `PluginEqualizer` keep their own, differently behaving call detectors:
+  unifying three detectors is an open decision (§29). One finding applies to the Equalizer as well:
+  the input-scope `DeviceIsRunningSomewhere` flag is not truly scoped (an output-only device reports
+  running while audio plays), so the duplex guard is what matters.
+- **Breaks (movement reminders, `PLG-WELL-01`, PR #117).** `PluginEyeBreak` gained a movement
+  section instead of a sibling plugin (the manifest id is stable, no permission): stand up, stretch,
+  walk and drink water rotate round-robin (default 45 minutes, 15–120), optional same-day half-open
+  working hours and weekdays (overnight windows are not supported), snooze 5 or 10 minutes, a
+  reminder on screen ends after 2 minutes unanswered. A pure `EyeBreakEnvironment` turns lock, sleep
+  and call events into pause reasons for both models, fed by one observer; a lock or sleep of 10
+  minutes or more counts as having moved. Exactly one armed sleeping task serves the next deadline;
+  `NSSystemClockDidChange` and `NSSystemTimeZoneDidChange` (`EyeBreakEnvironmentEvent.clockChanged`)
+  re-fit it. `BreakCommandRegistry` publishes the union of both sections' commands because
+  `PluginContext.setCommands` replaces them all. Nothing runs until *Start*; the schedule is in memory
+  and only `movementConfiguration` is persisted. No system notification (the plugin declares no
+  `.notifications`).
+
+### 28.4 Focus filter and onboarding
+
+The Focus-filter hiding is in §4 and the activation deferral in §2. Onboarding (`CORE-11`, PR #113):
+the pure part is `NotchCore/Onboarding/` (`OnboardingPreset`, `OnboardingGroup`, `OnboardingCatalog`,
+`OnboardingSelection`, `OnboardingPolicy`, `OnboardingController`) and the window is two thin files in
+`macOS/` (`OnboardingView`, `OnboardingWindowController`). Presets are computed from manifests:
+Default (what a fresh install enables), Essentials (default plugins whose permissions are only
+Calendars, Reminders, Notifications, Bluetooth, Location, Downloads or Keychain), Minimal (default
+plugins with no permission) and Everything; a hand-made mix shows as Custom. There is no second store:
+the outcome is `NotchSettings.Values.onboardingStatus` (`completed` or `skipped`) in `core.settings`
+and the choice goes through `PluginRegistry.setEnabled`, so it is the same `pluginOverrides` as
+*Settings › Plugins* and only real changes are stored. `needsOnboarding` is true only when there is no
+recorded outcome **and** no settings were stored before this launch (`hadStoredValues`), so an
+upgrading user is not forced through it (one who never changed any setting still is, once). Closing
+the window counts as *Skip*, so activation can never stay deferred. It can be reopened from *Settings ›
+General › Welcome › Choose Plugins…*, where it applies live. `BuiltInPlugins.registerAll()` records
+which plugins each `register*` group added and returns the map, so a plugin added to a group needs no
+extra edit; one outside a group falls back to its manifest category.
+
+### 28.5 Custom agent templates and the argument-injection rules (`PLG-DEV-07`, PR #116)
+
+A `CustomAgentDefinition` (plugin settings, no secrets) holds a name, an absolute normalized
+executable path, an argument **array** of templates and environment variable **names**. Placeholders:
+`{ticket.key}`, `{ticket.title}`, `{ticket.description}`, `{prompt}`, `{worktree}`; `{{` and `}}` are
+literal braces. Rendering is one left-to-right pass over the template and inserted text is never
+re-read; each template yields exactly one argument, never split, quoted or evaluated, and there is
+no shell. NUL is removed, each value is capped at 100 000 bytes (cut on a character boundary, marked),
+and the total is checked against `ProcessCommand.maximumArgumentBytes` before anything is shown.
+
+- **The rule that makes injection impossible by construction**, decided from the template and the
+  Unicode scalars of the template (never from the ticket): a free-text placeholder (`{ticket.title}`,
+  `{ticket.description}`, `{prompt}`) may start an argument only after a lone `--` argument. Before
+  `--`, an option-looking argument must attach the value with `=` (`--prompt={prompt}`); `-p{prompt}`
+  and `--{prompt}` are rejected. `{ticket.key}` (an `IssueKey` cannot start with a dash) and
+  `{worktree}` (absolute) are safe anywhere. The editor explains it and tests use hostile text
+  (leading dashes, newlines, NUL, `$()`, backticks, bidi, 1 M characters).
+- **Validation** on save and again before each run: unique valid id (also against built-in runner
+  ids), no control or bidi characters, no unknown placeholders, no empty arguments, bounded counts and
+  lengths, POSIX environment names only with `DYLD_*`, `LD_*`, `NODE_OPTIONS`, `BASH_ENV`,
+  `GIT_SSH_COMMAND` and similar refused. Existence of the program is checked when it runs.
+- **Environment:** only `PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TMPDIR`, the listed names and
+  the caller's own variables (the git push guard, which wins). No stdin. Ticket text goes only to the
+  program's arguments: not the environment, stdin or the log.
+- **First-run approval.** A new or edited definition (signature = executable + arguments + environment
+  names; a rename does not count) raises a critical approval in the notch (Approve or Deny, the
+  existing machinery) with the exact command: executable, working directory, one JSON-quoted
+  argument per line with control, bidi, combining and right-to-left characters written out, and the
+  environment names; the template's own text is always shown in full. Deny, cancel or disabling the
+  plugin starts nothing and confirms nothing; refusals happen before any record or prompt exists.
+- **Not prevented on purpose:** a user may pick `/bin/sh` or an interpreter as executable (they write
+  the command and see it); whether a given CLI honours `--` or `--opt=value` is their template
+  choice. The apply stage has no ticket text, so title and description are empty there.
+- `AgentTask` gained an optional `ticket: AgentTicket?` (`DevHubCore`); `WorkspaceModel` passes it.
+
+### 28.6 Voice: insertion, summary and hand-off to agents
+
+- **Dictate and insert (`PLG-VOICE-06`, PR #121).** A dictation is transcribed, not parsed; the text
+  stays in memory (dropped after 120 s, on discard or `stop()`) and the user presses *Insert into
+  Active App* (card, Live Activity action or palette command). The frontmost app is remembered when
+  dictation starts (nothing activates Notch Hub); if it differs at insert time, or none was
+  remembered, an explicit confirmation for that one app and attempt is required; Notch Hub's own
+  windows are refused. The Accessibility route sets `kAXSelectedTextAttribute` of the target app's
+  `kAXFocusedUIElementAttribute`, re-reading focus and role right before. The clipboard fallback is
+  an opt-in setting (off), snapshots the whole pasteboard (an incomplete or over-32 MB snapshot blocks
+  the paste), writes the text marked `org.nspasteboard.TransientType` and `ConcealedType`, posts Cmd+V
+  with the key that types "v" on the ASCII-capable layout, and restores after 1 s only if
+  `changeCount` is unchanged (`stop()` restores at once). Secure fields are refused on both routes
+  (`AXSecureTextField`, a role or subrole containing "secure" or "password", an unreadable role, a
+  focus read that timed out, Secure Event Input, or a focus owned by another process); a failed AX
+  write falls back to the clipboard only for the three errors that mean the field cannot take text
+  and only after the field is checked again. Accessibility is requested only after the first Insert
+  press (the standard prompt once, then the System Settings link); the optional "insert
+  automatically" setting never prompts. Pure policies are in `VoiceInsertTypes.swift`, the platform
+  seams in `VoiceInsertProtocols.swift`, the coordinator is `VoiceInsertionModel`.
+- **Record a note and summarize (`PLG-VOICE-05`, PR #122).** `voice.record` adds
+  `VoiceCaptureMode.recording`: an editable transcript in memory (`VoiceTranscriptWorkspace`, at most
+  the existing 30 s and 6000 characters), never parsed as a command. *Summarize* is a button, never
+  automatic, through `VoiceSummarizer`: on-device Foundation Models (`@Generable` struct, output
+  validated again) or, when the model is unavailable or the setting is off, the user's choice of the
+  rule-based `RuleBasedVoiceSummarizer` (*Use Plain Summary*) or none. Action items go to Tasks &
+  Planner through the existing dispatcher, one by one or *Add All*, only on a press.
+- **Send to agent (`PLG-VOICE-07`).** The `VoiceAgentHandoff` protocol lives in `PluginVoiceCapture`
+  (no dependency on the AI Agents plugin) and `DevHubVoiceAgentHandoff` in `VoiceCaptureWiring` calls
+  `DevHub.agents` / `AgentService.run(AgentTask)`, the agents' existing entry point, so the
+  first-run approval of custom agents and every tool approval stay. The transcript is untrusted and
+  is only `AgentTask.prompt` (the `{prompt}` slot, §28.5); the prompt starts with a fixed header, the
+  run title is the fixed "Voice note", and the working directory is validated (absolute, no
+  `.`, `..` or control characters, not `/`, an existing folder). Voice hand-offs carry no push-guard
+  environment (it is internal to `PluginWorktreeOpenSpec` and a voice task has no worktree), so the
+  agents' own permission rules apply: built-in agents started with `--force`, `--mode auto` or
+  `exec` run without notch approvals, and the *Send to Agent…* card says so. Stopping Voice Capture cancels the
+  agent it started.
+- **Privacy.** Nothing is logged; the Live Activity never shows the words of a note; a note is dropped
+  by Discard, a new recording and `stop()`.
+
+### 28.7 Hardening that closed review leftovers
+
+PR #124 (Voice command keys, §22), PR #125 (File Converter limits, Notch Terminal drain cap,
+`waitid` and `waitpid` retry rules, §20) and PR #126 (Launcher follows app symlinks that resolve inside
+the system app roots, `CFBundleLocalizations`, one `AudioTapExclusionChannel` and one published
+exclusion set for Per-App Audio and the Equalizer) closed the review leftovers named in `BACKLOG.md`. The
+dispatcher test pattern (a real plugin on a real hub with fakes, a key-by-key contract test) is the
+one to copy for any other string-keyed contract between plugins.
+
+## 29. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -1037,10 +1380,10 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
   fakes only; a live Hugging Face download and real PL/EN dictation remain unverified.
 - `PluginLocalAPI` and `notchctl` (`PLG-COM-01`, PR `#109`) are tested with loopback sockets;
   interactive script publishing against the running packaged `.app` remains unverified.
-- `CORE-09` (PR `#110`): `Packaging/Info.plist.template` does not declare `CFBundleLocalizations`
-  yet (the app bundles still resolve `en`/`pl` via `NotchStrings`/`AppStrings`), and the Linux
-  `swift:6.2` CI build/test path has not been run locally yet (gating and `NotchStrings` fallback
-  are verified by inspection).
+- `CORE-09` (PR `#110`): the Linux `swift:6.2` CI build/test path has not been run locally yet
+  (gating and `NotchStrings` fallback are verified by inspection). `CFBundleLocalizations` (`en`,
+  `pl`) is declared since PR #126, with a test that keeps it equal to the String Catalog languages;
+  the signed `.app` was not launched with the system language switched to Polish.
 - Bluetooth Battery, Audio Waveform, Hardware Alerts and System Monitor's overload alerts were tested
   with fakes only. A check with real accessories, a real tap, a weak charger and a slow USB device is
   still open, and AI Quota has not met a real account.
@@ -1057,7 +1400,11 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
   (Waveform, Per-App Audio, Equalizer), and five modules carry their own hardened `posix_spawn`
   runner with a process group and `waitid(WNOWAIT)` (File Converter's `FFmpegRunner`, Shortcuts,
   Notch Terminal, Voice Capture's whisper runner and `ExternalPluginProcessRunner`), next to
-  `DevHubCore`'s `ProcessRunner`. Extracting them into one shared module is an open follow-up.
+  `DevHubCore`'s `ProcessRunner`; Hardening 1 (#125) fixed the shared defects in each copy instead
+  of extracting a module. Three plugins also carry their own call detector (Breaks, Equalizer,
+  Meeting Status), and PKCE exists twice (Spotify and Cloud Upload; only the loopback listener was
+  shared, §28.1). A shared process-runner module, a shared Process Tap module and one shared call
+  detector are open decisions, not planned work.
 - On Darwin, `ExternalPluginProcessRunner` re-verifies the executable on an open `O_NOFOLLOW`
   descriptor immediately before calling `posix_spawn` by path, leaving the residual OS-level
   path-vs-FD swap window documented in `docs/EXTERNAL_PLUGINS.md`.
@@ -1068,8 +1415,51 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
   verification on a real Mac (`NSMetadataQuery` streaming and protected-folder behavior, lazy app
   index scan, `x-apple.systempreferences:` pane handoff, clipboard snippet insertion, floating panel
   focus/Esc handling, and opt-in `⌥⇧L` Carbon hotkey registration/conflict handling) is still open.
-- Voice Capture's dispatcher (§22) reaches Timers, Bookmarks and Keep Awake through command keys held
-  as strings, so a renamed key breaks it without a compile error.
 - LAN Share's link is plain HTTP, and a link previewer that makes a GET can use up the single
   download. `LANShareLoopbackTests` covers loopback `GET`/`HEAD`, multi-chunk streaming and error
   paths on `127.0.0.1`. The review of each plugin lists more; they are in `BACKLOG.md`.
+- **P2 batch, all unverified on real systems** (PRs #112–#126; the list of what to try is in
+  `docs/ORCHESTRATION_PLAN.md`):
+  - *Focus filter and onboarding.* Hiding plugins was tested with fakes and the App Intents metadata
+    was only extracted; nobody chose plugins in *System Settings › Focus* or watched the system
+    perform the intent. The onboarding window was only rendered once, over demo plugins, by the
+    screenshot harness (`docs/screenshots/onboarding.png`); it was never seen in a real first launch,
+    and window focus from a menu-bar app and the longer plugin rows are unchecked. `BuiltInPlugins`' group recording and the
+    `AppDelegate` wiring are in the app target and have no test.
+  - *Screen OCR.* No real ScreenCaptureKit capture, overlay, multi-display or mixed-scale run; that
+    `sourceRect` takes a top-left origin in display points, and that the overlay sits above the
+    notch panel, are assumed.
+  - *Accounts.* No real Spotify, Google, Dropbox or Slack account, Client ID, token or consent page
+    was used. Open provider questions: Spotify's dashboard may refuse the portless loopback
+    redirect `http://127.0.0.1/callback` (a fixed-port setting would be the follow-up); Google's
+    Desktop client may need the secret field; Dropbox's `list_shared_links` fallback needs
+    `sharing.read`, which is not requested, so the rare case where a link already exists and the
+    409 body lacks its URL ends in `forbidden`; Slack's `search.messages` query shape and a workspace
+    that forbids user tokens are known only from documentation.
+  - *Drives, calls and breaks.* No real drive, card, disk image or share was mounted or ejected (a
+    network share that mounts while the setting is off still has its capacity read once; the tab does
+    not refresh free space while it stays open). No real call, camera, headset or AirPods reached
+    Meeting Status: a missed camera-off KVO event would leave *In a call* until the next event
+    because nothing polls; the open small items are a stale app name when sleep arrives during the
+    start debounce, an alphabetical (not foreground-first) choice between two apps that share the
+    microphone, a new `DiscoverySession` per camera reading, and an opt-out that stores JSON `null`.
+    Breaks never met a real lock, sleep, call or clock change.
+  - *Voice.* No real Accessibility write into Notes, a browser, an Electron app or Terminal; some
+    apps report success without applying the text. Cmd+V on Dvorak, Colemak and AZERTY, whether
+    Universal Clipboard honours the transient markers, and a slow target that reads the pasteboard
+    after the 1 s restore are open; an AX write that times out may still apply late and the fallback
+    can then duplicate the text; the first press from the Command Palette may fail closed with
+    "target no longer available". No live Foundation Models session or agent CLI ran. The timer
+    command still starts the configured focus length.
+  - *Agent templates.* No real custom CLI was launched; the editor and the approval view compile but
+    were not exercised in the running app.
+  - *Hardening 1 leftovers (#125).* ImageIO and AVFoundation still open the URL without
+    `O_NOFOLLOW` and `O_EXCL` (mitigated by the 0700 session folder); the GIF to MP4 `Task.yield()`
+    loop stays because a `requestMediaDataWhenReady` rewrite would need `nonisolated(unsafe)`;
+    `-format_whitelist` was never tried with a real `ffmpeg`; the Glibc branches of `FFmpegRunner`
+    and `LocalOutputWorkspace` have not been compiled on Linux; `pipe()` + `FD_CLOEXEC` is not atomic
+    on Darwin (no `pipe2`), mitigated by `POSIX_SPAWN_CLOEXEC_DEFAULT` with a test in each runner; a
+    surviving flooding orphan keeps the Notch Terminal reader's `poll` from timing out; the IDN host
+    warning in Translate and Color Picker is informational only.
+  - *Local-only claims.* The privacy statements in the README are read from the sources and reviewed,
+    not measured with a traffic monitor.
