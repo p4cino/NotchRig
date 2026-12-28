@@ -34,7 +34,11 @@ graph TD
   App --> Comm[PluginMeetingStatus, PluginSlack]
   App --> Wiring[VoiceCaptureWiring]
   Wiring --> Voice
-  Wiring --> Dev
+  Wiring --> DevHubCore
+  Wiring --> Core
+  Wiring --> Timers
+  Wiring --> Daily
+  Wiring --> Sys
   App -.-> Future[Other Plugin* modules]
   CLI[NotchCTL] --> Extra
   Core --> SDK[NotchPluginSDK]
@@ -158,7 +162,7 @@ nothing in that window requests a permission. See §28.4.
   configured (Pull Requests for GitHub and GitLab, AI Quota, never faster than minutes), the
   Bluetooth battery read while an accessory is connected, the size of a download in progress
   (Downloads, once a second, only while one runs), the forecast (Weather, at most every 30 minutes,
-  only while its view is open), the break timer (Eye Break: one sleeping task while the work or
+  only while its view is open), the break timer (Breaks, formerly Eye Break: one sleeping task while the work or
   break interval runs), the script (Teleprompter: one sleeping task until the end of the script and a
   frame callback, both only while the text scrolls on a surface that shows it), and single-task
   expiries (LAN Share, Cleaning Lock, Voice Capture's confirmation, and `PluginLocalAPI` TTL expiry:
@@ -795,7 +799,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   (`dev.notchhub.cloudupload.gdrive` and `.dropbox`): either one that the user pasted
   (`oauth-access-token`) or one obtained by *Connect Google Drive* / *Connect Dropbox* (PKCE with the
   user's own client ID, §28.1). The upload starts as soon as the file is
-  dropped, so the plugin does nothing without a saved token. `URLSessionCloudUploadHTTPClient` pins
+  dropped, so the plugin does nothing without a saved token or a completed sign-in. `URLSessionCloudUploadHTTPClient` pins
   the hosts in the request and again in the response delegate, refuses every redirect, caps the
   response at 256 KiB and sends the token only in the `Authorization` header; share links are
   validated as HTTPS on the provider's host. Drive never gets a `permissions.create` call.
@@ -957,8 +961,7 @@ agent, §28.6).
 - **Info.plist.** `NSLocalNetworkUsageDescription` now also says that Notch Hub serves a file you chose to
   share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App
   Audio and Equalizer, promising that capture starts only after pressing *Connect* and nothing is
-  stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan) has none
-  either.
+  stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan and *Recognize Text from Screen*) has none either.
 - **File-drop offers and routing.** The routing of §5 was built before Wave 4; these plugins are the
   receivers it was built for. Each offer is as narrow as the plugin's real input:
 
@@ -1327,7 +1330,7 @@ and the total is checked against `ProcessCommand.maximumArgumentBytes` before an
   `.`, `..` or control characters, not `/`, an existing folder). Voice hand-offs carry no push-guard
   environment (it is internal to `PluginWorktreeOpenSpec` and a voice task has no worktree), so the
   agents' own permission rules apply: built-in agents started with `--force`, `--mode auto` or
-  `exec` run without notch approvals, and the Agent tab says so. Stopping Voice Capture cancels the
+  `exec` run without notch approvals, and the *Send to Agent…* card says so. Stopping Voice Capture cancels the
   agent it started.
 - **Privacy.** Nothing is logged; the Live Activity never shows the words of a note; a note is dropped
   by Discard, a new recording and `stop()`.

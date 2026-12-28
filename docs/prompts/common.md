@@ -112,16 +112,13 @@ RULES OF THE CODEBASE
 - The screenshot demo reuses your test fakes, so keep them `internal` (not `private`), named with
   your plugin's prefix, and free of real I/O. Tell the orchestrator in "For the orchestrator" which
   state looks best and fits the expanded notch.
-- Four agents building and testing on one Mac overload it (load average above 60): subprocess
-  timeouts of about 195 s appear in suites nobody touched and tests that assert a call count right
-  after a call without settling fail one run in six. Known flakes, each green on a rerun:
-  `AIQuotaModelTests.refreshPollsEveryReadyProviderAgainAtOnce` (`sleeperCount == 2`),
-  `ProcessShortcutsRunnerTests.cancelAllKillsGrandchildProcessGroupWithSIGKILL`,
-  `LocalAPISocketLoopbackTests`, `URLSessionWeatherHTTPClientTests`,
-  `ZipArchiveServiceTests.damagedArchivesNeverCrash` and
-  `WorktreeOpenSpecPluginTests.stopsWhenTheAgentWroteNoProposal`. Run at most two heavy threads at a
-  time, never two gates in one worktree, and rerun a failing test alone before concluding anything.
-  Do not add a test that waits on real time.
+- Four agents building and testing on one Mac overload it (load average above 60) and produce timing
+  failures in suites nobody touched. Flakes reported in PRs #112–#126, each green on a rerun:
+  `AIQuotaModelLifecycleTests.refreshPollsEveryReadyProviderAgainAtOnce`,
+  `ShortcutsProcessRunnerTests.cancelAllKillsGrandchildProcessGroupWithSIGKILL`,
+  `LocalAPISocketLoopbackTests` and `LocalAPICoordinatorTests`. Run at most two heavy threads at a
+  time, never two gates in one worktree, rerun a failing test alone first, and never add a test that
+  waits on real time. (The fixes sit on an unpushed local branch, `t3/hardening-flaky-tests`.)
 - Merging a batch in sequence conflicts only in `Sources/NotchHubApp/BuiltInPlugins.swift` and
   `Package.swift` (`pluginDependencies`, the test target's dependency list), always additively: keep
   both sides and build.

@@ -270,6 +270,9 @@ Changes to the Dev Hub must keep these true. Tests cover the ones marked ✓.
 
 ## Verified and open
 
+- Custom agents were never run with a real CLI, and their editor and first-run approval card were never
+  looked at in a running app; the rendering, validation and confirmation logic is tested with fakes and
+  hostile text.
 - The command lines, event formats and the approval protocol were checked against the real CLIs in
   the versions above, partly with a local stand-in for the model. A complete run against a paid model
   has not been done.

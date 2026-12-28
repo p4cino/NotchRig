@@ -49,8 +49,8 @@ batch, all from fakes.
 
 ## P2 batch (PRs `#112`–`#126`)
 
-Status: ✅ code and tests merged; 🟡 not verified on real hardware or accounts (every row is 🟡 for that
-reason; the column says what the PR changed). Details per item are in `BACKLOG.md`; the design is in
+Status: ✅ code and tests merged; 🟡 not verified on real hardware or accounts (every row except `#124` is
+🟡 for that reason; the column says what the PR changed). Details per item are in `BACKLOG.md`; the design is in
 `ARCHITECTURE.md` §28.
 
 | PR | Item | Modules | Notes |
@@ -145,7 +145,7 @@ any merged PR: they sit on a local branch, `t3/hardening-flaky-tests`, that was 
    of a group, always additive) and one in `Package.swift` (`pluginDependencies`). Keep every line
    when resolving, run `swift build` after each merge (a dropped import fails to compile; a dropped
    registration silently removes the plugin), and merge a wave's PRs one at a time. Still check `main`
-   locally after each merge while CI is unavailable. The P2 batch (fourteen PRs, merged in sequence)
+   locally after each merge while CI is unavailable. The P2 batch (fifteen PRs, merged in sequence)
    conflicted only in `Sources/NotchHubApp/BuiltInPlugins.swift` and in `Package.swift`
    (`pluginDependencies` and the test target's dependency list), always additively.
 5. **Shared modules that are not plugins:** `OAuthLoopback` (the redirect listener of the OAuth
@@ -247,7 +247,7 @@ description. The decisions that nobody has taken yet:
 | PKCE convergence | Spotify (CryptoKit, `SecRandomCopyBytes`) and Cloud Upload (pure Swift) differ; only the redirect listener is shared |
 | Voice timer duration | The timer command starts the configured focus length, not the spoken one; needs a parameterised command |
 
-Open GitHub issues that this batch does not close: `#66`–`#71` (competitive review) as listed below.
+Open GitHub issues that this batch does not close: `#66`, `#69` and `#71` (competitive review) as listed below.
 No new issue was created for the leftovers above; write one when a checklist item fails.
 
 ## Wave Thread Prompts
