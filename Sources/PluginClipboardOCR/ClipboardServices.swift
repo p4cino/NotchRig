@@ -128,6 +128,7 @@ struct ClipboardServices {
   var imageProcessor: any ImageProcessor
   var textRecognizer: any TextRecognizer
   var workspace: any ClipboardWorkspace
+  var screenOCR: ScreenOCRServices
   var time: ClipboardTimeSource
   var maxImageByteCount: Int
   var maxThumbnailPixels: Int
@@ -141,6 +142,7 @@ struct ClipboardServices {
     imageProcessor: any ImageProcessor,
     textRecognizer: any TextRecognizer,
     workspace: any ClipboardWorkspace,
+    screenOCR: ScreenOCRServices,
     time: ClipboardTimeSource,
     maxImageByteCount: Int = 16 * 1024 * 1024,
     maxThumbnailPixels: Int = 160,
@@ -153,6 +155,7 @@ struct ClipboardServices {
     self.imageProcessor = imageProcessor
     self.textRecognizer = textRecognizer
     self.workspace = workspace
+    self.screenOCR = screenOCR
     self.time = time
     self.maxImageByteCount = maxImageByteCount
     self.maxThumbnailPixels = maxThumbnailPixels

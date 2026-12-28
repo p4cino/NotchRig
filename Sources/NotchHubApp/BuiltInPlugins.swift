@@ -88,7 +88,9 @@ struct BuiltInPlugins {
     try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
     try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
     try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
-    try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
+    try hub.plugins.register(ClipboardOCRPlugin.self) { [hub] in
+      ClipboardOCRPlugin { hub.settings.values.isHiddenFromScreenCapture }
+    }
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
     try hub.plugins.register(DownloadsActivityPlugin.self) { DownloadsActivityPlugin() }
