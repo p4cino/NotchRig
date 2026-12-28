@@ -20,14 +20,14 @@
 
     public var body: some View {
       TabView {
-        Tab("General", systemImage: "gearshape") {
+        Tab(NotchStrings.string("General"), systemImage: "gearshape") {
           GeneralSettingsView(hub: hub)
         }
-        Tab("Plugins", systemImage: "puzzlepiece.extension") {
+        Tab(NotchStrings.string("Plugins"), systemImage: "puzzlepiece.extension") {
           PluginSettingsView(plugins: hub.plugins, externalPlugins: hub.externalPlugins)
         }
         if let updatesContent {
-          Tab("Updates", systemImage: "arrow.triangle.2.circlepath") {
+          Tab(NotchStrings.string("Updates"), systemImage: "arrow.triangle.2.circlepath") {
             updatesContent
           }
         }
@@ -91,8 +91,8 @@
     }
 
     private var startupSection: some View {
-      Section("Startup") {
-        Toggle("Launch at login", isOn: launchAtLoginBinding)
+      Section(NotchStrings.string("Startup")) {
+        Toggle(NotchStrings.string("Launch at login"), isOn: launchAtLoginBinding)
           .disabled(!launchAtLogin.isAvailable)
           .accessibilityIdentifier("settings.launchAtLogin")
         switch launchAtLogin.status {
@@ -101,19 +101,23 @@
             Image(systemName: "exclamationmark.triangle.fill")
               .foregroundStyle(.orange)
               .accessibilityHidden(true)
-            Text("Requires approval in System Settings › General › Login Items.")
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+            Text(
+              NotchStrings.string("Requires approval in System Settings › General › Login Items.")
+            )
+            .font(.footnote)
+            .foregroundStyle(.secondary)
             Spacer()
-            Button("Open Login Items…") {
+            Button(NotchStrings.string("Open Login Items…")) {
               launchAtLogin.openSystemSettings()
             }
             .accessibilityIdentifier("settings.openLoginItems")
           }
         case .notFound:
-          Text("Available when running Notch Hub from an installed app bundle.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+          Text(
+            NotchStrings.string("Available when running Notch Hub from an installed app bundle.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
         case .enabled, .notRegistered:
           EmptyView()
         }
@@ -121,44 +125,49 @@
           Text(error)
             .font(.footnote)
             .foregroundStyle(.red)
-            .accessibilityLabel("Launch at login error: \(error)")
+            .accessibilityLabel(NotchStrings.format("Launch at login error: %@", error))
         }
       }
     }
 
     private var appearanceSection: some View {
-      Section("Appearance") {
-        Picker("Style", selection: $settings.values.theme) {
-          Text("Liquid Glass").tag(NotchTheme.liquidGlass)
-          Text("Classic Black").tag(NotchTheme.classicBlack)
+      Section(NotchStrings.string("Appearance")) {
+        Picker(NotchStrings.string("Style"), selection: $settings.values.theme) {
+          Text(NotchStrings.string("Liquid Glass")).tag(NotchTheme.liquidGlass)
+          Text(NotchStrings.string("Classic Black")).tag(NotchTheme.classicBlack)
         }
         .accessibilityIdentifier("settings.theme")
-        Text("The compact notch stays black in both styles so the camera housing blends in.")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+        Text(
+          NotchStrings.string(
+            "The compact notch stays black in both styles so the camera housing blends in.")
+        )
+        .font(.footnote)
+        .foregroundStyle(.secondary)
       }
     }
 
     private var displaySection: some View {
-      Section("Display") {
-        Picker("Show on", selection: $settings.values.displayPolicy) {
-          Text("Active display").tag(DisplayPolicy.followActiveDisplay)
-          Text("Built-in display").tag(DisplayPolicy.builtInDisplay)
-          Text("Primary display").tag(DisplayPolicy.primaryDisplay)
+      Section(NotchStrings.string("Display")) {
+        Picker(NotchStrings.string("Show on"), selection: $settings.values.displayPolicy) {
+          Text(NotchStrings.string("Active display")).tag(DisplayPolicy.followActiveDisplay)
+          Text(NotchStrings.string("Built-in display")).tag(DisplayPolicy.builtInDisplay)
+          Text(NotchStrings.string("Primary display")).tag(DisplayPolicy.primaryDisplay)
           if !displayOptions.isEmpty || disconnectedPinnedID != nil {
             Divider()
             ForEach(displayOptions) { option in
               Text(option.label).tag(option.policy)
             }
             if let pinnedID = disconnectedPinnedID {
-              Text("Disconnected display").tag(DisplayPolicy.pinned(pinnedID))
+              Text(NotchStrings.string("Disconnected display")).tag(DisplayPolicy.pinned(pinnedID))
             }
           }
         }
         .accessibilityIdentifier("settings.displayPolicy")
         if disconnectedPinnedID != nil {
           Text(
-            "The pinned display is disconnected. Showing on the primary display until it returns."
+            NotchStrings.string(
+              "The pinned display is disconnected. Showing on the primary display until it returns."
+            )
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -167,15 +176,15 @@
     }
 
     private var triggerSection: some View {
-      Section("Notch Trigger") {
-        Picker("Open notch", selection: $settings.values.triggerMode) {
-          Text("Hover and click").tag(NotchTriggerMode.hoverAndClick)
-          Text("Click only").tag(NotchTriggerMode.clickOnly)
+      Section(NotchStrings.string("Notch Trigger")) {
+        Picker(NotchStrings.string("Open notch"), selection: $settings.values.triggerMode) {
+          Text(NotchStrings.string("Hover and click")).tag(NotchTriggerMode.hoverAndClick)
+          Text(NotchStrings.string("Click only")).tag(NotchTriggerMode.clickOnly)
         }
         .accessibilityIdentifier("settings.triggerMode")
         if settings.values.triggerMode == .hoverAndClick {
           delaySlider(
-            title: "Hover open delay",
+            title: NotchStrings.string("Hover open delay"),
             value: $settings.values.hoverOpenDelay,
             range: NotchSettings.hoverOpenDelayRange,
             step: 0.01,
@@ -183,30 +192,34 @@
           )
         }
         delaySlider(
-          title: "Hover close delay",
+          title: NotchStrings.string("Hover close delay"),
           value: $settings.values.hoverCloseDelay,
           range: NotchSettings.hoverCloseDelayRange,
           step: 0.05,
           identifier: "settings.hoverCloseDelay"
         )
         if settings.values.triggerMode == .clickOnly {
-          Text("Hovering won't open the notch. Click it or open the Command Palette to expand.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+          Text(
+            NotchStrings.string(
+              "Hovering won't open the notch. Click it or open the Command Palette to expand.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
         }
       }
     }
 
     private var commandPaletteSection: some View {
-      Section("Command Palette") {
+      Section(NotchStrings.string("Command Palette")) {
         ShortcutRecorderView(globalShortcut: globalShortcut)
       }
     }
 
     private var activitiesSection: some View {
-      Section("Live Activities") {
+      Section(NotchStrings.string("Live Activities")) {
         Stepper(
-          "Simultaneous Live Activities: \(settings.values.visibleActivityLimit)",
+          NotchStrings.format(
+            "Simultaneous Live Activities: %lld", settings.values.visibleActivityLimit),
           value: $settings.values.visibleActivityLimit,
           in: NotchSettings.visibleActivityLimits
         )
@@ -222,12 +235,12 @@
       let available = availablePriorityPlugins
 
       VStack(alignment: .leading, spacing: 8) {
-        Text("Priority Order")
+        Text(NotchStrings.string("Priority Order"))
           .font(.subheadline.weight(.medium))
           .accessibilityIdentifier("settings.activityPriorityOrder.header")
 
         if order.isEmpty {
-          Text("Default order (most recently started first).")
+          Text(NotchStrings.string("Default order (most recently started first)."))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("settings.activityPriorityOrder.empty")
@@ -241,7 +254,7 @@
         }
 
         HStack(spacing: 8) {
-          Menu("Add Plugin…") {
+          Menu(NotchStrings.string("Add Plugin…")) {
             ForEach(available) { entry in
               Button(entry.manifest.name) {
                 addPriorityOrderItem(entry.id)
@@ -254,7 +267,7 @@
 
           Spacer()
 
-          Button("Reset to Default") {
+          Button(NotchStrings.string("Reset to Default")) {
             settings.values.activityPriorityOrder = []
           }
           .disabled(order.isEmpty)
@@ -262,8 +275,9 @@
         }
 
         Text(
-          "Higher plugins win ties when activities share the same priority and Smart Context "
-            + "relevance. Critical activities and Focus filters always apply first."
+          NotchStrings.string(
+            "Higher plugins win ties when activities share the same priority and Smart Context "
+              + "relevance. Critical activities and Focus filters always apply first.")
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -294,8 +308,8 @@
         }
         .buttonStyle(.borderless)
         .disabled(index == 0)
-        .help("Move Up")
-        .accessibilityLabel("Move \(name) up")
+        .help(NotchStrings.string("Move Up"))
+        .accessibilityLabel(NotchStrings.format("Move %@ up", name))
         .accessibilityIdentifier("settings.activityPriorityOrder.moveUp.\(pluginID.rawValue)")
 
         Button {
@@ -305,8 +319,8 @@
         }
         .buttonStyle(.borderless)
         .disabled(index == count - 1)
-        .help("Move Down")
-        .accessibilityLabel("Move \(name) down")
+        .help(NotchStrings.string("Move Down"))
+        .accessibilityLabel(NotchStrings.format("Move %@ down", name))
         .accessibilityIdentifier("settings.activityPriorityOrder.moveDown.\(pluginID.rawValue)")
 
         Button(role: .destructive) {
@@ -315,8 +329,8 @@
           Image(systemName: "minus.circle")
         }
         .buttonStyle(.borderless)
-        .help("Remove")
-        .accessibilityLabel("Remove \(name) from priority order")
+        .help(NotchStrings.string("Remove"))
+        .accessibilityLabel(NotchStrings.format("Remove %@ from priority order", name))
         .accessibilityIdentifier("settings.activityPriorityOrder.remove.\(pluginID.rawValue)")
       }
       .accessibilityIdentifier("settings.activityPriorityOrder.row.\(pluginID.rawValue)")
@@ -359,12 +373,13 @@
     }
 
     private var privacySection: some View {
-      Section("Privacy") {
+      Section(NotchStrings.string("Privacy")) {
         Toggle(isOn: $settings.values.isHiddenFromScreenCapture) {
-          Text("Hide from screen capture")
+          Text(NotchStrings.string("Hide from screen capture"))
           Text(
-            "Applies to the notch and file drop panels. Best effort: macOS does not guarantee "
-              + "that every capture tool respects this."
+            NotchStrings.string(
+              "Applies to the notch and file drop panels. Best effort: macOS does not guarantee "
+                + "that every capture tool respects this.")
           )
         }
         .accessibilityIdentifier("settings.hideFromScreenCapture")
@@ -372,14 +387,17 @@
     }
 
     private var focusSection: some View {
-      Section("Focus Filters") {
+      Section(NotchStrings.string("Focus Filters")) {
         LabeledContent(
-          "Focus Filters",
-          value: activities.focusPolicy.isRestricted ? "Active" : "Off"
+          NotchStrings.string("Focus Filters"),
+          value: activities.focusPolicy.isRestricted
+            ? NotchStrings.string("Active") : NotchStrings.string("Off")
         )
         .accessibilityIdentifier("settings.focusFilterStatus")
         Text(
-          "Configure per-Focus plugin visibility and activity filtering in System Settings › Focus."
+          NotchStrings.string(
+            "Configure per-Focus plugin visibility and activity filtering in System Settings › Focus."
+          )
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -399,9 +417,9 @@
           Slider(value: value, in: range, step: step)
             .frame(maxWidth: 180)
             .accessibilityLabel(title)
-            .accessibilityValue("\(milliseconds) milliseconds")
+            .accessibilityValue(NotchStrings.format("%lld milliseconds", milliseconds))
             .accessibilityIdentifier(identifier)
-          Text("\(milliseconds) ms")
+          Text(verbatim: NotchStrings.format("%lld ms", milliseconds))
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .frame(width: 56, alignment: .trailing)
@@ -421,12 +439,16 @@
     private var displayOptions: [DisplayOption] {
       var counts: [String: Int] = [:]
       for display in host.displays {
-        let base = display.name.isEmpty ? "Display \(display.id)" : display.name
+        let base =
+          display.name.isEmpty
+          ? NotchStrings.format("Display %@", String(display.id)) : display.name
         counts[base, default: 0] += 1
       }
       var seen: [String: Int] = [:]
       return host.displays.map { display in
-        let base = display.name.isEmpty ? "Display \(display.id)" : display.name
+        let base =
+          display.name.isEmpty
+          ? NotchStrings.format("Display %@", String(display.id)) : display.name
         let total = counts[base] ?? 1
         let index = (seen[base] ?? 0) + 1
         seen[base] = index
@@ -457,7 +479,9 @@
 
     var body: some View {
       Form {
-        TextField("Search", text: $filter, prompt: Text("Plugin name or description"))
+        TextField(
+          NotchStrings.string("Search"), text: $filter,
+          prompt: Text(NotchStrings.string("Plugin name or description")))
         ForEach(PluginCategory.allCases, id: \.self) { category in
           let entries = entries(in: category)
           if !entries.isEmpty {
@@ -470,19 +494,19 @@
       }
       .formStyle(.grouped)
       .confirmationDialog(
-        "Trust and Enable External Plugin?",
+        NotchStrings.string("Trust and Enable External Plugin?"),
         isPresented: Binding(
           get: { pendingTrust != nil },
           set: { if !$0 { pendingTrust = nil } }
         ),
         presenting: pendingTrust
       ) { approval in
-        Button("Trust & Enable") {
+        Button(NotchStrings.string("Trust & Enable")) {
           _ = externalPlugins.trustAndEnable(
             approval.plugin.id, expectedSHA256: approval.expectedSHA256)
           pendingTrust = nil
         }
-        Button("Cancel", role: .cancel) {
+        Button(NotchStrings.string("Cancel"), role: .cancel) {
           pendingTrust = nil
         }
       } message: { approval in
@@ -490,17 +514,20 @@
         let digestPrefix = String(approval.expectedSHA256.prefix(12))
         let permissions =
           item.manifest.permissions.isEmpty
-          ? "None"
+          ? NotchStrings.string("None")
           : permissionList(item.manifest)
         let executablePath = sanitizedDisplayPath(item.discovered.executableURL.path)
         Text(
-          "\"\(item.manifest.name)\" (\(item.id.rawValue)) will run in a separate process.\n\n"
-            + "SDK version: \(item.discovered.manifest.sdkVersion)\n"
-            + "Executable: \(executablePath)\n"
-            + "Declared permissions: \(permissions)\n"
-            + "Executable SHA-256: \(digestPrefix)…\n\n"
-            + "If the executable changes on disk, trust will be automatically invalidated and "
-            + "disabled."
+          NotchStrings.format(
+            "\"%1$@\" (%2$@) will run in a separate process.\n\n"
+              + "SDK version: %3$@\n"
+              + "Executable: %4$@\n"
+              + "Declared permissions: %5$@\n"
+              + "Executable SHA-256: %6$@…\n\n"
+              + "If the executable changes on disk, trust will be automatically invalidated and "
+              + "disabled.",
+            item.manifest.name, item.id.rawValue, item.discovered.manifest.sdkVersion,
+            executablePath, permissions, digestPrefix)
         )
       }
     }
@@ -518,21 +545,22 @@
     }
 
     private var externalPluginsSection: some View {
-      Section("External Plugins") {
+      Section(NotchStrings.string("External Plugins")) {
         HStack {
-          Button("Open Plugins Folder") {
+          Button(NotchStrings.string("Open Plugins Folder")) {
             openPluginsFolder()
           }
           .accessibilityIdentifier("settings.externalPlugins.openFolder")
-          Button("Rescan") {
+          Button(NotchStrings.string("Rescan")) {
             externalPlugins.rescan()
           }
           .accessibilityIdentifier("settings.externalPlugins.rescan")
           Spacer()
         }
         Text(
-          "External .notchplugin bundles run out-of-process and stay disabled until you explicitly "
-            + "trust their executable SHA-256 digest."
+          NotchStrings.string(
+            "External .notchplugin bundles run out-of-process and stay disabled until you "
+              + "explicitly trust their executable SHA-256 digest.")
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -545,7 +573,7 @@
 
         let filtered = filteredExternalPlugins
         if filtered.isEmpty && externalPlugins.discoveryErrors.isEmpty {
-          Text("No external plugins found.")
+          Text(NotchStrings.string("No external plugins found."))
             .font(.footnote)
             .foregroundStyle(.secondary)
         } else {
@@ -599,10 +627,14 @@
         .disabled(!isTrustedForCurrent)
 
         HStack(spacing: 10) {
-          Text("v\(item.discovered.manifest.version) · SDK \(item.discovered.manifest.sdkVersion)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          Text("SHA-256: \(digestPrefix)…")
+          Text(
+            verbatim: NotchStrings.format(
+              "v%@ · SDK %@", item.discovered.manifest.version,
+              item.discovered.manifest.sdkVersion)
+          )
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          Text(verbatim: NotchStrings.format("SHA-256: %@…", digestPrefix))
             .font(.caption.monospaced())
             .foregroundStyle(.secondary)
           Spacer()
@@ -610,7 +642,7 @@
         }
 
         if !item.manifest.permissions.isEmpty {
-          LabeledContent("May ask for", value: permissionList(item.manifest))
+          LabeledContent(NotchStrings.string("May ask for"), value: permissionList(item.manifest))
             .font(.footnote)
         }
 
@@ -619,20 +651,20 @@
         HStack(spacing: 8) {
           switch item.trustStatus {
           case .untrusted:
-            Button("Trust & Enable…") {
+            Button(NotchStrings.string("Trust & Enable…")) {
               pendingTrust = PendingTrustApproval(
                 plugin: item, expectedSHA256: item.discovered.executableSHA256)
             }
           case .trustInvalidated:
-            Button("Re-approve & Enable…") {
+            Button(NotchStrings.string("Re-approve & Enable…")) {
               pendingTrust = PendingTrustApproval(
                 plugin: item, expectedSHA256: item.discovered.executableSHA256)
             }
-            Button("Revoke", role: .destructive) {
+            Button(NotchStrings.string("Revoke"), role: .destructive) {
               externalPlugins.revokeTrust(for: item.id)
             }
           case .trusted:
-            Button("Revoke", role: .destructive) {
+            Button(NotchStrings.string("Revoke"), role: .destructive) {
               externalPlugins.revokeTrust(for: item.id)
             }
           }
@@ -647,15 +679,15 @@
     ) -> some View {
       switch status {
       case .untrusted:
-        Text("Untrusted")
+        Text(NotchStrings.string("Untrusted"))
           .font(.caption.weight(.medium))
           .foregroundStyle(.secondary)
       case .trusted:
-        Text("Trusted")
+        Text(NotchStrings.string("Trusted"))
           .font(.caption.weight(.medium))
           .foregroundStyle(.green)
       case .trustInvalidated:
-        Text("Executable Changed — Re-approval Required")
+        Text(NotchStrings.string("Executable Changed — Re-approval Required"))
           .font(.caption.weight(.medium))
           .foregroundStyle(.orange)
       }
@@ -669,19 +701,19 @@
       case .stopped:
         EmptyView()
       case .starting:
-        Text("Starting…")
+        Text(NotchStrings.string("Starting…"))
           .font(.footnote)
           .foregroundStyle(.secondary)
       case .running:
-        Text("Running in isolated process")
+        Text(NotchStrings.string("Running in isolated process"))
           .font(.footnote)
           .foregroundStyle(.green)
       case .failed(let reason):
-        Text("Failed: \(reason)")
+        Text(verbatim: NotchStrings.format("Failed: %@", reason))
           .font(.footnote)
           .foregroundStyle(.red)
       case .crashed(let exitCode, let reason):
-        Text("Crashed (exit \(exitCode)): \(reason)")
+        Text(verbatim: NotchStrings.format("Crashed (exit %d): %@", exitCode, reason))
           .font(.footnote)
           .foregroundStyle(.red)
       }
@@ -709,11 +741,11 @@
         Text(entry.manifest.summary)
       }
       if !entry.manifest.permissions.isEmpty {
-        LabeledContent("May ask for", value: permissionList(entry.manifest))
+        LabeledContent(NotchStrings.string("May ask for"), value: permissionList(entry.manifest))
       }
       if case .failed(let reason) = entry.state {
-        LabeledContent("Could not start: \(reason)") {
-          Button("Try Again") { plugins.setEnabled(true, for: entry.id) }
+        LabeledContent(NotchStrings.format("Could not start: %@", reason)) {
+          Button(NotchStrings.string("Try Again")) { plugins.setEnabled(true, for: entry.id) }
         }
       }
       if let settings = plugins.activePlugin(entry.id)?.makeSettingsView() {
@@ -737,11 +769,11 @@
   extension PluginCategory {
     fileprivate var displayName: String {
       switch self {
-      case .communication: "Communication"
-      case .developer: "Developer"
-      case .media: "Media"
-      case .productivity: "Productivity"
-      case .system: "System"
+      case .communication: NotchStrings.string("Communication")
+      case .developer: NotchStrings.string("Developer")
+      case .media: NotchStrings.string("Media")
+      case .productivity: NotchStrings.string("Productivity")
+      case .system: NotchStrings.string("System")
       }
     }
   }
@@ -749,21 +781,21 @@
   extension PluginPermission {
     fileprivate var displayName: String {
       switch self {
-      case .accessibility: "Accessibility"
-      case .audioCapture: "System Audio Recording"
-      case .automation: "Automation"
-      case .bluetooth: "Bluetooth"
-      case .calendars: "Calendars"
-      case .camera: "Camera"
-      case .downloadsFolder: "Downloads Folder"
-      case .keychain: "Keychain"
-      case .localNetwork: "Local Network"
-      case .location: "Location"
-      case .microphone: "Microphone"
-      case .notifications: "Notifications"
-      case .reminders: "Reminders"
-      case .screenRecording: "Screen Recording"
-      case .speechRecognition: "Speech Recognition"
+      case .accessibility: NotchStrings.string("Accessibility")
+      case .audioCapture: NotchStrings.string("System Audio Recording")
+      case .automation: NotchStrings.string("Automation")
+      case .bluetooth: NotchStrings.string("Bluetooth")
+      case .calendars: NotchStrings.string("Calendars")
+      case .camera: NotchStrings.string("Camera")
+      case .downloadsFolder: NotchStrings.string("Downloads Folder")
+      case .keychain: NotchStrings.string("Keychain")
+      case .localNetwork: NotchStrings.string("Local Network")
+      case .location: NotchStrings.string("Location")
+      case .microphone: NotchStrings.string("Microphone")
+      case .notifications: NotchStrings.string("Notifications")
+      case .reminders: NotchStrings.string("Reminders")
+      case .screenRecording: NotchStrings.string("Screen Recording")
+      case .speechRecognition: NotchStrings.string("Speech Recognition")
       }
     }
   }

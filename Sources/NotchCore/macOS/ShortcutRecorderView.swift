@@ -16,10 +16,13 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        LabeledContent("Global shortcut") {
+        LabeledContent(NotchStrings.string("Global shortcut")) {
           HStack(spacing: 8) {
             shortcutBadge
-            Button(model.isRecording ? "Press shortcut…" : "Record Shortcut…") {
+            Button(
+              model.isRecording
+                ? NotchStrings.string("Press shortcut…") : NotchStrings.string("Record Shortcut…")
+            ) {
               if model.isRecording {
                 model.stopRecording()
               } else {
@@ -28,26 +31,33 @@
             }
             .disabled(!model.globalShortcut.isAvailable)
             .accessibilityLabel(
-              model.isRecording ? "Cancel recording shortcut" : "Record Command Palette shortcut"
+              model.isRecording
+                ? NotchStrings.string("Cancel recording shortcut")
+                : NotchStrings.string("Record Command Palette shortcut")
             )
             .accessibilityIdentifier("settings.commandPaletteShortcut.record")
 
             if model.globalShortcut.shortcut != .recommendedCommandPalette {
-              Button("Default (\(GlobalShortcut.recommendedCommandPalette.displayString))") {
+              Button(
+                NotchStrings.format(
+                  "Default (%@)", GlobalShortcut.recommendedCommandPalette.displayString)
+              ) {
                 model.applyShortcut(.recommendedCommandPalette)
               }
               .disabled(!model.globalShortcut.isAvailable)
               .accessibilityLabel(
-                "Use default shortcut \(GlobalShortcut.recommendedCommandPalette.accessibilityDescription)"
+                NotchStrings.format(
+                  "Use default shortcut %@",
+                  GlobalShortcut.recommendedCommandPalette.accessibilityDescription)
               )
               .accessibilityIdentifier("settings.commandPaletteShortcut.default")
             }
 
             if model.globalShortcut.shortcut != nil {
-              Button("Clear") {
+              Button(NotchStrings.string("Clear")) {
                 model.applyShortcut(nil)
               }
-              .accessibilityLabel("Clear Command Palette shortcut")
+              .accessibilityLabel(NotchStrings.string("Clear Command Palette shortcut"))
               .accessibilityIdentifier("settings.commandPaletteShortcut.clear")
             }
           }
@@ -77,36 +87,43 @@
 
     private var shortcutBadge: some View {
       let current = model.globalShortcut.shortcut
-      return Text(model.isRecording ? "Waiting…" : (current?.displayString ?? "Not Set"))
-        .font(.callout.monospaced())
-        .foregroundStyle(model.isRecording || current == nil ? .secondary : .primary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color.primary.opacity(model.isRecording ? 0.12 : 0.06))
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(
-              model.isRecording ? Color.accentColor : Color.primary.opacity(0.15),
-              lineWidth: model.isRecording ? 1.5 : 1
-            )
-        )
-        .accessibilityLabel(
-          model.isRecording
-            ? "Recording new shortcut"
-            : (current.map { "Current shortcut: \($0.accessibilityDescription)" }
-              ?? "No shortcut set")
-        )
+      return Text(
+        model.isRecording
+          ? NotchStrings.string("Waiting…")
+          : (current?.displayString ?? NotchStrings.string("Not Set"))
+      )
+      .font(.callout.monospaced())
+      .foregroundStyle(model.isRecording || current == nil ? .secondary : .primary)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 3)
+      .background(
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .fill(Color.primary.opacity(model.isRecording ? 0.12 : 0.06))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .strokeBorder(
+            model.isRecording ? Color.accentColor : Color.primary.opacity(0.15),
+            lineWidth: model.isRecording ? 1.5 : 1
+          )
+      )
+      .accessibilityLabel(
+        model.isRecording
+          ? NotchStrings.string("Recording new shortcut")
+          : (current.map {
+            NotchStrings.format("Current shortcut: %@", $0.accessibilityDescription)
+          }
+            ?? NotchStrings.string("No shortcut set"))
+      )
     }
 
     @ViewBuilder
     private var statusFootnote: some View {
       if model.isRecording {
         Text(
-          "Press a shortcut with Command, Option, or Control. "
-            + "Press Esc to cancel, or Delete to clear."
+          NotchStrings.string(
+            "Press a shortcut with Command, Option, or Control. "
+              + "Press Esc to cancel, or Delete to clear.")
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -115,8 +132,9 @@
         switch model.globalShortcut.status {
         case .registered(let shortcut):
           Text(
-            "Press \(shortcut.displayString) anywhere to toggle the Command Palette. "
-              + "No Accessibility permission required."
+            NotchStrings.format(
+              "Press %@ anywhere to toggle the Command Palette. "
+                + "No Accessibility permission required.", shortcut.displayString)
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -127,8 +145,10 @@
               .foregroundStyle(.orange)
               .accessibilityHidden(true)
             Text(
-              "Could not register \(shortcut.displayString) (error \(osStatus)). "
-                + "It may already be in use by another app or macOS."
+              NotchStrings.format(
+                "Could not register %@ (error %d). "
+                  + "It may already be in use by another app or macOS.",
+                shortcut.displayString, osStatus)
             )
             .font(.footnote)
             .foregroundStyle(.orange)
@@ -136,22 +156,24 @@
           .accessibilityIdentifier("settings.commandPaletteShortcut.status")
         case .suspended:
           Text(
-            "Press a shortcut with Command, Option, or Control. "
-              + "Press Esc to cancel, or Delete to clear."
+            NotchStrings.string(
+              "Press a shortcut with Command, Option, or Control. "
+                + "Press Esc to cancel, or Delete to clear.")
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
           .accessibilityIdentifier("settings.commandPaletteShortcut.status")
         case .disabled:
           Text(
-            "Optional. Assign a shortcut to toggle the Command Palette from any app "
-              + "without Accessibility permission."
+            NotchStrings.string(
+              "Optional. Assign a shortcut to toggle the Command Palette from any app "
+                + "without Accessibility permission.")
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
           .accessibilityIdentifier("settings.commandPaletteShortcut.status")
         case .unavailable:
-          Text("Global shortcuts are unavailable in this environment.")
+          Text(NotchStrings.string("Global shortcuts are unavailable in this environment."))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("settings.commandPaletteShortcut.status")
@@ -236,12 +258,13 @@
       if let error = candidate.validationError {
         switch error {
         case .missingPrimaryModifier:
-          validationMessage = "Include Command, Option, or Control with the key."
+          validationMessage = NotchStrings.string(
+            "Include Command, Option, or Control with the key.")
         case .unsupportedKeyCode:
-          validationMessage = "That key can't be used as a global shortcut."
+          validationMessage = NotchStrings.string("That key can't be used as a global shortcut.")
         case .reservedSystemShortcut:
-          validationMessage =
-            "\(candidate.displayString) is reserved by macOS. Choose another shortcut."
+          validationMessage = NotchStrings.format(
+            "%@ is reserved by macOS. Choose another shortcut.", candidate.displayString)
         }
         return nil
       }

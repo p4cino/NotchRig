@@ -11,9 +11,9 @@
     @State private var selectedDisplayID: String?
 
     var body: some View {
-      Section("Per-Display Settings") {
-        Picker("Configure", selection: $selectedDisplayID) {
-          Text("All displays (default)").tag(String?.none)
+      Section(NotchStrings.string("Per-Display Settings")) {
+        Picker(NotchStrings.string("Configure"), selection: $selectedDisplayID) {
+          Text(NotchStrings.string("All displays (default)")).tag(String?.none)
           ForEach(choices) { choice in
             Text(choice.label).tag(choice.id as String?)
           }
@@ -23,15 +23,19 @@
         if let displayID = selectedDisplayID {
           controls(for: displayID)
           Text(
-            "A display without its own settings uses the global ones. Settings are remembered "
-              + "when a display is unplugged."
+            NotchStrings.string(
+              "A display without its own settings uses the global ones. Settings are remembered "
+                + "when a display is unplugged.")
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
         } else {
-          Text("Each display uses these global settings unless you customize it below.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+          Text(
+            NotchStrings.string(
+              "Each display uses these global settings unless you customize it below.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
         }
       }
       .onChange(of: host.displays.map(\.stableID), initial: true) { _, _ in
@@ -45,7 +49,7 @@
     @ViewBuilder
     private func controls(for displayID: String) -> some View {
       Toggle(
-        "Show notch on this display",
+        NotchStrings.string("Show notch on this display"),
         isOn: configurationBinding(
           for: displayID,
           read: { $0.isNotchShown ?? true },
@@ -55,34 +59,35 @@
       .accessibilityIdentifier("settings.display.isNotchShown")
 
       Picker(
-        "Style",
+        NotchStrings.string("Style"),
         selection: configurationBinding(
           for: displayID,
           read: { $0.theme },
           write: { $0.theme = $1 }
         )
       ) {
-        Text("Same as all displays").tag(NotchTheme?.none)
-        Text("Liquid Glass").tag(NotchTheme.liquidGlass as NotchTheme?)
-        Text("Classic Black").tag(NotchTheme.classicBlack as NotchTheme?)
+        Text(NotchStrings.string("Same as all displays")).tag(NotchTheme?.none)
+        Text(NotchStrings.string("Liquid Glass")).tag(NotchTheme.liquidGlass as NotchTheme?)
+        Text(NotchStrings.string("Classic Black")).tag(NotchTheme.classicBlack as NotchTheme?)
       }
       .accessibilityIdentifier("settings.display.theme")
 
       Picker(
-        "Open notch",
+        NotchStrings.string("Open notch"),
         selection: configurationBinding(
           for: displayID,
           read: { $0.triggerMode },
           write: { $0.triggerMode = $1 }
         )
       ) {
-        Text("Same as all displays").tag(NotchTriggerMode?.none)
-        Text("Hover and click").tag(NotchTriggerMode.hoverAndClick as NotchTriggerMode?)
-        Text("Click only").tag(NotchTriggerMode.clickOnly as NotchTriggerMode?)
+        Text(NotchStrings.string("Same as all displays")).tag(NotchTriggerMode?.none)
+        Text(NotchStrings.string("Hover and click")).tag(
+          NotchTriggerMode.hoverAndClick as NotchTriggerMode?)
+        Text(NotchStrings.string("Click only")).tag(NotchTriggerMode.clickOnly as NotchTriggerMode?)
       }
       .accessibilityIdentifier("settings.display.triggerMode")
 
-      DisclosureGroup("Plugins on this display") {
+      DisclosureGroup(NotchStrings.string("Plugins on this display")) {
         ForEach(hub.assignablePluginEntries) { entry in
           Toggle(
             entry.manifest.name,
@@ -103,7 +108,7 @@
       }
       .accessibilityIdentifier("settings.display.plugins")
 
-      Button("Reset this display", role: .destructive) {
+      Button(NotchStrings.string("Reset this display"), role: .destructive) {
         settings.resetConfiguration(forDisplay: displayID)
       }
       .accessibilityIdentifier("settings.display.reset")
@@ -159,7 +164,8 @@
 
     private var connectedChoices: [DisplayChoice] {
       func baseName(_ display: DisplayMetrics) -> String {
-        display.name.isEmpty ? "Display \(display.id)" : display.name
+        display.name.isEmpty
+          ? NotchStrings.format("Display %@", String(display.id)) : display.name
       }
 
       // Twins (same base name) are numbered by stableID, not by array order, so a label does
@@ -184,7 +190,9 @@
         .map { displayID, configuration in
           DisplayChoice(
             id: displayID,
-            label: "\(configuration.lastKnownName ?? "Disconnected display") (disconnected)"
+            label: NotchStrings.format(
+              "%@ (disconnected)",
+              configuration.lastKnownName ?? NotchStrings.string("Disconnected display"))
           )
         }
         .sorted { ($0.label, $0.id) < ($1.label, $1.id) }

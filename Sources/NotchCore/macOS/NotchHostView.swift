@@ -186,11 +186,11 @@
           PluginTabBar(entries: visibleEntries, selection: hub.expandedPlugin) {
             hub.host.selectedPlugin = $0
           }
-          Button("Command Palette", systemImage: "magnifyingglass") {
+          Button(NotchStrings.string("Command Palette"), systemImage: "magnifyingglass") {
             hub.host.openCommandPalette()
           }
           .labelStyle(.iconOnly)
-          .help("Command Palette")
+          .help(NotchStrings.string("Command Palette"))
         }
         selectedContent
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -240,15 +240,16 @@
         || hub.externalPlugins.hasRunningPlugin
       {
         ContentUnavailableView(
-          "Hidden by Focus",
+          NotchStrings.string("Hidden by Focus"),
           systemImage: "moon.fill",
-          description: Text("Your active Focus filter hides all enabled plugins.")
+          description: Text(
+            NotchStrings.string("Your active Focus filter hides all enabled plugins."))
         )
       } else {
         ContentUnavailableView(
-          "No Active Plugins",
+          NotchStrings.string("No Active Plugins"),
           systemImage: "puzzlepiece.extension",
-          description: Text("Turn plugins on in Settings › Plugins.")
+          description: Text(NotchStrings.string("Turn plugins on in Settings › Plugins."))
         )
       }
     }
@@ -302,7 +303,7 @@
 
     var body: some View {
       VStack(spacing: 10) {
-        Text("Drop the files on one of these")
+        Text(NotchStrings.string("Drop the files on one of these"))
           .font(.callout)
           .foregroundStyle(.secondary)
         HStack(spacing: 12) {
@@ -355,7 +356,7 @@
             style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: [6, 4]))
       )
       .accessibilityElement(children: .combine)
-      .accessibilityLabel("Drop files on \(choice.title)")
+      .accessibilityLabel(NotchStrings.format("Drop files on %@", choice.title))
       .onDrop(
         of: [.fileURL],
         delegate: FileDropTileDelegate(hub: hub, id: choice.id, isTargeted: $isTargeted))

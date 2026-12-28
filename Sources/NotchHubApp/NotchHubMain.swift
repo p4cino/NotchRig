@@ -28,17 +28,17 @@ private struct MenuBarContent: View {
   @Environment(\.openSettings) private var openSettings
 
   var body: some View {
-    Button("Command Palette", action: openCommandPalette)
-    Button("Settings…") {
+    Button(AppStrings.string("Command Palette"), action: openCommandPalette)
+    Button(AppStrings.string("Settings…")) {
       // A menu bar app is never frontmost, so its window would open behind the current app.
       NSApp.activate()
       openSettings()
     }
     .keyboardShortcut(",")
-    Button("Check for Updates…", action: updater.checkForUpdates)
+    Button(AppStrings.string("Check for Updates…"), action: updater.checkForUpdates)
       .disabled(!updater.canCheckForUpdates)
     Divider()
-    Button("Quit Notch Hub") {
+    Button(AppStrings.string("Quit Notch Hub")) {
       NSApp.terminate(nil)
     }
     .keyboardShortcut("q")

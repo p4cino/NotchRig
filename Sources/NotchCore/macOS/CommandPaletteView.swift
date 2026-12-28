@@ -13,7 +13,7 @@
       let results = hub.searchCommands(query)
       let activeSelection = results.isEmpty ? 0 : min(selection, results.count - 1)
       VStack(spacing: 8) {
-        TextField("Search commands", text: $query)
+        TextField(NotchStrings.string("Search commands"), text: $query)
           .textFieldStyle(.plain)
           .font(.title3)
           .focused($isQueryFocused)
@@ -40,7 +40,7 @@
       activeSelection: Int
     ) -> some View {
       if results.isEmpty {
-        Text("No matching commands")
+        Text(NotchStrings.string("No matching commands"))
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {

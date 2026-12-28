@@ -302,6 +302,15 @@ if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/version.json" ]]; 
   echo "error: Metadata.appintents/version.json missing inside app bundle" >&2
   exit 1
 fi
+for resource_bundle in NotchHub_NotchCore NotchHub_NotchHubApp; do
+  for language in en pl; do
+    strings_file="$STAGE_APP/Contents/Resources/$resource_bundle.bundle/Contents/Resources/$language.lproj/Localizable.strings"
+    if [[ ! -f "$strings_file" ]]; then
+      echo "error: compiled $language localization missing: $strings_file" >&2
+      exit 1
+    fi
+  done
+done
 codesign --verify --deep --strict "$STAGE_APP"
 
 DEST_APP="$OUTPUT_DIR_ABS/NotchHub.app"
