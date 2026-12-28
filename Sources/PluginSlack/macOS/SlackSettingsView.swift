@@ -33,6 +33,19 @@
           "Checks Slack every 2 minutes in the background and shows how many are new, never what they say. Off by default."
         )
       }
+      Toggle(isOn: $model.configuration.callStatusEnabled) {
+        Text("Set my status during calls")
+        Text(
+          "While the Meeting Status plugin sees a call, sets the status below, and clears the status when the call ends. A status you had before is not restored. Needs the Meeting Status plugin turned on. Off by default."
+        )
+      }
+      if model.configuration.callStatusEnabled {
+        Picker("Status during calls", selection: $model.configuration.callPresetID) {
+          ForEach(model.configuration.presets) { preset in
+            Text(verbatim: preset.name.isEmpty ? preset.text : preset.name).tag(Optional(preset.id))
+          }
+        }
+      }
       ForEach($model.configuration.presets) { $preset in
         PresetEditor(preset: $preset) {
           model.configuration.presets.removeAll { $0.id == preset.id }

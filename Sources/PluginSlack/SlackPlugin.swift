@@ -25,23 +25,33 @@ public final class SlackPlugin: NotchPlugin {
   private let keychain: any KeychainStore
   private let service: any SlackService
   private let clock: SlackClock
+  private let isInCall: SlackCallSignal
 
   #if os(macOS)
-    public convenience init() {
+    /// `isInCall` reports whether a call is on, or `nil` when nothing can tell. The app wires it to
+    /// the Meeting Status plugin, because a plugin cannot import another plugin. It is read only
+    /// when the user turned on the call status, and inside an observation, so nothing polls.
+    public convenience init(isInCall: @escaping @MainActor @Sendable () -> Bool? = { nil }) {
       self.init(
         keychain: SystemKeychain(),
-        service: SlackWebAPI(http: URLSessionSlackHTTPClient()), clock: .system)
+        service: SlackWebAPI(http: URLSessionSlackHTTPClient()), clock: .system,
+        isInCall: isInCall)
     }
   #endif
 
-  init(keychain: any KeychainStore, service: any SlackService, clock: SlackClock) {
+  init(
+    keychain: any KeychainStore, service: any SlackService, clock: SlackClock,
+    isInCall: @escaping SlackCallSignal = { nil }
+  ) {
     self.keychain = keychain
     self.service = service
     self.clock = clock
+    self.isInCall = isInCall
   }
 
   public func start(context: PluginContext) {
-    let model = SlackModel(context: context, keychain: keychain, service: service, clock: clock)
+    let model = SlackModel(
+      context: context, keychain: keychain, service: service, clock: clock, isInCall: isInCall)
     self.model = model
     model.begin()
   }

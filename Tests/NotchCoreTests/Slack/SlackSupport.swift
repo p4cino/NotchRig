@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import Observation
 import PluginKeychain
 import Synchronization
 import Testing
@@ -212,6 +213,22 @@ struct SlackRefusingKeychain: KeychainStore {
   func removeSecret(for item: KeychainItem) async throws {}
 }
 
+// MARK: Calls
+
+/// A call signal the test flips by hand. Observable, like the Meeting Status model it stands for.
+@MainActor
+@Observable
+final class SlackFakeCall {
+  /// `nil` stands for "no detector".
+  var isInCall: Bool? = false
+  var reads = 0
+
+  func read() -> Bool? {
+    reads += 1
+    return isInCall
+  }
+}
+
 // MARK: Hub
 
 /// A hub with the plugin registered on a fake clock.
@@ -236,12 +253,16 @@ final class SlackFixture {
     alerts: Bool = false,
     seen: Double? = nil,
     service: any SlackService = SlackFakeService(),
-    keychain: (any KeychainStore)? = nil
+    keychain: (any KeychainStore)? = nil,
+    callStatus: Bool = false,
+    call: SlackFakeCall? = nil
   ) throws {
     let store = InMemoryStore()
     var configuration = SlackConfiguration()
     configuration.hasToken = hasToken
     configuration.mentionAlertsEnabled = alerts
+    configuration.callStatusEnabled = callStatus
+    configuration.callPresetID = callStatus ? configuration.presets.first?.id : nil
     try store.setValue(configuration, forKey: Self.configurationKey)
     if let seen { try store.setValue(SlackSeenState(timestamp: seen), forKey: Self.seenKey) }
     let testClock = TestClock()
@@ -252,7 +273,9 @@ final class SlackFixture {
     let hub = NotchHub(store: store)
     let slackClock = SlackClock(now: { testClock.now }, sleep: { try await testClock.sleep($0) })
     try hub.plugins.register(SlackPlugin.self) {
-      SlackPlugin(keychain: keychain, service: service, clock: slackClock)
+      SlackPlugin(
+        keychain: keychain, service: service, clock: slackClock,
+        isInCall: { call?.read() ?? nil })
     }
     self.store = store
     self.hub = hub

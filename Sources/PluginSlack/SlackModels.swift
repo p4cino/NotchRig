@@ -142,6 +142,8 @@ struct SlackStatusPreset: Codable, Hashable, Identifiable, Sendable {
       name: "In a meeting", text: "In a meeting", emoji: ":spiral_calendar_pin:",
       durationMinutes: 60),
     SlackStatusPreset(name: "Focus", text: "Focusing", emoji: ":headphones:", durationMinutes: 120),
+    SlackStatusPreset(
+      name: "In a call", text: "In a call", emoji: ":telephone_receiver:", durationMinutes: 120),
     SlackStatusPreset(name: "Lunch", text: "Lunch", emoji: ":hamburger:", durationMinutes: 45),
   ]
 }
@@ -154,17 +156,38 @@ struct SlackConfiguration: Codable, Equatable, Sendable {
   var hasToken = false
   /// Off by default: polling in the background and the notch alert are opt-in.
   var mentionAlertsEnabled = false
+  /// Off by default: sets a status by itself while the Meeting Status plugin sees a call.
+  var callStatusEnabled = false
+  /// The preset used during a call. It is also the safety net: its duration ends the status even
+  /// if Notch Hub quits before the call ends.
+  var callPresetID: UUID?
   var presets = SlackStatusPreset.defaults {
     didSet { if presets.count > Self.maximumPresets { presets = Array(oldValue) } }
   }
 
   init() {}
 
+  /// A call needs a preset that exists: one that was removed is forgotten, and switching the call
+  /// status on picks the first preset.
+  func withValidCallPreset() -> SlackConfiguration {
+    var copy = self
+    if let id = copy.callPresetID, !copy.presets.contains(where: { $0.id == id }) {
+      copy.callPresetID = nil
+    }
+    if copy.callStatusEnabled, copy.callPresetID == nil, let first = copy.presets.first {
+      copy.callPresetID = first.id
+    }
+    return copy
+  }
+
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     hasToken = try container.decodeIfPresent(Bool.self, forKey: .hasToken) ?? false
     mentionAlertsEnabled =
       try container.decodeIfPresent(Bool.self, forKey: .mentionAlertsEnabled) ?? false
+    callStatusEnabled =
+      try container.decodeIfPresent(Bool.self, forKey: .callStatusEnabled) ?? false
+    callPresetID = try container.decodeIfPresent(UUID.self, forKey: .callPresetID)
     let stored = try container.decodeIfPresent([SlackStatusPreset].self, forKey: .presets)
     presets = stored.map { Array($0.prefix(Self.maximumPresets)) } ?? SlackStatusPreset.defaults
   }

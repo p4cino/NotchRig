@@ -15,6 +15,9 @@ struct SlackClock: Sendable {
   )
 }
 
+/// Whether a call is on, `nil` when nothing can tell. Read inside an observation.
+typealias SlackCallSignal = @MainActor @Sendable () -> Bool?
+
 /// Mentions, the status presets and the polling behind them.
 ///
 /// Nothing here touches the Keychain or the network until the user saved a token **and** either
@@ -55,13 +58,19 @@ final class SlackModel {
   private(set) var unreadCount = 0
   private(set) var isTabVisible = false
   var configuration: SlackConfiguration {
-    didSet { configurationChanged(from: oldValue) }
+    didSet {
+      // Assigned here, directly, so that observers do not run a second time.
+      let valid = configuration.withValidCallPreset()
+      if valid != configuration { configuration = valid }
+      configurationChanged(from: oldValue)
+    }
   }
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let keychain: any KeychainStore
   @ObservationIgnored private let service: any SlackService
   @ObservationIgnored private let clock: SlackClock
+  @ObservationIgnored private let isInCall: SlackCallSignal
   @ObservationIgnored private var pollTask: Task<Void, Never>?
   @ObservationIgnored private var pollInterval: TimeInterval?
   /// `false` for the single poll of a Refresh that nothing else wants polling for.
@@ -101,16 +110,24 @@ final class SlackModel {
   @ObservationIgnored private var announcedUpTo: Double = 0
   @ObservationIgnored private var isAlertShown = false
   @ObservationIgnored private var isShutDown = false
+  /// Bumped whenever call tracking is armed again or stopped; a late notification is ignored.
+  @ObservationIgnored private var callGeneration: UInt64 = 0
+  @ObservationIgnored private var lastCallState: Bool?
+  /// True while the status on Slack is the one a call set and the user has not changed since.
+  @ObservationIgnored private var isCallStatusActive = false
 
   init(
     context: PluginContext, keychain: any KeychainStore, service: any SlackService,
-    clock: SlackClock
+    clock: SlackClock, isInCall: @escaping SlackCallSignal = { nil }
   ) {
     self.context = context
+    self.isInCall = isInCall
     self.keychain = keychain
     self.service = service
     self.clock = clock
-    configuration = context.preference(forKey: Self.configurationKey) ?? SlackConfiguration()
+    configuration =
+      (context.preference(forKey: Self.configurationKey) ?? SlackConfiguration())
+      .withValidCallPreset()
     seen = context.preference(forKey: Self.seenKey) ?? SlackSeenState()
   }
 
@@ -123,11 +140,13 @@ final class SlackModel {
   func begin() {
     publishCommands()
     reconcile()
+    armCallTracking()
   }
 
   /// Cancels everything the host cannot see. The context is still valid here.
   func shutDown() {
     isShutDown = true
+    callGeneration &+= 1
     pollGeneration &+= 1
     tokenEpoch &+= 1
     pollTask?.cancel()
@@ -497,6 +516,8 @@ final class SlackModel {
   }
 
   private func setStatus(_ status: SlackStatus, done: String) {
+    // Whatever the user sets is theirs: the end of a call no longer clears it.
+    isCallStatusActive = false
     perform(done: done) { service, token in
       try await service.setStatus(token: token, status: status)
     }
@@ -513,26 +534,33 @@ final class SlackModel {
 
   /// One write at a time. A request that may already have reached Slack is never cancelled to
   /// make room for another.
+  /// Returns whether the request was started.
+  @discardableResult
   private func perform(
     done: String,
     _ work: @escaping @Sendable (any SlackService, String) async throws -> Void,
-    onSuccess: @escaping @MainActor () -> Void = {}
-  ) {
-    guard !isShutDown else { return }
+    queued: Bool = false,
+    onSuccess: @escaping @MainActor () -> Void = {},
+    onFailure: @escaping @MainActor () -> Void = {}
+  ) -> Bool {
+    guard !isShutDown else { return false }
     guard configuration.hasToken else {
       notice = SlackError.missingToken.description
-      return
+      return false
     }
     guard !isUpdatingToken else {
       notice = "The token is being updated. Try again in a moment."
-      return
+      return false
     }
-    guard !isBusy else { return }
+    // A change the user asked for is dropped while another is in flight; one that a call asked
+    // for waits its turn, so the end of a call never gets lost behind its start.
+    guard !isBusy || queued else { return false }
+    let previous = isBusy ? actionTask : nil
     if let pause = pauseRemaining() {
       notice =
         "Slack is limiting requests. Try again at "
         + clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened) + "."
-      return
+      return false
     }
     isBusy = true
     notice = nil
@@ -541,8 +569,9 @@ final class SlackModel {
     let epoch = tokenEpoch
     actionTask = context.run { [weak self] in
       defer { self?.finishAction(serial) }
+      await previous?.value
       do {
-        guard let self else { return }
+        guard let self, !Task.isCancelled else { return }
         let token = try await currentToken(epoch: epoch)
         try await work(service, token)
         guard !isShutDown, tokenEpoch == epoch else { return }
@@ -554,11 +583,12 @@ final class SlackModel {
         return
       } catch {
         guard let self, !isShutDown, tokenEpoch == epoch else { return }
+        onFailure()
         handleActionFailure(error)
       }
     }
+    return true
   }
-
   private func finishAction(_ serial: UInt64) {
     guard actionSerial == serial else { return }
     isBusy = false
@@ -578,6 +608,70 @@ final class SlackModel {
     default:
       break
     }
+  }
+
+  // MARK: Calls
+
+  /// Watches the call signal while the user wants their status set during calls. It is an
+  /// observation, not a timer: nothing runs until the signal changes.
+  private func armCallTracking() {
+    callGeneration &+= 1
+    guard !isShutDown, configuration.callStatusEnabled, configuration.hasToken else {
+      lastCallState = nil
+      return
+    }
+    let generation = callGeneration
+    let inCall = withObservationTracking {
+      isInCall() ?? false
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.callSignalChanged(generation) }
+    }
+    callStateChanged(to: inCall)
+  }
+
+  private func callSignalChanged(_ generation: UInt64) {
+    guard !isShutDown, callGeneration == generation else { return }
+    armCallTracking()
+  }
+
+  private func callStateChanged(to inCall: Bool) {
+    let before = lastCallState
+    lastCallState = inCall
+    if inCall, before != true {
+      beginCallStatus()
+    } else if !inCall, before == true {
+      endCallStatus()
+    }
+  }
+
+  private func beginCallStatus() {
+    guard !isHalted else { return }
+    guard
+      let preset = configuration.presets.first(where: { $0.id == configuration.callPresetID }),
+      let status = preset.status(now: clock.now())
+    else {
+      notice = "Choose a status for calls in Settings › Plugins."
+      return
+    }
+    // Marked at once: a call that ends before Slack answered must still clear the status.
+    isCallStatusActive = true
+    let started = perform(
+      done: "Call status set.",
+      { service, token in
+        try await service.setStatus(token: token, status: status)
+      }, queued: true,
+      onFailure: { [weak self] in self?.isCallStatusActive = false })
+    if !started { isCallStatusActive = false }
+  }
+
+  private func endCallStatus() {
+    guard isCallStatusActive else { return }
+    isCallStatusActive = false
+    perform(
+      done: "Call status cleared.",
+      { service, token in
+        try await service.setStatus(token: token, status: .cleared)
+      }, queued: true)
   }
 
   // MARK: The token
@@ -634,7 +728,10 @@ final class SlackModel {
       guard let self, updateSerial == serial else { return }
       isUpdatingToken = false
       // Polling resumes only now: until here no request could read the old token.
-      if finished == true { reconcile() }
+      if finished == true {
+        reconcile()
+        armCallTracking()
+      }
     }
   }
 
@@ -719,6 +816,12 @@ final class SlackModel {
       reconcile()
     } else if configuration.hasToken != old.hasToken {
       reconcile()
+    }
+    if configuration.callStatusEnabled != old.callStatusEnabled
+      || configuration.callPresetID != old.callPresetID
+      || configuration.hasToken != old.hasToken
+    {
+      armCallTracking()
     }
   }
 
