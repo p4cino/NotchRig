@@ -113,7 +113,7 @@ struct FocusPluginHidingTests {
     #expect(hub.visibleActivities.map(\.id.plugin) == [optInID])
   }
 
-  @Test func hidingChangesNoSettingAndStartsNoPluginTwice() {
+  @Test func hidingChangesNoSettingAndDisablesNoPlugin() {
     let overrides = hub.settings.values.pluginOverrides
     let storage = store.storage
     let states = hub.plugins.entries.map(\.state)
