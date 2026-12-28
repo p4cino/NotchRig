@@ -710,6 +710,42 @@ struct SlackModelTokenRaceTests {
   }
 }
 
+struct SlackModelTokenGateTests {
+  @MainActor
+  @Test func twoUpdatesInOneTurnNeverLeaveTheGateClosed() async throws {
+    let fixture = try SlackFixture(hasToken: false)
+    let model = try #require(fixture.model)
+    // The first update is cancelled before it can run.
+    #expect(model.saveToken("xoxp-1111111111-FIRSTFIRST-aaaaaa"))
+    model.removeToken()
+    try await waitUntil { await fixture.storedToken == nil && !model.configuration.hasToken }
+    await settle()
+
+    #expect(model.saveToken(slackToken))
+    try await waitUntil { model.configuration.hasToken }
+    await settle()
+    model.tabDidAppear()
+    try await waitUntil { fixture.fake?.mentionCalls == 1 }
+    #expect(model.isPolling)
+    model.clearStatus()
+    try await waitUntil { fixture.fake?.statuses.count == 1 }
+  }
+
+  @MainActor
+  @Test func threeUpdatesInARowEndWithTheLastOne() async throws {
+    let fixture = try SlackFixture(hasToken: false)
+    let model = try #require(fixture.model)
+    #expect(model.saveToken("xoxp-1111111111-FIRSTFIRST-aaaaaa"))
+    #expect(model.saveToken("xoxp-2222222222-SECONDSECOND-bbbbbb"))
+    #expect(model.saveToken(slackToken))
+    try await waitUntil { await fixture.storedToken == slackToken }
+    await settle()
+    model.tabDidAppear()
+    try await waitUntil { fixture.fake?.mentionCalls == 1 }
+    #expect(fixture.fake?.read(\.tokens).allSatisfy { $0 == slackToken } == true)
+  }
+}
+
 struct SlackModelReviewTwoTests {
   @MainActor
   @Test func resolvedNamesAreObservedAfterTheList() async throws {
@@ -728,7 +764,7 @@ struct SlackModelReviewTwoTests {
   }
 
   @MainActor
-  @Test func aTransientLookupFailureIsTriedAgainButAMissingUserIsNot() async throws {
+  @Test func aTransientLookupFailureIsRetriedAFewTimesOnePerPoll() async throws {
     let mentions = [
       slackMention(1, at: 978_307_100, author: "U1"),
       slackMention(2, at: 978_307_100, author: "U2"),
@@ -738,21 +774,28 @@ struct SlackModelReviewTwoTests {
     let fixture = try SlackFixture(service: service)
     _ = try opened(fixture)
     try await answered(fixture, searches: 1)
-    #expect(service.read(\.nameCalls) == ["U1", "U2"])
+    #expect(service.read(\.nameCalls) == ["U1"], "one failure ends the lookups of that poll")
 
+    for poll in 2...4 {
+      await fixture.clock.advance(by: poll == 2 ? 30 : 30 * pow(2, Double(poll - 2)))
+      try await waitUntil { service.mentionCalls >= poll }
+      await settle()
+    }
+    // Three failures for U1, then it is left alone and U2 gets its turn.
+    #expect(service.read(\.nameCalls).prefix(3).allSatisfy { $0 == "U1" })
+    #expect(service.read(\.nameCalls).count <= 4)
+  }
+
+  @MainActor
+  @Test func aMissingUserIsRememberedAtOnce() async throws {
+    let service = SlackFakeService(mentions: [slackMention(1, at: 978_307_100, author: "U1")])
+    service.set { $0.nameError = .api(code: "user_not_found") }
+    let fixture = try SlackFixture(service: service)
+    _ = try opened(fixture)
+    try await answered(fixture, searches: 1)
     await fixture.clock.advance(by: 30)
     try await waitUntil { service.mentionCalls == 2 }
     await settle()
-    #expect(service.read(\.nameCalls).count == 4, "network errors are not remembered")
-
-    service.set { $0.nameError = .api(code: "user_not_found") }
-    await fixture.clock.advance(by: 30)
-    try await waitUntil { service.mentionCalls == 3 }
-    await settle()
-    let afterMissing = service.read(\.nameCalls).count
-    await fixture.clock.advance(by: 30)
-    try await waitUntil { service.mentionCalls == 4 }
-    await settle()
-    #expect(service.read(\.nameCalls).count == afterMissing, "a missing user is remembered")
+    #expect(service.read(\.nameCalls) == ["U1"])
   }
 }

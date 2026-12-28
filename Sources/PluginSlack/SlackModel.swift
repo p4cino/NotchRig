@@ -43,6 +43,8 @@ final class SlackModel {
   /// Author names that are looked up per poll, so a busy channel cannot cause a burst.
   static let maximumNameLookupsPerPoll = 5
   static let maximumCachedNames = 200
+  /// A lookup that keeps failing for an author is given up on after this many polls.
+  static let maximumLookupFailures = 3
 
   private(set) var mentions: [SlackMention] = []
   private(set) var status = Status.idle
@@ -73,9 +75,11 @@ final class SlackModel {
   /// Bumped whenever the token changes. Work that began under an older token is dropped.
   @ObservationIgnored private var tokenEpoch: UInt64 = 0
   @ObservationIgnored private var actionSerial: UInt64 = 0
-  /// Token saves and removals in flight. While one runs, nothing polls or writes: a request could
-  /// otherwise read the old token from the Keychain and keep it.
-  @ObservationIgnored private var tokenUpdates = 0
+  /// True while a token save or removal is in flight. Nothing polls or writes meanwhile: a request
+  /// could otherwise read the old token from the Keychain and keep it. Only the newest update
+  /// (`updateSerial`) clears it, because an older one may be cancelled before it ever runs.
+  @ObservationIgnored private var isUpdatingToken = false
+  @ObservationIgnored private var updateSerial: UInt64 = 0
   @ObservationIgnored private var failures = 0
   @ObservationIgnored private var lastPoll: Date?
   @ObservationIgnored private var retryNotBefore: Date?
@@ -90,6 +94,7 @@ final class SlackModel {
   private var names: [String: String] = [:]
   /// Authors whose name could not be looked up. They are not asked about again in this session.
   @ObservationIgnored private var unresolvedAuthors: Set<String> = []
+  @ObservationIgnored private var lookupFailures: [String: Int] = [:]
   /// Set when Slack refused every lookup (a missing scope): none is tried again.
   @ObservationIgnored private var areNameLookupsUnavailable = false
   @ObservationIgnored private var seen: SlackSeenState
@@ -161,7 +166,7 @@ final class SlackModel {
   // MARK: Polling
 
   private func reconcile() {
-    guard !isShutDown, tokenUpdates == 0 else { return }
+    guard !isShutDown, !isUpdatingToken else { return }
     let wanted = SlackPollPlanner.interval(
       hasToken: configuration.hasToken, isHalted: isHalted, isTabVisible: isTabVisible,
       alertsEnabled: configuration.mentionAlertsEnabled)
@@ -230,7 +235,7 @@ final class SlackModel {
       notice = SlackError.missingToken.description
       return
     }
-    guard tokenUpdates == 0 else {
+    guard !isUpdatingToken else {
       notice = "The token is being updated. Try again in a moment."
       return
     }
@@ -408,14 +413,25 @@ final class SlackModel {
           // The user does not exist or is not visible: asking again changes nothing.
           rememberUnresolved(author)
         default:
-          // Possibly transient: the handle is shown for now, the next poll may try again.
-          continue
+          // Possibly transient: the handle is shown for now. A few tries, one failure per poll,
+          // then the author is left alone.
+          noteLookupFailure(author)
+          return nil
         }
       } catch {
-        continue
+        noteLookupFailure(author)
+        return nil
       }
     }
     return nil
+  }
+
+  private func noteLookupFailure(_ author: String) {
+    if lookupFailures.count >= Self.maximumCachedNames { lookupFailures = [:] }
+    lookupFailures[author, default: 0] += 1
+    if lookupFailures[author, default: 0] >= Self.maximumLookupFailures {
+      rememberUnresolved(author)
+    }
   }
 
   private func rememberUnresolved(_ author: String) {
@@ -426,6 +442,7 @@ final class SlackModel {
   private func forgetNames() {
     names = [:]
     unresolvedAuthors = []
+    lookupFailures = [:]
     areNameLookupsUnavailable = false
   }
 
@@ -506,7 +523,7 @@ final class SlackModel {
       notice = SlackError.missingToken.description
       return
     }
-    guard tokenUpdates == 0 else {
+    guard !isUpdatingToken else {
       notice = "The token is being updated. Try again in a moment."
       return
     }
@@ -606,13 +623,16 @@ final class SlackModel {
       retryNotBefore = nil
       retryNotedAt = nil
     }
-    tokenUpdates += 1
+    updateSerial &+= 1
+    let serial = updateSerial
+    isUpdatingToken = true
     keychainTask = context.run { [weak self, context, keychain] in
       await previous?.value
       let finished = await self?.writeToken(
         context: context, keychain: keychain, notice: success, stores: stores, update)
-      guard let self else { return }
-      tokenUpdates -= 1
+      // An older update, finished or cancelled, leaves the gate to the newer one.
+      guard let self, updateSerial == serial else { return }
+      isUpdatingToken = false
       // Polling resumes only now: until here no request could read the old token.
       if finished == true { reconcile() }
     }
