@@ -41,6 +41,7 @@
     private var result: Result<CloudOAuthCallback, any Error>?
     private var isClosed = false
     private var isCompleted = false
+    private var failure: (any Error)?
     private(set) var port: UInt16 = 0
 
     init(listener: NWListener, expectedState: String) {
@@ -103,7 +104,7 @@
       readyContinuation?.resume(throwing: CancellationError())
       readyContinuation = nil
       if result == nil {
-        callbackContinuation?.resume(throwing: CancellationError())
+        callbackContinuation?.resume(throwing: failure ?? CancellationError())
       }
       callbackContinuation = nil
     }
@@ -130,6 +131,8 @@
     private func failStart() {
       let continuation = readyContinuation
       readyContinuation = nil
+      // A failure after the listener was ready ends the wait with an error, not a cancellation.
+      failure = CloudUploadError.oauthListenerFailed
       close()
       continuation?.resume(throwing: CloudUploadError.oauthListenerFailed)
     }

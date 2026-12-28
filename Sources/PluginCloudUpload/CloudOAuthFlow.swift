@@ -43,6 +43,7 @@ final class CloudOAuthFlow {
   private let timeout: Duration
   private var activeSession: (any CloudOAuthRedirectSession)?
   private var didTimeOut = false
+  private var isOpening = false
 
   init(
     client: CloudOAuthClient,
@@ -60,7 +61,7 @@ final class CloudOAuthFlow {
     self.timeout = timeout
   }
 
-  var isRunning: Bool { activeSession != nil }
+  var isRunning: Bool { activeSession != nil || isOpening }
 
   /// Closes the listener now. A pending `connect` then ends with `CancellationError`.
   func cancelActive() {
@@ -77,7 +78,9 @@ final class CloudOAuthFlow {
     guard let clientID = CloudOAuthClientIDValidator.validate(rawClientID) else {
       throw CloudUploadError.oauthInvalidClientID
     }
-    guard activeSession == nil else { throw CloudUploadError.oauthBusy }
+    guard !isRunning else { throw CloudUploadError.oauthBusy }
+    isOpening = true
+    defer { isOpening = false }
 
     let state = CloudOAuthPKCE.makeState(random: random)
     let session: any CloudOAuthRedirectSession
@@ -91,7 +94,7 @@ final class CloudOAuthFlow {
     activeSession = session
     defer {
       session.close()
-      activeSession = nil
+      if activeSession === session { activeSession = nil }
     }
     guard !Task.isCancelled else { throw CloudUploadError.cancelled }
 

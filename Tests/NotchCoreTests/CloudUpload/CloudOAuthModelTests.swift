@@ -203,6 +203,23 @@ struct CloudOAuthModelTests {
     #expect(rejected.model.connectingProvider == nil)
   }
 
+  @Test("A failed Reconnect keeps the client ID that the stored tokens belong to")
+  func failedReconnectKeepsClientID() async throws {
+    let harness = CloudOAuthModelHarness.connected(clientID: "old-client")
+    harness.signInWith(.denied)
+    harness.model.connect(.googleDrive, clientID: "new-client")
+    await harness.finishConnect()
+    #expect(harness.model.configuration.oauthClientID(for: .googleDrive) == "old-client")
+    #expect(harness.model.configuration.oauthConnectedProviders == [.googleDrive])
+    #expect(await harness.storedTokens() != nil)
+  }
+
+  @Test("Credentials print redacted")
+  func credentialDescriptionIsRedacted() {
+    #expect(!"\(CloudUploadCredential.manual("ya29.MANUAL"))".contains("MANUAL"))
+    #expect(!String(reflecting: CloudUploadCredential.manual("ya29.MANUAL")).contains("MANUAL"))
+  }
+
   @Test("cancelConnect and stop() close the listener at once and leave nothing behind")
   func connectTeardown() async throws {
     let cancelled = CloudOAuthModelHarness()

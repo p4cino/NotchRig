@@ -2,7 +2,9 @@ import Foundation
 import PluginKeychain
 
 /// What an upload sends in its `Authorization: Bearer` header.
-enum CloudUploadCredential: Sendable, Equatable {
+enum CloudUploadCredential: Sendable, Equatable, CustomStringConvertible,
+  CustomDebugStringConvertible
+{
   /// Pasted by hand; never refreshed.
   case manual(String)
   /// From the OAuth flow; refreshed shortly before expiry and once after a 401.
@@ -14,6 +16,9 @@ enum CloudUploadCredential: Sendable, Equatable {
     case .oauth(let tokens): tokens.accessToken
     }
   }
+
+  var description: String { "CloudUploadCredential(<redacted>)" }
+  var debugDescription: String { description }
 }
 
 /// Keychain access and refresh decisions for OAuth connections. Holds no state of its own.

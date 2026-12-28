@@ -247,7 +247,6 @@ public final class CloudUploadModel {
     connectGeneration &+= 1
     let activeGeneration = connectGeneration
     connectingProvider = provider
-    configuration.oauthClientIDs[provider.rawValue] = clientID
     notice = "Finish signing in to \(provider.title) in your browser."
     connectTask = context.run { [weak self] in
       await self?.performConnect(
@@ -332,7 +331,19 @@ public final class CloudUploadModel {
           try await authorizer.saveClientSecret(providedSecret, for: provider)
         }
       }
-      guard isCurrentConnect(activeGeneration) else { return }
+      guard isCurrentConnect(activeGeneration) else {
+        // Cancelled or stopped while the Keychain was being written: leave no tokens behind that
+        // the settings could not show or disconnect.
+        if providedSecret != nil {
+          try? await authorizer.removeAll(for: provider)
+        } else {
+          try? await authorizer.removeTokens(for: provider)
+        }
+        return
+      }
+      // The client ID is remembered only once it has produced working tokens, so a failed
+      // Reconnect cannot break the refresh of the tokens that are still stored.
+      configuration.oauthClientIDs[provider.rawValue] = clientID
       configuration.oauthConnectedProviders.insert(provider)
       notice = "Connected to \(provider.title)."
     } catch {
