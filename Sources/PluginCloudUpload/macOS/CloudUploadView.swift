@@ -54,7 +54,7 @@
             Image(systemName: "key")
               .foregroundStyle(.orange)
             Text(
-              "Configure a \(model.configuration.selectedProvider.title) OAuth token in Settings › Plugins."
+              "Connect \(model.configuration.selectedProvider.title) in Settings › Plugins before uploading."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
