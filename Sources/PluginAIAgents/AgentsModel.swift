@@ -62,11 +62,11 @@ final class AgentsModel: AgentService {
   }
 
   var runners: [RunnerDescriptor] {
-    configuration.templates.map { RunnerDescriptor(id: $0.id, name: $0.name) }
-      // A hand-edited identifier of a built-in runner would run the built-in, so it is not offered.
-      + configuration.customAgents.filter { custom in
-        !configuration.templates.contains { $0.id == custom.id }
-      }.map { RunnerDescriptor(id: $0.id, name: $0.name) }
+    var seen = Set(configuration.templates.map(\.id))
+    // An identifier that two runners share could start the wrong one. The first is offered.
+    let custom = configuration.customAgents.filter { seen.insert($0.id).inserted }
+    return (configuration.templates.map { ($0.id, $0.name) } + custom.map { ($0.id, $0.name) })
+      .map { RunnerDescriptor(id: $0.0, name: $0.1) }
   }
 
   // MARK: Runs
@@ -77,6 +77,9 @@ final class AgentsModel: AgentService {
       try await execute(
         task, runnerName: template.name, runner: makeRunner(template, tools), custom: nil)
     } else if let definition = configuration.customAgents.first(where: { $0.id == task.runnerID }) {
+      guard configuration.customAgents.filter({ $0.id == task.runnerID }).count == 1 else {
+        throw AgentError.invalidCustomAgent("Two custom agents share the same identifier.")
+      }
       // Everything that can be refused is refused before a run record exists or anything asks.
       let command = try CustomAgentRenderer.render(definition, for: task)
       do {
@@ -85,7 +88,7 @@ final class AgentsModel: AgentService {
         throw AgentError.invalidCustomAgent(error.userMessage)
       }
       try await execute(
-        task, runnerName: definition.name, runner: makeCustomRunner(command, tools),
+        task, runnerName: definition.name.logExcerpt, runner: makeCustomRunner(command, tools),
         custom: CustomRun(definition: definition, command: command))
     } else {
       throw AgentError.unknownRunner(task.runnerID)

@@ -148,6 +148,18 @@ struct AgentTemplateConfirmationTests {
       ])
   }
 
+  @Test func twoCustomAgentsWithTheSameIdAreNeverGuessed() async throws {
+    let processes = ScriptedProcesses([.exited(status: 0)])
+    let model = try start(processes)
+    model.configuration.customAgents = [
+      definition(name: "A"), definition(name: "B", arguments: ["--", "{prompt}"]),
+    ]
+    #expect(model.runners.filter { $0.id == "mine" }.map(\.name) == ["A"])
+    await #expect(throws: AgentError.self) { try await model.run(try task()) }
+    #expect(model.runs.isEmpty)
+    #expect(processes.commands.isEmpty)
+  }
+
   @Test func deletingWhileTheQuestionIsOpenLeavesNoApproval() async throws {
     let processes = ScriptedProcesses([.exited(status: 0)])
     let model = try start(processes, definition: definition())

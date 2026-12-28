@@ -59,7 +59,10 @@
       Text(
         "One line is one argument. Ticket text in an argument cannot become an option: write "
           + "--option={prompt}, or put a lone -- before it. Use {{ and }} for literal braces. "
-          + "Only the variables you list, and PATH, HOME and a few basics, reach the program."
+          + "Only the variables you list, and PATH, HOME and a few basics, reach the program. "
+          + "Arguments are stored as plain settings: never put a key or token in one. "
+          + "Mind how the program reads its options: in -v={prompt} the text is still a value "
+          + "only if -v takes one, and an @ prefix may make a tool read a file."
       )
       .font(.caption)
       .foregroundStyle(.secondary)

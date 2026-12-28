@@ -125,14 +125,14 @@ enum CustomAgentValidator {
     let name = definition.name.trimmingCharacters(in: .whitespaces)
     if name.isEmpty {
       issues.append(.emptyName)
-    } else if name.count > maximumNameLength {
+    } else if name.unicodeScalars.count > maximumNameLength {
       issues.append(.nameTooLong)
     }
     if hasDisallowedCharacters(definition.name) {
       issues.append(.controlCharacters(field: "The name"))
     }
     let id = definition.id
-    if id.isEmpty || id.count > 64
+    if id.isEmpty || id.utf8.count > 64
       || !id.unicodeScalars.allSatisfy({
         $0.isASCII && (isLetterOrDigit($0) || "-_.".unicodeScalars.contains($0))
       })
@@ -175,7 +175,7 @@ enum CustomAgentValidator {
         issues.append(.emptyArgument(position: position))
         continue
       }
-      if argument.count > maximumArgumentLength {
+      if argument.unicodeScalars.count > maximumArgumentLength {
         issues.append(.argumentTooLong(position: position))
       }
       if hasDisallowedCharacters(argument) {
@@ -230,15 +230,22 @@ enum CustomAgentValidator {
     }
   }
 
-  /// POSIX names only. The dynamic loader's variables would let an environment inject code into
-  /// the agent, so they cannot be passed through either.
+  /// POSIX names only. The dynamic loader's variables and the ones that make an interpreter or a
+  /// Git helper run code of the variable's choosing cannot be passed through.
   static func isAcceptableEnvironmentName(_ name: String) -> Bool {
     guard let first = name.unicodeScalars.first, name.utf8.count <= 128,
       first == "_" || (first.isASCII && isLetter(first)),
       name.unicodeScalars.allSatisfy({ $0 == "_" || (isLetterOrDigit($0) && $0.isASCII) })
     else { return false }
-    return !["DYLD_", "LD_"].contains { name.uppercased().hasPrefix($0) }
+    let upper = name.uppercased()
+    return !["DYLD_", "LD_"].contains { upper.hasPrefix($0) } && !riskyNames.contains(upper)
   }
+
+  private static let riskyNames: Set<String> = [
+    "NODE_OPTIONS", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT", "PERL5LIB",
+    "RUBYOPT", "RUBYLIB", "GIT_SSH_COMMAND", "GIT_ASKPASS", "GIT_EXTERNAL_DIFF",
+    "GIT_PROXY_COMMAND", "PROMPT_COMMAND", "SHELLOPTS", "ZDOTDIR",
+  ]
 
   // MARK: Characters
 

@@ -41,6 +41,9 @@ struct RenderedAgentCommand: Hashable, Sendable {
   let directory: String
   /// Placeholders whose value was too long and was cut.
   let cutPlaceholders: [AgentPlaceholder]
+  /// The arguments as shown: the template's own text in full, and only a long value that a
+  /// placeholder inserted shortened, with a marker. `nil` means the same as `arguments`.
+  var displayArguments: [String]?
 
   /// Shown to the user before the first run and in the editor. One argument per line, in
   /// quotation marks, with every special character written out, so it cannot be misread as a
@@ -50,8 +53,8 @@ struct RenderedAgentCommand: Hashable, Sendable {
       "Executable: \(Self.quoted(executable))", "Working directory: \(Self.quoted(directory))",
     ]
     lines.append(arguments.isEmpty ? "Arguments: none" : "Arguments:")
-    for (index, argument) in arguments.enumerated() {
-      lines.append("  \(index + 1). \(Self.quoted(argument, limit: Self.displayLimit))")
+    for (index, argument) in (displayArguments ?? arguments).enumerated() {
+      lines.append("  \(index + 1). \(Self.quoted(argument))")
     }
     lines.append(
       environmentNames.isEmpty
@@ -68,6 +71,15 @@ struct RenderedAgentCommand: Hashable, Sendable {
 
   private static let displayLimit = 600
 
+  /// Shortens a value that a placeholder inserted. Never used on the template's own text.
+  static func abbreviated(_ value: String) -> String {
+    let scalars = value.unicodeScalars
+    guard scalars.count > displayLimit else { return value }
+    var shown = String.UnicodeScalarView()
+    shown.append(contentsOf: scalars.prefix(displayLimit))
+    return String(shown) + "[+\(scalars.count - displayLimit) more characters, sent in full]"
+  }
+
   /// Hebrew, Arabic and the other scripts written right to left.
   private static func isRightToLeft(_ scalar: Unicode.Scalar) -> Bool {
     switch scalar.value {
@@ -77,12 +89,10 @@ struct RenderedAgentCommand: Hashable, Sendable {
     }
   }
 
-  /// JSON-style quoting. An abbreviated value says so, and still reaches the program in full.
-  static func quoted(_ text: String, limit: Int? = nil) -> String {
-    let scalars = Array(text.unicodeScalars)
-    let shown = scalars.prefix(limit ?? scalars.count)
+  /// JSON-style quoting, with everything that could mislead written out.
+  static func quoted(_ text: String) -> String {
     var result = "\""
-    for scalar in shown {
+    for scalar in text.unicodeScalars {
       switch scalar {
       case "\"": result += "\\\""
       case "\\": result += "\\\\"
@@ -91,7 +101,8 @@ struct RenderedAgentCommand: Hashable, Sendable {
       case "\t": result += "\\t"
       default:
         switch scalar.properties.generalCategory {
-        case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned:
+        case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned,
+          .nonspacingMark, .enclosingMark:
           result += "\\u{\(String(scalar.value, radix: 16, uppercase: true))}"
         default:
           // Right-to-left letters would reorder the quotes and numbers around them.
@@ -103,11 +114,7 @@ struct RenderedAgentCommand: Hashable, Sendable {
         }
       }
     }
-    result += "\""
-    if scalars.count > shown.count {
-      result += " (+\(scalars.count - shown.count) more characters, sent in full)"
-    }
-    return result
+    return result + "\""
   }
 }
 
@@ -130,6 +137,7 @@ enum CustomAgentRenderer {
     }
     var cut: [AgentPlaceholder] = []
     var arguments: [String] = []
+    var shownArguments: [String] = []
     var totalBytes = 0
     for template in definition.arguments {
       // Already validated, so this cannot fail. It cannot be skipped either.
@@ -137,12 +145,16 @@ enum CustomAgentRenderer {
         throw .invalidCustomAgent("An argument could not be read.")
       }
       var argument = ""
+      var shown = ""
       for segment in segments {
         switch segment {
         case .literal(let text):
           argument += text
+          shown += text
         case .placeholder(let placeholder):
-          argument += try value(of: placeholder, in: values, cut: &cut)
+          let inserted = try value(of: placeholder, in: values, cut: &cut)
+          argument += inserted
+          shown += RenderedAgentCommand.abbreviated(inserted)
         }
         // Stops early: a template may repeat a long placeholder many times.
         if totalBytes + argument.utf8.count > ProcessCommand.maximumArgumentBytes {
@@ -151,11 +163,12 @@ enum CustomAgentRenderer {
       }
       totalBytes += argument.utf8.count + 1
       arguments.append(argument)
+      shownArguments.append(shown)
     }
     return RenderedAgentCommand(
       executable: definition.executable, arguments: arguments,
       environmentNames: definition.environmentNames, directory: values.worktree,
-      cutPlaceholders: cut)
+      cutPlaceholders: cut, displayArguments: shownArguments)
   }
 
   static func render(
