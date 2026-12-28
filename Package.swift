@@ -53,7 +53,8 @@ let package = Package(
   name: "NotchHub",
   platforms: [.macOS(.v26)],
   products: [
-    .library(name: "NotchPluginSDK", targets: ["NotchPluginSDK"])
+    .library(name: "NotchPluginSDK", targets: ["NotchPluginSDK"]),
+    .executable(name: "notchctl", targets: ["NotchCTL"]),
   ],
   targets: [
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
@@ -63,13 +64,18 @@ let package = Package(
       name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
   ] + pluginTargets + [
+    .executableTarget(
+      name: "NotchCTL",
+      dependencies: ["PluginLocalAPI"],
+      swiftSettings: swiftSettings
+    ),
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
         "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginKeychain", "PluginMediaCore",
       ] + plugins,
       swiftSettings: swiftSettings
-    )
+    ),
   ]
 )
 
