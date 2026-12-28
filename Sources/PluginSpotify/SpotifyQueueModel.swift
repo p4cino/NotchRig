@@ -279,7 +279,8 @@ final class SpotifyQueueModel {
     while !Task.isCancelled, attempt == generation {
       if let wait = nextReadAt?.timeIntervalSince(clock.now()), wait > 0 {
         do {
-          try await clock.sleep(wait)
+          // Clamped: the wall clock may have been set back since `nextReadAt` was stored.
+          try await clock.sleep(min(wait, Self.maximumBackoff))
         } catch {
           return
         }
