@@ -21,6 +21,10 @@ final class VoiceInsertionModel {
   /// A dictation that is not inserted is dropped from memory after this long.
   static let pendingLifetime: TimeInterval = 120
   static let resultDisplayDuration: TimeInterval = 4
+  /// How long a paste waits for Notch Hub's own key window to resign before it gives up.
+  static let ownWindowResignInterval: TimeInterval = 0.05
+  static let ownWindowResignAttempts = 10
+  static let restoreFailedNotice = "Your previous clipboard could not be restored."
 
   private(set) var state: VoiceInsertState = .idle
   private(set) var pending: VoicePendingDictation?
@@ -236,9 +240,9 @@ final class VoiceInsertionModel {
     case .refuse(let error):
       fail(error)
     case .accessibility:
-      insertViaAccessibility(dictation.text, target: target)
+      await insertViaAccessibility(dictation.text, target: target, generation: expected)
     case .pasteboard:
-      insertViaPasteboard(dictation.text, target: target)
+      await insertViaPasteboard(dictation.text, target: target, generation: expected)
     }
   }
 
@@ -278,7 +282,11 @@ final class VoiceInsertionModel {
     return true
   }
 
-  private func insertViaAccessibility(_ text: String, target: VoiceInsertTarget) {
+  private func insertViaAccessibility(
+    _ text: String,
+    target: VoiceInsertTarget,
+    generation expected: Int
+  ) async {
     let status = services.accessibility.setSelectedText(
       text, inFocusedElementOf: target.processID)
     if status == .success {
@@ -289,26 +297,56 @@ final class VoiceInsertionModel {
     if preferences.allowClipboardPasteFallback,
       VoiceInsertErrorMapper.allowsPasteFallback(after: error)
     {
-      insertViaPasteboard(text, target: target)
+      await insertViaPasteboard(text, target: target, generation: expected)
     } else {
       fail(error)
     }
   }
 
-  /// The clipboard route. Everything from the snapshot to the key event is synchronous, so a
+  /// The clipboard route. Everything from the field re-check to the key event is synchronous, so a
   /// `stop()` can never land halfway and the original contents are always accounted for.
-  private func insertViaPasteboard(_ text: String, target: VoiceInsertTarget) {
+  private func insertViaPasteboard(
+    _ text: String,
+    target: VoiceInsertTarget,
+    generation expected: Int
+  ) async {
     // A previous paste may still be waiting to restore; put its original back first so that this
     // snapshot is the user's data and not our own transient text.
     completePendingRestore()
 
-    // The target must still be the frontmost app right before the keystroke.
+    // Cmd+V goes to the key window. When one of Notch Hub's own panels (for example the Command
+    // Palette that just ran this command) is still key, give it a moment to resign; never paste
+    // into it.
+    var waits = 0
+    while services.apps.isOwnWindowKey {
+      guard waits < Self.ownWindowResignAttempts else {
+        fail(.ownApplication)
+        return
+      }
+      waits += 1
+      do {
+        try await time.sleep(Self.ownWindowResignInterval)
+      } catch {
+        return
+      }
+      guard isCurrent(expected) else { return }
+    }
+
+    // From here to the key event nothing suspends. The target must still be the frontmost app and
+    // its focused field must be verified again: it may have changed since the first probe, and a
+    // failed Accessibility write says nothing about whether the field is safe to paste into.
     guard let current = services.apps.frontmostApplication(), current.isSameApp(as: target) else {
       fail(.targetUnavailable)
       return
     }
-    if services.accessibility.isSecureEventInputEnabled() {
-      fail(.secureInputActive)
+    let recheck = VoiceInsertRoutePolicy.plan(
+      probe: services.accessibility.probeFocusedElement(of: target.processID),
+      target: target,
+      isSecureInputActive: services.accessibility.isSecureEventInputEnabled(),
+      allowPasteFallback: true
+    )
+    if case .refuse(let error) = recheck {
+      fail(error)
       return
     }
 
@@ -320,7 +358,9 @@ final class VoiceInsertionModel {
     }
     guard let writtenChangeCount = pasteboard.writeTransientText(text) else {
       // The write may have cleared the pasteboard before failing; put the original back.
-      _ = pasteboard.restore(snapshot)
+      if !pasteboard.restore(snapshot) {
+        clipboardNotice = Self.restoreFailedNotice
+      }
       fail(.clipboardWriteFailed)
       return
     }
@@ -364,7 +404,7 @@ final class VoiceInsertionModel {
     )
     guard decision == .restore else { return }
     if !services.pasteboard.restore(restore.snapshot) {
-      clipboardNotice = "Your previous clipboard could not be restored."
+      clipboardNotice = Self.restoreFailedNotice
       if !isStopped { changed() }
     }
   }
@@ -383,6 +423,8 @@ final class VoiceInsertionModel {
 
   private func fail(_ error: VoiceInsertError) {
     guard !isStopped, context.isActive else { return }
+    // A confirmation only ever covers one attempt.
+    confirmedTarget = nil
     state = .failed(error)
     changed()
   }

@@ -507,6 +507,111 @@ struct VoiceInsertionModelTests {
     #expect(h.model.clipboardNotice != nil)
   }
 
+  private static let secureProbe = VoiceInsertFocusProbe.element(
+    VoiceInsertFocusInfo(
+      processID: 501, role: "AXTextField", subrole: "AXSecureTextField",
+      isSelectedTextSettable: true))
+
+  @Test func fieldIsVerifiedAgainBeforeAFallbackPaste() async throws {
+    // The first probe sees a normal field; the write fails; focus has moved to a password field.
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.setStatus = .cannotComplete
+      $0.probeSequence = [
+        .element(
+          VoiceInsertFocusInfo(
+            processID: 501, role: "AXTextArea", subrole: nil, isSelectedTextSettable: true)),
+        Self.secureProbe,
+      ]
+    }
+    dictate(h)
+    await insertAndSettle(h)
+    #expect(h.model.state == .failed(.secureField))
+    #expect(h.platform.probeCalls == 2)
+    #expect(
+      h.platform.snapshotCalls == 0 && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
+  }
+
+  @Test func unverifiableFieldAtWriteTimeNeverFallsBackToAPaste() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.setStatus = .focusReverifyFailed
+    }
+    dictate(h)
+    await insertAndSettle(h)
+    #expect(h.model.state == .failed(.focusUnreadable))
+    #expect(h.platform.writes.isEmpty && h.platform.keystrokes == 0)
+  }
+
+  @Test func pasteWaitsForNotchHubsOwnKeyWindowToResign() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = VoiceInsertFakePlatform.notWritableProbe
+      $0.isOwnWindowKey = true
+    }
+    dictate(h)
+    h.model.insert()
+    await waitUntil { h.clock.pendingWaiterCount >= 2 }  // expiry + the resign wait
+    #expect(h.platform.keystrokes == 0 && h.platform.writes.isEmpty)
+
+    h.platform.isOwnWindowKey = false
+    h.clock.advance(by: VoiceInsertionModel.ownWindowResignInterval)
+    await waitUntil { h.model.state == .inserted(.pasteboard) }
+    #expect(h.model.state == .inserted(.pasteboard))
+    #expect(h.platform.keystrokes == 1)
+  }
+
+  @Test func pasteIsRefusedWhenNotchHubsOwnWindowStaysKey() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = VoiceInsertFakePlatform.notWritableProbe
+      $0.isOwnWindowKey = true
+    }
+    dictate(h)
+    h.model.insert()
+    for _ in 0..<VoiceInsertionModel.ownWindowResignAttempts {
+      await waitUntil { h.clock.pendingWaiterCount >= 2 }
+      h.clock.advance(by: VoiceInsertionModel.ownWindowResignInterval)
+    }
+    await waitUntil { h.model.state == .failed(.ownApplication) }
+    #expect(h.model.state == .failed(.ownApplication))
+    #expect(
+      h.platform.snapshotCalls == 0 && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
+  }
+
+  @Test func failedWriteWithFailedRestoreReportsTheClipboardNotice() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = VoiceInsertFakePlatform.notWritableProbe
+      $0.failWrite = true
+      $0.failRestore = true
+    }
+    dictate(h)
+    await insertAndSettle(h)
+    #expect(h.model.state == .failed(.clipboardWriteFailed))
+    #expect(h.model.clipboardNotice == VoiceInsertionModel.restoreFailedNotice)
+  }
+
+  @Test func aConfirmationDoesNotSurviveAFailedAttempt() async throws {
+    let h = try makeHarness()
+    h.model.beginDictation()
+    h.model.receive(transcript: "hello")
+    h.platform.frontmost = VoiceInsertFakePlatform.mail
+    h.model.insert()
+    await waitUntil { h.model.state == .needsConfirmation(current: VoiceInsertFakePlatform.mail) }
+
+    h.platform.probe = Self.secureProbe  // fails the confirmed attempt
+    h.model.confirmChangedTarget()
+    await waitUntil {
+      h.model.state == .failed(.targetUnavailable) || h.model.state == .failed(.secureField)
+    }
+    #expect(h.platform.setCalls.isEmpty)
+
+    h.model.insert()
+    await waitUntil { h.model.state == .needsConfirmation(current: VoiceInsertFakePlatform.mail) }
+    #expect(h.model.state == .needsConfirmation(current: VoiceInsertFakePlatform.mail))
+  }
+
   // MARK: Lifetime
 
   @Test func pendingDictationExpiresFromMemory() async throws {

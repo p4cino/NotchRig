@@ -14,6 +14,10 @@
       )
     }
 
+    var isOwnWindowKey: Bool {
+      NSApp?.keyWindow != nil
+    }
+
     func frontmostApplication() -> VoiceInsertTarget? {
       guard let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated else {
         return nil
@@ -80,7 +84,8 @@
     ) -> VoiceInsertAXStatus {
       let element: AXUIElement
       switch focusedElement(of: processID) {
-      case .failure(let status): return status
+      case .failure(let status):
+        return status == .apiDisabled ? .apiDisabled : .focusReverifyFailed
       case .success(let focused): element = focused
       }
 
@@ -93,10 +98,10 @@
       let role: String?
       let subrole: String?
       switch readRoleAndSubrole(of: element) {
-      case .failure(let status): return status
+      case .failure: return .focusReverifyFailed
       case .success(let pair): (role, subrole) = pair
       }
-      guard role != nil else { return .failure }
+      guard role != nil else { return .focusReverifyFailed }
       if VoiceInsertFieldPolicy.isSecure(role: role, subrole: subrole) {
         return .secureFieldRefused
       }

@@ -31,6 +31,7 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   // App provider
   var ownIdentity = VoiceInsertOwnIdentity(processID: 1, bundleIdentifier: "dev.notchhub.app")
   var frontmost: VoiceInsertTarget? = VoiceInsertFakePlatform.notes
+  var isOwnWindowKey = false
   private(set) var frontmostReads = 0
 
   // Accessibility
@@ -41,6 +42,8 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   var probe: VoiceInsertFocusProbe = .element(
     VoiceInsertFocusInfo(
       processID: 501, role: "AXTextArea", subrole: nil, isSelectedTextSettable: true))
+  /// Probes returned first, in order, before `probe` applies.
+  var probeSequence: [VoiceInsertFocusProbe] = []
   var setStatus: VoiceInsertAXStatus = .success
   var secureInput = false
   private(set) var probeCalls = 0
@@ -109,6 +112,7 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
 
   func probeFocusedElement(of processID: Int32) -> VoiceInsertFocusProbe {
     probeCalls += 1
+    if !probeSequence.isEmpty { return probeSequence.removeFirst() }
     return probe
   }
 

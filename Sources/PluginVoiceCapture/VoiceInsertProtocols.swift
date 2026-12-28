@@ -8,6 +8,9 @@ import Foundation
 @MainActor
 protocol VoiceInsertAppProvider: AnyObject {
   var ownIdentity: VoiceInsertOwnIdentity { get }
+  /// `true` while one of Notch Hub's own windows is the key window, so a posted key event would
+  /// land in it.
+  var isOwnWindowKey: Bool { get }
   /// Reads the frontmost app. It must never activate or focus anything.
   func frontmostApplication() -> VoiceInsertTarget?
 }
@@ -82,6 +85,7 @@ final class UnavailableVoiceInsertPlatform: VoiceInsertAppProvider, VoiceInsertA
     VoiceInsertOwnIdentity(
       processID: ProcessInfo.processInfo.processIdentifier, bundleIdentifier: nil)
   }
+  var isOwnWindowKey: Bool { false }
   func frontmostApplication() -> VoiceInsertTarget? { nil }
   func isTrusted() -> Bool { false }
   func requestTrustPrompt() -> Bool { false }

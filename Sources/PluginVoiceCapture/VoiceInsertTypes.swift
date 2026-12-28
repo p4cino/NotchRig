@@ -107,6 +107,8 @@ enum VoiceInsertAXStatus: Error, Equatable, Sendable {
   case other(Int32)
   /// Not an `AXError`: the adapter refused a secure field right before writing.
   case secureFieldRefused
+  /// Not an `AXError`: the focused field could not be verified again right before writing.
+  case focusReverifyFailed
 
   init(rawCode: Int32) {
     switch rawCode {
@@ -209,6 +211,7 @@ enum VoiceInsertErrorMapper {
     case .apiDisabled: .accessibilityNotGranted
     case .invalidElement: .targetUnavailable
     case .secureFieldRefused: .secureField
+    case .focusReverifyFailed: .focusUnreadable
     case .attributeUnsupported, .noValue, .notImplemented: .fieldNotWritable
     case .failure, .illegalArgument, .cannotComplete, .other: .accessibilityFailed
     }
@@ -224,6 +227,7 @@ enum VoiceInsertErrorMapper {
     case .apiDisabled: .accessibilityNotGranted
     case .invalidElement: .targetUnavailable
     case .secureFieldRefused: .secureField
+    case .focusReverifyFailed: .focusUnreadable
     case .noValue, .attributeUnsupported, .notImplemented: .noFocusedField
     case .success, .failure, .illegalArgument, .cannotComplete, .other: .focusUnreadable
     }
