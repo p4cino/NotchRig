@@ -298,3 +298,15 @@ final class AIQuotaFixture {
     hub.activities.ranked.first { $0.id == ContributionID(plugin: pluginID, key: key) }?.activity
   }
 }
+
+extension AIQuotaFixture {
+  /// Waits until `provider` was fetched `count` times **and** that poll is over: its result is
+  /// applied and its loop is asleep again (or ended). Both happen in one main-actor job, so a test
+  /// that moves the clock next cannot move it before the next sleeper exists. Waiting for the call
+  /// count alone returns while the poll is still under way, because the count goes up when the
+  /// fetch starts.
+  func waitForPoll(_ provider: ScriptedQuotaProvider, call count: Int) async throws {
+    try await waitUntil { provider.callCount >= count }
+    try await waitUntil { self.model?.state(of: provider.id).status != .loading }
+  }
+}

@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct LocalAPICoordinatorTests {
   @Test func publishesAndCapsAtSixteenConcurrentActivities() throws {
-    let clock = LocalAPIManualClock()
+    let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
     let hub = NotchHub(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
@@ -72,7 +72,7 @@ struct LocalAPICoordinatorTests {
   }
 
   @Test func usesAtMostOneSleepingTaskForTTLExpiry() async throws {
-    let clock = LocalAPIManualClock()
+    let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
     let hub = NotchHub(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
@@ -91,6 +91,7 @@ struct LocalAPICoordinatorTests {
     await settle()
     #expect(clock.sleeperCount == 0)
 
+    let start = clock.now
     _ = coordinator.handle(
       .publish(LocalPublishRequest(key: "a", title: "A", kind: .text, text: "1", ttlSeconds: 30))
     )
@@ -103,26 +104,26 @@ struct LocalAPICoordinatorTests {
     _ = coordinator.handle(
       .publish(LocalPublishRequest(key: "forever", title: "Forever", kind: .elapsed))
     )
-    await settle()
-    #expect(clock.sleeperCount == 1)
+    // Every publish replaces the sleeper, so only the earliest deadline (b) may be left, and the
+    // deadline tells the final sleeper from one that is still being cancelled.
+    #expect(await clock.wait { clock.pendingDeadlines == [start.addingTimeInterval(10)] })
 
     await clock.advance(by: 10)
+    #expect(await clock.wait { clock.pendingDeadlines == [start.addingTimeInterval(30)] })
     #expect(coordinator.activities.map(\.key) == ["a", "c", "forever"])
-    #expect(clock.sleeperCount == 1)
 
     await clock.advance(by: 20)
+    #expect(await clock.wait { clock.pendingDeadlines == [start.addingTimeInterval(60)] })
     #expect(coordinator.activities.map(\.key) == ["c", "forever"])
-    #expect(clock.sleeperCount == 1)
 
     // Ending the last TTL-bearing activity cancels the sleeping task immediately.
     #expect(coordinator.handle(.end(key: "c")).status == .ok)
-    await settle()
-    #expect(clock.sleeperCount == 0)
+    #expect(await clock.waitForSleepers(0))
     #expect(coordinator.activities.map(\.key) == ["forever"])
   }
 
   @Test func clearCommandAndStopTearDownSynchronously() async throws {
-    let clock = LocalAPIManualClock()
+    let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
     let hub = NotchHub(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
@@ -137,6 +138,7 @@ struct LocalAPICoordinatorTests {
     )
     let coordinator = try #require(plugin.coordinator)
 
+    let start = clock.now
     _ = coordinator.handle(
       .publish(
         LocalPublishRequest(key: "one", title: "One", kind: .text, text: "1", ttlSeconds: 60))
@@ -144,31 +146,27 @@ struct LocalAPICoordinatorTests {
     _ = coordinator.handle(
       .publish(LocalPublishRequest(key: "two", title: "Two", kind: .elapsed))
     )
-    await settle()
-    #expect(clock.sleeperCount == 1)
+    #expect(await clock.wait { clock.pendingDeadlines == [start.addingTimeInterval(60)] })
 
     let commandID = ContributionID(
       plugin: LocalAPIPlugin.manifest.id,
       key: LocalAPICoordinator.clearCommandKey
     )
     #expect(hub.commands.perform(commandID))
-    await settle()
+    #expect(await clock.waitForSleepers(0))
     #expect(coordinator.activities.isEmpty)
-    #expect(clock.sleeperCount == 0)
 
     _ = coordinator.handle(
       .publish(
         LocalPublishRequest(key: "after", title: "After", kind: .text, text: "x", ttlSeconds: 30)
       )
     )
-    await settle()
-    #expect(clock.sleeperCount == 1)
+    #expect(await clock.wait { clock.pendingDeadlines == [start.addingTimeInterval(30)] })
 
     // Disabling the plugin runs stop() synchronously.
     hub.plugins.setEnabled(false, for: LocalAPIPlugin.manifest.id)
-    await settle()
+    #expect(await clock.waitForSleepers(0))
     #expect(fakeServer.stopCount == 1)
-    #expect(clock.sleeperCount == 0)
     #expect(coordinator.isStopped)
     #expect(coordinator.activities.isEmpty)
     #expect(coordinator.serverStatus == .stopped)
@@ -223,47 +221,8 @@ private final class FakeLocalAPIServer: LocalAPIServerControlling {
   }
 }
 
-@MainActor
-private final class LocalAPIManualClock {
-  private struct Sleeper {
-    let deadline: Date
-    let continuation: CheckedContinuation<Void, any Error>
-  }
-
-  private(set) var now = Date(timeIntervalSince1970: 1_767_000_000)
-  private var sleepers: [UUID: Sleeper] = [:]
-
-  var sleeperCount: Int { sleepers.count }
-
-  var apiClock: LocalAPIClock {
-    LocalAPIClock(
-      now: { self.now },
-      sleep: { try await self.sleep($0) }
-    )
-  }
-
-  func advance(by interval: TimeInterval) async {
-    await settle()
-    now = now.addingTimeInterval(interval)
-    let ready = sleepers.filter { $0.value.deadline <= now }.map(\.key)
-    for id in ready {
-      sleepers.removeValue(forKey: id)?.continuation.resume()
-    }
-    await settle()
-  }
-
-  func sleep(_ interval: TimeInterval) async throws {
-    let id = UUID()
-    let deadline = now.addingTimeInterval(interval)
-    try await withTaskCancellationHandler {
-      try Task.checkCancellation()
-      try await withCheckedThrowingContinuation { continuation in
-        sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
-      }
-    } onCancel: {
-      Task { @MainActor in
-        self.sleepers.removeValue(forKey: id)?.continuation.resume(throwing: CancellationError())
-      }
-    }
+extension TestClock {
+  fileprivate var apiClock: LocalAPIClock {
+    LocalAPIClock(now: { self.now }, sleep: { try await self.sleep($0) })
   }
 }

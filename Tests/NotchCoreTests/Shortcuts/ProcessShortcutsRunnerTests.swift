@@ -38,13 +38,16 @@
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
-      let pidFile = tempDir.appending(path: "grandchild.pid")
+      // The script publishes its grandchild's PID and the test is told by a directory watch it set
+      // up before the script started, so nothing waits for a file within a time budget.
+      let pidFile = try ChildProcessEvents.PIDFile(in: tempDir)
+
       let script = tempDir.appending(path: "spawn-child.sh")
       let body = """
         #!/bin/sh
         trap '' TERM
         /bin/sleep 60 &
-        echo $! > "\(pidFile.path)"
+        \(pidFile.shellCommand(reporting: "$!"))
         wait
         """
       try Data(body.utf8).write(to: script)
@@ -55,36 +58,21 @@
       let task = Task {
         try await runner.runShortcut(named: name)
       }
+      // A failed `#require` below must not leave the script and its `sleep 60` behind.
+      defer { runner.cancelAll() }
 
-      // Wait briefly for grandchild PID file to appear (bounded spin).
-      var grandchildPID: pid_t?
-      for _ in 0..<200 {
-        if let text = try? String(contentsOf: pidFile, encoding: .utf8)
-          .trimmingCharacters(in: .whitespacesAndNewlines),
-          let parsed = pid_t(text), parsed > 0
-        {
-          grandchildPID = parsed
-          break
-        }
-        try await Task.sleep(for: .milliseconds(10))
-      }
-      let pid = try #require(grandchildPID)
+      let pid = try #require(await pidFile.reportedPID())
       #expect(kill(pid, 0) == 0)
 
+      // Registered while the grandchild is alive, so its exit cannot be missed.
+      let exited = try #require(ChildProcessEvents.ExitWatch(pid: pid))
       runner.cancelAll()
       let result = try await task.value
       #expect(result == .cancelled)
 
-      // Verify grandchild is gone (ESRCH) within a short window.
-      var alive = true
-      for _ in 0..<100 {
-        if kill(pid, 0) != 0 && errno == ESRCH {
-          alive = false
-          break
-        }
-        try await Task.sleep(for: .milliseconds(10))
-      }
-      #expect(!alive)
+      // The group kill ends the grandchild. Nothing else would for 60 seconds; the guard in
+      // `waitForExit` only bounds a broken run.
+      #expect(await exited.waitForExit())
     }
 
     @Test func missingExecutableReportsBinaryUnavailable() async throws {

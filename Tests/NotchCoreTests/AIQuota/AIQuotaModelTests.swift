@@ -104,7 +104,8 @@ struct AIQuotaModelLifecycleTests {
     #expect(fixture.clock.sleeperCount == 2)
 
     model.configuration.claude.isEnabled = false
-    await settle()
+    // The cancelled sleeper leaves the clock a main-actor hop later; wait for that event.
+    #expect(await fixture.clock.waitForSleepers(1))
 
     #expect(!model.isPolling(.claude))
     #expect(model.isPolling(.copilot))
@@ -127,7 +128,7 @@ struct AIQuotaModelLifecycleTests {
     #expect(fixture.activity() != nil)
 
     fixture.hub.plugins.setEnabled(false, for: fixture.pluginID)
-    await settle()
+    #expect(await fixture.clock.waitForSleepers(0))
 
     #expect(fixture.model == nil)
     #expect(fixture.activity() == nil)
@@ -216,10 +217,18 @@ struct AIQuotaModelLifecycleTests {
     try await loaded(model, .claude)
     try await loaded(model, .codex)
 
+    let sleepsBefore = fixture.clock.sleepsStarted
     model.refresh()
     try await waitUntil { claude.callCount == 2 && codex.callCount == 2 }
-    // Still one waiting task per provider.
-    #expect(fixture.clock.sleeperCount == 2)
+    // Both new polls have to finish and go back to sleep, and the two old sleepers have to be
+    // gone: only then is "one waiting task per provider" the final state. Counting the sleepers
+    // right after the second fetch started would see either the old ones or none yet.
+    #expect(
+      await fixture.clock.wait {
+        fixture.clock.sleepsStarted == sleepsBefore + 2 && fixture.clock.sleeperCount == 2
+      })
+    #expect(model.state(of: .claude).status == .loaded(at: fixture.clock.now))
+    #expect(model.state(of: .codex).status == .loaded(at: fixture.clock.now))
   }
 
   @Test func refreshWithNothingSetUpSaysSoAndDoesNothing() async throws {
@@ -240,8 +249,10 @@ struct AIQuotaModelLifecycleTests {
     try await loaded(model, .claude)
     try await loaded(model, .codex)
 
+    let sleepsBefore = fixture.clock.sleepsStarted
     model.configuration.claude.monthlyBudgetUSD = 250
-    await settle()
+    // The pause is a sleep of its own; advancing before it exists would not end it.
+    #expect(await fixture.clock.wait { fixture.clock.sleepsStarted == sleepsBefore + 1 })
     // Typing causes no request per key: nothing happens until the pause is over.
     #expect(claude.callCount == 1)
     await fixture.clock.advance(by: AIQuotaModel.editDebounce)
@@ -257,10 +268,13 @@ struct AIQuotaModelLifecycleTests {
     let model = try #require(fixture.model)
     try await loaded(model, .claude)
 
+    let sleepsBefore = fixture.clock.sleepsStarted
     model.configuration.refreshInterval = 900
-    await settle()
+    #expect(await fixture.clock.wait { fixture.clock.sleepsStarted == sleepsBefore + 1 })
     await fixture.clock.advance(by: AIQuotaModel.editDebounce)
-    try await waitUntil { provider.callCount == 2 }
+    // The next wait starts only after this poll finished. Moving the clock before it exists
+    // would stretch its deadline instead of counting towards it.
+    try await fixture.waitForPoll(provider, call: 2)
     await fixture.clock.advance(by: 899)
     #expect(provider.callCount == 2)
     await fixture.clock.advance(by: 1)
@@ -328,8 +342,7 @@ struct AIQuotaModelFailureTests {
       .claude, [.failure(.rateLimited(until: until)), .success(quotaReading(.claude, [10]))])
     let fixture = try AIQuotaFixture(
       configuration: quotaConfiguration(claude: true), providers: [provider])
-    try await waitUntil { provider.callCount == 1 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 1)
 
     await fixture.clock.advance(by: 1700)
     #expect(provider.callCount == 1)
@@ -345,19 +358,16 @@ struct AIQuotaModelFailureTests {
       ])
     let fixture = try AIQuotaFixture(
       configuration: quotaConfiguration(claude: true), providers: [provider])
-    try await waitUntil { provider.callCount == 1 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 1)
     await fixture.clock.advance(by: 299)
     #expect(provider.callCount == 1)
     await fixture.clock.advance(by: 1)
-    try await waitUntil { provider.callCount == 2 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 2)
     // The second failure doubles the wait.
     await fixture.clock.advance(by: 599)
     #expect(provider.callCount == 2)
     await fixture.clock.advance(by: 1)
-    try await waitUntil { provider.callCount == 3 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 3)
     // A success returns to the normal interval.
     await fixture.clock.advance(by: 300)
     try await waitUntil { provider.callCount == 4 }
@@ -446,8 +456,7 @@ struct AIQuotaModelWarningTests {
     // Still high on the next polls, but it is the same crossing: no new warning.
     for call in 2...3 {
       await fixture.clock.advance(by: 300)
-      try await waitUntil { provider.callCount == call }
-      await settle()
+      try await fixture.waitForPoll(provider, call: call)
       #expect(fixture.activity() == nil)
       #expect(model.isRaised(.claude, window: "month"))
     }
@@ -463,12 +472,10 @@ struct AIQuotaModelWarningTests {
     #expect(fixture.activity() == nil)
 
     await fixture.clock.advance(by: 300)
-    try await waitUntil { provider.callCount == 2 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 2)
     #expect(!model.isRaised(.claude, window: "month"))
     await fixture.clock.advance(by: 300)
-    try await waitUntil { provider.callCount == 3 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 3)
     #expect(fixture.activity()?.content == .text("Claude 90%"))
   }
 
@@ -480,8 +487,7 @@ struct AIQuotaModelWarningTests {
     let model = try #require(fixture.model)
     try await loaded(model, .claude)
     await fixture.clock.advance(by: 300)
-    try await waitUntil { provider.callCount == 2 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 2)
 
     #expect(model.state(of: .claude).status == .failed(QuotaError.network.description))
     #expect(model.state(of: .claude).reading != nil)
@@ -523,8 +529,7 @@ struct AIQuotaModelWarningTests {
     #expect(fixture.activity() == nil)
 
     await fixture.clock.advance(by: 300)
-    try await waitUntil { provider.callCount == 2 }
-    await settle()
+    try await fixture.waitForPoll(provider, call: 2)
     // Usage never dipped below the band, but it is a new month.
     #expect(fixture.activity()?.content == .text("Claude 90%"))
   }
