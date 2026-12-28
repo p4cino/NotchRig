@@ -66,7 +66,7 @@ graph TD
   Players -.->|Spotify only| Keychain
   Voice --> SDK
   DSP --> SDK
-  DSP -.->|Equalizer only| Media
+  DSP -.-> Media
   Care --> SDK
   Extra --> SDK
   Future -.-> SDK
@@ -78,7 +78,7 @@ graph TD
 | `NotchPluginSDK` | `NotchPlugin`, `PluginContext`, value types | Depend on any other module |
 | `NotchCore` | Window host, `PluginRegistry`, `LiveActivityCoordinator`, `CommandPaletteRegistry`, settings, Focus filter | Import a plugin, or link a privacy-sensitive framework |
 | `Plugin*` | One feature each | Import `NotchCore` or another plugin |
-| `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
+| `PluginMediaCore` | Playback model, `MediaProvider`, `MediaQueueProvider`, `MediaCoordinator` and the player UI shared by the media plugins, and `AudioTapExclusionChannel` (the one definition of the notification by which Per-App Audio tells the Equalizer which processes to skip) | Import `NotchCore` or a plugin |
 | `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `OAuthLoopback` | The `127.0.0.1` redirect listener of OAuth sign-ins: request reader, answer page, `OAuthLoopbackListening`/`OAuthLoopbackSession`, and the Network.framework listener under `macOS/` (§28.1). Not a plugin | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `VoiceCaptureWiring` | The composition of Voice Capture with the plugins it drives: `VoiceDispatcherFactory`, the exhaustive `VoiceCommandRoutes` table and `DevHubVoiceAgentHandoff` (§22). Not a plugin; it exists so that the app target's wiring can be tested | Be imported by a plugin |
@@ -813,7 +813,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 
 ## 21. Per-app audio and the equalizer
 
-Both plugins (permission `.audioCapture`; only the equalizer depends on `PluginMediaCore`) use a Core
+Both plugins (permission `.audioCapture`; both depend on `PluginMediaCore`, for the equalizer's player binding and, since Hardening 2, for the `AudioTapExclusionChannel` that carries the exclusion notification of the two plugins) use a Core
 Audio Process Tap like the waveform of §17 and keep its rules: `start()` creates nothing, *Connect* is an opt-in
 that survives only for the same build, and teardown is always `stopIO`, `destroyAggregateDevice`,
 `destroyTap`. The real-time block is built in a `nonisolated static` function, allocates nothing and
@@ -937,7 +937,7 @@ agent, §28.6).
   registration was dropped silently vanishes from the app. A new `Sources/Plugin<Name>` folder needs
   the manifest cache cleared once (`rm -rf ~/Library/Caches/org.swift.swiftpm/manifests`).
   Dependencies added in these waves: `PluginCloudUpload` on `PluginKeychain` and `PluginEqualizer` on
-  `PluginMediaCore`; `PluginPerAppAudio` needs nothing beyond the SDK. The P2 batch added
+  `PluginMediaCore`; `PluginPerAppAudio` later gained the same dependency (PR #126). The P2 batch added
   `PluginSpotify` on `PluginKeychain` and `OAuthLoopback`, `PluginCloudUpload` on `OAuthLoopback`,
   `PluginSlack` on `PluginKeychain`, and two non-plugin targets (`OAuthLoopback`,
   `VoiceCaptureWiring`).
@@ -1044,7 +1044,7 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
 - **`PluginLauncher` (`#68`, `PLG-UTIL-08`, `PLG-UTIL-09`):** Standalone `.productivity` plugin
   (`isEnabledByDefault = true`, zero permissions declared, zero prompts or scans at `start()`)
   combining instant search over lazily loaded applications (`/Applications`, `/System/Applications`,
-  `~/Applications`, `/System/Library/CoreServices/Applications`), curated macOS 26/27 System
+  `~/Applications`, `/System/Library/CoreServices/Applications`) (a symlink is followed only if its real path ends inside one of the system or user application roots, compared by whole path components, and an allow-list entry that is itself a link is not trusted, so Safari behind its Cryptex link is listed; PR #126), curated macOS 26/27 System
   Settings panes (`SystemSettingsCatalog`, strictly validated `x-apple.systempreferences:` URLs
   matched against the allowlist), and clipboard text snippets (`PLG-UTIL-08`, sanitized,
   length-capped, atomic JSON store in a `0700` directory / `0600` file with symlink refusal,
@@ -1098,7 +1098,7 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
 
 ## 28. P2 closing batch
 
-PRs `#112`–`#125` closed the P2 backlog items below. Everything ran against fakes, one real loopback
+PRs `#112`–`#126` closed the P2 backlog items below. Everything ran against fakes, one real loopback
 socket and the offscreen layout checks; nothing ran with a real account, device, microphone, screen
 capture or Mac Focus (see §29 and the checklist in `docs/ORCHESTRATION_PLAN.md`).
 
@@ -1334,8 +1334,10 @@ and the total is checked against `ProcessCommand.maximumArgumentBytes` before an
 
 ### 28.7 Hardening that closed review leftovers
 
-PR #124 (Voice command keys, §22) and PR #125 (File Converter limits, Notch Terminal drain cap,
-`waitid` and `waitpid` retry rules, §20) closed the review leftovers named in `BACKLOG.md`. The
+PR #124 (Voice command keys, §22), PR #125 (File Converter limits, Notch Terminal drain cap,
+`waitid` and `waitpid` retry rules, §20) and PR #126 (Launcher follows app symlinks that resolve inside
+the system app roots, `CFBundleLocalizations`, one `AudioTapExclusionChannel` and one published
+exclusion set for Per-App Audio and the Equalizer) closed the review leftovers named in `BACKLOG.md`. The
 dispatcher test pattern (a real plugin on a real hub with fakes, a key-by-key contract test) is the
 one to copy for any other string-keyed contract between plugins.
 
@@ -1375,10 +1377,10 @@ one to copy for any other string-keyed contract between plugins.
   fakes only; a live Hugging Face download and real PL/EN dictation remain unverified.
 - `PluginLocalAPI` and `notchctl` (`PLG-COM-01`, PR `#109`) are tested with loopback sockets;
   interactive script publishing against the running packaged `.app` remains unverified.
-- `CORE-09` (PR `#110`): `Packaging/Info.plist.template` does not declare `CFBundleLocalizations`
-  yet (the app bundles still resolve `en`/`pl` via `NotchStrings`/`AppStrings`), and the Linux
-  `swift:6.2` CI build/test path has not been run locally yet (gating and `NotchStrings` fallback
-  are verified by inspection).
+- `CORE-09` (PR `#110`): the Linux `swift:6.2` CI build/test path has not been run locally yet
+  (gating and `NotchStrings` fallback are verified by inspection). `CFBundleLocalizations` (`en`,
+  `pl`) is declared since PR #126, with a test that keeps it equal to the String Catalog languages;
+  the signed `.app` was not launched with the system language switched to Polish.
 - Bluetooth Battery, Audio Waveform, Hardware Alerts and System Monitor's overload alerts were tested
   with fakes only. A check with real accessories, a real tap, a weak charger and a slow USB device is
   still open, and AI Quota has not met a real account.
@@ -1413,7 +1415,7 @@ one to copy for any other string-keyed contract between plugins.
 - LAN Share's link is plain HTTP, and a link previewer that makes a GET can use up the single
   download. `LANShareLoopbackTests` covers loopback `GET`/`HEAD`, multi-chunk streaming and error
   paths on `127.0.0.1`. The review of each plugin lists more; they are in `BACKLOG.md`.
-- **P2 batch, all unverified on real systems** (PRs #112–#125; the list of what to try is in
+- **P2 batch, all unverified on real systems** (PRs #112–#126; the list of what to try is in
   `docs/ORCHESTRATION_PLAN.md`):
   - *Focus filter and onboarding.* Hiding plugins was tested with fakes and the App Intents metadata
     was only extracted; nobody chose plugins in *System Settings › Focus* or watched the system

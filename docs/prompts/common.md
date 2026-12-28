@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after the P2 batch (PRs #112–#125).
+It is rewritten after each wave with what the wave taught. Last updated after the P2 batch (PRs #112–#126).
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,

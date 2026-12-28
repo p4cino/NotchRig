@@ -21,14 +21,14 @@
 - **Wave 6 (done) — High-Risk Spikes (Go / No-Go RFCs):** `#39`, `#42`
 - **Wave 7 (done) — Public SDK, Signing & Notarization:** `#41`, `#43`
 - **P1 closing batch (done):** PRs `#102`–`#110` (`CORE-06`, `CORE-09`, `PLG-COM-01`, `PLG-TIME-02`, ...).
-- **P2 batch (done in code, not verified on hardware):** PRs `#112`–`#125`, listed in
-  [the P2 table below](#p2-batch-prs-112125). No wave number and no GitHub issue per item: these were
+- **P2 batch (done in code, not verified on hardware):** PRs `#112`–`#126`, listed in
+  [the P2 table below](#p2-batch-prs-112126). No wave number and no GitHub issue per item: these were
   backlog rows (`CORE-10`, `CORE-11`, `PLG-UTIL-07`, `PLG-SYS-04`, `PLG-DEV-07`, `PLG-WELL-01`,
-  `PLG-MEDIA-03`, `PLG-UTIL-13`, `PLG-COM-02`, `PLG-VOICE-05`/`06`/`07`, `PLG-COM-03`) plus two
-  hardening PRs (`#124`, `#125`).
+  `PLG-MEDIA-03`, `PLG-UTIL-13`, `PLG-COM-02`, `PLG-VOICE-05`/`06`/`07`, `PLG-COM-03`) plus three
+  hardening PRs (`#124`, `#125`, `#126`).
 
 **Status (28 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`), as
-are the P1 batch (`#102`–`#110`) and the P2 batch (`#112`–`#125`), with 48 built-in plugins plus
+are the P1 batch (`#102`–`#110`) and the P2 batch (`#112`–`#126`), with 48 built-in plugins plus
 isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.0.0`. Nothing from the P2 batch
 has met a real account, device, microphone, screen capture or Mac Focus; the open work is the
 [checklist below](#hardware-verification-checklist) and the
@@ -47,7 +47,7 @@ batch, all from fakes.
 
 ---
 
-## P2 batch (PRs `#112`–`#125`)
+## P2 batch (PRs `#112`–`#126`)
 
 Status: ✅ code and tests merged; 🟡 not verified on real hardware or accounts (every row is 🟡 for that
 reason; the column says what the PR changed). Details per item are in `BACKLOG.md`; the design is in
@@ -69,10 +69,14 @@ reason; the column says what the PR changed). Details per item are in `BACKLOG.m
 | `#123` | `PLG-COM-03` Slack | `PluginSlack` (new) | ✅ 🟡 User token in the Keychain; `search.messages` |
 | `#124` | Hardening 3: Voice command keys | `VoiceCaptureWiring` (new), Timers, Keep Awake | ✅ Keys owned by target plugins, contract test per key |
 | `#125` | Hardening 1: File Converter, Notch Terminal, process runners | `PluginFileConverter`, `PluginNotchTerminal`, `PluginShortcuts` | ✅ 🟡 Decompression-bomb limits, `-format_whitelist`, `waitid` rules; Glibc branches not compiled |
+| `#126` | Hardening 2: Launcher symlinks, localizations, audio exclusion ordering | `PluginLauncher`, `PluginPerAppAudio`, `PluginMediaCore`, Info.plist | ✅ 🟡 Safari visible again; `CFBundleLocalizations`; exclusion contract test; not run with real Core Audio |
 
-Hardening 2 (Launcher symlinks, `CFBundleLocalizations`, Per-App Audio ordering) and a separate PR for
-the flaky timing tests were still in flight when this table was written. Check `gh pr list` before
-treating a leftover in `BACKLOG.md` as open.
+Hardening 2 (`#126`, merged before this table was finished) fixed the Launcher hiding Safari (symlinks
+into the system app roots), declared `CFBundleLocalizations` (`en`, `pl`) and made Per-App Audio publish
+the exclusion set once with one shared `AudioTapExclusionChannel`; it left the shared call detector and
+the process-runner and Process Tap deduplication open. The fixes for the flaky timing tests are not in
+any merged PR: they sit on a local branch, `t3/hardening-flaky-tests`, that was not pushed. Check
+`gh pr list` before treating a leftover in `BACKLOG.md` as open.
 
 ---
 
@@ -99,7 +103,7 @@ treating a leftover in `BACKLOG.md` as open.
 | `#28` | `[PLG-UTIL-01]` Offline File Converter | `PluginFileConverter` | 4 | Merged in `#80`. Narrow `FileDropOffer` (19 extensions, at most 10 files), `LocalOutputWorkspace` and `FFmpegRunner` (no shell, process group, `waitid(WNOWAIT)`), optional user-chosen `ffmpeg` for MP3. No permission. Not tried with a real drag, `ffmpeg` or HEIC and WebP encoders. |
 | `#35` | `[PLG-UTIL-03]` Color Picker/QR, Translate & Shortcuts | `PluginColorPickerQR`, `PluginTranslate`, `PluginShortcuts` | 4 | Merged in `#81`. `PluginColorPickerQR` asks for `.screenRecording` only for the QR scan; `PluginTranslate` uses installed language packs only and never downloads; `PluginShortcuts` runs `/usr/bin/shortcuts` without a shell. No SDK or Info.plist change. Not tried with a real eyedropper, language pack or shortcut. |
 | `#38` | `[PLG-UTIL-02]` Notch Terminal & Quick Calc | `PluginNotchTerminal`, `PluginQuickCalc` | 4 | Merged in `#83`. `PluginNotchTerminal` (direct argv, opt-in shell, 0600 history; reviewed twice, the first review failed on a PID-reuse race) and `PluginQuickCalc` (own parser; opt-in manual currency refresh from `api.frankfurter.dev` `/v2/rates`). No permission. Not tried in a real panel (focus, IME). |
-| `#46` | `[PLG-SYS-03]` Per-App Audio & Equalizer | `PluginPerAppAudio`, `PluginEqualizer` | 4 | Merged in `#82`. `PluginPerAppAudio` and `PluginEqualizer`, each with its own Process Tap backend (no shared module), `PluginEqualizer` depends on `PluginMediaCore`; the two exclude each other's taps through `NotificationCenter`. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App Audio, and Equalizer. No real tap has been run. |
+| `#46` | `[PLG-SYS-03]` Per-App Audio & Equalizer | `PluginPerAppAudio`, `PluginEqualizer` | 4 | Merged in `#82`. `PluginPerAppAudio` and `PluginEqualizer`, each with its own Process Tap backend (no shared module), `PluginEqualizer` depends on `PluginMediaCore` (and, since `#126`, so does `PluginPerAppAudio`, for the shared `AudioTapExclusionChannel`); the two exclude each other's taps through `NotificationCenter`. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App Audio, and Equalizer. No real tap has been run. |
 | `#33` | `[PLG-VOICE-01]` Offline Voice Capture (PL + EN) | `PluginVoiceCapture` | 5 | Merged in `#84`. On-device Apple Speech or the user's `whisper.cpp`, Foundation Models or rule-based intents, mandatory confirmation for calendar, bookmark and Keep Awake; the dispatcher lives in `BuiltInPlugins.swift`; adds the `audio-input` entitlement. Not tried with a real microphone, model, Reminders or Calendar. |
 | `#36` | `[PLG-COMM-03]` Teleprompter | `PluginTeleprompter` | 5 | Merged in `#87`. Anchored-fraction playback, one sleeping task, optional window under the camera that is always `sharingType = .none` (the script inside the notch follows *Hide from screen capture*). No permission. Not tried on a notch Mac or over screen sharing. |
 | `#40` | `[PLG-UTIL-04]` LAN File Share (QR) | `PluginLANShare` | 5 | Merged in `#86`. Temporary token-gated HTTP server strictly on one private RFC 1918 IPv4 address (no fallback to non-private addresses) after a drop; **disabled by default** because it serves files off the Mac; adds to `NSLocalNetworkUsageDescription`. Takes `anything`, one file, with `requiresChooser = true` so a drop always requires explicit chooser tile confirmation. Not tried on a real network. |
@@ -226,7 +230,7 @@ first.
 
 ## Review leftovers and open decisions after the P2 batch
 
-The per-plugin review leftovers of PRs `#112`–`#125` are in the table *P2: otwarte uwagi z przeglądów*
+The per-plugin review leftovers of PRs `#112`–`#126` are in the table *P2: otwarte uwagi z przeglądów*
 in `BACKLOG.md` (in Polish, like the Waves 4–5 table), and the review state of each PR is in its
 description. The decisions that nobody has taken yet:
 
