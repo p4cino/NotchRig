@@ -52,7 +52,7 @@
 
     private var orderedWeekdays: [(number: Int, symbol: String)] {
       let calendar = Calendar.current
-      let symbols = calendar.veryShortStandaloneWeekdaySymbols
+      let symbols = calendar.shortStandaloneWeekdaySymbols
       return (0..<7).map { offset in
         let index = (calendar.firstWeekday - 1 + offset) % 7
         return (index + 1, symbols[index])
@@ -91,7 +91,7 @@
       Binding(
         get: {
           let calendar = Calendar.current
-          let minutes = model.configuration.workingHours[keyPath: keyPath]
+          let minutes = min(model.configuration.workingHours[keyPath: keyPath], 23 * 60 + 59)
           return calendar.date(
             bySettingHour: min(minutes / 60, 23), minute: minutes % 60, second: 0,
             of: Date()) ?? Date()

@@ -100,7 +100,10 @@ public struct MovementScheduler: Sendable {
       return
     case .waiting(let nextAt):
       guard !reasons.isEmpty else { return }
-      beginPause(at: now, remaining: max(1, nextAt.timeIntervalSince(now)))
+      // An armed date that waits for tomorrow's window can be far away; never keep more than
+      // one interval, so the paused countdown stays meaningful.
+      let remaining = min(max(1, nextAt.timeIntervalSince(now)), configuration.interval)
+      beginPause(at: now, remaining: remaining)
     case .due:
       // The shown reminder is withdrawn; it comes back shortly after the pause ends.
       guard !reasons.isEmpty else { return }

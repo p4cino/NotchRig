@@ -151,6 +151,20 @@ struct MovementSchedulerTests {
     #expect(nearlyDue.state == .waiting(nextAt: at(61)))
   }
 
+  @Test("A pause never keeps more than one interval, even when the armed date waits for tomorrow")
+  func pauseCapsRemaining() {
+    var config = configuration
+    config.workingHours = MovementWorkingHours(
+      isEnabled: true, startMinute: 9 * 60, endMinute: 17 * 60)
+    var scheduler = MovementScheduler()
+    let evening = MovementTestDates.date(2026, 12, 28, 18, 0)
+    scheduler.start(at: evening, configuration: config, calendar: utc)
+    #expect(scheduler.state == .waiting(nextAt: MovementTestDates.date(2026, 12, 29, 9, 45)))
+    scheduler.setPauseReasons(
+      [.activeCall], at: evening, configuration: config, calendar: utc)
+    #expect(scheduler.state == .paused(remaining: 45 * minute, reasons: [.activeCall]))
+  }
+
   @Test("Lock or sleep of ten minutes or more counts as having moved: the interval restarts")
   func awayResetsInterval() {
     for reason in [EyeBreakPauseReason.screenLocked, .systemSleep] {
