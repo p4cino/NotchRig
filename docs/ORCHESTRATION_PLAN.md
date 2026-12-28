@@ -56,7 +56,7 @@ Status: ✅ code and tests merged; 🟡 not verified on real hardware or account
 | PR | Item | Modules | Notes |
 | --- | --- | --- | --- |
 | `#112` | `CORE-10` Focus Filter hides plugins | `NotchCore` | ✅ 🟡 Tab, palette commands and non-critical activities of hidden plugins; memory-only. Not tried in System Settings › Focus |
-| `#113` | `CORE-11` first-run onboarding | `NotchCore`, `NotchHubApp` | ✅ 🟡 `deferActivation()`, presets, `onboardingStatus`. The window was never run or looked at |
+| `#113` | `CORE-11` first-run onboarding | `NotchCore`, `NotchHubApp` | ✅ 🟡 `deferActivation()`, presets, `onboardingStatus`. The window was only rendered in the screenshot harness (`onboarding.png`), never seen in a real first launch |
 | `#114` | `PLG-UTIL-07` Recognize Text from Screen | `PluginClipboardOCR` | ✅ 🟡 Adds `.screenRecording`; nothing is saved or sent |
 | `#115` | `PLG-SYS-04` Disks | `PluginDisks` (new) | ✅ 🟡 No permission, no polling, never forces an eject |
 | `#116` | `PLG-DEV-07` custom agent templates | `PluginAIAgents`, `DevHubCore` | ✅ 🟡 `--` rule, first-run approval card; no real CLI run |

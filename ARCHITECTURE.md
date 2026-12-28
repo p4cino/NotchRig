@@ -1093,7 +1093,7 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
 - **`CORE-09` — English and Polish String Catalogs (PR `#110`).** `Package.swift` sets
   `defaultLocalization: "en"`, processes `NotchCore/Resources` only on macOS (`exclude: ["Resources"]`
   off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchHubApp/Resources`.
-  `Localizable.xcstrings` covers 143 keys in `NotchCore` and 11 in `NotchHubApp`, all with `en` and
+  `Localizable.xcstrings` covered 143 keys in `NotchCore` (166 now) and 11 in `NotchHubApp`, all with `en` and
   `pl` `translated` units and matching printf specifiers. `NotchStrings` (pure Swift; returns the
   English key off macOS) and `AppStrings` check `Contents/Resources/NotchHub_*.bundle` before
   `Bundle.module`, and `Scripts/build-app.sh` verifies compiled `en.lproj` and `pl.lproj`
@@ -1422,8 +1422,9 @@ one to copy for any other string-keyed contract between plugins.
   `docs/ORCHESTRATION_PLAN.md`):
   - *Focus filter and onboarding.* Hiding plugins was tested with fakes and the App Intents metadata
     was only extracted; nobody chose plugins in *System Settings › Focus* or watched the system
-    perform the intent. The onboarding window was never run or looked at (layout, three-line toggle
-    labels, window focus from a menu-bar app). `BuiltInPlugins`' group recording and the
+    perform the intent. The onboarding window was only rendered once, over demo plugins, by the
+    screenshot harness (`docs/screenshots/onboarding.png`); it was never seen in a real first launch,
+    and window focus from a menu-bar app and the longer plugin rows are unchecked. `BuiltInPlugins`' group recording and the
     `AppDelegate` wiring are in the app target and have no test.
   - *Screen OCR.* No real ScreenCaptureKit capture, overlay, multi-display or mixed-scale run; that
     `sourceRect` takes a top-left origin in display points, and that the overlay sits above the
