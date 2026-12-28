@@ -191,6 +191,23 @@ struct SpotifyQueueModelTests {
     #expect(try model.connection == .connected)
   }
 
+  @Test func cancellingDuringTheExchangeLeavesNoTokensBehind() async throws {
+    try await start()
+    await fixture.http.hold("/api/token")
+    await fixture.http.enqueue("/api/token", json: spotifyTokenJSON())
+    try model.connect()
+    await settle()
+    let state = try #require(fixture.opened.state)
+    fixture.listener.session?.deliver("code=c&state=\(state)")
+    try await Task.sleep(for: .milliseconds(30))
+    try model.cancelConnect()
+    await fixture.http.release()
+    try await Task.sleep(for: .milliseconds(100))
+    await settle()
+    #expect(try model.connection == .disconnected)
+    #expect(await fixture.keychain.storedTokens == nil)
+  }
+
   @Test func theBrowserThatCannotBeOpenedClosesTheListener() async throws {
     try await start()
     fixture.opened.canOpen = false
@@ -298,8 +315,12 @@ struct SpotifyQueueModelTests {
 
   @Test func whilePlayingItIsReadAgainEveryIntervalAndOnTrackChanges() async throws {
     try await signedInAndLooking()
+    #expect(await queueRequests() == 1)
     fixture.play("One")
     await settle()
+    // The list was read an instant ago, so the read for the new state waits for the spacing.
+    #expect(await queueRequests() == 1)
+    await fixture.clock.advance(by: SpotifyQueueModel.minimumReadSpacing)
     #expect(await queueRequests() == 2)
 
     await fixture.http.enqueue(queuePath, json: spotifyQueueJSON(["B"]))
@@ -309,16 +330,29 @@ struct SpotifyQueueModelTests {
 
     fixture.play("Two")
     await settle()
+    #expect(await queueRequests() == 3)
+    await fixture.clock.advance(by: SpotifyQueueModel.minimumReadSpacing)
     #expect(await queueRequests() == 4)
+  }
+
+  @Test func aBurstOfPlayerChangesCannotMakeABurstOfRequests() async throws {
+    try await signedInAndLooking()
+    for index in 0..<20 {
+      fixture.play("Track \(index)")
+      await settle()
+    }
+    #expect(await queueRequests() <= 3)
+    await fixture.clock.advance(by: SpotifyQueueModel.minimumReadSpacing)
+    #expect(await queueRequests() <= 4)
   }
 
   @Test func pausingEndsTheTimerAfterOneLastRead() async throws {
     try await signedInAndLooking()
     fixture.play("One")
-    await settle()
+    await fixture.clock.advance(by: SpotifyQueueModel.minimumReadSpacing)
     let playing = await queueRequests()
     fixture.play("One", state: "Paused")
-    await settle()
+    await fixture.clock.advance(by: SpotifyQueueModel.minimumReadSpacing)
     #expect(await queueRequests() == playing + 1)
     await fixture.clock.advance(by: 600)
     #expect(await queueRequests() == playing + 1)

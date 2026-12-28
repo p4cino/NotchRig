@@ -33,6 +33,7 @@ actor SpotifyAccount {
       let request = SpotifyTransport.tokenRequest(
         fields: authorization.tokenExchangeFields(code: code))
     else { throw SpotifyError.blockedRequest }
+    let startEpoch = epoch
     let (data, response) = try await transport.send(request)
     switch response.statusCode {
     case 200:
@@ -46,7 +47,7 @@ actor SpotifyAccount {
     }
     let fresh = try SpotifyTokenResponse.parse(
       data, clientID: authorization.clientID, previousRefreshToken: nil, now: now)
-    let startEpoch = epoch
+    guard startEpoch == epoch else { throw CancellationError() }
     try await store.save(fresh)
     guard startEpoch == epoch else { throw CancellationError() }
     tokens = fresh

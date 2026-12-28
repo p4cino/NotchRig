@@ -33,6 +33,7 @@
       var timeout: DispatchWorkItem?
       /// The answer is on its way; the connection closes when it was sent.
       var isResponding = false
+      let sequence: Int
     }
 
     private static let readTimeout: TimeInterval = 5
@@ -45,6 +46,7 @@
     private var accepts: (@Sendable (URL) -> Bool)?
     private var isClosed = false
     private var connections: [UUID: Connection] = [:]
+    private var connectionCounter = 0
 
     var redirectURI: String { SpotifyCallbackRequest.redirectURI(port: port) }
 
@@ -52,7 +54,11 @@
       let parameters = NWParameters.tcp
       parameters.allowLocalEndpointReuse = false
       parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-      listener = try NWListener(using: parameters)
+      do {
+        listener = try NWListener(using: parameters)
+      } catch {
+        throw SpotifyError.listenerUnavailable
+      }
     }
 
     /// Returns once the listener is bound and its port is known.
@@ -120,8 +126,12 @@
         port = bound
         readyContinuation?.resume()
         readyContinuation = nil
-      case .failed, .waiting:
+      case .failed:
         finish(.failure(SpotifyError.listenerUnavailable))
+      case .waiting:
+        // Not ready yet and not able to be: fail now. After the port is known, a passing wait
+        // changes nothing for a socket on the loopback address.
+        if readyContinuation != nil { finish(.failure(SpotifyError.listenerUnavailable)) }
       default:
         break
       }
@@ -155,12 +165,25 @@
     // MARK: Connections
 
     private func accept(_ connection: NWConnection) {
-      guard !isClosed, connections.count < Self.maximumConnections else {
+      guard !isClosed else {
         connection.cancel()
         return
       }
+      if connections.count >= Self.maximumConnections {
+        // Make room by dropping the longest-waiting idle connection, so that a process that holds
+        // sockets open cannot keep the browser's request out.
+        guard
+          let oldest = connections.filter({ !$0.value.isResponding })
+            .min(by: { $0.value.sequence < $1.value.sequence })?.key
+        else {
+          connection.cancel()
+          return
+        }
+        drop(oldest)
+      }
       let id = UUID()
-      var entry = Connection(connection: connection)
+      connectionCounter += 1
+      var entry = Connection(connection: connection, sequence: connectionCounter)
       let timeout = Self.makeTimeout { [weak self] in self?.drop(id) }
       entry.timeout = timeout
       connections[id] = entry

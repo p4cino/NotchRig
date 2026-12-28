@@ -23,6 +23,8 @@ final class SpotifyQueueModel {
   /// How long the browser has to come back after the user pressed *Sign in*.
   static let signInTimeout: TimeInterval = 180
   static let pollInterval: TimeInterval = 20
+  /// The least time between two reads, however often the player reports changes.
+  static let minimumReadSpacing: TimeInterval = 5
   static let maximumBackoff: TimeInterval = 300
 
   private(set) var connection = Connection.disconnected
@@ -48,6 +50,8 @@ final class SpotifyQueueModel {
   @ObservationIgnored private var connectTask: Task<Void, Never>?
   @ObservationIgnored private var disconnectTask: Task<Void, Never>?
   @ObservationIgnored private var pollTask: Task<Void, Never>?
+  /// No read starts before this date, also across restarts of the polling.
+  @ObservationIgnored private var nextReadAt: Date?
   @ObservationIgnored private var activeSession: (any SpotifyCallbackSession)?
 
   init(
@@ -133,15 +137,11 @@ final class SpotifyQueueModel {
     }
   }
 
-  /// The user pressed *Cancel* while the browser was open.
+  /// The user pressed *Cancel* while the browser was open. A token exchange that was already on
+  /// its way is undone, like a disconnect.
   func cancelConnect() {
     guard connection == .connecting else { return }
-    generation += 1
-    connectTask?.cancel()
-    connectTask = nil
-    activeSession?.close()
-    activeSession = nil
-    connection = .disconnected
+    endSession(notice: nil)
   }
 
   private func performConnect(clientID: SpotifyClientID, attempt: Int) async {
@@ -228,6 +228,7 @@ final class SpotifyQueueModel {
     generation += 1
     pollTask?.cancel()
     pollTask = nil
+    nextReadAt = nil
     activeSession?.close()
     activeSession = nil
     let pending = connectTask
@@ -276,6 +277,15 @@ final class SpotifyQueueModel {
   private func poll(attempt: Int) async {
     var failures = 0
     while !Task.isCancelled, attempt == generation {
+      if let wait = nextReadAt?.timeIntervalSince(clock.now()), wait > 0 {
+        do {
+          try await clock.sleep(wait)
+        } catch {
+          return
+        }
+        guard !Task.isCancelled, attempt == generation else { return }
+      }
+      nextReadAt = clock.now().addingTimeInterval(Self.minimumReadSpacing)
       let delay: TimeInterval?
       do {
         let tracks = try await readQueue()
@@ -295,6 +305,10 @@ final class SpotifyQueueModel {
         }
         notice = failure
         failures += 1
+        if case .rateLimited = failure {
+          nextReadAt = clock.now().addingTimeInterval(
+            Self.backoff(after: failure, failures: failures))
+        }
         // What retrying cannot fix waits for the next appearance or track change instead.
         delay =
           isPlaying && failure.isTemporary
