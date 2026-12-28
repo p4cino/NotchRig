@@ -582,4 +582,42 @@ struct SlackCallStatusTests {
     #expect(fake.statuses[2] == .cleared)
     #expect(fake.read(\.tokens).suffix(2).allSatisfy { $0 == other })
   }
+
+  @MainActor
+  @Test func aStatusChosenForTheOldAccountDoesNotBlockTheNewOne() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+    model.clearStatus()
+    try await settled(model)
+    #expect(fake.statuses.count == 2)
+
+    #expect(model.saveToken("xoxp-9876543210-ANOTHERACCOUNT-fedcba"))
+    try await waitUntil { fake.statuses.count == 3 }
+    #expect(fake.statuses[2] != .cleared, "the new account gets the call status")
+  }
+
+  @MainActor
+  @Test func refreshGivesARateLimitedCallRequestItsRetriesBack() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    fake.set { $0.statusError = .rateLimited(until: Date(timeIntervalSinceReferenceDate: 0)) }
+    call.isInCall = true
+    try await waitUntil { fake.read(\.tokens).count == 1 }
+    for _ in 0..<12 {
+      await fixture.clock.advance(by: 2)
+      await settle()
+    }
+    #expect(fake.read(\.tokens).count == 1 + SlackModel.maximumCallRateLimits)
+
+    fake.set { $0.statusError = nil }
+    model.refresh()
+    try await waitUntil { fake.statuses.count == 1 }
+  }
 }

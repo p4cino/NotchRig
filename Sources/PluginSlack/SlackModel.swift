@@ -288,6 +288,7 @@ final class SlackModel {
     isHalted = false
     failures = 0
     hasCallRequestFailed = false
+    callRateLimitStreak = 0
     isCallHalted = false
     syncCallStatus()
     guard status != .loading else { return }
@@ -836,7 +837,11 @@ final class SlackModel {
       tokenEpoch &+= 1
       token = nil
       identity = nil
-      if !keepsCallStatus { isCallStatusSent = false }
+      if !keepsCallStatus {
+        isCallStatusSent = false
+        // A status chosen for the old account says nothing about the new one.
+        isCallStatusOverridden = false
+      }
       if !stores { isCallStatusOverridden = false }
       notice = success
       isHalted = false
