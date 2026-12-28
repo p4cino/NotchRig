@@ -20,6 +20,8 @@
       let stderr: Data
       let wasCancelled: Bool
       let binaryMissing: Bool
+      /// `errno` of a `waitid` failure that was not `EINTR`, when the wait could not be completed.
+      var waitErrno: Int32?
     }
 
     private enum ProcessState {
@@ -63,6 +65,16 @@
         }
       }
 
+      /// Kills the group without recording a user cancellation. Used when the wait itself failed,
+      /// so the child cannot be observed and must not be left running unobserved.
+      func abort() {
+        inner.withLock { state in
+          if case .running(let pid) = state.state {
+            Self.killProcessGroup(pid)
+          }
+        }
+      }
+
       func markReaped() {
         inner.withLock { state in
           if state.cancelled, case .running(let pid) = state.state {
@@ -84,10 +96,15 @@
     }
 
     private let executablePath: String
+    private let waitPeek: ShortcutsChildWait.PeekAttempt
     private let activeProcesses = Mutex<[UUID: ActiveProcess]>([:])
 
-    init(executablePath: String = ProcessShortcutsRunner.defaultExecutablePath) {
+    init(
+      executablePath: String = ProcessShortcutsRunner.defaultExecutablePath,
+      waitPeek: @escaping ShortcutsChildWait.PeekAttempt = { ShortcutsChildWait.systemPeek($0) }
+    ) {
       self.executablePath = executablePath
+      self.waitPeek = waitPeek
     }
 
     func listShortcuts() async throws -> [String] {
@@ -99,9 +116,8 @@
         throw ShortcutsListError.binaryUnavailable
       }
       guard outcome.exitCode == 0 else {
-        let stderr = String(decoding: outcome.stderr, as: UTF8.self)
-          .trimmingCharacters(in: .whitespacesAndNewlines)
-        throw ShortcutsListError.failed(exitCode: outcome.exitCode, stderr: stderr)
+        throw ShortcutsListError.failed(
+          exitCode: outcome.exitCode, stderr: Self.failureDetail(outcome))
       }
       let stdout = String(decoding: outcome.stdout, as: UTF8.self)
       return ValidatedShortcutName.parseListOutput(stdout)
@@ -120,9 +136,14 @@
           .trimmingCharacters(in: .whitespacesAndNewlines)
         return .succeeded(output: output)
       }
+      return .failed(exitCode: outcome.exitCode, stderr: Self.failureDetail(outcome))
+    }
+
+    private static func failureDetail(_ outcome: SpawnOutcome) -> String {
       let stderr = String(decoding: outcome.stderr, as: UTF8.self)
         .trimmingCharacters(in: .whitespacesAndNewlines)
-      return .failed(exitCode: outcome.exitCode, stderr: stderr)
+      guard let waitErrno = outcome.waitErrno, stderr.isEmpty else { return stderr }
+      return "Could not wait for the shortcuts process (errno \(waitErrno))."
     }
 
     func cancelAll() {
@@ -138,6 +159,7 @@
       activeProcesses.withLock { $0[id] = handle }
 
       let path = executablePath
+      let peek = waitPeek
       let result = await withTaskCancellationHandler {
         await withCheckedContinuation { continuation in
           DispatchQueue.global(qos: .userInitiated).async {
@@ -145,7 +167,8 @@
               executablePath: path,
               arguments: arguments,
               handle: handle,
-              maxBytes: Self.maxOutputBytes
+              maxBytes: Self.maxOutputBytes,
+              waitPeek: peek
             )
             continuation.resume(returning: outcome)
           }
@@ -162,7 +185,8 @@
       executablePath: String,
       arguments: [String],
       handle: ActiveProcess,
-      maxBytes: Int
+      maxBytes: Int,
+      waitPeek: ShortcutsChildWait.PeekAttempt
     ) -> SpawnOutcome {
       if handle.wasCancelled {
         return SpawnOutcome(
@@ -186,6 +210,11 @@
           exitCode: -1, stdout: Data(), stderr: Data(), wasCancelled: false, binaryMissing: false)
       }
 
+      // `pipe2(O_CLOEXEC)` does not exist on Darwin, so `pipe()` + `fcntl(FD_CLOEXEC)` cannot be
+      // made atomic: for a few instructions another thread that forks could inherit these ends.
+      // `POSIX_SPAWN_CLOEXEC_DEFAULT` below closes that gap for every child this runner starts
+      // (the child gets only the descriptors the file actions name), and a test proves that an
+      // inheritable descriptor of this process does not reach the child.
       let devNull = open("/dev/null", O_RDONLY | O_CLOEXEC)
       _ = fcntl(stdoutPipe[0], F_SETFD, FD_CLOEXEC)
       _ = fcntl(stdoutPipe[1], F_SETFD, FD_CLOEXEC)
@@ -286,12 +315,19 @@
       }
 
       // Wait without reaping first so the PID cannot be reused while cancel() signals it.
-      var siginfo = siginfo_t()
-      while true {
-        let peek = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-        if peek == 0 || (peek == -1 && errno != EINTR) {
-          break
-        }
+      var waitErrno: Int32?
+      switch ShortcutsChildWait.waitForExitWithoutReaping(pid: pid, peek: waitPeek) {
+      case .exited:
+        break
+      case .childUnavailable:
+        // ECHILD: the child was reaped elsewhere and its PID may be reused, so never signal it.
+        waitErrno = ECHILD
+      case .failed(let errnoValue):
+        // The wait failed but the child may still be running, and the blocking `waitpid` below
+        // would then sit on it. Kill its group (it is still ours: nothing has reaped it) so the
+        // wait returns, and report the failure instead of pretending the shortcut ran.
+        waitErrno = errnoValue
+        handle.abort()
       }
       handle.markReaped()
 
@@ -304,7 +340,7 @@
       group.wait()
 
       let exitCode: Int32
-      if waitResult == pid {
+      if waitResult == pid && waitErrno == nil {
         let exited = (waitStatus & 0x7F) == 0
         if exited {
           exitCode = (waitStatus >> 8) & 0xFF
@@ -320,7 +356,8 @@
         stdout: stdoutBox.get(),
         stderr: stderrBox.get(),
         wasCancelled: handle.wasCancelled,
-        binaryMissing: false
+        binaryMissing: false,
+        waitErrno: waitErrno
       )
     }
 

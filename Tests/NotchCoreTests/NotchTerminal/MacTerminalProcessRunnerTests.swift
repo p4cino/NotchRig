@@ -1,4 +1,5 @@
 #if os(macOS)
+  import Darwin
   import Foundation
   import Testing
 
@@ -122,6 +123,41 @@
       #expect(result.exitCode == 0)
       #expect(result.output.contains("done"))
       #expect(elapsed < .seconds(2))
+    }
+
+    @Test("A descriptor the parent leaves inheritable does not leak into the child")
+    func inheritableParentDescriptorDoesNotReachTheChild() async throws {
+      // `pipe2(O_CLOEXEC)` does not exist on Darwin, so the runner creates its pipes and then sets
+      // FD_CLOEXEC. `POSIX_SPAWN_CLOEXEC_DEFAULT` is what closes that window: it makes the child
+      // start with only the descriptors the file actions hand it. The worst case is a descriptor
+      // with no FD_CLOEXEC at all, like one created by unrelated code in this process.
+      var ends: [Int32] = [-1, -1]
+      let pipeResult = pipe(&ends)
+      try #require(pipeResult == 0)
+      let sentinel = fcntl(ends[0], F_DUPFD, 200)
+      close(ends[0])
+      close(ends[1])
+      try #require(sentinel >= 200)
+      defer { close(sentinel) }
+      let descriptorFlags = fcntl(sentinel, F_GETFD)
+      try #require((descriptorFlags & FD_CLOEXEC) == 0)
+      // Control: the descriptor is visible through /dev/fd from this very process.
+      try #require(FileManager.default.fileExists(atPath: "/dev/fd/\(sentinel)"))
+
+      let runner = MacTerminalProcessRunner()
+      let spec = TerminalProcessSpec(
+        executable: "/bin/sh",
+        arguments: [
+          "-c", "if [ -e /dev/fd/\(sentinel) ]; then echo leaked; else echo clean; fi",
+        ],
+        workingDirectory: "/tmp",
+        environment: defaultEnv,
+        usedShellMode: true
+      )
+      let handle = try runner.launch(spec)
+      let result = await handle.waitForCompletion()
+      #expect(result.output.contains("clean"))
+      #expect(!result.output.contains("leaked"))
     }
   }
 #endif

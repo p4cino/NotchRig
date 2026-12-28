@@ -15,10 +15,16 @@
     private static let maxGIFFrames = 120
     private static let maxGIFDimension: CGFloat = 640
     private static let gifFramesPerSecond: Double = 10
-    private static let maxGIFToMP4Frames = 600
+    static let maxGIFToMP4Frames = 600
     private static let maxGIFToMP4Dimension: Int = 1920
 
     private let ffmpegRunner = FFmpegRunner()
+    /// Declared size a GIF frame may have before it is decoded (`ImageDimensionLimits.gifFrame`).
+    private let gifLimits: ImageDimensionLimits
+
+    init(gifLimits: ImageDimensionLimits = .gifFrame) {
+      self.gifLimits = gifLimits
+    }
 
     func validateFFmpegPath(_ path: String?) -> Result<String, ConversionError> {
       FFmpegRunner.validateExecutable(at: path)
@@ -208,6 +214,10 @@
       }
 
       let frameCount = min(totalFrames, Self.maxGIFToMP4Frames)
+      // Check the declared size of the first frame before decoding it; later frames are checked
+      // the same way in the loop, because a GIF frame is decoded one at a time.
+      try AppleImageConversionEngine.declaredSizeCheck(
+        source: source, index: 0, name: input.lastPathComponent, limits: gifLimits)
       guard let firstImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
         throw ConversionError.emptyMedia(input.lastPathComponent)
       }
@@ -255,6 +265,8 @@
       do {
         for index in 0..<frameCount {
           try Task.checkCancellation()
+          try AppleImageConversionEngine.declaredSizeCheck(
+            source: source, index: index, name: input.lastPathComponent, limits: gifLimits)
           guard let frameImage = CGImageSourceCreateImageAtIndex(source, index, nil) else {
             continue
           }

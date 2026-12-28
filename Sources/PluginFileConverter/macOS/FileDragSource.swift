@@ -50,12 +50,18 @@
       beginDraggingSession(with: [item], event: event, source: self)
     }
 
-    /// Never offers `.move`: Finder would otherwise move the file out of the temp session folder.
+    /// Offers `.copy` only, and only outside this app. Never `.move` (Finder would move the file out
+    /// of the temp session folder) and never `.link` (an alias to a file in the private session folder
+    /// dangles once the session is cleared, and some apps would store the alias instead of the data).
+    nonisolated static func allowedOperations(for context: NSDraggingContext) -> NSDragOperation {
+      context == .outsideApplication ? [.copy] : []
+    }
+
     func draggingSession(
       _ session: NSDraggingSession,
       sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
-      context == .outsideApplication ? [.copy, .link] : []
+      Self.allowedOperations(for: context)
     }
   }
 #endif
