@@ -182,13 +182,13 @@ struct MeetingStatusModelTests {
     #expect(model.weekDays().last?.minutes == 20)
   }
 
-  @Test func aMissedEventIsRepairedByTheTimerReadingTheHardwareAgain() async {
+  @Test func aCallWhoseEndWasNotAnnouncedEndsOnTheNextReading() async {
     let model = makeModel()
     source.set(microphone: true)
     await clock.advance(by: 3)
     #expect(model.isInCall)
     // The hardware goes quiet without any callback. The next reading, whenever it comes, starts
-    // the grace period; here it is the debounce timer of a later blip.
+    // the grace period.
     source.snapshot = .idle
     model.refresh()
     await clock.advance(by: 8)
@@ -290,6 +290,7 @@ struct MeetingStatusModelTests {
     // The Mac is asleep for hours; on wake the microphone is idle and nothing was added.
     await clock.advance(by: 6 * 3600)
     source.set(microphone: false)
+    source.wake()
     await clock.advance(by: 60)
     #expect(model.weekTotalMinutes() == 10)
     #expect(clock.sleeperCount == 0)
@@ -302,11 +303,36 @@ struct MeetingStatusModelTests {
     source.sleep()
     await clock.advance(by: 3600)
     let wokeAt = clock.now
-    source.set(microphone: true, app: "Teams")
+    source.snapshot = MeetingSignalSnapshot(
+      isMicrophoneInUse: true, isCameraInUse: false, appName: "Teams")
+    source.wake()
     await clock.advance(by: 3)
     #expect(model.isInCall)
     #expect(model.callStartedAt == wokeAt)
     #expect(host.activities[key]?.title == "In a call · Teams")
+  }
+
+  @Test func aHardwareEventJustBeforeSleepDoesNotBringTheCallBackWithTheSleepInIt() async {
+    let model = makeModel()
+    source.set(microphone: true, app: "Zoom")
+    await clock.advance(by: 10 * 60)
+    source.sleep()
+    // The call app still holds the microphone when its last event arrives, before the Mac is out.
+    source.set(microphone: true, app: "Zoom")
+    #expect(!model.isInCall)
+    #expect(clock.sleeperCount == 0)
+
+    await clock.advance(by: 8 * 3600)
+    #expect(!model.isInCall)
+    #expect(host.activities.isEmpty)
+    #expect(model.weekTotalMinutes() == 10)
+
+    // On wake the microphone is idle: nothing was added and nothing starts.
+    source.set(microphone: false)
+    source.wake()
+    await clock.advance(by: 60)
+    #expect(!model.isInCall)
+    #expect(model.weekTotalMinutes() == 10)
   }
 
   @Test func sleepWithoutACallDoesNothing() async {

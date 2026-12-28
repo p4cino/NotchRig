@@ -65,6 +65,11 @@ final class MeetingStatusFakeSource: MeetingSignalSource {
   func sleep() {
     handler?(.systemWillSleep)
   }
+
+  /// The Mac woke up.
+  func wake() {
+    handler?(.systemDidWake)
+  }
 }
 
 /// Dates in the tests: a fixed calendar, so the day boundaries do not depend on the Mac.

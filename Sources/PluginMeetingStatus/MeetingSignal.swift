@@ -10,7 +10,8 @@ struct MeetingInputClient: Equatable, Sendable {
 
 /// What the source reads in one pass, before it is interpreted. Plain facts, no decisions.
 struct MeetingRawSignals: Equatable, Sendable {
-  /// Whether any input device reports that some process is running it.
+  /// Whether any input-only device (a microphone, not a headset that also plays) reports that some
+  /// process is running it. Devices that also play are left to `inputClients`.
   var inputDeviceRunning = false
   /// Processes that run audio input right now. Empty when none, or when the system gave no list.
   var inputClients: [MeetingInputClient] = []
@@ -76,10 +77,12 @@ enum MeetingAppName {
 
 /// Why the source calls back.
 enum MeetingSignalEvent: Equatable, Sendable {
-  /// A microphone, a camera or an audio process changed, or the system woke up. Read again.
+  /// A microphone, a camera or an audio process changed. Read again.
   case hardwareChanged
   /// The Mac is about to sleep. Nothing can be known about a call until it wakes, so it ends here.
   case systemWillSleep
+  /// The Mac woke up. Read again: a call may be running.
+  case systemDidWake
 }
 
 /// A subscription to changes of the signals. `cancel()` is synchronous and idempotent, and no

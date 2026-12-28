@@ -35,6 +35,9 @@ final class MeetingStatusModel {
   @ObservationIgnored private var armedDeadline: Date?
   @ObservationIgnored private var armGeneration = 0
   @ObservationIgnored private var publishedActivity: LiveActivity?
+  /// True between `systemWillSleep` and `systemDidWake`. Readings in between are ignored: a late
+  /// hardware event just before sleep must not bring the call back, with the sleep counted in it.
+  @ObservationIgnored private var isAsleep = false
   /// Set once by `shutDown()`. Late callbacks check it, so a stopped model changes nothing.
   @ObservationIgnored private var isShutDown = false
 
@@ -106,6 +109,9 @@ final class MeetingStatusModel {
       refresh()
     case .systemWillSleep:
       endForSleep()
+    case .systemDidWake:
+      isAsleep = false
+      refresh()
     }
   }
 
@@ -113,6 +119,7 @@ final class MeetingStatusModel {
   /// counted. If the hardware is still in use on wake, the next reading starts a new call.
   private func endForSleep() {
     guard !isShutDown, context.isActive else { return }
+    isAsleep = true
     apply(machine.finish(at: clock.now()))
     present()
     armDeadline()
@@ -121,7 +128,7 @@ final class MeetingStatusModel {
   /// Re-reads the hardware and moves the state machine. Called by the source and by the debounce
   /// timer, so a missed event is repaired by the next one.
   func refresh() {
-    guard !isShutDown, context.isActive else { return }
+    guard !isShutDown, context.isActive, !isAsleep else { return }
     snapshot = source.snapshot
     let transitions = machine.update(isActive: snapshot.isActive, at: clock.now())
     apply(transitions)

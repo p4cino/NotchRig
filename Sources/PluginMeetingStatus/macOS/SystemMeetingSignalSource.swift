@@ -82,14 +82,12 @@
       .filter { hasStreams($0, scope: kAudioObjectPropertyScopeInput) }
     }
 
-    /// The property that says whether some process runs the input side of `device`, or `nil` when
-    /// it cannot be told. Reading and listening use the same one. On a device that has output
-    /// streams the global flag also turns on for playback, so it is not used there: those devices
-    /// (AirPods, a USB headset) are covered by the per-process flag instead.
+    /// The property that says whether some process runs `device`, or `nil` when the device flag
+    /// cannot be trusted. Only an input-only device (a built-in or USB microphone) qualifies: the
+    /// flag is not scoped, so on a device that also has output streams (AirPods, a USB headset, a
+    /// virtual meeting device) it turns on for playback too, and reading it would show "In a call"
+    /// for music. Those devices are covered by the per-process input flag instead.
     static func inputRunningAddress(of device: AudioObjectID) -> AudioObjectPropertyAddress? {
-      var input = address(
-        kAudioDevicePropertyDeviceIsRunningSomewhere, scope: kAudioObjectPropertyScopeInput)
-      if AudioObjectHasProperty(device, &input) { return input }
       guard !hasStreams(device, scope: kAudioObjectPropertyScopeOutput) else { return nil }
       return address(kAudioDevicePropertyDeviceIsRunningSomewhere)
     }
@@ -252,7 +250,7 @@
         workspace.addObserver(
           forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-          MainActor.assumeIsolated { self?.notify() }
+          MainActor.assumeIsolated { self?.notify(.systemDidWake) }
         })
     }
 

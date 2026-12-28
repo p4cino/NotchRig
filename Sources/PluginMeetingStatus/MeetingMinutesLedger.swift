@@ -16,8 +16,8 @@ struct MeetingDayTotal: Equatable, Sendable {
 /// preferences only when the user opted in.
 struct MeetingMinutesLedger: Equatable, Sendable {
   static let windowDays = 7
-  /// The longest span that is recorded in one piece. A "call" longer than the whole window is a
-  /// stuck device, not a meeting.
+  /// The longest span that is recorded in one piece. A longer one is clamped to the last
+  /// `windowDays` days, so a stuck device cannot book more time than the window holds.
   static let longestSpan: TimeInterval = TimeInterval(windowDays) * 86_400
 
   /// Seconds by day key (`2026-12-28`, in the user's calendar). Plain strings keep it codable.

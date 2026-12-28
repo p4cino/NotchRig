@@ -73,6 +73,7 @@
         .frame(height: 64, alignment: .bottom)
         Text(
           "Last 7 days: \(MeetingStatusFormatting.duration(minutes: model.weekTotalMinutes()))"
+            + (model.isInCall ? " · this call is added when it ends" : "")
             + (model.persistsDailyTotals ? "" : " · kept in memory only")
         )
         .font(.caption)
