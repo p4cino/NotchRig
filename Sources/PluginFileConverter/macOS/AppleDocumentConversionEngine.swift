@@ -14,6 +14,21 @@
     private static let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)  // US Letter
     private static let pageMargin: CGFloat = 54
 
+    /// Turns RTF bytes into styled text. Injected so a test can prove it never runs on the main
+    /// thread; the default is `NSAttributedString`'s RTF importer.
+    typealias RTFDecoder = @Sendable (Data, String) throws -> NSAttributedString
+
+    private let maximumPDFPages: Int
+    private let rtfDecoder: RTFDecoder
+
+    init(
+      maximumPDFPages: Int = DocumentLimits.maximumPDFPages,
+      rtfDecoder: @escaping RTFDecoder = AppleDocumentConversionEngine.decodeRTF
+    ) {
+      self.maximumPDFPages = maximumPDFPages
+      self.rtfDecoder = rtfDecoder
+    }
+
     func convert(
       input: URL,
       to format: ConverterOutputFormat,
@@ -34,13 +49,13 @@
         guard let text = String(data: rawData, encoding: .utf8) else {
           throw ConversionError.invalidTextEncoding(input.lastPathComponent)
         }
-        let pdfData = try renderPlainTextToPDF(text)
+        let pdfData = try renderPlainTextToPDF(text, name: input.lastPathComponent)
         try workspace.writeNewOutputFile(pdfData, to: output)
 
       case ("rtf", .txt):
         let rawData = try workspace.readRegularFileData(
           at: input, maxBytes: LocalOutputWorkspace.maximumDocumentBytes)
-        let textData = try await Self.extractRTFText(rawData, name: input.lastPathComponent)
+        let textData = try await extractRTFText(rawData, name: input.lastPathComponent)
         guard textData.count <= LocalOutputWorkspace.maximumDocumentBytes else {
           throw ConversionError.fileTooLarge(
             name: input.lastPathComponent, maxBytes: LocalOutputWorkspace.maximumDocumentBytes)
@@ -50,7 +65,7 @@
       case ("rtf", .pdf):
         let rawData = try workspace.readRegularFileData(
           at: input, maxBytes: LocalOutputWorkspace.maximumDocumentBytes)
-        let pdfData = try await Self.renderRTFToPDF(rawData, name: input.lastPathComponent)
+        let pdfData = try await renderRTFToPDF(rawData, name: input.lastPathComponent)
         try workspace.writeNewOutputFile(pdfData, to: output)
 
       default:
@@ -98,7 +113,7 @@
 
     // MARK: TXT / MD / RTF -> PDF (CoreText, zero WebKit)
 
-    private func renderPlainTextToPDF(_ text: String) throws -> Data {
+    private func renderPlainTextToPDF(_ text: String, name: String) throws -> Data {
       let font = CTFontCreateWithName("Helvetica" as CFString, 11, nil)
       let paragraph = NSMutableParagraphStyle()
       paragraph.lineBreakMode = .byWordWrapping
@@ -112,11 +127,15 @@
           .paragraphStyle: paragraph,
         ]
       )
-      return try Self.renderAttributedStringToPDF(attributed)
+      return try Self.renderAttributedStringToPDF(
+        attributed, name: name, maximumPages: maximumPDFPages)
     }
 
-    private static func renderAttributedStringToPDF(_ attributed: NSAttributedString) throws -> Data
-    {
+    private static func renderAttributedStringToPDF(
+      _ attributed: NSAttributedString,
+      name: String,
+      maximumPages: Int
+    ) throws -> Data {
       let outputData = NSMutableData()
       guard let consumer = CGDataConsumer(data: outputData) else {
         throw ConversionError.conversionFailed("Could not initialize PDF writer.")
@@ -140,9 +159,16 @@
 
       let framesetter = CTFramesetterCreateWithAttributedString(attributed as CFAttributedString)
       var location = 0
+      var pageCount = 0
 
       while location < totalLength {
         try Task.checkCancellation()
+        // Checked before each page is laid out, so a huge text stops at the limit instead of
+        // growing a PDF without bound.
+        guard pageCount < maximumPages else {
+          throw ConversionError.documentTooLong(name: name, maximumPages: maximumPages)
+        }
+        pageCount += 1
         context.beginPDFPage(nil)
         context.textMatrix = .identity
 
@@ -163,20 +189,23 @@
       return outputData as Data
     }
 
-    @MainActor
-    private static func extractRTFText(_ data: Data, name: String) throws -> Data {
-      let attributed = try decodeRTF(data, name: name)
+    /// RTF import runs on the global executor, never on the main actor: a large or hostile
+    /// document would otherwise freeze the notch UI while `NSAttributedString` parses it.
+    @concurrent
+    private func extractRTFText(_ data: Data, name: String) async throws -> Data {
+      let attributed = try rtfDecoder(data, name)
       return Data(attributed.string.utf8)
     }
 
-    @MainActor
-    private static func renderRTFToPDF(_ data: Data, name: String) throws -> Data {
-      let attributed = try decodeRTF(data, name: name)
-      return try renderAttributedStringToPDF(attributed)
+    @concurrent
+    private func renderRTFToPDF(_ data: Data, name: String) async throws -> Data {
+      let attributed = try rtfDecoder(data, name)
+      return try Self.renderAttributedStringToPDF(
+        attributed, name: name, maximumPages: maximumPDFPages)
     }
 
-    @MainActor
-    private static func decodeRTF(_ data: Data, name: String) throws -> NSAttributedString {
+    @Sendable
+    static func decodeRTF(_ data: Data, name: String) throws -> NSAttributedString {
       do {
         return try NSAttributedString(
           data: data,

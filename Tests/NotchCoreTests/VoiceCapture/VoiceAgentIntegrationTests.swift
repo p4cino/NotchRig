@@ -3,36 +3,10 @@ import Foundation
 import NotchCore
 import NotchPluginSDK
 import Testing
+import VoiceCaptureWiring
 
 @testable import PluginAIAgents
 @testable import PluginVoiceCapture
-
-/// Mirrors `DevHubVoiceAgentHandoff` of the app target, which tests cannot import. The point of
-/// these tests is the real AI Agents plugin behind it.
-@MainActor
-private final class VoiceAgentDevHubHandoff: VoiceAgentHandoff {
-  let hub: DevHub
-
-  init(hub: DevHub) { self.hub = hub }
-
-  var runners: [VoiceAgentRunner] {
-    (hub.agents?.runners ?? []).map { VoiceAgentRunner(id: $0.id, name: $0.name) }
-  }
-
-  func run(_ request: VoiceAgentRequest) async throws(VoiceAgentHandoffError) {
-    guard let agents = hub.agents else { throw .unavailable(pluginName: "AI Agents") }
-    do {
-      try await agents.run(
-        AgentTask(
-          title: request.title, runnerID: request.runnerID, prompt: request.prompt,
-          directory: request.directory))
-    } catch is CancellationError {
-      throw .cancelled
-    } catch {
-      throw .failed(error.userMessage)
-    }
-  }
-}
 
 /// A transcript, whatever it says, reaches a real agent only through the existing approval flow,
 /// and only as the value of the `{prompt}` argument.
@@ -76,7 +50,7 @@ struct VoiceAgentIntegrationTests {
       context: context,
       summarizer: VoiceSummaryFakeSummarizer(),
       dispatcher: .unavailable,
-      agentHandoff: VoiceAgentDevHubHandoff(hub: devHub),
+      agentHandoff: DevHubVoiceAgentHandoff(hub: devHub),
       folderChooser: VoiceAgentFakeFolderChooser())
     workspace.open(transcript: transcript)
     workspace.selectedRunnerID = "mine"

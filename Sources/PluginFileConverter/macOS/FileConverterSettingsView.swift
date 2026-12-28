@@ -44,6 +44,7 @@
         .font(.caption)
         .foregroundStyle(.secondary)
       }
+      .onAppear { model.refreshHostChecks() }
     }
   }
 #endif

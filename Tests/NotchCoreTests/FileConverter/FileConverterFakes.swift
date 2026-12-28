@@ -21,6 +21,10 @@ final class FileConverterFakeImageEngine: ImageConversionEngine, Sendable {
     state.withLock { $0.errorByFileName[name] = error }
   }
 
+  func clearErrors() {
+    state.withLock { $0.errorByFileName.removeAll() }
+  }
+
   var calls: [(input: URL, format: ConverterOutputFormat, output: URL)] {
     state.withLock { $0.calls }
   }
@@ -39,6 +43,7 @@ final class FileConverterFakeMediaEngine: MediaConversionEngine, Sendable {
   struct State: Sendable {
     var calls: [(input: URL, format: ConverterOutputFormat, output: URL, ffmpegPath: String?)] = []
     var cancelAllCount = 0
+    var validateCallCount = 0
     var validFFmpegPaths: Set<String> = []
     var errorByFileName: [String: any Error] = [:]
     var shouldHoldConversion = false
@@ -50,6 +55,10 @@ final class FileConverterFakeMediaEngine: MediaConversionEngine, Sendable {
 
   func addValidFFmpegPath(_ path: String) {
     state.withLock { _ = $0.validFFmpegPaths.insert(path) }
+  }
+
+  func removeValidFFmpegPath(_ path: String) {
+    state.withLock { _ = $0.validFFmpegPaths.remove(path) }
   }
 
   func setHold(_ hold: Bool) {
@@ -86,7 +95,14 @@ final class FileConverterFakeMediaEngine: MediaConversionEngine, Sendable {
     state.withLock { $0.cancelAllCount }
   }
 
+  /// How often the model asked to validate an `ffmpeg` path (each real one costs a `realpath`
+  /// and a `stat`).
+  var validateCallCount: Int {
+    state.withLock { $0.validateCallCount }
+  }
+
   func validateFFmpegPath(_ path: String?) -> Result<String, ConversionError> {
+    state.withLock { $0.validateCallCount += 1 }
     guard let path, !path.isEmpty else {
       return .failure(.invalidFFmpegPath("No ffmpeg path is configured."))
     }

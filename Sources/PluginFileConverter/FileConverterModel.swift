@@ -25,49 +25,89 @@ public final class FileConverterModel {
     didSet {
       guard preferences != oldValue else { return }
       savePreferences()
+      refreshHostChecks()
       refreshCapabilitiesAndNotice()
     }
   }
 
-  public var capabilities: ConversionCapabilities {
-    let ffmpegValid: Bool =
-      switch services.media.validateFFmpegPath(preferences.ffmpegPath) {
-      case .success: true
-      case .failure: false
-      }
-    return ConversionCapabilities(
-      availableImageOutputs: services.image.supportedOutputFormats,
-      isFFmpegAvailable: ffmpegValid
-    )
-  }
+  /// What this Mac can do right now. Stored, not computed: the views read it on every render, and
+  /// computing it costs a `realpath` and a `stat` of the configured `ffmpeg`. It is refreshed
+  /// when the path changes, when a conversion starts, and by `refreshHostChecks()`.
+  public private(set) var capabilities: ConversionCapabilities
 
-  /// Human-readable validation message for the currently configured `ffmpeg` path.
-  public var ffmpegStatusDescription: String {
-    guard let raw = preferences.ffmpegPath?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !raw.isEmpty
-    else {
-      return "Not configured (required only for MP3 output)"
-    }
-    return switch services.media.validateFFmpegPath(raw) {
-    case .success(let resolved): "Ready (\(resolved))"
-    case .failure(let error): error.localizedDescription
-    }
-  }
+  /// Human-readable validation message for the currently configured `ffmpeg` path (stored for the
+  /// same reason as `capabilities`).
+  public private(set) var ffmpegStatusDescription: String
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let services: FileConverterServices
   @ObservationIgnored private var generation: UInt64 = 0
   @ObservationIgnored private var dismissGeneration: UInt64 = 0
   @ObservationIgnored private var isStopped = false
+  @ObservationIgnored private var resolvedFFmpegPath: String?
   @ObservationIgnored private var conversionTask: Task<Void, Never>?
   @ObservationIgnored private var dismissTask: Task<Void, Never>?
 
   init(context: PluginContext, services: FileConverterServices) {
     self.context = context
     self.services = services
-    self.preferences =
+    let preferences =
       context.preference(ConverterPreferences.self, forKey: Self.preferencesKey)
       ?? ConverterPreferences()
+    self.preferences = preferences
+    let checks = Self.hostChecks(services: services, ffmpegPath: preferences.ffmpegPath)
+    self.capabilities = checks.capabilities
+    self.ffmpegStatusDescription = checks.statusDescription
+    self.resolvedFFmpegPath = checks.resolvedFFmpegPath
+  }
+
+  /// Re-validates the configured `ffmpeg` once and updates `capabilities` and
+  /// `ffmpegStatusDescription`. Called when the path changes, before each conversion and when the
+  /// settings view appears (the user may have installed or removed `ffmpeg` in the meantime).
+  public func refreshHostChecks() {
+    guard !isStopped else { return }
+    let checks = Self.hostChecks(services: services, ffmpegPath: preferences.ffmpegPath)
+    if capabilities != checks.capabilities { capabilities = checks.capabilities }
+    if ffmpegStatusDescription != checks.statusDescription {
+      ffmpegStatusDescription = checks.statusDescription
+    }
+    resolvedFFmpegPath = checks.resolvedFFmpegPath
+  }
+
+  private struct HostChecks {
+    let capabilities: ConversionCapabilities
+    let statusDescription: String
+    let resolvedFFmpegPath: String?
+  }
+
+  private static func hostChecks(
+    services: FileConverterServices,
+    ffmpegPath: String?
+  ) -> HostChecks {
+    let validation = services.media.validateFFmpegPath(ffmpegPath)
+    let resolved: String? =
+      switch validation {
+      case .success(let path): path
+      case .failure: nil
+      }
+    let description: String
+    if let raw = ffmpegPath?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+      description =
+        switch validation {
+        case .success(let path): "Ready (\(path))"
+        case .failure(let error): error.localizedDescription
+        }
+    } else {
+      description = "Not configured (required only for MP3 output)"
+    }
+    return HostChecks(
+      capabilities: ConversionCapabilities(
+        availableImageOutputs: services.image.supportedOutputFormats,
+        isFFmpegAvailable: resolved != nil
+      ),
+      statusDescription: description,
+      resolvedFFmpegPath: resolved
+    )
   }
 
   // MARK: Dropping & staging
@@ -80,6 +120,9 @@ public final class FileConverterModel {
       return
     }
     guard !urls.isEmpty else { return }
+
+    // A drop is user-driven and rare: pick up an ffmpeg that was installed or removed meanwhile.
+    refreshHostChecks()
 
     var knownPaths = Set(stagedInputs.map { $0.url.standardizedFileURL.path })
     var added: [ConverterInputItem] = []
@@ -150,21 +193,15 @@ public final class FileConverterModel {
       return
     }
 
-    let caps = capabilities
-    if let reason = caps.unavailabilityReason(for: target) {
+    // One fresh validation per conversion: ffmpeg may have been removed since the last check.
+    refreshHostChecks()
+    if let reason = capabilities.unavailabilityReason(for: target) {
       notice = reason
       return
     }
 
-    let resolvedFFmpegPath: String?
-    switch services.media.validateFFmpegPath(preferences.ffmpegPath) {
-    case .success(let path):
-      resolvedFFmpegPath = path
-    case .failure:
-      resolvedFFmpegPath = nil
-    }
-
-    if target.requiresFFmpeg && resolvedFFmpegPath == nil {
+    let ffmpegPath = resolvedFFmpegPath
+    if target.requiresFFmpeg && ffmpegPath == nil {
       notice = ConversionError.ffmpegRequired(target).localizedDescription
       return
     }
@@ -208,7 +245,7 @@ public final class FileConverterModel {
         let result = await Self.convertSingleItem(
           item: item,
           target: target,
-          ffmpegPath: resolvedFFmpegPath,
+          ffmpegPath: ffmpegPath,
           services: services
         )
 
@@ -223,6 +260,10 @@ public final class FileConverterModel {
         case .success(let output):
           self.outputs.append(output)
           producedCount += 1
+          // The input is consumed: if a later file fails or the batch is cancelled, a retry must
+          // not convert it again and put a second copy of its result next to this one.
+          self.stagedInputs.removeAll { $0.id == item.id }
+          self.recomputeTargets()
         case .failure(let error):
           if error is CancellationError { return }
           failures.append("\(item.name): \(error.localizedDescription)")
@@ -255,6 +296,7 @@ public final class FileConverterModel {
 
   /// Cancels an active conversion and kills any running `ffmpeg` subprocess immediately.
   public func cancel() {
+    guard !isStopped else { return }
     generation &+= 1
     conversionTask?.cancel()
     conversionTask = nil

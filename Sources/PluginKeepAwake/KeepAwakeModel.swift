@@ -189,7 +189,7 @@ final class KeepAwakeModel {
         content: content,
         priority: .standard,
         relevantContexts: [.focus, .development],
-        action: LiveActivity.Action(title: "Off", commandKey: "keepawake.stop")
+        action: LiveActivity.Action(title: "Off", commandKey: KeepAwakePlugin.CommandKey.stop)
       )
     )
   }
@@ -220,7 +220,7 @@ final class KeepAwakeModel {
   private func refreshCommands() {
     var commands: [PluginCommand] = [
       command(
-        "keepawake.toggle",
+        KeepAwakePlugin.CommandKey.toggle,
         isActive ? "Turn Off Keep Awake" : "Turn On Keep Awake",
         ["caffeinate", "sleep", "awake"],
         isActive ? "cup.and.saucer.fill" : "cup.and.saucer"
@@ -234,7 +234,7 @@ final class KeepAwakeModel {
         : "Keep Awake for \(preset.title)"
       commands.append(
         command(
-          "keepawake.start.\(preset.shortLabel.lowercased())",
+          preset.startCommandKey,
           title,
           ["caffeinate", "sleep", "awake", preset.shortLabel],
           "cup.and.saucer"
@@ -245,7 +245,7 @@ final class KeepAwakeModel {
     if let session {
       commands.append(
         command(
-          "keepawake.stop",
+          KeepAwakePlugin.CommandKey.stop,
           "Stop Keep Awake",
           ["off", "sleep", "cancel"],
           "xmark"
@@ -254,7 +254,7 @@ final class KeepAwakeModel {
       if session.endsAt != nil {
         commands.append(
           command(
-            "keepawake.extend.15m",
+            KeepAwakePlugin.CommandKey.extend15Minutes,
             "Extend Keep Awake (+15m)",
             ["more", "time", "awake"],
             "plus.circle"
