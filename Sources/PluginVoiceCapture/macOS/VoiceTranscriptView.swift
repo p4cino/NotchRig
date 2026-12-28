@@ -165,7 +165,9 @@
             .disabled(workspace.pendingActionItemCount == 0)
           }
           Button(
-            "Summarize Again", systemImage: "arrow.clockwise", action: model.summarizeRecording)
+            "Summarize Again", systemImage: "arrow.clockwise", action: model.summarizeRecording
+          )
+          .disabled(!workspace.hasText)
           if let message = workspace.taskMessage {
             Text(message)
               .font(.caption)

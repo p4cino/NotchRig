@@ -482,6 +482,36 @@ struct VoiceTranscriptWorkspaceTests {
     #expect(!h.workspace.isAgentRunning)
   }
 
+  @Test func anEmptiedTranscriptAlsoLeavesNoStaleSummaryToSend() async {
+    let h = VoiceSummaryHarness()
+    await summarized(h)
+    h.workspace.transcript = "  \n "
+    h.summarize()
+    #expect(h.workspace.summaryState == .failed(.emptyTranscript))
+    h.workspace.dismissSummaryNotice()
+    #expect(h.workspace.summary == nil)
+    h.workspace.agentSource = .summary
+    #expect(h.workspace.agentPromptPreview == nil)
+  }
+
+  @Test func addedTasksStayMarkedWhenThePlainSummaryFollowsAnUnavailableModel() async {
+    let h = VoiceSummaryHarness()
+    h.summarizer.state.withLock {
+      $0.result = .success(
+        VoiceSummaryResult(
+          summary: "We met.", actionItems: ["Call Anna"], source: .foundationModels))
+    }
+    h.workspace.open(transcript: "We met. Remember to call Anna. Don't forget to pay.")
+    h.summarize()
+    await voiceSummaryWait { h.workspace.summaryState == .ready }
+    h.workspace.addActionItem(h.workspace.actionItems[0].id)
+    h.summarizer.state.withLock { $0.availability = .unavailable(.modelNotReady) }
+    h.summarize()
+    h.workspace.useFallbackSummary()
+    #expect(h.workspace.actionItems.map(\.title) == ["Call Anna", "Pay"])
+    #expect(h.workspace.actionItems.map(\.status) == [.added, .pending])
+  }
+
   @Test func anUnavailableModelAlsoLeavesNoStaleSummaryToSend() async {
     let h = VoiceSummaryHarness()
     await summarized(h)

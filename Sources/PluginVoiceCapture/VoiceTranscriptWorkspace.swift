@@ -180,11 +180,6 @@ final class VoiceTranscriptWorkspace {
   /// - Parameter useFoundationModels: The user's setting. When it is off, the model is not asked.
   func summarize(useFoundationModels: Bool, language: VoiceLanguage) {
     guard canStartSummary else { return }
-    let text = VoiceTranscriptText.normalized(transcript)
-    guard !text.isEmpty else {
-      summaryState = .failed(.emptyTranscript)
-      return
-    }
     summaryGeneration += 1
     let current = summaryGeneration
     // The old summary does not describe the text any more once a new one is asked for, whatever
@@ -192,6 +187,12 @@ final class VoiceTranscriptWorkspace {
     summary = nil
     actionItems = []
     taskMessage = nil
+
+    let text = VoiceTranscriptText.normalized(transcript)
+    guard !text.isEmpty else {
+      summaryState = .failed(.emptyTranscript)
+      return
+    }
 
     guard useFoundationModels else {
       summaryState = .unavailable(.disabledInSettings)
