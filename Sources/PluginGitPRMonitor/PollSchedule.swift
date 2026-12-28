@@ -26,7 +26,7 @@ enum PollSchedule {
       return max(interval, min(limit.resetAt.timeIntervalSince(now) + 1, maximumRateLimitWait))
     case .failure(let error, let failures):
       switch error {
-      case .missingToken, .unauthorized, .keychain, .invalidRepositories:
+      case .missingToken, .unauthorized, .keychain, .invalidBaseURL, .invalidRepositories:
         return nil
       case .rateLimited(let until):
         guard let until else { return max(interval, unknownRateLimitWait) }

@@ -6,16 +6,18 @@ import Foundation
 
 /// What to fetch. Derived from the user's settings.
 struct PRFetchOptions: Hashable, Sendable {
-  /// `owner/name` entries. Empty means every repository the token can see.
+  /// `owner/name` (GitHub) or `group/subgroup/project` (GitLab) entries. Empty means every
+  /// repository/project the token can see.
   var repositories: [String] = []
   var includeAuthored = true
   var includeReviewRequests = true
   /// Upper bound per list, which also bounds the number of requests of one poll.
   var maximumPullRequests = 20
+  var provider: PRProviderKind = .github
+  var gitlabBaseURL: String = PRMonitorConfiguration.defaultGitLabBaseURL
 }
 
-/// A source of pull requests. GitHub is the only implementation; a GitLab provider is one more
-/// conformance, with no change to the model.
+/// A source of pull or merge requests (GitHub or GitLab).
 protocol PullRequestProvider: Sendable {
   /// Throws `PRMonitorError`, or `CancellationError` when the surrounding task is cancelled.
   func fetchSnapshot(now: Date) async throws -> PullRequestSnapshot
@@ -29,6 +31,12 @@ protocol PRHTTPClient: Sendable {
 /// Keeps no cookies, cache or credentials. Each request has its own session, so an idle plugin
 /// holds no connection.
 struct URLSessionPRHTTPClient: PRHTTPClient {
+  private let maxResponseBytes: Int?
+
+  init(maxResponseBytes: Int? = nil) {
+    self.maxResponseBytes = maxResponseBytes
+  }
+
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = 30
@@ -36,12 +44,39 @@ struct URLSessionPRHTTPClient: PRHTTPClient {
     configuration.httpCookieStorage = nil
     configuration.urlCache = nil
     configuration.urlCredentialStorage = nil
+    configuration.httpShouldSetCookies = false
     let session = URLSession(
       configuration: configuration, delegate: RedirectRefuser(), delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
 
+    #if canImport(Darwin)
+      if let maxResponseBytes {
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let response = response as? HTTPURLResponse else {
+          throw URLError(.badServerResponse)
+        }
+        // Refuse oversized responses before buffering the body.
+        if response.expectedContentLength > Int64(maxResponseBytes) {
+          throw PRMonitorError.unreadableResponse
+        }
+        var data = Data()
+        for try await byte in bytes {
+          if data.count >= maxResponseBytes {
+            throw PRMonitorError.unreadableResponse
+          }
+          data.append(byte)
+        }
+        return (data, response)
+      }
+    #endif
+
     let (data, response) = try await session.data(for: request)
     guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+    if let maxResponseBytes,
+      response.expectedContentLength > Int64(maxResponseBytes) || data.count > maxResponseBytes
+    {
+      throw PRMonitorError.unreadableResponse
+    }
     return (data, response)
   }
 }

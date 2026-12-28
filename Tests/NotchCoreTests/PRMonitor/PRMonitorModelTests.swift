@@ -746,4 +746,182 @@ struct PRMonitorModelTests {
     await settle()
     #expect(fixture.opened.urls.isEmpty)
   }
+
+  // MARK: GitLab provider isolation
+
+  @Test func keychainItemsForGitHubAndGitLabAreDistinct() {
+    #expect(PRMonitorModel.keychainItem != PRMonitorModel.gitlabKeychainItem)
+    #expect(PRMonitorModel.keychainItem(for: .github) == PRMonitorModel.keychainItem)
+    #expect(PRMonitorModel.keychainItem(for: .gitlab) == PRMonitorModel.gitlabKeychainItem)
+    #expect(PRMonitorModel.gitlabKeychainItem.service == "dev.notchhub.gitprmonitor.gitlab")
+  }
+
+  @Test func savingAndRemovingGitLabTokenNeverOverwritesGitHubToken() async throws {
+    let fixture = try PRModelFixture(
+      secrets: [PRMonitorModel.keychainItem: "ghp_KEEP_ME"])
+    let model = try #require(fixture.model)
+    model.configuration.provider = .gitlab
+    await settle()
+
+    #expect(await fixture.keychain.accessCount == 0)
+    #expect(fixture.probe.creations.isEmpty)
+
+    model.saveToken("glpat_NEW")
+    try await waitUntil { fixture.probe.creations.count == 1 }
+    await settle()
+
+    #expect(await fixture.keychain.secrets[PRMonitorModel.keychainItem] == "ghp_KEEP_ME")
+    #expect(await fixture.keychain.secrets[PRMonitorModel.gitlabKeychainItem] == "glpat_NEW")
+    #expect(fixture.probe.creations.last?.token == "glpat_NEW")
+    #expect(fixture.probe.creations.last?.options.provider == .gitlab)
+
+    model.removeToken()
+    try await waitUntil { model.notice == "The token is removed." }
+    await settle()
+
+    #expect(await fixture.keychain.secrets[PRMonitorModel.keychainItem] == "ghp_KEEP_ME")
+    #expect(await fixture.keychain.secrets[PRMonitorModel.gitlabKeychainItem] == nil)
+    #expect(!model.configuration.isConnected)
+    #expect(model.configuration.connectedProviders == [])
+  }
+
+  @Test func switchingToDisconnectedGitLabCancelsInFlightPollAndClearsSnapshot() async throws {
+    let gated = GatedProvider(snapshot: prModelSample())
+    let fixture = try PRModelFixture(
+      configuration: prModelConnected(),
+      secrets: [PRMonitorModel.keychainItem: "ghp_ONLY"],
+      provider: gated)
+    let model = try #require(fixture.model)
+    try await waitUntil { gated.startedCount == 1 }
+    let accessesBefore = await fixture.keychain.accessCount
+
+    model.configuration.provider = .gitlab
+    gated.release()
+    await settle()
+
+    #expect(!model.isPolling)
+    #expect(model.snapshot == nil)
+    #expect(model.state == .idle)
+    #expect(fixture.activity("ci") == nil)
+    #expect(fixture.clock.sleeperCount == 0)
+    #expect(await fixture.keychain.accessCount == accessesBefore)
+  }
+
+  @Test func switchingBetweenConnectedProvidersUsesIsolatedTokensAndClearsStaleData() async throws {
+    var config = PRMonitorConfiguration()
+    config.connectedProviders = [.github, .gitlab]
+    let fixture = try PRModelFixture(
+      configuration: config,
+      secrets: [
+        PRMonitorModel.keychainItem: "ghp_GH",
+        PRMonitorModel.gitlabKeychainItem: "glpat_GL",
+      ],
+      provider: FakeProvider(prModelSample()))
+    let model = try #require(fixture.model)
+    try await waitUntil { model.snapshot != nil }
+    #expect(fixture.probe.creations.first?.token == "ghp_GH")
+
+    model.configuration.provider = .gitlab
+    #expect(model.snapshot == nil)
+    #expect(model.state == .idle)
+    try await waitUntil { fixture.probe.creations.count == 2 }
+    await settle()
+    #expect(fixture.probe.creations[1].token == "glpat_GL")
+    #expect(fixture.probe.creations[1].options.provider == .gitlab)
+
+    model.configuration.provider = .github
+    try await waitUntil { fixture.probe.creations.count == 3 }
+    await settle()
+    #expect(fixture.probe.creations[2].token == "ghp_GH")
+    #expect(fixture.probe.creations[2].options.provider == .github)
+  }
+
+  @Test func changingGitLabHostDisconnectsAndNeverSendsOldTokenToNewHost() async throws {
+    var config = PRMonitorConfiguration()
+    config.provider = .gitlab
+    config.gitlabBaseURL = "https://git.one.example"
+    config.isConnected = true
+    let fixture = try PRModelFixture(
+      configuration: config,
+      secrets: [PRMonitorModel.gitlabKeychainItem: "glpat_ONE"],
+      provider: FakeProvider(makeSnapshot()))
+    let model = try #require(fixture.model)
+    try await waitUntil { fixture.probe.creations.count == 1 }
+
+    model.configuration.gitlabBaseURL = "https://git.two.example"
+    await fixture.clock.advance(by: 10)
+    await settle()
+
+    #expect(!model.configuration.isConnected)
+    #expect(!model.isPolling)
+    #expect(model.snapshot == nil)
+    #expect(model.notice?.contains("GitLab host changed") == true)
+    #expect(fixture.probe.creations.count == 1)
+  }
+
+  @Test func invalidGitLabBaseURLStopsWithoutKeychainOrNetworkAccess() async throws {
+    var config = PRMonitorConfiguration()
+    config.provider = .gitlab
+    config.gitlabBaseURL = "http://gitlab.example.com"
+    config.isConnected = true
+    let fixture = try PRModelFixture(
+      configuration: config,
+      secrets: [PRMonitorModel.gitlabKeychainItem: "glpat_ONE"])
+    let model = try #require(fixture.model)
+    try await waitUntil { !model.isPolling }
+
+    #expect(model.state == .failed(PRMonitorError.invalidBaseURL.description(for: .gitlab)))
+    #expect(await fixture.keychain.accessCount == 0)
+    #expect(fixture.probe.creations.isEmpty)
+  }
+
+  @Test func openValidatesGitLabLinksAgainstConfiguredHostAndPort() async throws {
+    let fixture = try PRModelFixture()
+    let model = try #require(fixture.model)
+    model.configuration.provider = .gitlab
+    model.configuration.gitlabBaseURL = "https://gitlab.corp.example:8443"
+
+    let good = PullRequest(
+      ref: PullRequestRef(owner: "org/sub", repository: "app", number: 4),
+      title: "MR", author: "alice",
+      url: URL(string: "https://gitlab.corp.example:8443/org/sub/app/-/merge_requests/4")!,
+      isDraft: false, role: .authored, ci: .passing, hasConflicts: false, updatedAt: nil)
+    let badHosts = [
+      "https://github.com/octo/hello/pull/1",
+      "http://gitlab.corp.example:8443/org/sub/app/-/merge_requests/4",
+      "https://gitlab.corp.example/org/sub/app/-/merge_requests/4",
+      "https://evil.example/org/sub/app/-/merge_requests/4",
+    ]
+    for raw in badHosts {
+      var bad = good
+      bad.url = try #require(URL(string: raw))
+      model.open(bad)
+    }
+    model.open(good)
+    await settle()
+    #expect(fixture.opened.urls == [good.url])
+  }
+
+  @Test func neverConnectedGitLabIsInertAndStopTearsDownCleanly() async throws {
+    var idleConfig = PRMonitorConfiguration()
+    idleConfig.provider = .gitlab
+    let idleFixture = try PRModelFixture(configuration: idleConfig, secrets: [:])
+    await settle()
+    #expect(await idleFixture.keychain.accessCount == 0)
+    #expect(idleFixture.probe.creations.isEmpty)
+    #expect(idleFixture.clock.sleeperCount == 0)
+
+    var activeConfig = PRMonitorConfiguration()
+    activeConfig.provider = .gitlab
+    activeConfig.isConnected = true
+    let activeFixture = try PRModelFixture(
+      configuration: activeConfig,
+      secrets: [PRMonitorModel.gitlabKeychainItem: "glpat_ACTIVE"],
+      provider: FakeProvider(prModelSample()))
+    try await waitUntil { activeFixture.clock.sleeperCount == 1 }
+    activeFixture.hub.plugins.setEnabled(false, for: activeFixture.pluginID)
+    await settle()
+    #expect(activeFixture.clock.sleeperCount == 0)
+    #expect(activeFixture.activity("ci") == nil)
+  }
 }
