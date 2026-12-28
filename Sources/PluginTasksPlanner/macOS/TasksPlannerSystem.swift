@@ -7,6 +7,7 @@
       self.init(
         makeStore: { try SwiftDataTaskStore(directory: SwiftDataTaskStore.defaultDirectory()) },
         source: EventKitPlannerSource(),
+        reminderSource: EventKitReminderSource(),
         presenter: QuickAddPanelPresenter(),
         environment: .system)
     }

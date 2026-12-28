@@ -9,40 +9,43 @@ import NotchPluginSDK
 ///
 /// Tasks and notes live in a SwiftData store inside the app's Application Support folder, on this
 /// Mac only. Calendar events are read-only context and appear only after the user presses Connect
-/// Calendar in the planner.
+/// Calendar in the planner. Reminders appear only after the user presses Connect Reminders.
 public final class TasksPlannerPlugin: NotchPlugin, TaskCapture {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.tasks-planner"),
     name: "Tasks & Planner",
     shortName: "Tasks",
-    summary: "Local tasks and notes, and a weekly planner next to your calendar.",
+    summary: "Local tasks and notes, and a weekly planner next to your calendar and reminders.",
     category: .productivity,
     systemImage: "checklist",
-    permissions: [.calendars]
+    permissions: [.calendars, .reminders]
   )
 
   private(set) var model: TasksPlannerModel?
   private let makeStore: @MainActor () throws -> any TaskStore
   private let source: any PlannerEventSource
+  private let reminderSource: any PlannerReminderSource
   private let presenter: any QuickAddPresenting
   private let environment: PlannerEnvironment
 
   init(
     makeStore: @escaping @MainActor () throws -> any TaskStore,
     source: any PlannerEventSource,
+    reminderSource: any PlannerReminderSource = NoOpReminderSource(),
     presenter: any QuickAddPresenting,
     environment: PlannerEnvironment
   ) {
     self.makeStore = makeStore
     self.source = source
+    self.reminderSource = reminderSource
     self.presenter = presenter
     self.environment = environment
   }
 
   public func start(context: PluginContext) {
     model = TasksPlannerModel(
-      context: context, makeStore: makeStore, source: source, presenter: presenter,
-      environment: environment)
+      context: context, makeStore: makeStore, source: source, reminderSource: reminderSource,
+      presenter: presenter, environment: environment)
   }
 
   public func stop() {

@@ -11,10 +11,10 @@ import Testing
 struct TasksPlannerLifecycleTests {
   // MARK: Manifest
 
-  @Test func isEnabledByDefaultAndDeclaresOnlyCalendars() {
+  @Test func isEnabledByDefaultAndDeclaresCalendarsAndReminders() {
     let manifest = TasksPlannerPlugin.manifest
     #expect(manifest.isEnabledByDefault)
-    #expect(manifest.permissions == [.calendars])
+    #expect(manifest.permissions == [.calendars, .reminders])
     #expect(manifest.category == .productivity)
   }
 
@@ -29,6 +29,7 @@ struct TasksPlannerLifecycleTests {
     #expect(fixture.pluginsCreated == 1)
     #expect(fixture.storesOpened == 0)
     #expect(!fixture.source.touched)
+    #expect(!fixture.reminderSource.touched)
     #expect(fixture.clock.sleeperCount == 0)
     #expect(fixture.clock.timeObserverCount == 0)
     #expect(fixture.presenter.presented.isEmpty)
@@ -45,6 +46,7 @@ struct TasksPlannerLifecycleTests {
     #expect(fixture.pluginsCreated == 0)
     #expect(fixture.storesOpened == 0)
     #expect(!fixture.source.touched)
+    #expect(!fixture.reminderSource.touched)
     #expect(fixture.clock.sleeperCount == 0)
     #expect(fixture.commandKeys.isEmpty)
   }
@@ -54,8 +56,9 @@ struct TasksPlannerLifecycleTests {
     try await fixture.appear()
 
     #expect(fixture.storesOpened == 1)
-    // The calendar is not touched at all until the user presses Connect Calendar.
+    // Neither calendar nor reminders is touched until the user connects them.
     #expect(!fixture.source.touched)
+    #expect(!fixture.reminderSource.touched)
     #expect(fixture.clock.sleeperCount == 1)
     #expect(fixture.clock.timeObserverCount == 1)
   }
@@ -343,20 +346,29 @@ struct TasksPlannerLifecycleTests {
       .map { ($0.lastPathComponent, try String(contentsOf: $0, encoding: .utf8)) }
   }
 
-  @Test func onlyOneFileTouchesEventKitAndItNeverWrites() throws {
+  @Test func onlyEventKitAdaptersTouchEventKitWithStrictBoundaries() throws {
     let files = try swiftFiles()
     #expect(files.count > 10)
-    let importers = files.filter { $0.text.contains("import EventKit") }.map(\.name)
-    #expect(importers == ["EventKitPlannerSource.swift"])
+    let importers = files.filter { $0.text.contains("import EventKit") }.map(\.name).sorted()
+    #expect(importers == ["EventKitPlannerSource.swift", "EventKitReminderSource.swift"])
 
     let eventKit = try #require(files.first { $0.name == "EventKitPlannerSource.swift" }).text
     for forbidden in [
       ".save(", ".remove(", "saveEvent", "removeEvent", "commit(", "EKReminder",
       "EKEvent()", "ToReminders", "requestWriteOnlyAccess", "requestAccess(to:",
     ] {
-      #expect(!eventKit.contains(forbidden), "EventKit file contains \(forbidden)")
+      #expect(!eventKit.contains(forbidden), "EventKitPlannerSource contains \(forbidden)")
     }
     #expect(eventKit.contains("requestFullAccessToEvents"))
+
+    let reminderKit = try #require(files.first { $0.name == "EventKitReminderSource.swift" }).text
+    for forbidden in [
+      "requestFullAccessToEvents", "EKEvent(", "requestWriteOnlyAccess", "requestAccess(to:",
+      "removeReminder", ".remove(",
+    ] {
+      #expect(!reminderKit.contains(forbidden), "EventKitReminderSource contains \(forbidden)")
+    }
+    #expect(reminderKit.contains("requestFullAccessToReminders"))
   }
 
   @Test func nothingInTheModuleSyncsToACloud() throws {
