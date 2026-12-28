@@ -55,6 +55,32 @@
       #expect(mixed.callCount == 2)
     }
 
+    @Test func echildFromTheWaitIsReportedWithoutSignallingOrWaitingOnThePID() async throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-echild-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+      let script = tempDir.appending(path: "quick.sh")
+      try Data("#!/bin/sh\necho hi\n".utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      // The fake wait reaps the child for real and then answers ECHILD, as the kernel would for a
+      // child that was reaped elsewhere (SIGCHLD ignored).
+      let runner = ProcessShortcutsRunner(executablePath: script.path) { pid in
+        var status: Int32 = 0
+        _ = waitpid(pid, &status, 0)
+        return (-1, ECHILD)
+      }
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Gone"))
+
+      guard case .failed(let exitCode, let stderr) = result else {
+        Issue.record("Expected failed, got \(result)")
+        return
+      }
+      #expect(exitCode == -1)
+      #expect(stderr.contains("errno \(ECHILD)"))
+    }
+
     @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
       let tempDir = FileManager.default.temporaryDirectory
         .appending(path: "notchhub-shortcuts-waitfail-\(UUID().uuidString)")

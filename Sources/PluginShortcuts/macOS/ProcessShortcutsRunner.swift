@@ -75,6 +75,12 @@
         }
       }
 
+      /// The child is gone and its PID may already be reused (`waitid` said `ECHILD`): move to
+      /// `.reaped` without the surviving-descendant kill that `markReaped()` performs.
+      func markGone() {
+        inner.withLock { $0.state = .reaped }
+      }
+
       func markReaped() {
         inner.withLock { state in
           if state.cancelled, case .running(let pid) = state.state {
@@ -320,8 +326,10 @@
       case .exited:
         break
       case .childUnavailable:
-        // ECHILD: the child was reaped elsewhere and its PID may be reused, so never signal it.
+        // ECHILD: the child was reaped elsewhere and its PID may be reused, so never signal it
+        // (not from here, not from a concurrent cancel) and do not `waitpid` on it either.
         waitErrno = ECHILD
+        handle.markGone()
       case .failed(let errnoValue):
         // The wait failed but the child may still be running, and the blocking `waitpid` below
         // would then sit on it. Kill its group (it is still ours: nothing has reaped it) so the
@@ -332,10 +340,12 @@
       handle.markReaped()
 
       var waitStatus: Int32 = 0
-      var waitResult: pid_t
-      repeat {
-        waitResult = waitpid(pid, &waitStatus, 0)
-      } while waitResult == -1 && errno == EINTR
+      var waitResult: pid_t = -1
+      if waitErrno != ECHILD {
+        repeat {
+          waitResult = waitpid(pid, &waitStatus, 0)
+        } while waitResult == -1 && errno == EINTR
+      }
 
       group.wait()
 

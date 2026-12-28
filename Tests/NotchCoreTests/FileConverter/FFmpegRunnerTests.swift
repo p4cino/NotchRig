@@ -1,9 +1,14 @@
-import Darwin
 import Foundation
 import Synchronization
 import Testing
 
 @testable import PluginFileConverter
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#endif
 
 struct FFmpegRunnerTests {
   @Test func validateExecutableRejectsEmptyRelativeMissingAndDirectory() throws {
@@ -122,56 +127,19 @@ struct FFmpegRunnerTests {
     #expect(gifArgs.contains("gif"))
   }
 
-  /// Writes a shell script that starts a grandchild `sleep`, records its PID and waits, then runs
-  /// it through `runner.runProcess` so the whole tree lives in one process group.
-  private func startTreeWithGrandchild(
-    runner: FFmpegRunner,
-    in directory: URL
-  ) async throws -> (task: Task<(exitCode: Int32, stderr: String), any Error>, grandchild: pid_t) {
-    let pidFile = directory.appending(path: "grandchild.pid")
-    // `trap '' TERM` makes only SIGKILL work, which is what the runner must send.
-    let script = "trap '' TERM; /bin/sleep 60 & echo $! > '\(pidFile.path)'; wait"
-    let task = Task {
-      try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
-    }
-
-    var grandchild: pid_t?
-    for _ in 0..<500 {
-      if let text = try? String(contentsOf: pidFile, encoding: .utf8)
-        .trimmingCharacters(in: .whitespacesAndNewlines),
-        let parsed = pid_t(text), parsed > 0
-      {
-        grandchild = parsed
-        break
-      }
-      try await Task.sleep(for: .milliseconds(10))
-    }
-    let pid = try #require(grandchild, "the script never recorded its grandchild")
-    #expect(kill(pid, 0) == 0)
-    return (task, pid)
-  }
-
-  private func waitUntilGone(_ pid: pid_t) async throws -> Bool {
-    for _ in 0..<300 {
-      if kill(pid, 0) != 0 && errno == ESRCH { return true }
-      try await Task.sleep(for: .milliseconds(10))
-    }
-    return false
-  }
-
-  private func makeTempDirectory(_ name: String) throws -> URL {
-    let url = FileManager.default.temporaryDirectory
-      .appending(component: "\(name)-\(UUID().uuidString)", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
-  }
-
-  @Test func cancelAllKillsActiveProcessGroupImmediately() async throws {
-    let directory = try makeTempDirectory("fc-ffmpeg-pgroup")
-    defer { try? FileManager.default.removeItem(at: directory) }
+  @Test func cancelAllKillsActiveProcessPromptly() async throws {
+    let sleepPath =
+      FileManager.default.isExecutableFile(atPath: "/bin/sleep")
+      ? "/bin/sleep" : "/usr/bin/sleep"
+    guard FileManager.default.isExecutableFile(atPath: sleepPath) else { return }
 
     let runner = FFmpegRunner()
-    let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
+    let task = Task {
+      try await runner.runProcess(executable: sleepPath, arguments: ["60"])
+    }
+    for _ in 0..<20 {
+      await Task.yield()
+    }
 
     // The child sleeps for 60 s: returning in well under that proves SIGKILL, not a timeout.
     let started = ContinuousClock.now
@@ -180,63 +148,22 @@ struct FFmpegRunnerTests {
       _ = try await task.value
     }
     #expect(started.duration(to: .now) < .seconds(10))
-
-    // The grandchild is in the same process group, so it must be gone too.
-    #expect(try await waitUntilGone(grandchild))
   }
 
-  @Test func cancellingTheTaskKillsTheGrandchildToo() async throws {
-    let directory = try makeTempDirectory("fc-ffmpeg-taskcancel")
-    defer { try? FileManager.default.removeItem(at: directory) }
-
-    let runner = FFmpegRunner()
-    let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
-
-    let started = ContinuousClock.now
-    task.cancel()
-    await #expect(throws: CancellationError.self) {
-      _ = try await task.value
+  @Test func echildFromTheWaitIsReportedWithoutSignallingOrWaitingOnThePID() async throws {
+    // Simulates a child reaped elsewhere (SIGCHLD ignored): the fake wait reaps it for real and
+    // then answers ECHILD, exactly as the kernel would.
+    let runner = FFmpegRunner { pid in
+      var status: Int32 = 0
+      _ = waitpid(pid, &status, 0)
+      return (-1, ECHILD)
     }
-    #expect(started.duration(to: .now) < .seconds(10))
-    #expect(try await waitUntilGone(grandchild))
-  }
-
-  @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
-    let directory = try makeTempDirectory("fc-ffmpeg-waitfail")
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let pidFile = directory.appending(path: "grandchild.pid")
-    let pidPath = pidFile.path
-
-    // The fake `waitid` fails with EINVAL, but only once the grandchild exists.
-    let runner = FFmpegRunner { _ in
-      for _ in 0..<500 {
-        if let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
-          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-          break
-        }
-        usleep(10_000)
-      }
-      return (-1, EINVAL)
-    }
-    // stderr is closed in the leader and kept away from the grandchild, so the runner's stderr
-    // drain reaches EOF at once and the (fake) wait is what has to deal with a live process.
-    let script =
-      "trap '' TERM; /bin/sleep 60 2>/dev/null & echo $! > '\(pidPath)'; exec 2>&-; wait"
-
-    let started = ContinuousClock.now
     await #expect(
       throws: ConversionError.conversionFailed(
-        "Could not wait for ffmpeg to finish (errno \(EINVAL)).")
+        "Could not wait for ffmpeg to finish (errno \(ECHILD)).")
     ) {
-      _ = try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
+      _ = try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", "exit 0"])
     }
-    #expect(started.duration(to: .now) < .seconds(30))
-
-    let text = try String(contentsOf: pidFile, encoding: .utf8)
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    let grandchild = try #require(pid_t(text))
-    #expect(try await waitUntilGone(grandchild))
   }
 
   @Test func waitPeekRetriesOnlyOnEINTR() {
@@ -257,29 +184,149 @@ struct FFmpegRunnerTests {
         == .failed(errnoValue: EPERM))
   }
 
-  @Test func inheritableParentDescriptorDoesNotReachTheChild() async throws {
-    // `pipe2` is missing on Darwin, so `pipe()` + `FD_CLOEXEC` is not atomic.
-    // `POSIX_SPAWN_CLOEXEC_DEFAULT` must therefore keep even a plain inheritable descriptor
-    // of this process out of the child.
-    var ends: [Int32] = [-1, -1]
-    let pipeResult = pipe(&ends)
-    try #require(pipeResult == 0)
-    let sentinel = fcntl(ends[0], F_DUPFD, 200)
-    close(ends[0])
-    close(ends[1])
-    try #require(sentinel >= 200)
-    defer { close(sentinel) }
-    let descriptorFlags = fcntl(sentinel, F_GETFD)
-    try #require((descriptorFlags & FD_CLOEXEC) == 0)
-    try #require(FileManager.default.fileExists(atPath: "/dev/fd/\(sentinel)"))
+  #if os(macOS)
+    /// Writes a shell script that starts a grandchild `sleep`, records its PID and waits, then runs
+    /// it through `runner.runProcess` so the whole tree lives in one process group.
+    private func startTreeWithGrandchild(
+      runner: FFmpegRunner,
+      in directory: URL
+    ) async throws -> (task: Task<(exitCode: Int32, stderr: String), any Error>, grandchild: pid_t)
+    {
+      let pidFile = directory.appending(path: "grandchild.pid")
+      // `trap '' TERM` makes only SIGKILL work, which is what the runner must send.
+      let script = "trap '' TERM; /bin/sleep 60 & echo $! > '\(pidFile.path)'; wait"
+      let task = Task {
+        try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
+      }
 
-    // The runner captures the child's stderr, so the probe reports there.
-    let script = "if [ -e /dev/fd/\(sentinel) ]; then echo leaked >&2; else echo clean >&2; fi"
-    let result = try await FFmpegRunner().runProcess(
-      executable: "/bin/sh", arguments: ["-c", script])
-    #expect(result.exitCode == 0)
-    #expect(result.stderr == "clean")
-  }
+      var grandchild: pid_t?
+      for _ in 0..<500 {
+        if let text = try? String(contentsOf: pidFile, encoding: .utf8)
+          .trimmingCharacters(in: .whitespacesAndNewlines),
+          let parsed = pid_t(text), parsed > 0
+        {
+          grandchild = parsed
+          break
+        }
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      let pid = try #require(grandchild, "the script never recorded its grandchild")
+      #expect(kill(pid, 0) == 0)
+      return (task, pid)
+    }
+
+    private func waitUntilGone(_ pid: pid_t) async throws -> Bool {
+      for _ in 0..<300 {
+        if kill(pid, 0) != 0 && errno == ESRCH { return true }
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      return false
+    }
+
+    private func makeTempDirectory(_ name: String) throws -> URL {
+      let url = FileManager.default.temporaryDirectory
+        .appending(component: "\(name)-\(UUID().uuidString)", directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+      return url
+    }
+
+    @Test func cancelAllKillsActiveProcessGroupImmediately() async throws {
+      let directory = try makeTempDirectory("fc-ffmpeg-pgroup")
+      defer { try? FileManager.default.removeItem(at: directory) }
+
+      let runner = FFmpegRunner()
+      let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
+
+      // The child sleeps for 60 s: returning in well under that proves SIGKILL, not a timeout.
+      let started = ContinuousClock.now
+      runner.cancelAll()
+      await #expect(throws: CancellationError.self) {
+        _ = try await task.value
+      }
+      #expect(started.duration(to: .now) < .seconds(10))
+
+      // The grandchild is in the same process group, so it must be gone too.
+      #expect(try await waitUntilGone(grandchild))
+    }
+
+    @Test func cancellingTheTaskKillsTheGrandchildToo() async throws {
+      let directory = try makeTempDirectory("fc-ffmpeg-taskcancel")
+      defer { try? FileManager.default.removeItem(at: directory) }
+
+      let runner = FFmpegRunner()
+      let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
+
+      let started = ContinuousClock.now
+      task.cancel()
+      await #expect(throws: CancellationError.self) {
+        _ = try await task.value
+      }
+      #expect(started.duration(to: .now) < .seconds(10))
+      #expect(try await waitUntilGone(grandchild))
+    }
+
+    @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
+      let directory = try makeTempDirectory("fc-ffmpeg-waitfail")
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let pidFile = directory.appending(path: "grandchild.pid")
+      let pidPath = pidFile.path
+
+      // The fake `waitid` fails with EINVAL, but only once the grandchild exists.
+      let runner = FFmpegRunner { _ in
+        for _ in 0..<500 {
+          if let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          {
+            break
+          }
+          usleep(10_000)
+        }
+        return (-1, EINVAL)
+      }
+      // stderr is closed in the leader and kept away from the grandchild, so the runner's stderr
+      // drain reaches EOF at once and the (fake) wait is what has to deal with a live process.
+      let script =
+        "trap '' TERM; /bin/sleep 60 2>/dev/null & echo $! > '\(pidPath)'; exec 2>&-; wait"
+
+      let started = ContinuousClock.now
+      await #expect(
+        throws: ConversionError.conversionFailed(
+          "Could not wait for ffmpeg to finish (errno \(EINVAL)).")
+      ) {
+        _ = try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
+      }
+      #expect(started.duration(to: .now) < .seconds(30))
+
+      let text = try String(contentsOf: pidFile, encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      let grandchild = try #require(pid_t(text))
+      #expect(try await waitUntilGone(grandchild))
+    }
+
+    @Test func inheritableParentDescriptorDoesNotReachTheChild() async throws {
+      // `pipe2` is missing on Darwin, so `pipe()` + `FD_CLOEXEC` is not atomic.
+      // `POSIX_SPAWN_CLOEXEC_DEFAULT` must therefore keep even a plain inheritable descriptor
+      // of this process out of the child.
+      var ends: [Int32] = [-1, -1]
+      let pipeResult = pipe(&ends)
+      try #require(pipeResult == 0)
+      let sentinel = fcntl(ends[0], F_DUPFD, 200)
+      close(ends[0])
+      close(ends[1])
+      try #require(sentinel >= 200)
+      defer { close(sentinel) }
+      let descriptorFlags = fcntl(sentinel, F_GETFD)
+      try #require((descriptorFlags & FD_CLOEXEC) == 0)
+      try #require(FileManager.default.fileExists(atPath: "/dev/fd/\(sentinel)"))
+
+      // The runner captures the child's stderr, so the probe reports there.
+      let script = "if [ -e /dev/fd/\(sentinel) ]; then echo leaked >&2; else echo clean >&2; fi"
+      let result = try await FFmpegRunner().runProcess(
+        executable: "/bin/sh", arguments: ["-c", script])
+      #expect(result.exitCode == 0)
+      #expect(result.stderr == "clean")
+    }
+  #endif
 
   private func isFailure(_ result: Result<String, ConversionError>) -> Bool {
     if case .failure = result { return true }

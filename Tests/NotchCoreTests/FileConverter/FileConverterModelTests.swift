@@ -396,4 +396,32 @@ struct FileConverterModelTests {
     #expect(
       imageEngine.calls.map(\.input.lastPathComponent) == ["first.png", "second.png", "second.png"])
   }
+
+  @Test func capabilitiesPickUpAnFFmpegThatAppearsAfterTheConfiguredPathWasInvalid() async throws {
+    let root = try makeTempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let workspace = makeWorkspace(in: root)
+    defer { workspace.cleanup() }
+    let audio = try makeFile(named: "voice.m4a", in: root)
+
+    try register(workspace: workspace)
+    await settle()
+    let m = try model()
+
+    // The configured binary is missing at first (for example a Homebrew upgrade in progress).
+    let path = "/opt/homebrew/bin/ffmpeg"
+    m.preferences.ffmpegPath = path
+    #expect(!m.capabilities.isFFmpegAvailable)
+
+    // It is installed while the app runs; the next drop (or opening the view) sees it, so the
+    // Convert button does not stay disabled until the user finds some other refresh.
+    mediaEngine.addValidFFmpegPath(path)
+    m.receiveDroppedFiles([audio])
+    #expect(m.capabilities.isFFmpegAvailable)
+    #expect(m.selectedTarget == .mp3)
+
+    mediaEngine.removeValidFFmpegPath(path)
+    m.refreshHostChecks()
+    #expect(!m.capabilities.isFFmpegAvailable)
+  }
 }

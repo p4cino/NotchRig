@@ -121,6 +121,9 @@ public final class FileConverterModel {
     }
     guard !urls.isEmpty else { return }
 
+    // A drop is user-driven and rare: pick up an ffmpeg that was installed or removed meanwhile.
+    refreshHostChecks()
+
     var knownPaths = Set(stagedInputs.map { $0.url.standardizedFileURL.path })
     var added: [ConverterInputItem] = []
     var skippedReasons: [String] = []

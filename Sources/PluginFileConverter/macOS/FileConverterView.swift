@@ -25,7 +25,10 @@
         footerBar
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .onAppear { model.refreshOutputs() }
+      .onAppear {
+        model.refreshOutputs()
+        model.refreshHostChecks()
+      }
     }
 
     private var emptyState: some View {

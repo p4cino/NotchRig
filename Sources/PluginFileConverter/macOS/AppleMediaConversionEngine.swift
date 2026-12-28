@@ -272,6 +272,12 @@
           }
           let delay = Self.gifFrameDelay(in: source, at: index)
 
+          // This could be `requestMediaDataWhenReady(on:using:)`, and was left as it is on purpose:
+          // that callback is a `@Sendable` closure on a serial queue, so the writer, its input, the
+          // adaptor, the `CGImageSource` and the mutable frame state (none of them `Sendable`)
+          // would have to be wrapped in `nonisolated(unsafe)` / an unchecked `Sendable`, which the
+          // codebase forbids. The loop only runs during a user-started conversion, is bounded to
+          // `maxGIFToMP4Frames` frames and checks cancellation on every pass.
           while !inputWriter.isReadyForMoreMediaData {
             try Task.checkCancellation()
             await Task.yield()

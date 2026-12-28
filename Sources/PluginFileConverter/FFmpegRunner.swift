@@ -224,9 +224,10 @@ public final class FFmpegRunner: Sendable {
     let readFD = stderrPipe[0]
     let writeFD = stderrPipe[1]
     // `pipe2(O_CLOEXEC)` does not exist on Darwin, so this cannot be atomic: for a moment another
-    // thread that forks could inherit the pipe. `POSIX_SPAWN_CLOEXEC_DEFAULT` below closes that
-    // gap for every child this runner starts (it gets only the descriptors the file actions
-    // name), and a test proves that an inheritable descriptor of this process does not leak.
+    // thread that forks could inherit the pipe. On Darwin, `POSIX_SPAWN_CLOEXEC_DEFAULT` below
+    // closes that gap for every child this runner starts (it gets only the descriptors the file
+    // actions name), and a macOS test proves that an inheritable descriptor of this process does
+    // not leak. The Glibc branch does not set that flag, so there the narrowed window remains.
     for descriptor in [readFD, writeFD] {
       _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
     }
@@ -303,8 +304,10 @@ public final class FFmpegRunner: Sendable {
     case .exited:
       break
     case .childUnavailable:
-      // ECHILD: reaped elsewhere and the PID may be reused, so never signal it.
+      // ECHILD: reaped elsewhere and the PID may be reused, so never signal it (neither from here
+      // nor from a concurrent cancel: mark it exited first) and do not wait on it either.
       waitErrno = ECHILD
+      active.withLock { $0[token]?.hasExited = true }
     case .failed(let errnoValue):
       // The wait failed but ffmpeg may still be running, and the blocking `waitpid` below would
       // then sit on it. Kill its group (nothing has reaped it, so the PID is still ours) so the
@@ -322,9 +325,11 @@ public final class FFmpegRunner: Sendable {
 
     var rawStatus: Int32 = 0
     var reapedPID: pid_t = -1
-    while true {
-      reapedPID = waitpid(pid, &rawStatus, 0)
-      if reapedPID >= 0 || errno != EINTR { break }
+    if waitErrno != ECHILD {
+      while true {
+        reapedPID = waitpid(pid, &rawStatus, 0)
+        if reapedPID >= 0 || errno != EINTR { break }
+      }
     }
 
     if wasCancelled {
