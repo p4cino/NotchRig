@@ -49,8 +49,19 @@ let pluginTargets: [Target] = pluginNames.map { name in
     swiftSettings: swiftSettings)
 }
 
+/// The String Catalog needs `xcstringstool`, which only ships with Xcode. Elsewhere the core falls
+/// back to the English text in code, so the catalog is excluded rather than processed.
+#if os(macOS)
+  let notchCoreResources: [Resource] = [.process("Resources")]
+  let notchCoreExcludes: [String] = []
+#else
+  let notchCoreResources: [Resource] = []
+  let notchCoreExcludes: [String] = ["Resources"]
+#endif
+
 let package = Package(
   name: "NotchHub",
+  defaultLocalization: "en",
   platforms: [.macOS(.v26)],
   products: [
     .library(name: "NotchPluginSDK", targets: ["NotchPluginSDK"]),
@@ -58,7 +69,9 @@ let package = Package(
   ],
   targets: [
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
-    .target(name: "NotchCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+    .target(
+      name: "NotchCore", dependencies: ["NotchPluginSDK"], exclude: notchCoreExcludes,
+      resources: notchCoreResources, swiftSettings: swiftSettings),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
@@ -96,6 +109,7 @@ let package = Package(
         "PluginMediaCore",
         .product(name: "Sparkle", package: "Sparkle"),
       ] + plugins,
+      resources: [.process("Resources")],
       swiftSettings: swiftSettings
     )
   )

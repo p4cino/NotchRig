@@ -34,7 +34,7 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate {
     case (let short?, _) where !short.isEmpty:
       return short
     default:
-      return "Development"
+      return AppStrings.string("Development")
     }
   }
 
@@ -45,7 +45,8 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate {
     guard environment.isSparkleSupported else {
       isAvailable = false
       canCheckForUpdates = false
-      statusMessage = "Automatic updates are unavailable outside a packaged, signed release bundle."
+      statusMessage = AppStrings.string(
+        "Automatic updates are unavailable outside a packaged, signed release bundle.")
       return
     }
 
@@ -74,7 +75,8 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate {
     } catch {
       isAvailable = false
       canCheckForUpdates = false
-      statusMessage = "Automatic updates could not be started: \(error.localizedDescription)"
+      statusMessage = AppStrings.format(
+        "Automatic updates could not be started: %@", error.localizedDescription)
     }
   }
 

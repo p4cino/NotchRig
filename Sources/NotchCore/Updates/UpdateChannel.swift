@@ -8,16 +8,16 @@ public enum UpdateChannel: String, CaseIterable, Codable, Hashable, Sendable {
   /// Human-readable label shown in Settings.
   public var displayName: String {
     switch self {
-    case .stable: "Stable"
-    case .beta: "Beta"
+    case .stable: NotchStrings.string("Stable")
+    case .beta: NotchStrings.string("Beta")
     }
   }
 
   /// Short explanation shown beneath the channel picker in Settings.
   public var summary: String {
     switch self {
-    case .stable: "Recommended releases tested for everyday use."
-    case .beta: "Early builds with upcoming features and fixes."
+    case .stable: NotchStrings.string("Recommended releases tested for everyday use.")
+    case .beta: NotchStrings.string("Early builds with upcoming features and fixes.")
     }
   }
 

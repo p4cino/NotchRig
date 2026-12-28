@@ -6,10 +6,10 @@ struct UpdatesSettingsView: View {
 
   var body: some View {
     Form {
-      LabeledContent("Current version", value: updater.currentVersionDisplay)
+      LabeledContent(AppStrings.string("Current version"), value: updater.currentVersionDisplay)
 
       Picker(
-        "Update channel",
+        AppStrings.string("Update channel"),
         selection: Binding(
           get: { updater.preferences.channel },
           set: { updater.setChannel($0) }
@@ -24,7 +24,7 @@ struct UpdatesSettingsView: View {
         .foregroundStyle(.secondary)
 
       Toggle(
-        "Automatically check for updates",
+        AppStrings.string("Automatically check for updates"),
         isOn: Binding(
           get: { updater.automaticallyChecksForUpdates },
           set: { updater.automaticallyChecksForUpdates = $0 }
@@ -32,7 +32,7 @@ struct UpdatesSettingsView: View {
       )
       .disabled(!updater.isAvailable)
 
-      Button("Check for Updates…", action: updater.checkForUpdates)
+      Button(AppStrings.string("Check for Updates…"), action: updater.checkForUpdates)
         .disabled(!updater.canCheckForUpdates)
 
       if let statusMessage = updater.statusMessage {
@@ -41,9 +41,11 @@ struct UpdatesSettingsView: View {
           .foregroundStyle(.secondary)
       }
 
-      Text("System profiling is disabled. No hardware or usage telemetry is sent.")
-        .font(.caption)
-        .foregroundStyle(.secondary)
+      Text(
+        AppStrings.string("System profiling is disabled. No hardware or usage telemetry is sent.")
+      )
+      .font(.caption)
+      .foregroundStyle(.secondary)
     }
     .formStyle(.grouped)
   }
