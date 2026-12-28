@@ -55,9 +55,10 @@ struct RenderedAgentCommand: Hashable, Sendable {
     }
     lines.append(
       environmentNames.isEmpty
-        ? "Environment: only PATH, HOME and a few basics"
+        ? "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets"
         : "Environment: PATH, HOME and a few basics, plus "
-          + environmentNames.joined(separator: ", "))
+          + environmentNames.joined(separator: ", ")
+          + ", plus variables Notch Hub itself sets")
     if !cutPlaceholders.isEmpty {
       lines.append(
         "Too long, so cut: " + cutPlaceholders.map(\.token).joined(separator: ", "))
@@ -66,6 +67,15 @@ struct RenderedAgentCommand: Hashable, Sendable {
   }
 
   private static let displayLimit = 600
+
+  /// Hebrew, Arabic and the other scripts written right to left.
+  private static func isRightToLeft(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value {
+    case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF, 0x10800...0x10FFF, 0x1E800...0x1EFFF:
+      true
+    default: false
+    }
+  }
 
   /// JSON-style quoting. An abbreviated value says so, and still reaches the program in full.
   static func quoted(_ text: String, limit: Int? = nil) -> String {
@@ -84,7 +94,12 @@ struct RenderedAgentCommand: Hashable, Sendable {
         case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned:
           result += "\\u{\(String(scalar.value, radix: 16, uppercase: true))}"
         default:
-          result.unicodeScalars.append(scalar)
+          // Right-to-left letters would reorder the quotes and numbers around them.
+          if Self.isRightToLeft(scalar) {
+            result += "\\u{\(String(scalar.value, radix: 16, uppercase: true))}"
+          } else {
+            result.unicodeScalars.append(scalar)
+          }
         }
       }
     }
@@ -115,6 +130,7 @@ enum CustomAgentRenderer {
     }
     var cut: [AgentPlaceholder] = []
     var arguments: [String] = []
+    var totalBytes = 0
     for template in definition.arguments {
       // Already validated, so this cannot fail. It cannot be skipped either.
       guard let segments = try? AgentTemplateParser.parse(template) else {
@@ -128,7 +144,12 @@ enum CustomAgentRenderer {
         case .placeholder(let placeholder):
           argument += try value(of: placeholder, in: values, cut: &cut)
         }
+        // Stops early: a template may repeat a long placeholder many times.
+        if totalBytes + argument.utf8.count > ProcessCommand.maximumArgumentBytes {
+          throw .invalidCustomAgent("The arguments are too long once the ticket text is filled in.")
+        }
       }
+      totalBytes += argument.utf8.count + 1
       arguments.append(argument)
     }
     return RenderedAgentCommand(

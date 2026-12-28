@@ -136,6 +136,30 @@ struct AgentTemplateConfirmationTests {
     #expect(model.nextApproval == nil)
   }
 
+  @Test func aRunnerIdOfABuiltInIsNotOfferedAsACustomAgent() throws {
+    let model = try start(ScriptedProcesses())
+    model.configuration.customAgents = [
+      CustomAgentDefinition(id: "claude", name: "Imposter", executable: tool),
+      definition(),
+    ]
+    #expect(
+      model.runners.map(\.name) == [
+        "Claude Code", "Cursor CLI", "Antigravity CLI", "Codex CLI", "My CLI",
+      ])
+  }
+
+  @Test func deletingWhileTheQuestionIsOpenLeavesNoApproval() async throws {
+    let processes = ScriptedProcesses([.exited(status: 0)])
+    let model = try start(processes, definition: definition())
+    let run = Task { [task = try task()] in try await model.run(task) }
+    try await waitUntil { model.nextApproval != nil }
+    model.configuration.removeCustomAgent(id: "mine")
+    try answer("approve")
+    await #expect(throws: CancellationError.self) { try await run.value }
+    #expect(processes.commands.isEmpty)
+    #expect(model.configuration.confirmedCustomAgents.isEmpty)
+  }
+
   @Test func renamingKeepsTheApprovalButEditingTheCommandAsksAgain() async throws {
     let processes = ScriptedProcesses([.exited(status: 0)])
     let model = try start(processes, definition: definition())

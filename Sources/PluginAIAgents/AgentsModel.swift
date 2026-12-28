@@ -63,7 +63,10 @@ final class AgentsModel: AgentService {
 
   var runners: [RunnerDescriptor] {
     configuration.templates.map { RunnerDescriptor(id: $0.id, name: $0.name) }
-      + configuration.customAgents.map { RunnerDescriptor(id: $0.id, name: $0.name) }
+      // A hand-edited identifier of a built-in runner would run the built-in, so it is not offered.
+      + configuration.customAgents.filter { custom in
+        !configuration.templates.contains { $0.id == custom.id }
+      }.map { RunnerDescriptor(id: $0.id, name: $0.name) }
   }
 
   // MARK: Runs
@@ -139,12 +142,16 @@ final class AgentsModel: AgentService {
         "command":
           .string(
             "First run of “\(custom.definition.name.logExcerpt)”, new or edited. It will start "
-              + "this program with the arguments below, which already contain this ticket's "
-              + "text. Approve only if you trust it.\n\n" + custom.command.displayText)
+              + "this program with exactly the arguments below, placeholders already filled in. "
+              + "Approve only if you trust it.\n\n" + custom.command.displayText)
       ])
     let decision = await decision(on: request, in: id)
     try Task.checkCancellation()
     guard decision == .approve else { throw AgentError.notConfirmed }
+    // Deleted while the question was open: there is nothing left to approve.
+    guard configuration.customAgents.contains(where: { $0.id == custom.definition.id }) else {
+      throw CancellationError()
+    }
     configuration.confirm(custom.definition)
   }
 

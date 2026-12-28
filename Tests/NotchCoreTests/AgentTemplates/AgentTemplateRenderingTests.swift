@@ -165,8 +165,6 @@ struct AgentTemplateRenderingTests {
     }
     let rendered = try CustomAgentRenderer.render(definition(["--", "{prompt}"]), values: none)
     #expect(rendered.arguments == ["--", "p"])
-    #expect(definition(["--k={ticket.key}"]).usesTicketText)
-    #expect(!definition(["--", "{prompt}", "{worktree}"]).usesTicketText)
   }
 
   @Test func buildsValuesFromATask() throws {
@@ -190,7 +188,7 @@ struct AgentTemplateRenderingTests {
     #expect(text.contains(#"Working directory: "/work/APP-7""#))
     #expect(text.contains(#"  1. "--""#))
     #expect(text.contains(#"  2. "a \"b\"\n\u{202E}c\u{1B}[0m\\ $(x)""#))
-    #expect(text.contains("Environment: only PATH, HOME"))
+    #expect(text.contains("Environment: PATH, HOME and a few basics, plus variables Notch Hub"))
     // One line per argument, whatever the text contained.
     #expect(text.split(separator: "\n").count == 6)
     #expect(!text.unicodeScalars.contains("\u{1B}"))
@@ -209,7 +207,7 @@ struct AgentTemplateRenderingTests {
       executable: "/bin/x", arguments: [], environmentNames: ["A", "B"], directory: "/w",
       cutPlaceholders: [])
     #expect(rendered.displayText.contains("Arguments: none"))
-    #expect(rendered.displayText.contains("plus A, B"))
+    #expect(rendered.displayText.contains("plus A, B, plus variables Notch Hub itself sets"))
   }
 
   // MARK: Editor
@@ -249,5 +247,32 @@ struct AgentTemplateRenderingTests {
       Issue.record("Expected the preview to fail")
     }
     #expect(draft.issues(reservedIDs: [draft.id]).contains(.duplicateID(draft.id)))
+  }
+
+  @Test func theTotalSizeIsCheckedBeforeAnyApproval() throws {
+    let huge = String(repeating: "x", count: 1_000_000)
+    // One long value fits; repeating it does not.
+    let ok = try CustomAgentRenderer.render(
+      definition(["--", "{prompt}"]), values: try values(prompt: huge))
+    #expect(ok.arguments[1].utf8.count < ProcessCommand.maximumArgumentBytes)
+    let repeated = Array(repeating: "{prompt}", count: 10)
+    #expect(throws: AgentError.self) {
+      try CustomAgentRenderer.render(
+        definition(["--"] + repeated), values: try values(prompt: huge))
+    }
+    // One template that repeats a placeholder many times stops early too.
+    #expect(throws: AgentError.self) {
+      try CustomAgentRenderer.render(
+        definition(["--", String(repeating: "{prompt}", count: 500)]),
+        values: try values(prompt: huge))
+    }
+  }
+
+  @Test func rightToLeftLettersAreWrittenOutInTheDisplay() throws {
+    let rendered = try CustomAgentRenderer.render(
+      definition(["--", "{prompt}"]), values: try values(prompt: "a שלום مرحبا b"))
+    let text = rendered.displayText
+    #expect(text.contains(#"a \u{5E9}\u{5DC}\u{5D5}\u{5DD} \u{645}"#))
+    #expect(!text.unicodeScalars.contains { (0x0590...0x08FF).contains($0.value) })
   }
 }

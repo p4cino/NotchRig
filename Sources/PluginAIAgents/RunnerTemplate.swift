@@ -204,6 +204,8 @@ struct AgentsConfiguration: Hashable, Codable, Sendable {
       }
       customAgents[index] = definition
     } else {
+      // Never inherits an approval left behind under the same identifier.
+      confirmedCustomAgents[definition.id] = nil
       customAgents.append(definition)
     }
     return []

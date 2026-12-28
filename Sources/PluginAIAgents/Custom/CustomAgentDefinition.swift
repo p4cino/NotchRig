@@ -43,19 +43,6 @@ struct CustomAgentDefinition: Identifiable, Hashable, Codable, Sendable {
     ([executable] + arguments + ["\u{1}"] + environmentNames)
       .map { "\($0.utf8.count):\($0)" }.joined(separator: "|")
   }
-
-  var usesTicketText: Bool {
-    arguments.contains { argument in
-      let segments = (try? AgentTemplateParser.parse(argument)) ?? []
-      return segments.contains {
-        switch $0 {
-        case .placeholder(let placeholder):
-          [.ticketKey, .ticketTitle, .ticketDescription].contains(placeholder)
-        case .literal: false
-        }
-      }
-    }
-  }
 }
 
 enum CustomAgentIssue: Hashable, Sendable, CustomStringConvertible {
@@ -162,12 +149,14 @@ enum CustomAgentValidator {
     if hasDisallowedCharacters(path) {
       issues.append(.controlCharacters(field: "The executable"))
     }
-    guard path.hasPrefix("/"), path.count > 1 else {
+    guard path.unicodeScalars.first == "/", path.unicodeScalars.count > 1 else {
       issues.append(.executableNotAbsolute)
       return
     }
-    let parts = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
-    if path.hasSuffix("/") || parts.contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) {
+    let parts = path.unicodeScalars.split(
+      separator: "/", omittingEmptySubsequences: false
+    ).dropFirst().map { String($0) }
+    if parts.contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) {
       issues.append(.executableNotNormalized)
     }
   }
@@ -216,11 +205,14 @@ enum CustomAgentValidator {
       })
     else { return nil }
     guard firstFreeText > 0 else { return .freeTextAtStart(position: position) }
-    guard case .literal(let first) = segments[0], first.hasPrefix("-") else { return nil }
+    // Scalars, not Characters: a combining mark after the dash must not hide it.
+    guard case .literal(let first) = segments[0], first.unicodeScalars.first == "-" else {
+      return nil
+    }
     let fixedBefore = segments[..<firstFreeText].compactMap { segment -> String? in
       if case .literal(let text) = segment { text } else { nil }
     }.joined()
-    return fixedBefore.contains("=") ? nil : .freeTextAfterDash(position: position)
+    return fixedBefore.unicodeScalars.contains("=") ? nil : .freeTextAfterDash(position: position)
   }
 
   // MARK: Environment

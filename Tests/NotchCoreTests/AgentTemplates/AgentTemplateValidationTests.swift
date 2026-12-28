@@ -143,6 +143,16 @@ struct AgentTemplateValidationTests {
     #expect(issues(definition(arguments: [argument])).isEmpty)
   }
 
+  @Test(arguments: [
+    "-\u{301}{prompt}", "-\u{FE0F}{prompt}", "-\u{1F3FB}{prompt}", "--\u{301}{prompt}",
+  ])
+  func aMarkAfterTheDashDoesNotHideTheOption(argument: String) {
+    // "-" plus a combining mark is one Character in Swift, but the program sees a dash first.
+    #expect(issues(definition(arguments: [argument])) == [.freeTextAfterDash(position: 1)])
+    #expect(
+      issues(definition(arguments: ["-\u{301}={prompt}"])).isEmpty)
+  }
+
   @Test func keyAndWorktreeAreSafeAnywhere() {
     // An issue key starts with a capital letter and a worktree path with a slash.
     #expect(issues(definition(arguments: ["--ticket", "{ticket.key}", "{worktree}"])).isEmpty)
@@ -186,6 +196,14 @@ struct AgentTemplateValidationTests {
     #expect(configuration.customAgents.map(\.name) == ["Renamed", "My Agent"])
     #expect(!configuration.reservedIDs(excluding: "a").contains("a"))
     #expect(configuration.reservedIDs().isSuperset(of: ["claude", "cursor", "codex", "a", "b"]))
+  }
+
+  @Test func aNewDefinitionNeverInheritsAnOrphanedApproval() {
+    var configuration = AgentsConfiguration()
+    configuration.confirmedCustomAgents["my-agent"] = definition().signature
+    #expect(configuration.isConfirmed(definition()))
+    configuration.saveCustomAgent(definition())
+    #expect(!configuration.isConfirmed(definition()))
   }
 
   @Test func theSignatureCoversWhatRunsAndNothingElse() {
