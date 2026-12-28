@@ -1,0 +1,213 @@
+#if os(macOS)
+  import Darwin
+  import Foundation
+  import Synchronization
+  import Testing
+
+  @testable import PluginShortcuts
+
+  /// Scripted `waitid` results plus two real-process checks that reuse the shell-script pattern
+  /// of `ShortcutsProcessRunnerTests`.
+  @Suite("ShortcutsChildWait")
+  struct ShortcutsChildWaitTests {
+    private final class ScriptedPeeks: Sendable {
+      private let remaining: Mutex<[(result: Int32, errnoValue: Int32)]>
+      private let calls = Mutex(0)
+
+      init(_ script: [(result: Int32, errnoValue: Int32)]) {
+        remaining = Mutex(script)
+      }
+
+      var callCount: Int { calls.withLock { $0 } }
+
+      func next() -> (result: Int32, errnoValue: Int32) {
+        calls.withLock { $0 += 1 }
+        return remaining.withLock { $0.isEmpty ? (-1, EINVAL) : $0.removeFirst() }
+      }
+    }
+
+    @Test func retriesOnEINTRAndThenSeesTheExit() {
+      let peeks = ScriptedPeeks([(-1, EINTR), (-1, EINTR), (0, 0)])
+      let result = ShortcutsChildWait.waitForExitWithoutReaping(pid: 4242) { _ in peeks.next() }
+      #expect(result == .exited)
+      #expect(peeks.callCount == 3)
+    }
+
+    @Test func echildIsReportedAsUnavailableAndNotRetried() {
+      let peeks = ScriptedPeeks([(-1, ECHILD), (0, 0)])
+      let result = ShortcutsChildWait.waitForExitWithoutReaping(pid: 4242) { _ in peeks.next() }
+      #expect(result == .childUnavailable)
+      #expect(peeks.callCount == 1)
+    }
+
+    @Test func otherErrorsEndTheWaitExplicitly() {
+      let einval = ScriptedPeeks([(-1, EINVAL), (0, 0)])
+      #expect(
+        ShortcutsChildWait.waitForExitWithoutReaping(pid: 4242) { _ in einval.next() }
+          == .failed(errnoValue: EINVAL))
+      #expect(einval.callCount == 1)
+
+      // An EINTR before the real failure is still retried, and the failure is not swallowed.
+      let mixed = ScriptedPeeks([(-1, EINTR), (-1, EPERM)])
+      #expect(
+        ShortcutsChildWait.waitForExitWithoutReaping(pid: 4242) { _ in mixed.next() }
+          == .failed(errnoValue: EPERM))
+      #expect(mixed.callCount == 2)
+    }
+
+    @Test func echildFromTheWaitIsReportedAsAWaitFailure() async throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-echild-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+      let script = tempDir.appending(path: "quick.sh")
+      try Data("#!/bin/sh\necho hi\n".utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      // The fake wait reaps the child for real and then answers ECHILD, as the kernel would for a
+      // child that was reaped elsewhere (SIGCHLD ignored).
+      let runner = ProcessShortcutsRunner(executablePath: script.path) { pid in
+        var status: Int32 = 0
+        _ = waitpid(pid, &status, 0)
+        return (-1, ECHILD)
+      }
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Gone"))
+
+      guard case .failed(let exitCode, let stderr) = result else {
+        Issue.record("Expected failed, got \(result)")
+        return
+      }
+      #expect(exitCode == -1)
+      #expect(stderr.contains("errno \(ECHILD)"))
+    }
+
+    @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-waitfail-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+
+      let pidFile = tempDir.appending(path: "grandchild.pid")
+      let script = tempDir.appending(path: "spawn-child.sh")
+      let body = """
+        #!/bin/sh
+        trap '' TERM
+        /bin/sleep 60 &
+        echo $! > "\(pidFile.path)"
+        wait
+        """
+      try Data(body.utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      // The fake `waitid` fails with EINVAL, but only once the grandchild exists, so the test
+      // proves that the group (not just the leader) is killed.
+      let pidPath = pidFile.path
+      let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
+        for _ in 0..<1500 {
+          if FileManager.default.fileExists(atPath: pidPath),
+            let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          {
+            break
+          }
+          usleep(10_000)
+        }
+        return (-1, EINVAL)
+      }
+
+      let started = ContinuousClock.now
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("WaitFail"))
+      let elapsed = started.duration(to: .now)
+
+      guard case .failed(let exitCode, let stderr) = result else {
+        Issue.record("Expected failed, got \(result)")
+        return
+      }
+      #expect(exitCode == -1)
+      #expect(stderr.contains("errno \(EINVAL)"))
+      #expect(elapsed < .seconds(30))
+
+      let text = try String(contentsOf: pidFile, encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      let grandchild = try #require(pid_t(text))
+      var alive = true
+      for _ in 0..<1500 {
+        if kill(grandchild, 0) != 0 && errno == ESRCH {
+          alive = false
+          break
+        }
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      #expect(!alive)
+    }
+
+    @Test func aWaitFailureMessageIsNeverReplacedByWhatTheDyingShellPrints() async throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-waitmsg-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+      let readyFile = tempDir.appending(path: "ready")
+      let script = tempDir.appending(path: "noisy.sh")
+      // The shell writes to stderr (like a "Killed" job notice) before it is killed.
+      let body = """
+        #!/bin/sh
+        trap '' TERM
+        echo oops >&2
+        echo ready > "\(readyFile.path)"
+        /bin/sleep 60
+        """
+      try Data(body.utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      let readyPath = readyFile.path
+      let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
+        for _ in 0..<1500 where !FileManager.default.fileExists(atPath: readyPath) {
+          usleep(10_000)
+        }
+        return (-1, EINVAL)
+      }
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Noisy"))
+
+      guard case .failed(let exitCode, let stderr) = result else {
+        Issue.record("Expected failed, got \(result)")
+        return
+      }
+      #expect(exitCode == -1)
+      #expect(stderr.hasPrefix("Could not wait for the shortcuts process (errno \(EINVAL))."))
+      #expect(stderr.contains("oops"))
+    }
+
+    @Test func inheritableParentDescriptorDoesNotReachTheChild() async throws {
+      // `pipe2` is missing on Darwin, so `pipe()` + `FD_CLOEXEC` is not atomic.
+      // `POSIX_SPAWN_CLOEXEC_DEFAULT` must therefore keep even a plain inheritable descriptor
+      // of this process out of the child.
+      var ends: [Int32] = [-1, -1]
+      let pipeResult = pipe(&ends)
+      try #require(pipeResult == 0)
+      let sentinel = fcntl(ends[0], F_DUPFD, 200)
+      close(ends[0])
+      close(ends[1])
+      try #require(sentinel >= 200)
+      defer { close(sentinel) }
+      let descriptorFlags = fcntl(sentinel, F_GETFD)
+      try #require((descriptorFlags & FD_CLOEXEC) == 0)
+      try #require(FileManager.default.fileExists(atPath: "/dev/fd/\(sentinel)"))
+
+      let tempDir = FileManager.default.temporaryDirectory
+        .appending(path: "notchhub-shortcuts-fdleak-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: tempDir) }
+      let script = tempDir.appending(path: "probe.sh")
+      let body = """
+        #!/bin/sh
+        if [ -e /dev/fd/\(sentinel) ]; then echo leaked; else echo clean; fi
+        """
+      try Data(body.utf8).write(to: script)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+      let runner = ProcessShortcutsRunner(executablePath: script.path)
+      let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Probe"))
+      #expect(result == .succeeded(output: "clean"))
+    }
+  }
+#endif

@@ -11,9 +11,20 @@ import Synchronization
 ///
 /// No shell is ever invoked. Input and output paths are prefixed with `file:` and `-protocol_whitelist file`
 /// is set before `-i` so crafted media files cannot make network connections or inject CLI flags.
+/// `-format_whitelist` next to it limits the demuxers to the containers the converter accepts, so a
+/// playlist or script (`concat`, `hls`, `ffconcat`, ...) saved under a media extension is refused
+/// instead of being followed.
 public final class FFmpegRunner: Sendable {
+  typealias WaitPeekAttempt = FFmpegChildWait.PeekAttempt
+
   private static let maxCapturedStderrBytes = 8 * 1024
   private static let movDemuxerExtensions: Set<String> = ["mp4", "mov", "m4v", "m4a"]
+
+  /// ffmpeg demuxer names for the input types `ConverterFormat.supportedInputExtensions` hands to
+  /// ffmpeg: the QuickTime/MP4 family (`mp4`, `mov`, `m4v`, `m4a`; ffmpeg names that one demuxer
+  /// `mov,mp4,m4a,3gp,3g2,mj2`), `wav`, `mp3`, `aac` and `gif`. Playlist and script demuxers
+  /// are deliberately absent.
+  static let inputFormatWhitelist = "mov,mp4,m4a,3gp,3g2,mj2,wav,mp3,aac,gif"
 
   private struct ActiveProcess: Sendable {
     var pid: pid_t?
@@ -22,8 +33,16 @@ public final class FFmpegRunner: Sendable {
   }
 
   private let active = Mutex<[UUID: ActiveProcess]>([:])
+  private let waitPeek: WaitPeekAttempt
 
-  public init() {}
+  public init() {
+    self.waitPeek = { FFmpegChildWait.systemPeek($0) }
+  }
+
+  /// Test seam: replaces the non-reaping `waitid`, so its failures can be scripted.
+  init(waitPeek: @escaping WaitPeekAttempt) {
+    self.waitPeek = waitPeek
+  }
 
   // MARK: Path validation
 
@@ -82,6 +101,7 @@ public final class FFmpegRunner: Sendable {
       "-n",
       "-loglevel", "error",
       "-protocol_whitelist", "file",
+      "-format_whitelist", inputFormatWhitelist,
     ]
 
     if movDemuxerExtensions.contains(input.pathExtension.lowercased()) {
@@ -203,6 +223,14 @@ public final class FFmpegRunner: Sendable {
     }
     let readFD = stderrPipe[0]
     let writeFD = stderrPipe[1]
+    // `pipe2(O_CLOEXEC)` does not exist on Darwin, so this cannot be atomic: for a moment another
+    // thread that forks could inherit the pipe. On Darwin, `POSIX_SPAWN_CLOEXEC_DEFAULT` below
+    // closes that gap for every child this runner starts (it gets only the descriptors the file
+    // actions name), and a macOS test proves that an inheritable descriptor of this process does
+    // not leak. The Glibc branch does not set that flag, so there the narrowed window remains.
+    for descriptor in [readFD, writeFD] {
+      _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
+    }
 
     var fileActions: posix_spawn_file_actions_t? = Self.makeFileActions()
     posix_spawn_file_actions_init(&fileActions)
@@ -269,12 +297,25 @@ public final class FFmpegRunner: Sendable {
     close(readFD)
 
     // Wait without reaping first so cancelAll() cannot signal a reused PID/PGID.
-    var info = siginfo_t()
-    while true {
-      let rc = waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT)
-      if rc == 0 { break }
-      if errno == EINTR { continue }
+    // Only EINTR is retried; every other failure is handled explicitly below.
+    let peek = FFmpegChildWait.waitForExitWithoutReaping(pid: pid, peek: waitPeek)
+    var waitErrno: Int32?
+    switch peek {
+    case .exited:
       break
+    case .childUnavailable:
+      // ECHILD: reaped elsewhere and the PID may be reused, so never signal it (neither from here
+      // nor from a concurrent cancel: mark it exited first) and do not wait on it either.
+      waitErrno = ECHILD
+      active.withLock { $0[token]?.hasExited = true }
+    case .failed(let errnoValue):
+      // The wait failed but ffmpeg may still be running, and the blocking `waitpid` below would
+      // then sit on it. Kill its group (nothing has reaped it, so the PID is still ours) so the
+      // wait returns, and report the failure.
+      waitErrno = errnoValue
+      active.withLock { table in
+        if table[token]?.hasExited == false { kill(-pid, SIGKILL) }
+      }
     }
 
     let wasCancelled = active.withLock { table -> Bool in
@@ -283,13 +324,23 @@ public final class FFmpegRunner: Sendable {
     }
 
     var rawStatus: Int32 = 0
-    while true {
-      let reaped = waitpid(pid, &rawStatus, 0)
-      if reaped >= 0 || errno != EINTR { break }
+    var reapedPID: pid_t = -1
+    if waitErrno != ECHILD {
+      while true {
+        reapedPID = waitpid(pid, &rawStatus, 0)
+        if reapedPID >= 0 || errno != EINTR { break }
+      }
     }
 
     if wasCancelled {
       throw CancellationError()
+    }
+    if let waitErrno {
+      throw ConversionError.conversionFailed(
+        "Could not wait for ffmpeg to finish (errno \(waitErrno)).")
+    }
+    if reapedPID != pid {
+      throw ConversionError.conversionFailed("Could not collect the ffmpeg exit status.")
     }
 
     let exitCode = Self.decodeExitCode(rawStatus)
@@ -339,5 +390,44 @@ public final class FFmpegRunner: Sendable {
     #else
       return posix_spawnattr_t()
     #endif
+  }
+}
+
+/// The non-reaping wait that `FFmpegRunner` performs before it reaps (`waitid` with `WNOWAIT`),
+/// with the system call injected so tests can script its failures.
+enum FFmpegChildWait {
+  enum PeekResult: Equatable {
+    /// The child has exited and is still an unreaped zombie, so its PID cannot be reused yet.
+    case exited
+    /// `ECHILD`: the child is not ours to wait for any more; its PID may belong to someone else.
+    case childUnavailable
+    /// Any other failure (`EINVAL`, ...). The child may still be running.
+    case failed(errnoValue: Int32)
+  }
+
+  /// One `waitid(P_PID, pid, ..., WEXITED | WNOWAIT)`: its return value and the `errno` that
+  /// belongs to a -1.
+  typealias PeekAttempt = @Sendable (_ pid: pid_t) -> (result: Int32, errnoValue: Int32)
+
+  static func systemPeek(_ pid: pid_t) -> (result: Int32, errnoValue: Int32) {
+    var info = siginfo_t()
+    let result = waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT)
+    return (result, result == 0 ? 0 : errno)
+  }
+
+  /// Retries only on `EINTR`; every other error ends the wait and is returned to the caller.
+  static func waitForExitWithoutReaping(
+    pid: pid_t,
+    peek: PeekAttempt = { systemPeek($0) }
+  ) -> PeekResult {
+    while true {
+      let attempt = peek(pid)
+      if attempt.result == 0 { return .exited }
+      switch attempt.errnoValue {
+      case EINTR: continue
+      case ECHILD: return .childUnavailable
+      default: return .failed(errnoValue: attempt.errnoValue)
+      }
+    }
   }
 }

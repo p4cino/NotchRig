@@ -9,6 +9,10 @@
   /// - Resets blocked signals (`POSIX_SPAWN_SETSIGMASK`) and default dispositions
   ///   (`POSIX_SPAWN_SETSIGDEF`) so tools like `yes | head` receive `SIGPIPE` normally.
   /// - Uses `POSIX_SPAWN_CLOEXEC_DEFAULT` and explicit `FD_CLOEXEC` + `O_NONBLOCK` on pipe fds.
+  ///   `pipe2(O_CLOEXEC)` does not exist on Darwin, so `pipe()` followed by `fcntl` is not atomic;
+  ///   `POSIX_SPAWN_CLOEXEC_DEFAULT` covers the gap for every child this runner starts, because the
+  ///   child then inherits only the descriptors its file actions name. A test proves that an
+  ///   inheritable descriptor does not reach the child.
   /// - Reads combined stdout/stderr on a dedicated thread via `poll()` with a wake pipe.
   /// - Uses `waitid(WEXITED | WNOWAIT)` to send any final group `SIGKILL` and transition `Mutex`
   ///   lifecycle state to `.reaping` **before** calling `waitpid`, eliminating PID-reuse races.
@@ -427,43 +431,22 @@
       handle.finishIfReady()
     }
 
-    private struct DrainOutcome {
-      var receivedBytes = false
-      var reachedEOF = false
-    }
-
     private nonisolated static func drainAvailable(
       fd: Int32,
       into buffer: inout [UInt8],
       handle: MacTerminalProcessHandle?
-    ) -> DrainOutcome {
-      var outcome = DrainOutcome()
-      while true {
-        let count = buffer.withUnsafeMutableBytes { raw in
-          read(fd, raw.baseAddress, raw.count)
+    ) -> TerminalPipeDrain.Outcome {
+      TerminalPipeDrain.drain(
+        buffer: &buffer,
+        read: { raw in
+          let count = read(fd, raw.baseAddress, raw.count)
+          return (count, count < 0 ? errno : 0)
+        },
+        consume: { chunk in
+          guard let handle else { return }
+          handle.state.withLock { $0.buffer.append(chunk) }
         }
-        if count > 0 {
-          outcome.receivedBytes = true
-          if let handle {
-            let chunk = Data(buffer[..<count])
-            handle.state.withLock { $0.buffer.append(chunk) }
-          }
-          continue
-        }
-        if count == 0 {
-          outcome.reachedEOF = true
-          break
-        }
-        if errno == EINTR {
-          continue
-        }
-        // EAGAIN / EWOULDBLOCK or unexpected error: stop draining for this poll cycle.
-        if errno != EAGAIN && errno != EWOULDBLOCK {
-          outcome.reachedEOF = true
-        }
-        break
-      }
-      return outcome
+      )
     }
 
     private nonisolated static func drainWakePipe(fd: Int32) {
@@ -491,8 +474,8 @@
 
       guard let handle else {
         if waitIDStatus == 0 {
-          var status: Int32 = 0
-          _ = waitpid(pid, &status, 0)
+          // The handle is gone, but the zombie must still be reaped; a signal must not leave it.
+          _ = TerminalChildReaper.reap(pid: pid)
         }
         return
       }
@@ -518,12 +501,9 @@
         s.lifecycle = .reaping
       }
 
-      var status: Int32 = 0
-      while true {
-        let reaped = waitpid(pid, &status, 0)
-        if reaped == pid || (reaped < 0 && errno != EINTR) { break }
-      }
-      let exitCode = decodeExitCode(status)
+      let reaped = TerminalChildReaper.reap(pid: pid)
+      // A failed `waitpid` (for example `ECHILD`) leaves `status` at 0, which must not read as success.
+      let exitCode = reaped.reaped == pid ? decodeExitCode(reaped.status) : -1
 
       handle.state.withLock { s in
         s.lifecycle = .exited(exitCode: exitCode)

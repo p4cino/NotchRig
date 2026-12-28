@@ -17,6 +17,10 @@ public enum ConversionError: Error, LocalizedError, Equatable, Sendable {
   case invalidTextEncoding(String)
   case noVideoTrack(String)
   case emptyMedia(String)
+  case imageTooLarge(
+    name: String, width: Int, height: Int, maximumDimension: Int, maximumPixels: Int)
+  case imageSizeUnreadable(String)
+  case documentTooLong(name: String, maximumPages: Int)
   case conversionFailed(String)
 
   public var errorDescription: String? {
@@ -53,6 +57,12 @@ public enum ConversionError: Error, LocalizedError, Equatable, Sendable {
       "“\(name)” does not contain a video track."
     case .emptyMedia(let name):
       "“\(name)” has no playable frames or duration."
+    case .imageTooLarge(let name, let width, let height, let maximumDimension, let maximumPixels):
+      "“\(name)” is \(width) × \(height) px, above the limit of \(maximumDimension) px per side and \(maximumPixels / 1_000_000) megapixels."
+    case .imageSizeUnreadable(let name):
+      "The pixel size of “\(name)” could not be read, so it was not opened."
+    case .documentTooLong(let name, let maximumPages):
+      "“\(name)” would produce more than \(maximumPages) PDF pages."
     case .conversionFailed(let message):
       message
     }

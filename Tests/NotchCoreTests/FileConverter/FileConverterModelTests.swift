@@ -304,4 +304,124 @@ struct FileConverterModelTests {
     #expect(!FileManager.default.fileExists(atPath: outURL.path))
     #expect(activities.isEmpty)
   }
+
+  @Test func capabilitiesAndFFmpegStatusAreCachedNotRecomputedOnEveryRead() async throws {
+    let root = try makeTempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let workspace = makeWorkspace(in: root)
+    defer { workspace.cleanup() }
+
+    try register(workspace: workspace)
+    await settle()
+    let m = try model()
+
+    let afterStart = mediaEngine.validateCallCount
+    for _ in 0..<50 {
+      _ = m.capabilities
+      _ = m.ffmpegStatusDescription
+    }
+    #expect(mediaEngine.validateCallCount == afterStart)
+    #expect(!m.capabilities.isFFmpegAvailable)
+    #expect(m.ffmpegStatusDescription.contains("Not configured"))
+
+    // A path change validates once and the new answer is what the views read.
+    let fakeFFmpeg = "/opt/homebrew/bin/ffmpeg"
+    mediaEngine.addValidFFmpegPath(fakeFFmpeg)
+    m.preferences.ffmpegPath = fakeFFmpeg
+    #expect(mediaEngine.validateCallCount == afterStart + 1)
+    for _ in 0..<50 {
+      _ = m.capabilities
+      _ = m.ffmpegStatusDescription
+    }
+    #expect(mediaEngine.validateCallCount == afterStart + 1)
+    #expect(m.capabilities.isFFmpegAvailable)
+    #expect(m.ffmpegStatusDescription == "Ready (\(fakeFFmpeg))")
+
+    // An explicit refresh (settings view appeared) picks up a binary that disappeared.
+    mediaEngine.removeValidFFmpegPath(fakeFFmpeg)
+    m.refreshHostChecks()
+    #expect(!m.capabilities.isFFmpegAvailable)
+    #expect(m.ffmpegStatusDescription.contains("does not exist"))
+  }
+
+  @Test func cancelAfterStopDoesNothing() async throws {
+    let root = try makeTempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let workspace = makeWorkspace(in: root)
+    defer { workspace.cleanup() }
+
+    try register(workspace: workspace)
+    await settle()
+    let m = try model()
+
+    hub.plugins.setEnabled(false, for: id)
+    await settle()
+    let cancelsAfterStop = mediaEngine.cancelAllCount
+
+    // A late Cancel (a stale activity action or palette command) must not touch a dead plugin.
+    m.cancel()
+    #expect(mediaEngine.cancelAllCount == cancelsAfterStop)
+    #expect(activities.isEmpty)
+    #expect(hub.commands.search("Convert").isEmpty)
+  }
+
+  @Test func retryAfterPartialFailureDoesNotDuplicateSucceededInputs() async throws {
+    let root = try makeTempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let workspace = makeWorkspace(in: root)
+    defer { workspace.cleanup() }
+    let first = try makeFile(named: "first.png", in: root)
+    let second = try makeFile(named: "second.png", in: root)
+    imageEngine.setError(ConversionError.conversionFailed("boom"), forFileName: "second.png")
+
+    try register(workspace: workspace)
+    await settle()
+    let m = try model()
+
+    m.receiveDroppedFiles([first, second])
+    m.convert()
+    await settle()
+
+    #expect(m.outputs.map(\.name) == ["first.jpg"])
+    // The input that already produced a result is gone; only the failed one is left to retry.
+    #expect(m.stagedInputs.map(\.name) == ["second.png"])
+    #expect(m.notice?.contains("second.png") == true)
+
+    imageEngine.clearErrors()
+    m.convert()
+    await settle()
+
+    #expect(m.outputs.map(\.sourceName) == ["first.png", "second.png"])
+    #expect(m.stagedInputs.isEmpty)
+    #expect(
+      imageEngine.calls.map(\.input.lastPathComponent) == ["first.png", "second.png", "second.png"])
+  }
+
+  @Test func capabilitiesPickUpAnFFmpegThatAppearsAfterTheConfiguredPathWasInvalid() async throws {
+    let root = try makeTempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let workspace = makeWorkspace(in: root)
+    defer { workspace.cleanup() }
+    let audio = try makeFile(named: "voice.m4a", in: root)
+
+    try register(workspace: workspace)
+    await settle()
+    let m = try model()
+
+    // The configured binary is missing at first (for example a Homebrew upgrade in progress).
+    let path = "/opt/homebrew/bin/ffmpeg"
+    m.preferences.ffmpegPath = path
+    #expect(!m.capabilities.isFFmpegAvailable)
+
+    // It is installed while the app runs; the next drop (or opening the view) sees it, so the
+    // Convert button does not stay disabled until the user finds some other refresh.
+    mediaEngine.addValidFFmpegPath(path)
+    m.receiveDroppedFiles([audio])
+    #expect(m.capabilities.isFFmpegAvailable)
+    #expect(m.selectedTarget == .mp3)
+
+    mediaEngine.removeValidFFmpegPath(path)
+    m.refreshHostChecks()
+    #expect(!m.capabilities.isFFmpegAvailable)
+  }
 }

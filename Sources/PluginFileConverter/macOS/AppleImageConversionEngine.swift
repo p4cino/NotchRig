@@ -11,8 +11,17 @@
   /// absent on the host (for example, WebP on some macOS builds) are reported gracefully.
   struct AppleImageConversionEngine: ImageConversionEngine {
     let supportedOutputFormats: Set<ConverterOutputFormat>
+    /// Applied to every input before it is decoded (see `ImageDimensionLimits`).
+    let limits: ImageDimensionLimits
+    /// Applied instead of `limits` when the input is a GIF (its first frame is converted).
+    let gifLimits: ImageDimensionLimits
 
-    init() {
+    init(
+      limits: ImageDimensionLimits = .image,
+      gifLimits: ImageDimensionLimits = .gifFrame
+    ) {
+      self.limits = limits
+      self.gifLimits = gifLimits
       let destinationTypes =
         (CGImageDestinationCopyTypeIdentifiers() as? [String]).map(Set.init) ?? []
       let candidates: [ConverterOutputFormat] = [.png, .jpg, .heic, .webp]
@@ -38,6 +47,12 @@
       guard CGImageSourceGetCount(source) > 0 else {
         throw ConversionError.emptyMedia(input.lastPathComponent)
       }
+
+      // Refuse an absurd declared size before `CGImageSourceCreateImageAtIndex` allocates it.
+      let isGIF = input.pathExtension.lowercased() == "gif"
+      try Self.declaredSizeCheck(
+        source: source, index: 0, name: input.lastPathComponent,
+        limits: isGIF ? gifLimits : limits)
 
       let rawProperties =
         CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
@@ -83,6 +98,21 @@
         throw ConversionError.conversionFailed(
           "Failed to write \(format.displayName) output for “\(input.lastPathComponent)”.")
       }
+    }
+
+    /// Reads the pixel size ImageIO reports from the header (no decoding) and checks it.
+    static func declaredSizeCheck(
+      source: CGImageSource,
+      index: Int,
+      name: String,
+      limits: ImageDimensionLimits
+    ) throws {
+      let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+      try limits.validate(
+        width: (properties?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+        height: (properties?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+        name: name
+      )
     }
 
     private static func prepareImage(
