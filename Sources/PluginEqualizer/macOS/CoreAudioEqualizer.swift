@@ -590,11 +590,6 @@
   /// via shared `NotificationCenter` contract (plugins cannot import each other).
   @MainActor
   final class NotificationExcludedProcessObserver: EqualizerExcludedProcessObserver {
-    static let excludedChangedNotification = Notification.Name(
-      "dev.notchhub.audio.perAppTappedProcesses")
-    static let requestExcludedNotification = Notification.Name(
-      "dev.notchhub.audio.requestPerAppTappedProcesses")
-
     func observe(_ onChange: @escaping @MainActor (Set<UInt32>) -> Void)
       -> any EqualizerObservation
     {
@@ -611,19 +606,18 @@
     init(onChange: @escaping @MainActor (Set<UInt32>) -> Void) {
       self.onChange = onChange
       token = NotificationCenter.default.addObserver(
-        forName: NotificationExcludedProcessObserver.excludedChangedNotification,
+        forName: AudioTapExclusionChannel.changedNotification,
         object: nil,
         queue: .main
       ) { [weak self] notification in
-        let raw = notification.userInfo?["objectIDs"] as? [UInt32] ?? []
-        let ids = Set(raw)
+        let ids = AudioTapExclusionChannel.objectIDs(from: notification.userInfo)
         MainActor.assumeIsolated {
           self?.received(ids)
         }
       }
       // Ask an already-active `PluginPerAppAudio` instance to publish its current tapped set once.
       NotificationCenter.default.post(
-        name: NotificationExcludedProcessObserver.requestExcludedNotification, object: nil)
+        name: AudioTapExclusionChannel.requestNotification, object: nil)
     }
 
     isolated deinit {
