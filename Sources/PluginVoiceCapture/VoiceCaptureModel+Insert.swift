@@ -4,6 +4,17 @@ import NotchPluginSDK
 // Command Palette entries and the Live Activity of the insert-into-active-app flow
 // (`PLG-VOICE-06`). Kept apart from `VoiceCaptureModel.swift` so the two features merge cleanly.
 extension VoiceCaptureModel {
+  /// Warning that the clipboard could not be fully restored after a successful paste.
+  func clipboardNoticeActivity(_ notice: String) -> LiveActivity {
+    LiveActivity(
+      key: Self.activityKey,
+      title: "Clipboard",
+      systemImage: "exclamationmark.triangle.fill",
+      content: .text(notice),
+      priority: .standard
+    )
+  }
+
   func insertionActivity() -> LiveActivity {
     let name = insertion.targetName ?? "the active app"
     var title = "Dictation ready"
@@ -57,11 +68,12 @@ extension VoiceCaptureModel {
         self?.insertion.insert()
       }
     ]
-    if case .needsConfirmation = insertion.state {
+    if case .needsConfirmation(let current) = insertion.state {
+      let targetName = current.name
       commands.append(
         PluginCommand(
           key: "voice.insert.confirm",
-          title: "Insert Dictation into Changed Target",
+          title: "Insert Dictation into \(targetName)",
           keywords: ["voice", "insert", "confirm", "target"],
           systemImage: "checkmark.circle"
         ) { [weak self] in

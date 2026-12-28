@@ -98,14 +98,23 @@
   /// Confirmation row shown after a successful insertion.
   struct VoiceInsertedRow: View {
     let method: VoiceInsertMethod
+    let notice: String?
 
     var body: some View {
-      HStack(spacing: 10) {
-        Image(systemName: "checkmark.circle.fill")
-          .foregroundStyle(.green)
-        Text("Inserted using \(method.title).")
-          .font(.subheadline)
-        Spacer()
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
+          Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(.green)
+          Text("Inserted using \(method.title).")
+            .font(.subheadline)
+          Spacer()
+        }
+        if let notice {
+          Label(notice, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .lineLimit(2)
+        }
       }
     }
   }

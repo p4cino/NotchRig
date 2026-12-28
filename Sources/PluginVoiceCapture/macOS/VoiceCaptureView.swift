@@ -39,7 +39,7 @@
       if model.insertion.hasPending {
         VoiceInsertCard(insertion: model.insertion)
       } else if case .inserted(let method) = model.insertion.state {
-        VoiceInsertedRow(method: method)
+        VoiceInsertedRow(method: method, notice: model.insertion.clipboardNotice)
       } else {
         phaseCard
       }

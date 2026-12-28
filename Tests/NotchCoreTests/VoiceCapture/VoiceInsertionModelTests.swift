@@ -504,6 +504,13 @@ struct VoiceInsertionModelTests {
     await waitUntil { h.clock.pendingWaiterCount >= 1 }
     h.clock.advance(by: VoicePasteboardPolicy.restoreDelay)
     await waitUntil { h.model.clipboardNotice != nil }
+    #expect(h.model.clipboardNotice == VoiceInsertionModel.restoreFailedNotice)
+    // The paste already succeeded; the warning outlives the plain result display.
+    #expect(h.model.state == .inserted(.pasteboard))
+    await waitUntil { h.clock.pendingWaiterCount >= 1 }
+    h.clock.advance(by: VoiceInsertionModel.resultDisplayDuration + 1)
+    await Task.yield()
+    #expect(h.model.state == .inserted(.pasteboard))
     #expect(h.model.clipboardNotice != nil)
   }
 
@@ -579,6 +586,19 @@ struct VoiceInsertionModelTests {
       h.platform.snapshotCalls == 0 && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
   }
 
+  @Test func pasteIsRefusedWhenAnotherProcessOwnsTheSystemFocus() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = VoiceInsertFakePlatform.notWritableProbe
+      $0.systemFocusedPID = 777
+    }
+    dictate(h)
+    await insertAndSettle(h)
+    #expect(h.model.state == .failed(.targetUnavailable))
+    #expect(
+      h.platform.snapshotCalls == 0 && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
+  }
+
   @Test func failedWriteWithFailedRestoreReportsTheClipboardNotice() async throws {
     let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
     {
@@ -600,11 +620,14 @@ struct VoiceInsertionModelTests {
     h.model.insert()
     await waitUntil { h.model.state == .needsConfirmation(current: VoiceInsertFakePlatform.mail) }
 
-    h.platform.probe = Self.secureProbe  // fails the confirmed attempt
+    // Fails the confirmed attempt in Mail itself.
+    h.platform.probe = .element(
+      VoiceInsertFocusInfo(
+        processID: 502, role: "AXTextField", subrole: "AXSecureTextField",
+        isSelectedTextSettable: true))
     h.model.confirmChangedTarget()
-    await waitUntil {
-      h.model.state == .failed(.targetUnavailable) || h.model.state == .failed(.secureField)
-    }
+    await waitUntil { h.model.state == .failed(.secureField) }
+    #expect(h.model.state == .failed(.secureField))
     #expect(h.platform.setCalls.isEmpty)
 
     h.model.insert()

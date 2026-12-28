@@ -165,6 +165,23 @@ struct VoiceInsertDictationTests {
     #expect(h.platform.restores.count == 1)
   }
 
+  @Test func failedClipboardRestoreIsSurfacedAsAnActivityAfterTheResultRow() async throws {
+    let h = try makeHarness(
+      insertPreferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    h.platform.probe = VoiceInsertFakePlatform.notWritableProbe
+    h.platform.failRestore = true
+    h.model.beginDictation()
+    await waitUntil { h.model.insertion.hasPending }
+    h.model.insertion.insert()
+    await waitUntil { h.model.insertion.state == .inserted(.pasteboard) }
+    await waitUntil { h.clock.pendingWaiterCount >= 1 }
+    h.clock.advance(by: VoicePasteboardPolicy.restoreDelay)
+    await waitUntil { h.model.insertion.clipboardNotice != nil }
+
+    let activity = try #require(h.host.activities[VoiceCaptureModel.activityKey])
+    #expect(activity.title == "Clipboard")
+  }
+
   @Test func dictationSkipsInsertionForAnEmptyTranscript() async throws {
     let h = try makeHarness(transcript: "   ")
     h.model.beginDictation()

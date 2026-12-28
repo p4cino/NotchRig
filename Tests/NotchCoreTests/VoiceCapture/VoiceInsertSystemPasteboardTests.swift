@@ -57,6 +57,11 @@
       #expect(board.pasteboardItems?.last?.string(forType: .string) == "second item")
     }
 
+    @Test func pasteKeyCodeIsAValidVirtualKey() throws {
+      let source = try #require(CGEventSource(stateID: .privateState))
+      #expect(SystemVoiceKeystrokePoster.pasteKeyCode(source: source) < 128)
+    }
+
     @Test func restoringAnEmptySnapshotClearsThePasteboard() throws {
       let board = makePasteboard()
       defer { board.releaseGlobally() }

@@ -46,6 +46,22 @@
       return AXIsProcessTrustedWithOptions(options)
     }
 
+    func systemFocusedProcessID() -> Int32? {
+      let systemWide = AXUIElementCreateSystemWide()
+      AXUIElementSetMessagingTimeout(systemWide, Self.messagingTimeout)
+      var value: CFTypeRef?
+      guard
+        AXUIElementCopyAttributeValue(
+          systemWide, kAXFocusedUIElementAttribute as CFString, &value) == .success,
+        let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+      else { return nil }
+      // The type ID was checked above, so this bridge cannot fail.
+      let element = value as! AXUIElement
+      var pid: pid_t = 0
+      guard AXUIElementGetPid(element, &pid) == .success else { return nil }
+      return pid
+    }
+
     func isSecureEventInputEnabled() -> Bool {
       IsSecureEventInputEnabled()
     }

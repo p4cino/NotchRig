@@ -304,7 +304,8 @@ final class VoiceCaptureModel {
           guard case .listening = self.phase else { return }
           let clean = VoiceTextSanitizer.cleanField(partial, maxLength: VoiceIntent.maxNotesLength)
           self.phase = .listening(partialTranscript: clean)
-          self.publishListeningActivity(partial: clean)
+          // A dictation's words stay out of the Live Activity; the card in the notch shows them.
+          self.publishListeningActivity(partial: mode == .dictation ? "" : clean)
         },
         onTranscribing: { [weak self] in
           guard let self, self.isCurrent(expected) else { return }
@@ -688,6 +689,8 @@ final class VoiceCaptureModel {
     }
     if insertion.hasPending {
       context.publish(insertionActivity())
+    } else if let notice = insertion.clipboardNotice {
+      context.publish(clipboardNoticeActivity(notice))
     } else if case .idle = phase {
       context.endActivity(key: Self.activityKey)
     }

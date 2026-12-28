@@ -24,6 +24,8 @@ final class VoiceInsertionModel {
   /// How long a paste waits for Notch Hub's own key window to resign before it gives up.
   static let ownWindowResignInterval: TimeInterval = 0.05
   static let ownWindowResignAttempts = 10
+  /// A warning that the clipboard was damaged stays visible longer than a plain success.
+  static let noticeDisplayDuration: TimeInterval = 12
   static let restoreFailedNotice = "Your previous clipboard could not be restored."
 
   private(set) var state: VoiceInsertState = .idle
@@ -339,6 +341,14 @@ final class VoiceInsertionModel {
       fail(.targetUnavailable)
       return
     }
+    // Cmd+V goes to the system's key window: another app's non-activating panel can be key while
+    // the target is still frontmost. When the system tells us who has focus, it must be the target.
+    if let focusedPID = services.accessibility.systemFocusedProcessID(),
+      focusedPID != target.processID
+    {
+      fail(.targetUnavailable)
+      return
+    }
     let recheck = VoiceInsertRoutePolicy.plan(
       probe: services.accessibility.probeFocusedElement(of: target.processID),
       target: target,
@@ -405,7 +415,12 @@ final class VoiceInsertionModel {
     guard decision == .restore else { return }
     if !services.pasteboard.restore(restore.snapshot) {
       clipboardNotice = Self.restoreFailedNotice
-      if !isStopped { changed() }
+      if !isStopped {
+        // The paste has already succeeded and its result row may be about to clear: keep the
+        // warning on screen long enough to be read.
+        if case .inserted = state { scheduleResultClear(after: Self.noticeDisplayDuration) }
+        changed()
+      }
     }
   }
 
@@ -429,11 +444,13 @@ final class VoiceInsertionModel {
     changed()
   }
 
-  private func scheduleResultClear() {
+  private func scheduleResultClear(
+    after duration: TimeInterval = VoiceInsertionModel.resultDisplayDuration
+  ) {
     resultTask?.cancel()
     resultTask = context.run { [weak self, time] in
       do {
-        try await time.sleep(Self.resultDisplayDuration)
+        try await time.sleep(duration)
       } catch {
         return
       }

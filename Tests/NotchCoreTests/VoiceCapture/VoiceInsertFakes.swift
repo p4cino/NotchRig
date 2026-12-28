@@ -46,6 +46,7 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   var probeSequence: [VoiceInsertFocusProbe] = []
   var setStatus: VoiceInsertAXStatus = .success
   var secureInput = false
+  var systemFocusedPID: Int32?
   private(set) var probeCalls = 0
   private(set) var setCalls: [(text: String, processID: Int32)] = []
 
@@ -123,6 +124,8 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   }
 
   func isSecureEventInputEnabled() -> Bool { secureInput }
+
+  func systemFocusedProcessID() -> Int32? { systemFocusedPID }
 
   // MARK: VoicePasteboardAccess
 

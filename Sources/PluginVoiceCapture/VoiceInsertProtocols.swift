@@ -26,6 +26,8 @@ protocol VoiceInsertAccessibility: AnyObject {
   func probeFocusedElement(of processID: Int32) -> VoiceInsertFocusProbe
   /// Sets `kAXSelectedTextAttribute` on the focused element of `processID`.
   func setSelectedText(_ text: String, inFocusedElementOf processID: Int32) -> VoiceInsertAXStatus
+  /// The process that owns the system-wide focused UI element, or `nil` when it cannot be read.
+  func systemFocusedProcessID() -> Int32?
   /// `true` while Secure Event Input is on (a password field or Secure Keyboard Entry).
   func isSecureEventInputEnabled() -> Bool
 }
@@ -96,6 +98,7 @@ final class UnavailableVoiceInsertPlatform: VoiceInsertAppProvider, VoiceInsertA
     .apiDisabled
   }
   func isSecureEventInputEnabled() -> Bool { false }
+  func systemFocusedProcessID() -> Int32? { nil }
   var changeCount: Int { 0 }
   func snapshot() -> VoicePasteboardSnapshot {
     VoicePasteboardSnapshot(items: [], isComplete: true)

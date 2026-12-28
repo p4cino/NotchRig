@@ -80,15 +80,45 @@
       guard
         let source = CGEventSource(stateID: .privateState),
         let down = CGEvent(
-          keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+          keyboardEventSource: source, virtualKey: Self.pasteKeyCode(source: source),
+          keyDown: true),
         let up = CGEvent(
-          keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+          keyboardEventSource: source, virtualKey: Self.pasteKeyCode(source: source),
+          keyDown: false)
       else { return false }
       down.flags = .maskCommand
       up.flags = .maskCommand
       down.post(tap: .cghidEventTap)
       up.post(tap: .cghidEventTap)
       return true
+    }
+
+    /// The key that types "v" on the ASCII-capable layout macOS uses for Command shortcuts, so
+    /// Cmd+V is Paste on Dvorak, Colemak and AZERTY too. Falls back to the ANSI position of V.
+    static func pasteKeyCode(source: CGEventSource) -> CGKeyCode {
+      let fallback = CGKeyCode(kVK_ANSI_V)
+      guard
+        let layoutSource = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?
+          .takeRetainedValue(),
+        let rawData = TISGetInputSourceProperty(layoutSource, kTISPropertyUnicodeKeyLayoutData)
+      else { return fallback }
+      let layoutData = Unmanaged<CFData>.fromOpaque(rawData).takeUnretainedValue()
+      guard let bytes = CFDataGetBytePtr(layoutData) else { return fallback }
+      let keyboardType = source.keyboardType
+      return bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
+        for code in 0..<UInt16(128) {
+          var deadKeys: UInt32 = 0
+          var length = 0
+          var chars = [UniChar](repeating: 0, count: 4)
+          let status = UCKeyTranslate(
+            layout, code, UInt16(kUCKeyActionDown), 0, keyboardType,
+            OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, chars.count, &length, &chars)
+          if status == noErr, length == 1, chars[0] == UniChar(UInt8(ascii: "v")) {
+            return CGKeyCode(code)
+          }
+        }
+        return fallback
+      }
     }
   }
 #endif
