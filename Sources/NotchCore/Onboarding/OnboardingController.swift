@@ -14,6 +14,9 @@ public final class OnboardingController {
   public private(set) var selection: OnboardingSelection
   public private(set) var isFinished = false
 
+  /// What was enabled when the window opened, so that Done changes only what the user changed and
+  /// does not undo a toggle made meanwhile in Settings.
+  @ObservationIgnored private let initialSelection: OnboardingSelection
   @ObservationIgnored private let plugins: PluginRegistry
   @ObservationIgnored private let settings: NotchSettings
 
@@ -28,8 +31,10 @@ public final class OnboardingController {
     self.settings = settings
     let manifests = plugins.entries.map(\.manifest)
     catalog = OnboardingCatalog(manifests: manifests, groups: groups)
-    selection = OnboardingSelection(
+    let initial = OnboardingSelection(
       enabled: Set(manifests.filter { plugins.isEnabled($0.id) }.map(\.id)))
+    initialSelection = initial
+    selection = initial
   }
 
   /// The preset the current selection equals, or `nil` for a custom mix.
@@ -55,7 +60,7 @@ public final class OnboardingController {
       let wanted = selection.isEnabled(manifest.id)
       // Only a real change is stored, so the plugins the user left alone keep following their
       // default.
-      if wanted != plugins.isEnabled(manifest.id) {
+      if wanted != initialSelection.isEnabled(manifest.id) {
         plugins.setEnabled(wanted, for: manifest.id)
       }
     }

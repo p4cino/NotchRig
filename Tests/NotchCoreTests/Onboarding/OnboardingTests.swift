@@ -376,3 +376,26 @@ struct OnboardingControllerTests {
     }
   }
 }
+
+@MainActor
+struct OnboardingStaleSelectionTests {
+  @Test func doneDoesNotUndoAToggleMadeMeanwhileInSettings() throws {
+    let log = OnboardingLog()
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(OnboardingFakePlugin<OnboardingQuietTag>.self) {
+      OnboardingFakePlugin(log: log)
+    }
+    try hub.plugins.register(OnboardingFakePlugin<OnboardingCalendarTag>.self) {
+      OnboardingFakePlugin(log: log)
+    }
+    let controller = hub.makeOnboardingController()
+
+    hub.plugins.setEnabled(false, for: PluginID("quiet"))
+    controller.setEnabled(false, for: PluginID("calendar"))
+    controller.finish()
+
+    #expect(!hub.plugins.isEnabled(PluginID("quiet")))
+    #expect(!hub.plugins.isEnabled(PluginID("calendar")))
+    #expect(hub.plugins.activePlugin(PluginID("quiet")) == nil)
+  }
+}

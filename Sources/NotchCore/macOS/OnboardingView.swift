@@ -118,7 +118,9 @@
       guard !row.permissions.isEmpty else {
         return NotchStrings.string("Never asks for permissions")
       }
-      let names = row.permissions.map(\.displayName).sorted().formatted()
+      let names = row.permissions.map(\.displayName).sorted {
+        $0.localizedStandardCompare($1) == .orderedAscending
+      }.formatted()
       return NotchStrings.format("May ask for later: %@", names)
     }
 

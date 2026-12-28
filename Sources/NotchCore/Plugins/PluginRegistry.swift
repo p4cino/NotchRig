@@ -75,7 +75,8 @@ public final class PluginRegistry {
     }
   }
 
-  /// Registers plugins from now on without starting any, until `resumeActivation()`. The first-run
+  /// Registers plugins from now on without starting any, until `resumeActivation()`. Call it before
+  /// the first `register`: a plugin that already runs is not stopped by it. The first-run
   /// onboarding uses it so that a plugin the user is about to switch off is never created. Choices
   /// made meanwhile are stored but not applied.
   public func deferActivation() {
