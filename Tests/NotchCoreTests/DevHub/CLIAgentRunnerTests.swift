@@ -10,7 +10,7 @@ struct CLIAgentRunnerTests {
 
   init() throws {
     folder = try TemporaryFolder()
-    for name in ["claude", "agent", "agy"] {
+    for name in ["claude", "agent", "agy", "codex"] {
       try folder.write("#!/bin/sh\n", to: "bin/\(name)", isExecutable: true)
     }
     tools = ToolEnvironment(extraDirectories: [folder.path("bin")])
@@ -44,7 +44,16 @@ struct CLIAgentRunnerTests {
     #expect(arguments[1] == ["-p", "--force", "--output-format", "stream-json", "--", prompt])
     #expect(
       arguments[2] == ["--mode", "auto", "--output-format", "stream-json", "-p=\(prompt)"])
-    #expect(RunnerTemplate.builtIn.map(\.executable) == ["claude", "agent", "agy"])
+    #expect(arguments[3] == ["exec", "--json", "--", prompt])
+    #expect(RunnerTemplate.builtIn.map(\.executable) == ["claude", "agent", "agy", "codex"])
+  }
+
+  @Test func codexPromptStaysSingleArgumentAfterDoubleDash() throws {
+    let prompt = "--dangerously-bypass-approvals-and-sandbox \"hi\" $(rm -rf /) it's done"
+    let arguments = try RunnerTemplate.codex.resolvedArguments(
+      prompt: prompt, directory: URL(filePath: "/repo with spaces"))
+    #expect(arguments == ["exec", "--json", "--", prompt])
+    #expect(RunnerTemplate.Format.codex.title == "Codex CLI")
   }
 
   @Test func customTemplateFillsPlaceholdersOnce() throws {
@@ -71,7 +80,75 @@ struct CLIAgentRunnerTests {
     #expect(empty.templates == RunnerTemplate.builtIn)
   }
 
+  @Test func configurationBackwardsCompatibilityPreservesEditsAndAddsMissingCodex() throws {
+    let oldJSON = """
+      {"templates":[
+        {"id":"claude","name":"My Claude","executable":"/custom/claude","arguments":["-p"],
+         "format":"claudeCode","promptDelivery":"claudeControlProtocol"},
+        {"id":"cursor","name":"Cursor CLI","executable":"agent",
+         "arguments":["-p","{prompt}"],"format":"cursor","promptDelivery":"argument"},
+        {"id":"antigravity","name":"Antigravity CLI","executable":"agy",
+         "arguments":["-p={prompt}"],"format":"antigravity","promptDelivery":"argument"}
+      ]}
+      """
+    var configuration = try JSONDecoder().decode(
+      AgentsConfiguration.self, from: Data(oldJSON.utf8))
+    #expect(configuration.templates.map(\.id) == ["claude", "cursor", "antigravity"])
+    #expect(configuration.templates[0].name == "My Claude")
+    #expect(configuration.missingBuiltInTemplates == [.codex])
+
+    configuration.addMissingBuiltInTemplates()
+    #expect(configuration.templates.map(\.id) == ["claude", "cursor", "antigravity", "codex"])
+    #expect(configuration.templates[0].name == "My Claude")
+    #expect(configuration.missingBuiltInTemplates.isEmpty)
+
+    let customCodexJSON = """
+      {"templates":[
+        {"id":"my-codex","name":"Custom Codex","executable":"codex",
+         "arguments":["exec","--json","--","{prompt}"],"format":"codex","promptDelivery":"argument"}
+      ]}
+      """
+    let customCodex = try JSONDecoder().decode(
+      AgentsConfiguration.self, from: Data(customCodexJSON.utf8))
+    #expect(!customCodex.missingBuiltInTemplates.contains(.codex))
+  }
+
   // MARK: Runs
+
+  @Test func runsCodexEndToEnd() async throws {
+    let success = ScriptedProcesses([
+      .outputLine(#"{"type":"thread.started","thread_id":"t1"}"#),
+      .outputLine(
+        #"{"type":"item.completed","item":{"id":"a1","type":"agent_message","text":"All set"}}"#),
+      .outputLine(
+        #"{"type":"turn.completed","usage":{"input_tokens":12,"cached_input_tokens":8,"output_tokens":4}}"#
+      ),
+      .exited(status: 0),
+    ])
+    let output = try await events(.codex, success, prompt: "--flag $(id)")
+    #expect(
+      output == [
+        .started(sessionID: "t1"),
+        .message("All set"),
+        .usage(TokenUsage(input: 12, output: 4)),
+        .finished(AgentResult(isSuccess: true, text: "All set")),
+      ])
+    #expect(success.commands.first?.arguments == ["exec", "--json", "--", "--flag $(id)"])
+
+    let failed = ScriptedProcesses([
+      .outputLine(#"{"type":"turn.failed","error":{"message":"rate limit"}}"#),
+      .exited(status: 1),
+    ])
+    await #expect(throws: AgentError.failed("rate limit")) { try await events(.codex, failed) }
+
+    let topLevelError = ScriptedProcesses([
+      .outputLine(#"{"type":"error","message":"stream closed"}"#),
+      .exited(status: 1),
+    ])
+    await #expect(throws: AgentError.endedEarly(status: 1, message: "")) {
+      try await events(.codex, topLevelError)
+    }
+  }
 
   @Test func passesPromptDirectoryAndEnvironment() async throws {
     let processes = ScriptedProcesses([

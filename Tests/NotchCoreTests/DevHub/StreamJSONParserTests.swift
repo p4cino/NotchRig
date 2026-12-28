@@ -152,6 +152,129 @@ struct StreamJSONParserTests {
       ])
   }
 
+  @Test func parsesCodex() {
+    let events = parse(
+      .codex,
+      [
+        #"{"type":"thread.started","thread_id":"t1"}"#,
+        #"{"type":"turn.started"}"#,
+        #"{"type":"item.completed","item":{"id":"r0","type":"reasoning","text":"thinking"}}"#,
+        """
+        {"type":"item.started","item":{"id":"c1","type":"command_execution",\
+        "command":"swift test","status":"in_progress"}}
+        """,
+        """
+        {"type":"item.updated","item":{"id":"c1","type":"command_execution",\
+        "command":"swift test","aggregated_output":"ok","status":"in_progress"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"c1","type":"command_execution",\
+        "command":"swift test","aggregated_output":"ok","exit_code":0,"status":"completed"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"c2","type":"command_execution",\
+        "command":"make check","aggregated_output":"boom\\u001B[31m\\u202E",\
+        "exit_code":1,"status":"failed"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"f1","type":"file_change",\
+        "changes":[{"path":"Sources/A.swift","kind":"update"},\
+        {"path":"Sources/B.swift","kind":"add"}],"status":"completed"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"f2","type":"file_change",\
+        "changes":[{"path":"Sources/C.swift","kind":"delete"}],"status":"failed"}}
+        """,
+        """
+        {"type":"item.started","item":{"id":"m1","type":"mcp_tool_call",\
+        "server":"github","tool":"create_issue","status":"in_progress"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"m1","type":"mcp_tool_call",\
+        "server":"github","tool":"create_issue","status":"completed"}}
+        """,
+        """
+        {"type":"item.completed","item":{"id":"m2","type":"mcp_tool_call",\
+        "server":"jira","tool":"update","status":"failed",\
+        "error":{"message":"forbidden\\u202E"}}}
+        """,
+        #"{"type":"item.completed","item":{"id":"e1","type":"error","message":"retrying"}}"#,
+        #"{"type":"item.completed","item":{"id":"a1","type":"agent_message","text":"Done\u202E!"}}"#,
+        #"{"type":"error","message":"Reconnecting\u0007..."}"#,
+        """
+        {"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":80,\
+        "output_tokens":20}}
+        """,
+      ])
+    #expect(
+      events == [
+        .started(sessionID: "t1"),
+        .toolUse(name: "Command", summary: "swift test"),
+        .toolUse(name: "Command", summary: "make check"),
+        .diagnostic("Command exited 1: boom[31m"),
+        .toolUse(name: "File change", summary: "update Sources/A.swift, add Sources/B.swift"),
+        .toolUse(name: "File change", summary: "delete Sources/C.swift"),
+        .diagnostic("File change failed: delete Sources/C.swift"),
+        .toolUse(name: "MCP", summary: "github/create_issue"),
+        .toolUse(name: "MCP", summary: "jira/update"),
+        .diagnostic("Tool failed: forbidden"),
+        .diagnostic("retrying"),
+        .message("Done!"),
+        .diagnostic("Reconnecting..."),
+        .usage(TokenUsage(input: 100, output: 20)),
+        .finished(AgentResult(isSuccess: true, text: "Done!")),
+      ])
+  }
+
+  @Test func reportsCodexTurnFailure() {
+    let lines = [
+      #"{"type":"turn.failed","error":{"message":"quota exceeded\u202E"}}"#,
+      #"{"type":"turn.failed","error":"not-an-object"}"#,
+    ]
+    #expect(
+      parse(.codex, lines) == [
+        .finished(AgentResult(isSuccess: false, text: "quota exceeded")),
+        .finished(AgentResult(isSuccess: false, text: "")),
+      ])
+  }
+
+  @Test func codexSurvivesMalformedShapesAndResetsAcrossTurns() {
+    let lines = [
+      #"{"type":"item.completed"}"#,
+      #"{"type":"item.completed","item":null}"#,
+      #"{"type":"item.completed","item":[]}"#,
+      #"{"type":"item.completed","item":{"type":123}}"#,
+      #"{"type":"item.completed","item":{"type":"future_item","value":1}}"#,
+      #"{"type":"item.completed","item":{"type":"file_change","changes":"bad"}}"#,
+      #"{"type":"item.completed","item":{"type":"error","message":42}}"#,
+      #"{"type":"item.completed","item":{"type":"agent_message","text":"   "}}"#,
+      #"{"type":"error","message":42}"#,
+      #"{"type":"item.started","item":{"type":"command_execution","command":"ls"}}"#,
+      #"{"type":"item.completed","item":{"type":"command_execution","command":"ls","exit_code":0}}"#,
+      """
+      {"type":"item.completed","item":{"id":"c3","type":"command_execution",\
+      "command":"echo","status":"failed","exit_code":0}}
+      """,
+      #"{"type":"item.completed","item":{"id":"m3","type":"mcp_tool_call","tool":"search","status":"failed"}}"#,
+      #"{"type":"item.completed","item":{"type":"agent_message","text":"First"}}"#,
+      #"{"type":"turn.completed","usage":{"input_tokens":"bad","output_tokens":null}}"#,
+      #"{"type":"turn.started"}"#,
+      #"{"type":"turn.completed","usage":{"output_tokens":9}}"#,
+    ]
+    #expect(
+      parse(.codex, lines) == [
+        .toolUse(name: "Command", summary: "ls"),
+        .toolUse(name: "Command", summary: "echo"),
+        .diagnostic("Command failed"),
+        .toolUse(name: "MCP", summary: "search"),
+        .diagnostic("Tool failed: search"),
+        .message("First"),
+        .finished(AgentResult(isSuccess: true, text: "First")),
+        .usage(TokenUsage(input: 0, output: 9)),
+        .finished(AgentResult(isSuccess: true, text: "")),
+      ])
+  }
+
   @Test(arguments: RunnerTemplate.Format.allCases)
   func survivesMalformedLines(format: RunnerTemplate.Format) {
     #expect(parse(format, ["", "   "]) == [])
@@ -173,9 +296,11 @@ struct StreamJSONParserTests {
   @Test(arguments: RunnerTemplate.Format.allCases)
   func continuesAfterAMalformedLine(format: RunnerTemplate.Format) {
     let start =
-      format == .antigravity
-      ? #"{"event":"init","conversation_id":"x"}"#
-      : #"{"type":"system","subtype":"init","session_id":"x"}"#
+      switch format {
+      case .antigravity: #"{"event":"init","conversation_id":"x"}"#
+      case .codex: #"{"type":"thread.started","thread_id":"x"}"#
+      case .claudeCode, .cursor: #"{"type":"system","subtype":"init","session_id":"x"}"#
+      }
     #expect(parse(format, ["{broken", start]).last == .started(sessionID: "x"))
   }
 }

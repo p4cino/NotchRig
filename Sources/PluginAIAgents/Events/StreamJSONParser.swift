@@ -13,6 +13,7 @@ struct StreamJSONParser {
       case .claudeCode: ClaudeEventDecoder()
       case .cursor: CursorEventDecoder()
       case .antigravity: AntigravityEventDecoder()
+      case .codex: CodexEventDecoder()
       }
   }
 
