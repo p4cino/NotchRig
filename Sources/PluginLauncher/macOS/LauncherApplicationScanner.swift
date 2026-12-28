@@ -62,8 +62,10 @@
 
       for name in names.sorted() where !name.hasPrefix(".") {
         if Task.isCancelled { return }
+        // The hidden flag is read on the real item: macOS itself marks the link
+        // `/Applications/Safari.app` hidden, and the bundle behind it is not.
         guard let childReal = Self.followed(real + "/" + name, allowed: scan.allowed),
-          Self.isDirectory(childReal)
+          !Self.isHidden(childReal), Self.isDirectory(childReal)
         else { continue }
         let childDisplay = display + "/" + name
 
@@ -104,6 +106,12 @@
       guard let resolved = Darwin.realpath(path, nil) else { return nil }
       defer { free(resolved) }
       return String(cString: resolved)
+    }
+
+    /// The Finder's hidden flag (`chflags hidden`), which `.skipsHiddenFiles` honoured before.
+    private static func isHidden(_ path: String) -> Bool {
+      var info = stat()
+      return lstat(path, &info) == 0 && info.st_flags & UInt32(UF_HIDDEN) != 0
     }
 
     private static func isDirectory(_ path: String) -> Bool {

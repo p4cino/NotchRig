@@ -1,8 +1,8 @@
-#if canImport(CoreAudio)
-  import Foundation
-  import PluginMediaCore
-  import Testing
+import Foundation
+import PluginMediaCore
+import Testing
 
+#if canImport(CoreAudio)
   @testable import PluginEqualizer
   @testable import PluginPerAppAudio
 
@@ -92,25 +92,29 @@
       #expect(cancelled.received.isEmpty)
       listening.stop()
     }
-
-    @Test func theNamesAreTheOnesBothPluginsShip() {
-      // Pinned: a change of either name changes the contract between two plugins.
-      #expect(
-        AudioTapExclusionChannel.changedNotification.rawValue
-          == "dev.notchhub.audio.perAppTappedProcesses")
-      #expect(
-        AudioTapExclusionChannel.requestNotification.rawValue
-          == "dev.notchhub.audio.requestPerAppTappedProcesses")
-      #expect(AudioTapExclusionChannel.objectIDsKey == "objectIDs")
-    }
-
-    @Test func theChannelRoundTripsAndToleratesAMissingOrForeignPayload() {
-      let userInfo = AudioTapExclusionChannel.userInfo(for: [3, 1, 2])
-      #expect(userInfo[AudioTapExclusionChannel.objectIDsKey] == [1, 2, 3])
-      #expect(AudioTapExclusionChannel.objectIDs(from: userInfo) == [1, 2, 3])
-      #expect(AudioTapExclusionChannel.objectIDs(from: nil).isEmpty)
-      #expect(AudioTapExclusionChannel.objectIDs(from: ["objectIDs": "nope"]).isEmpty)
-      #expect(AudioTapExclusionChannel.objectIDs(from: ["other": [UInt32(1)]]).isEmpty)
-    }
   }
 #endif
+
+/// The part of the contract that needs no Core Audio, so it also runs where the platform code does
+/// not.
+struct AudioTapExclusionChannelTests {
+  @Test func theNamesAreTheOnesBothPluginsShip() {
+    // Pinned: a change of either name changes the contract between two plugins.
+    #expect(
+      AudioTapExclusionChannel.changedNotification.rawValue
+        == "dev.notchhub.audio.perAppTappedProcesses")
+    #expect(
+      AudioTapExclusionChannel.requestNotification.rawValue
+        == "dev.notchhub.audio.requestPerAppTappedProcesses")
+    #expect(AudioTapExclusionChannel.objectIDsKey == "objectIDs")
+  }
+
+  @Test func theChannelRoundTripsAndToleratesAMissingOrForeignPayload() {
+    let userInfo = AudioTapExclusionChannel.userInfo(for: [3, 1, 2])
+    #expect(userInfo[AudioTapExclusionChannel.objectIDsKey] == [1, 2, 3])
+    #expect(AudioTapExclusionChannel.objectIDs(from: userInfo) == [1, 2, 3])
+    #expect(AudioTapExclusionChannel.objectIDs(from: nil).isEmpty)
+    #expect(AudioTapExclusionChannel.objectIDs(from: ["objectIDs": "nope"]).isEmpty)
+    #expect(AudioTapExclusionChannel.objectIDs(from: ["other": [UInt32(1)]]).isEmpty)
+  }
+}

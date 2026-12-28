@@ -172,6 +172,23 @@
       #expect(found.map(\.name) == ["Notes", "Pages"])
     }
 
+    @Test func skipsBundlesCarryingTheFinderHiddenFlag() throws {
+      let hidden = try bundle("Apps/Secret.app")
+      try bundle("Apps/Notes.app")
+      try #require(chflags(hidden, UInt32(UF_HIDDEN)) == 0)
+
+      #expect(scan(roots: ["Apps"], allowing: []).map(\.name) == ["Notes"])
+    }
+
+    @Test func theHiddenFlagOfALinkDoesNotHideTheBundleBehindIt() throws {
+      // macOS flags `/Applications/Safari.app` itself as hidden.
+      try bundle("Cryptex/Safari.app")
+      try link("Apps/Safari.app", to: "../Cryptex/Safari.app")
+      try #require(lchflags(folder.path("Apps/Safari.app"), UInt32(UF_HIDDEN)) == 0)
+
+      #expect(scan(roots: ["Apps"], allowing: ["Cryptex"]).map(\.name) == ["Safari"])
+    }
+
     @Test func systemAllowListNamesTheFourSystemRoots() {
       #expect(
         LauncherApplicationScanner.systemSymlinkAllowList(home: "/Users/someone") == [
