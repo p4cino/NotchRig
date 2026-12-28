@@ -77,6 +77,16 @@ let package = Package(
     .target(
       name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
+    // Voice Capture may not import the plugins it drives, so this module holds the wiring that
+    // needs them (the dispatcher, its command-key routes and the AI Agents handoff). It exists so
+    // that tests can import that wiring: the app target is not importable.
+    .target(
+      name: "VoiceCaptureWiring",
+      dependencies: [
+        "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginBookmarks", "PluginKeepAwake",
+        "PluginTasksPlanner", "PluginTimers", "PluginVoiceCapture",
+      ],
+      swiftSettings: swiftSettings),
   ] + pluginTargets + [
     .executableTarget(
       name: "NotchCTL",
@@ -87,7 +97,7 @@ let package = Package(
       name: "NotchCoreTests",
       dependencies: [
         "DevHubCore", "NotchCore", "NotchPluginSDK", "OAuthLoopback", "PluginKeychain",
-        "PluginMediaCore",
+        "PluginMediaCore", "VoiceCaptureWiring",
       ] + plugins,
       swiftSettings: swiftSettings
     ),
@@ -109,6 +119,7 @@ let package = Package(
         "NotchCore",
         "NotchPluginSDK",
         "PluginMediaCore",
+        "VoiceCaptureWiring",
         .product(name: "Sparkle", package: "Sparkle"),
       ] + plugins,
       resources: [.process("Resources")],

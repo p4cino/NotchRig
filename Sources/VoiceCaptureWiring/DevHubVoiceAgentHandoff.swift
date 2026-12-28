@@ -10,18 +10,18 @@ import PluginVoiceCapture
 /// approval apply as for any other task. The prompt travels only as `AgentTask.prompt`: the
 /// agents place it in the `{prompt}` slot of their template and never in a shell command line.
 @MainActor
-final class DevHubVoiceAgentHandoff: VoiceAgentHandoff {
+public final class DevHubVoiceAgentHandoff: VoiceAgentHandoff {
   private let hub: DevHub
 
-  init(hub: DevHub) {
+  public init(hub: DevHub) {
     self.hub = hub
   }
 
-  var runners: [VoiceAgentRunner] {
+  public var runners: [VoiceAgentRunner] {
     (hub.agents?.runners ?? []).map { VoiceAgentRunner(id: $0.id, name: $0.name) }
   }
 
-  func run(_ request: VoiceAgentRequest) async throws(VoiceAgentHandoffError) {
+  public func run(_ request: VoiceAgentRequest) async throws(VoiceAgentHandoffError) {
     guard let agents = hub.agents else { throw .unavailable(pluginName: "AI Agents") }
     do {
       try await agents.run(
