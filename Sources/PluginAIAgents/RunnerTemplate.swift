@@ -140,6 +140,11 @@ struct AgentsConfiguration: Hashable, Codable, Sendable {
   var templates = RunnerTemplate.builtIn
   /// Folders searched for the CLIs before the usual ones.
   var toolDirectories: [String] = []
+  /// Agents the user defined, with no output format of their own (see `CustomAgentDefinition`).
+  var customAgents: [CustomAgentDefinition] = []
+  /// Definition `id` → the `signature` the user approved. A definition that was added or edited
+  /// since asks again before its next run.
+  var confirmedCustomAgents: [String: String] = [:]
 
   init() {}
 
@@ -163,6 +168,52 @@ struct AgentsConfiguration: Hashable, Codable, Sendable {
     templates = stored?.compactMap(\.value) ?? RunnerTemplate.builtIn
     toolDirectories =
       (try? container.decodeIfPresent([String].self, forKey: .toolDirectories)) ?? []
+    let custom = try? container.decodeIfPresent(
+      [Lossy<CustomAgentDefinition>].self, forKey: .customAgents)
+    customAgents = custom?.compactMap(\.value) ?? []
+    confirmedCustomAgents =
+      (try? container.decodeIfPresent([String: String].self, forKey: .confirmedCustomAgents)) ?? [:]
+  }
+
+  // MARK: Custom agents
+
+  /// Identifiers a custom agent must not take: those of the built-in kind and of the others.
+  func reservedIDs(excluding id: String? = nil) -> Set<String> {
+    Set(templates.map(\.id) + customAgents.map(\.id).filter { $0 != id })
+  }
+
+  func isConfirmed(_ definition: CustomAgentDefinition) -> Bool {
+    confirmedCustomAgents[definition.id] == definition.signature
+  }
+
+  mutating func confirm(_ definition: CustomAgentDefinition) {
+    confirmedCustomAgents[definition.id] = definition.signature
+  }
+
+  /// Adds or replaces a definition, but only a valid one. A changed program, argument list or
+  /// environment drops the earlier approval.
+  /// - Returns: What is wrong; empty when it was saved.
+  @discardableResult
+  mutating func saveCustomAgent(_ definition: CustomAgentDefinition) -> [CustomAgentIssue] {
+    let issues = CustomAgentValidator.issues(
+      in: definition, reservedIDs: reservedIDs(excluding: definition.id))
+    guard issues.isEmpty else { return issues }
+    if let index = customAgents.firstIndex(where: { $0.id == definition.id }) {
+      if customAgents[index].signature != definition.signature {
+        confirmedCustomAgents[definition.id] = nil
+      }
+      customAgents[index] = definition
+    } else {
+      // Never inherits an approval left behind under the same identifier.
+      confirmedCustomAgents[definition.id] = nil
+      customAgents.append(definition)
+    }
+    return []
+  }
+
+  mutating func removeCustomAgent(id: String) {
+    customAgents.removeAll { $0.id == id }
+    confirmedCustomAgents[id] = nil
   }
 }
 

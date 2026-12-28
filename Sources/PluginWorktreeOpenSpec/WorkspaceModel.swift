@@ -237,7 +237,8 @@ final class WorkspaceModel: WorkspaceService {
     try await agents.run(
       AgentTask(
         title: key.description, runnerID: runner, prompt: prompt, directory: worktree.directory,
-        environment: PushGuard.environment))
+        environment: PushGuard.environment,
+        ticket: AgentTicket(key: key, title: item?.summary ?? "", details: item?.details ?? "")))
     let proposal = try await openSpec.proposal(in: worktree)
     if stage == .propose, proposal == nil { throw OpenSpecError.missingProposal(change) }
     update(key) { $0.proposal = proposal }

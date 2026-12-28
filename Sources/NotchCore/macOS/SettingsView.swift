@@ -62,6 +62,7 @@
 
     var body: some View {
       Form {
+        welcomeSection
         startupSection
         appearanceSection
         displaySection
@@ -87,6 +88,24 @@
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
         _ in
         launchAtLogin.refresh()
+      }
+    }
+
+    private var welcomeSection: some View {
+      Section(NotchStrings.string("Welcome")) {
+        HStack {
+          Text(
+            NotchStrings.string(
+              "Pick plugins with a preset, as on first launch. Nothing is requested.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          Spacer()
+          Button(NotchStrings.string("Choose Plugins…")) {
+            hub.presentOnboarding()
+          }
+          .accessibilityIdentifier("settings.chooseOnboardingPlugins")
+        }
       }
     }
 
@@ -779,7 +798,7 @@
   }
 
   extension PluginPermission {
-    fileprivate var displayName: String {
+    var displayName: String {
       switch self {
       case .accessibility: NotchStrings.string("Accessibility")
       case .audioCapture: NotchStrings.string("System Audio Recording")
