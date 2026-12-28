@@ -100,9 +100,11 @@ struct BuiltInPlugins {
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
     try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
-    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub] in
+    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub, devHub] in
       guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
-      return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
+      return VoiceCapturePlugin(
+        dispatcher: Self.makeVoiceDispatcher(hub: hub),
+        agentHandoff: { DevHubVoiceAgentHandoff(hub: devHub) })
     }
     try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
     try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
