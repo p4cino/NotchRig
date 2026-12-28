@@ -4,13 +4,15 @@ import NotchPluginSDK
   import SwiftUI
 #endif
 
-/// 20-20-20 eye-break reminders paired with a lightweight daily active Screen Time summary.
+/// Breaks: 20-20-20 eye-break reminders with a lightweight daily active Screen Time summary, and
+/// movement reminders (stand up, stretch, walk, drink water). Both pause on the same conditions.
 public final class EyeBreakPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.eye-break"),
-    name: "Eye Break",
-    shortName: "Eye Break",
-    summary: "20-20-20 eye-break reminders and a lightweight daily active Screen Time summary.",
+    name: "Breaks",
+    shortName: "Breaks",
+    summary:
+      "20-20-20 eye-break reminders, movement reminders and a lightweight daily active Screen Time summary.",
     category: .system,
     systemImage: "eye",
     isEnabledByDefault: true,
@@ -18,6 +20,7 @@ public final class EyeBreakPlugin: NotchPlugin {
   )
 
   private(set) var model: EyeBreakModel?
+  private(set) var movementModel: MovementModel?
   private let observer: any EyeBreakActivityObserver
   private let clock: EyeBreakClock
 
@@ -33,21 +36,35 @@ public final class EyeBreakPlugin: NotchPlugin {
   }
 
   public func start(context: PluginContext) {
-    model = EyeBreakModel(context: context, observer: observer, clock: clock)
+    let registry = BreakCommandRegistry(context: context)
+    let eye = EyeBreakModel(
+      context: context, observer: observer, clock: clock, commandSink: registry.eyeSink)
+    let movement = MovementModel(
+      context: context, clock: clock, environment: eye.environment,
+      commandSink: registry.movementSink)
+    // One observer feeds both: Eye Break forwards every event, so movement reminders pause on the
+    // very same lock, sleep and call conditions.
+    eye.environmentSink = { [weak movement] event in movement?.handleEnvironmentEvent(event) }
+    model = eye
+    movementModel = movement
   }
 
   public func stop() {
     model?.stop()
+    movementModel?.stop()
     model = nil
+    movementModel = nil
   }
 
   #if os(macOS)
     public func makeExpandedView() -> AnyView? {
-      model.map { AnyView(EyeBreakView(model: $0)) }
+      guard let model, let movementModel else { return nil }
+      return AnyView(BreaksView(eye: model, movement: movementModel))
     }
 
     public func makeSettingsView() -> AnyView? {
-      model.map { AnyView(EyeBreakSettingsView(model: $0)) }
+      guard let model, let movementModel else { return nil }
+      return AnyView(BreaksSettingsView(eye: model, movement: movementModel))
     }
   #endif
 }
