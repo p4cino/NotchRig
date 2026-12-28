@@ -148,8 +148,11 @@
     private static func failureDetail(_ outcome: SpawnOutcome) -> String {
       let stderr = String(decoding: outcome.stderr, as: UTF8.self)
         .trimmingCharacters(in: .whitespacesAndNewlines)
-      guard let waitErrno = outcome.waitErrno, stderr.isEmpty else { return stderr }
-      return "Could not wait for the shortcuts process (errno \(waitErrno))."
+      guard let waitErrno = outcome.waitErrno else { return stderr }
+      // The wait failure is the root cause; whatever the dying shell printed (for example a
+      // "Killed" job notice) is only context, so it never replaces the failure message.
+      let failure = "Could not wait for the shortcuts process (errno \(waitErrno))."
+      return stderr.isEmpty ? failure : "\(failure) \(stderr)"
     }
 
     func cancelAll() {
