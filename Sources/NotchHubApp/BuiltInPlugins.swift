@@ -1,5 +1,6 @@
 import DevHubCore
 import NotchCore
+import NotchPluginSDK
 import PluginAIAgents
 import PluginAIQuota
 import PluginAppleMusic
@@ -64,11 +65,21 @@ struct BuiltInPlugins {
     self.media = media
   }
 
-  func registerAll() throws {
-    try registerEveryday()
-    try registerMedia()
-    try registerDeveloper()
-    try registerSystem()
+  /// Registers every group and returns which group each plugin is in, for the onboarding.
+  func registerAll() throws -> [PluginID: OnboardingGroup] {
+    var groups: [PluginID: OnboardingGroup] = [:]
+    func register(_ group: OnboardingGroup, _ body: () throws -> Void) throws {
+      let first = hub.plugins.entries.count
+      try body()
+      for entry in hub.plugins.entries[first...] {
+        groups[entry.id] = group
+      }
+    }
+    try register(.everyday, registerEveryday)
+    try register(.media, registerMedia)
+    try register(.developer, registerDeveloper)
+    try register(.system, registerSystem)
+    return groups
   }
 
   /// Time, files, meetings, the clipboard, the call tools and the weather.

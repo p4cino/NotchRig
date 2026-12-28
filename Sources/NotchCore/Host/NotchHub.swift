@@ -13,6 +13,12 @@ public final class NotchHub {
   public let globalShortcut: GlobalShortcutController
   public let host = NotchHostModel()
 
+  /// The group each built-in plugin was registered in, which the onboarding lists them by. Set by
+  /// the app after it registers its plugins.
+  public var onboardingGroups: [PluginID: OnboardingGroup] = [:]
+  /// Opens the onboarding window. Set by the app; `nil` where there is no window to open.
+  public var onboardingPresenter: (@MainActor () -> Void)?
+
   public init(
     store: any KeyValueStore,
     launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService(),
@@ -44,6 +50,16 @@ public final class NotchHub {
       settings: settings,
       registrar: globalShortcutRegistrar
     )
+  }
+
+  /// A fresh onboarding over the plugins registered so far.
+  public func makeOnboardingController() -> OnboardingController {
+    OnboardingController(plugins: plugins, settings: settings, groups: onboardingGroups)
+  }
+
+  /// Opens the onboarding window, for the button in Settings.
+  public func presentOnboarding() {
+    onboardingPresenter?()
   }
 
   /// Active Focus filter controlling plugin visibility and Live Activity filtering without
@@ -89,6 +105,12 @@ public final class NotchHub {
     return builtIn + external
   }
 
+  /// Manifests the Focus filter can offer to hide: every built-in plugin, enabled or not, and every
+  /// discovered external plugin, running or not.
+  public var focusSelectablePlugins: [PluginManifest] {
+    plugins.entries.map(\.manifest) + externalPlugins.managedPlugins.map(\.manifest)
+  }
+
   /// Identifiers of active plugins visible under the current Focus filter on the hosting display.
   public var visiblePlugins: [PluginID] {
     visiblePluginEntries.map(\.id)
@@ -115,10 +137,12 @@ public final class NotchHub {
     Array(rankedActivities.prefix(settings.values.visibleActivityLimit))
   }
 
-  /// Commands matching `query` whose plugins are not hidden on the hosting display.
+  /// Commands matching `query` whose plugins are hidden neither on the hosting display nor by the
+  /// Focus filter.
   public func searchCommands(_ query: String) -> [RegisteredCommand] {
-    commands.search(
-      query, excludingPlugins: Set(hostSettings.hiddenPlugins.map(PluginID.init(rawValue:))))
+    let hiddenOnDisplay = Set(hostSettings.hiddenPlugins.map(PluginID.init(rawValue:)))
+    let hiddenByFocus = activities.focusPolicy.hiddenPlugins(among: focusSelectablePlugins)
+    return commands.search(query, excludingPlugins: hiddenOnDisplay.union(hiddenByFocus))
   }
 
   /// Plugin shown in the expanded notch: the user's choice, else the publisher of the top Live
