@@ -515,4 +515,71 @@ struct SlackCallStatusTests {
     model.refresh()
     try await waitUntil { fake.statuses.count == 1 }
   }
+
+  // MARK: Review follow-ups
+
+  @MainActor
+  @Test func aRetryAfterOfZeroCannotBecomeARequestLoop() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    // Slack says "now": the plugin still waits a second.
+    fake.set { $0.statusError = .rateLimited(until: Date(timeIntervalSinceReferenceDate: 0)) }
+    call.isInCall = true
+    try await waitUntil { fake.read(\.tokens).count == 1 }
+    try await settled(model)
+    await settle()
+    #expect(fake.read(\.tokens).count == 1, "no immediate second request")
+    #expect(fixture.clock.sleeperCount == 1)
+
+    // Slack keeps saying 429: a few tries, then the request is left for the user.
+    for _ in 0..<12 {
+      await fixture.clock.advance(by: 2)
+      await settle()
+    }
+    #expect(fake.read(\.tokens).count == 1 + SlackModel.maximumCallRateLimits)
+    #expect(fixture.clock.sleeperCount == 0, "nothing left armed")
+  }
+
+  @MainActor
+  @Test func theSameTokenSavedAgainKeepsOwnershipOfTheCallStatus() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+    // The token was read for the status, so the model knows it.
+    #expect(model.saveToken(slackToken))
+    try await waitUntil { model.notice == "The token is saved in the Keychain." }
+    await settle()
+
+    call.isInCall = false
+    try await waitUntil { fake.statuses.count == 2 }
+    #expect(fake.statuses[1] == .cleared)
+  }
+
+  @MainActor
+  @Test func anotherTokenIsTreatedAsAnotherAccountOfTheSameCall() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+
+    let other = "xoxp-9876543210-ANOTHERACCOUNT-fedcba"
+    #expect(model.saveToken(other))
+    // The old claim on the status is dropped; the call is still on, so the new account gets
+    // the call status, and the clear that follows is for a status set under the new token.
+    try await waitUntil { fake.statuses.count == 2 }
+    try await settled(model)
+    call.isInCall = false
+    try await waitUntil { fake.statuses.count == 3 }
+    #expect(fake.statuses[2] == .cleared)
+    #expect(fake.read(\.tokens).suffix(2).allSatisfy { $0 == other })
+  }
 }

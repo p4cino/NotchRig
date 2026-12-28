@@ -129,6 +129,10 @@ final class SlackModel {
   /// The last request for the call status failed. Nothing retries until something changes (the
   /// signal, the settings, the token, Refresh), so a failure never turns into a loop.
   @ObservationIgnored private var hasCallRequestFailed = false
+  /// Rate-limited call requests in a row. After a few the request is left for the user to ask
+  /// again, so a service that keeps answering 429 cannot keep it going for ever.
+  @ObservationIgnored private var callRateLimitStreak = 0
+  static let maximumCallRateLimits = 3
 
   init(
     context: PluginContext, keychain: any KeychainStore, service: any SlackService,
@@ -360,7 +364,10 @@ final class SlackModel {
     guard case .rateLimited(let until) = failure else { return }
     let now = clock.now()
     let end = until ?? now.addingTimeInterval(SlackWebAPI.defaultRetryAfter)
-    retryNotBefore = min(end, now.addingTimeInterval(SlackPollPlanner.maximumRateLimitWait))
+    // At least a second, so that "Retry-After: 0" cannot turn a pause into a request loop.
+    retryNotBefore = min(
+      max(end, now.addingTimeInterval(1)),
+      now.addingTimeInterval(SlackPollPlanner.maximumRateLimitWait))
     retryNotedAt = now
   }
 
@@ -646,6 +653,7 @@ final class SlackModel {
   private func armCallTracking() {
     callGeneration &+= 1
     hasCallRequestFailed = false
+    callRateLimitStreak = 0
     callRetryTask?.cancel()
     callRetryTask = nil
     guard !isShutDown, configuration.callStatusEnabled, configuration.hasToken else {
@@ -709,12 +717,15 @@ final class SlackModel {
         try await service.setStatus(token: token, status: status)
       },
       onSuccess: { [weak self] in
-        if let self { onSuccess(self) }
+        guard let self else { return }
+        callRateLimitStreak = 0
+        onSuccess(self)
       },
       onFailure: { [weak self] failure in
         guard let self else { return }
-        if case .rateLimited = failure {
+        if case .rateLimited = failure, callRateLimitStreak < Self.maximumCallRateLimits {
           // Not a failure of the request itself: it is sent again when the pause ends.
+          callRateLimitStreak += 1
           if let pause = pauseRemaining() { scheduleCallRetry(after: pause + 1) }
         } else {
           hasCallRequestFailed = true
@@ -732,7 +743,9 @@ final class SlackModel {
     callRetryTask = context.run { [weak self] in
       guard (try? await clock.sleep(min(delay, SlackPollPlanner.maximumRateLimitWait + 1))) != nil
       else { return }
-      guard let self, !isShutDown, callGeneration == generation else { return }
+      guard !Task.isCancelled, let self, !isShutDown, callGeneration == generation else {
+        return
+      }
       callRetryTask = nil
       syncCallStatus()
     }
@@ -749,20 +762,26 @@ final class SlackModel {
       notice = problem
       return false
     }
-    updateKeychain(notice: "The token is saved in the Keychain.", stores: true) { keychain in
+    // The same token again is the same account; any other might be another one, and then what
+    // was set under the old one is not ours to clear.
+    let isSameToken = token == candidate
+    updateKeychain(
+      notice: "The token is saved in the Keychain.", stores: true, keepsCallStatus: isSameToken
+    ) { keychain in
       try await keychain.setSecret(candidate, for: Self.keychainItem)
     }
     return true
   }
 
   func removeToken() {
-    updateKeychain(notice: "The token is removed.", stores: false) { keychain in
+    updateKeychain(notice: "The token is removed.", stores: false, keepsCallStatus: false) {
+      keychain in
       try await keychain.removeSecret(for: Self.keychainItem)
     }
   }
 
   private func updateKeychain(
-    notice success: String, stores: Bool,
+    notice success: String, stores: Bool, keepsCallStatus: Bool,
     _ update: @escaping @Sendable (any KeychainStore) async throws -> Void
   ) {
     guard !isShutDown else { return }
@@ -787,7 +806,8 @@ final class SlackModel {
     keychainTask = context.run { [weak self, context, keychain] in
       await previous?.value
       let finished = await self?.writeToken(
-        context: context, keychain: keychain, notice: success, stores: stores, update)
+        context: context, keychain: keychain, notice: success, stores: stores,
+        keepsCallStatus: keepsCallStatus, update)
       // An older update, finished or cancelled, leaves the gate to the newer one.
       guard let self, updateSerial == serial else { return }
       isUpdatingToken = false
@@ -803,6 +823,7 @@ final class SlackModel {
   /// again.
   private func writeToken(
     context: PluginContext, keychain: any KeychainStore, notice success: String, stores: Bool,
+    keepsCallStatus: Bool,
     _ update: @Sendable (any KeychainStore) async throws -> Void
   ) async -> Bool {
     guard !Task.isCancelled else { return false }
@@ -815,11 +836,8 @@ final class SlackModel {
       tokenEpoch &+= 1
       token = nil
       identity = nil
-      if !stores {
-        // Without a token nothing can be cleared any more.
-        isCallStatusSent = false
-        isCallStatusOverridden = false
-      }
+      if !keepsCallStatus { isCallStatusSent = false }
+      if !stores { isCallStatusOverridden = false }
       notice = success
       isHalted = false
       isCallHalted = false
