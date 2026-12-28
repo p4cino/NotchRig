@@ -9,6 +9,7 @@
   @testable import PluginDisks
 
   /// The tab must fit the 608 × 192 pt content area of the expanded notch, with a long failure.
+  /// The list scrolls, so this proves the pinned parts (notice, card) fit, not every row at once.
   @MainActor
   struct DisksLayoutTests {
     @Test func tabFitsTheExpandedNotch() async throws {

@@ -29,6 +29,10 @@ final class DisksModel {
       guard preferences != oldValue else { return }
       savePreferences()
       if !preferences.showsConnectActivity { endActivities(prefix: Self.connectedPrefix) }
+      // Capacities of network shares are not read until they are listed.
+      if preferences.includesNetworkVolumes && !oldValue.includesNetworkVolumes {
+        reconcile(announcesNew: false)
+      }
     }
   }
 
@@ -68,7 +72,7 @@ final class DisksModel {
     observation = source.observe { [weak self] event in
       self?.handle(event)
     }
-    reconcile()
+    reconcile(announcesNew: false)
   }
 
   /// The volumes to show: external media, plus network shares and disk images if enabled.
@@ -91,23 +95,30 @@ final class DisksModel {
     case .unmounted(let path):
       removeVolume(at: path)
     case .rescan:
-      reconcile()
+      reconcile(announcesNew: true)
     }
   }
 
-  /// Makes the known volumes match what the system reports. Silent: it never announces.
-  private func reconcile() {
+  /// Makes the known volumes match what the system reports. A volume that appeared since the last
+  /// look and whose mount event has not arrived yet is announced here, once, so that the late
+  /// event (now for a known volume) does not announce it a second time. The first look at start
+  /// announces nothing: those volumes were mounted before the plugin ran.
+  private func reconcile(announcesNew: Bool) {
     guard !isStopped else { return }
     lastRefresh = clock.now()
     let current = Dictionary(
-      source.mountedVolumes().map { ($0.mountPath, $0) },
+      source.mountedVolumes(includingNetworkCapacity: preferences.includesNetworkVolumes)
+        .map { ($0.mountPath, $0) },
       uniquingKeysWith: { first, _ in first }
     )
     for path in mounted.keys where current[path] == nil {
       removeVolume(at: path)
     }
-    for (path, volume) in current where mounted[path] != volume {
+    for path in current.keys.sorted() {
+      guard let volume = current[path], mounted[path] != volume else { continue }
+      let isNew = mounted[path] == nil
       mounted[path] = volume
+      if isNew && announcesNew { announceConnection(of: volume) }
     }
   }
 
@@ -115,7 +126,7 @@ final class DisksModel {
   func refreshIfStale() {
     guard !isStopped else { return }
     guard clock.now().timeIntervalSince(lastRefresh) >= Self.refreshInterval else { return }
-    reconcile()
+    reconcile(announcesNew: true)
   }
 
   private func removeVolume(at path: String) {
@@ -130,7 +141,10 @@ final class DisksModel {
   /// it runs, then `notice` and a Live Activity on success or the failure text on the row.
   func eject(_ volume: DiskVolume) {
     let path = volume.mountPath
-    guard !isStopped, mounted[path] != nil, ejectTasks[path] == nil else { return }
+    // Only what the list offers can be ejected, never the boot volume or an internal disk.
+    guard !isStopped, let volume = mounted[path],
+      DiskFilter.shouldList(volume, preferences: preferences), ejectTasks[path] == nil
+    else { return }
     ejectStates[path] = .ejecting
     clearNotice()
     ejectTasks[path] = context.run { [weak self, ejector] in
@@ -164,9 +178,10 @@ final class DisksModel {
     case .failed(let message):
       if mounted[path] != nil {
         ejectStates[path] = .failed(message)
-        // The volume may have changed (or half-unmounted); look again, silently.
-        reconcile()
-      } else {
+        // The volume may have changed (or half-unmounted); look again.
+        reconcile(announcesNew: true)
+      }
+      if mounted[path] == nil {
         setNotice(
           DiskEjectNotice(volumeName: volume.displayName, text: message, isSuccess: false))
       }

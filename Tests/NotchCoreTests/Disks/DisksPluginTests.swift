@@ -197,13 +197,34 @@ struct DisksPluginTests {
     #expect(model.volumes == [.stick])
   }
 
-  @Test func aRescanAdoptsChangesSilently() async throws {
+  @Test func aRescanUpdatesTheListAndAnnouncesAVolumeWhoseMountEventIsLate() async throws {
     let model = try await start(volumes: [.stick])
-    source.volumes = [.backup]
+    source.volumes = [.stick, .backup]
     source.emit(.rescan)
 
-    #expect(model.volumes == [.backup])
+    #expect(model.volumes == [.backup, .stick])
+    #expect(activities.map(\.title) == ["Backup connected"])
+
+    // The late mount event for the same volume must not announce it again.
+    await elapse(DisksModel.connectActivityDuration + 1)
+    source.emit(.mounted(.backup))
     #expect(activities.isEmpty)
+
+    source.volumes = [.backup]
+    source.emit(.rescan)
+    #expect(model.volumes == [.backup])
+  }
+
+  @Test func networkCapacityIsReadOnlyWhenSharesAreListed() async throws {
+    let model = try await start(volumes: [.share])
+    #expect(source.networkCapacityRequests == [false])
+
+    model.preferences.includesNetworkVolumes = true
+    #expect(source.networkCapacityRequests == [false, true])
+    #expect(activities.isEmpty)
+
+    model.preferences.includesNetworkVolumes = false
+    #expect(source.networkCapacityRequests == [false, true])
   }
 
   // MARK: Free space refresh
@@ -308,6 +329,63 @@ struct DisksPluginTests {
 
     #expect(ejector.ejected.isEmpty)
     #expect(model.ejectStates.isEmpty)
+  }
+
+  @Test func theBootVolumeAndInternalDisksAreNeverEjected() async throws {
+    let model = try await start(volumes: [.boot, .internalData, .share, .image])
+    for volume in [DiskVolume.boot, .internalData, .share, .image] {
+      model.eject(volume)
+    }
+    await settle()
+
+    #expect(ejector.ejected.isEmpty)
+    #expect(model.ejectStates.isEmpty)
+  }
+
+  @Test func ejectUsesTheVolumeTheModelKnowsNotTheCallersCopy() async throws {
+    let model = try await start(volumes: [.boot])
+    let impostor = DiskVolume(
+      mountPath: "/", name: "USB", isRemovable: true, isInternal: false, isEjectable: true)
+    model.eject(impostor)
+    await settle()
+
+    #expect(ejector.ejected.isEmpty)
+  }
+
+  @Test func aFailureWhileTheVolumeIsAlreadyGoneStillTellsTheUser() async throws {
+    let model = try await start()
+    source.mount(.stick)
+    ejector.holds = true
+    model.eject(.stick)
+    await settle()
+    // Gone from the system, but its unmount event has not arrived.
+    source.volumes = []
+    ejector.finish(DisksBusyError())
+    await settle()
+
+    #expect(model.volumes.isEmpty)
+    #expect(model.ejectStates.isEmpty)
+    #expect(
+      model.notice
+        == DiskEjectNotice(
+          volumeName: "STICK", text: "The disk is in use by another application.",
+          isSuccess: false))
+    // A failure notice stays until dismissed; it has no timer.
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func remountingAfterAnActivityExpiredAnnouncesAgain() async throws {
+    try await start()
+    source.mount(.stick)
+    await elapse(DisksModel.connectActivityDuration + 1)
+    source.unmount(.stick)
+    source.mount(.stick)
+    #expect(activities.count == 1)
+    await elapse(DisksModel.connectActivityDuration - 1)
+    #expect(activities.count == 1)
+    await elapse(2)
+    #expect(activities.isEmpty)
+    #expect(clock.sleeperCount == 0)
   }
 
   @Test func dismissingAFailureClearsTheRow() async throws {

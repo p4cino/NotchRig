@@ -63,8 +63,12 @@ final class DisksFakeSource: DiskSource {
 
   var liveObservations: Int { observations.filter { !$0.isCancelled }.count }
 
-  func mountedVolumes() -> [DiskVolume] {
+  /// The `includingNetworkCapacity` argument of each snapshot.
+  private(set) var networkCapacityRequests: [Bool] = []
+
+  func mountedVolumes(includingNetworkCapacity: Bool) -> [DiskVolume] {
     snapshotCount += 1
+    networkCapacityRequests.append(includingNetworkCapacity)
     callLog.append("snapshot")
     return volumes
   }

@@ -7,21 +7,24 @@
   /// `NSWorkspace` notifications. Creating it touches nothing.
   @MainActor
   final class WorkspaceDiskSource: DiskSource {
-    private static let resourceKeys: [URLResourceKey] = [
-      .volumeNameKey, .volumeLocalizedFormatDescriptionKey, .volumeTotalCapacityKey,
-      .volumeAvailableCapacityKey, .volumeIsRemovableKey, .volumeIsInternalKey,
-      .volumeIsEjectableKey, .volumeIsLocalKey,
+    private static let flagKeys: [URLResourceKey] = [
+      .volumeNameKey, .volumeLocalizedFormatDescriptionKey, .volumeIsRemovableKey,
+      .volumeIsInternalKey, .volumeIsEjectableKey, .volumeIsLocalKey,
+    ]
+    private static let capacityKeys: [URLResourceKey] = [
+      .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
     ]
 
     /// Created on first use, to tell disk images from drives. Describing a disk reads metadata
     /// only and needs no scheduling.
     private var arbitrationSession: DASession?
 
-    func mountedVolumes() -> [DiskVolume] {
+    func mountedVolumes(includingNetworkCapacity: Bool) -> [DiskVolume] {
+      // Prefetch nothing that could touch a network share: only `volumeIsLocal` is asked for here.
       let urls =
         FileManager.default.mountedVolumeURLs(
-          includingResourceValuesForKeys: Self.resourceKeys, options: [.skipHiddenVolumes]) ?? []
-      return urls.compactMap { volume(at: $0) }
+          includingResourceValuesForKeys: [.volumeIsLocalKey], options: [.skipHiddenVolumes]) ?? []
+      return urls.compactMap { volume(at: $0, includingNetworkCapacity: includingNetworkCapacity) }
     }
 
     func observe(
@@ -30,19 +33,28 @@
       WorkspaceDiskObservation(source: self, onEvent: onEvent)
     }
 
-    func volume(at url: URL) -> DiskVolume? {
-      guard let values = try? url.resourceValues(forKeys: Set(Self.resourceKeys)) else {
+    func volume(at url: URL, includingNetworkCapacity: Bool = true) -> DiskVolume? {
+      guard let values = try? url.resourceValues(forKeys: Set(Self.flagKeys)) else {
         return nil
       }
       let isLocal = values.volumeIsLocal ?? true
+      var total: Int64?
+      var available: Int64?
+      if isLocal || includingNetworkCapacity,
+        let capacity = try? url.resourceValues(forKeys: Set(Self.capacityKeys))
+      {
+        total = capacity.volumeTotalCapacity.map(Int64.init)
+        available = capacity.volumeAvailableCapacity.map(Int64.init)
+      }
       return DiskVolume(
         mountPath: Self.mountPath(of: url),
         name: values.volumeName ?? "",
         filesystem: values.volumeLocalizedFormatDescription ?? "",
-        totalBytes: values.volumeTotalCapacity.map(Int64.init),
-        availableBytes: values.volumeAvailableCapacity.map(Int64.init),
+        totalBytes: total,
+        availableBytes: available,
         isRemovable: values.volumeIsRemovable ?? false,
-        isInternal: values.volumeIsInternal ?? false,
+        // Unknown counts as internal: a volume macOS cannot describe is not offered for eject.
+        isInternal: values.volumeIsInternal ?? true,
         isEjectable: values.volumeIsEjectable ?? false,
         isLocal: isLocal,
         isDiskImage: isLocal && isDiskImage(at: url)
@@ -122,6 +134,8 @@
     }
 
     private func didMount(_ url: URL?) {
+      // A notification queued before `cancel()` must not read anything.
+      guard onEvent != nil else { return }
       if let url, let volume = source?.volume(at: url) {
         send(.mounted(volume))
       } else {
@@ -135,7 +149,8 @@
   }
 
   /// Unmounts and ejects through `NSWorkspace`. That call never forces: it fails when a file on
-  /// the volume is open.
+  /// the volume is open. Once started it cannot be cancelled: if the plugin stops meanwhile, the
+  /// eject still completes but its result is not shown.
   @MainActor
   final class WorkspaceDiskEjector: DiskEjecting {
     func eject(mountPath: String) async throws {

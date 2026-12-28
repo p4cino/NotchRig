@@ -23,8 +23,9 @@ protocol DiskObservation: AnyObject {
 /// It reads volume metadata only (name, format, capacity, flags) and never a volume's contents.
 @MainActor
 protocol DiskSource: AnyObject {
-  /// Every visible mounted volume, with fresh capacities.
-  func mountedVolumes() -> [DiskVolume]
+  /// Every visible mounted volume, with fresh capacities. A network share's capacity is read only
+  /// when `includingNetworkCapacity` is set, because asking a stale share can block for seconds.
+  func mountedVolumes(includingNetworkCapacity: Bool) -> [DiskVolume]
   /// Starts delivering events on the main actor. Passive: registers notification observers only.
   func observe(_ onEvent: @escaping @MainActor (DiskEvent) -> Void) -> any DiskObservation
 }
