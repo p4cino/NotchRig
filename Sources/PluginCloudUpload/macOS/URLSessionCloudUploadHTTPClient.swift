@@ -25,7 +25,7 @@
       guard
         CloudUploadHTTPSecurity.isAllowedURL(
           request.url,
-          allowedHosts: CloudUploadConstants.allAllowedAPIHosts
+          allowedHosts: CloudUploadConstants.allAllowedHTTPHosts
         )
       else {
         throw CloudUploadError.blockedRequest
@@ -159,7 +159,7 @@
       guard
         CloudUploadHTTPSecurity.isAllowedURL(
           httpResponse.url,
-          allowedHosts: CloudUploadConstants.allAllowedAPIHosts
+          allowedHosts: CloudUploadConstants.allAllowedHTTPHosts
         )
       else {
         finishIfPending(with: .failure(CloudUploadError.blockedRequest))

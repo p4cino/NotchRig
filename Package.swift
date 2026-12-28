@@ -17,13 +17,13 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAIQuota": ["PluginKeychain"],
   "PluginAppleMusic": ["PluginMediaCore"],
   "PluginAudioWaveform": ["PluginMediaCore"],
-  "PluginCloudUpload": ["PluginKeychain"],
+  "PluginCloudUpload": ["PluginKeychain", "OAuthLoopback"],
   "PluginEqualizer": ["PluginMediaCore"],
   "PluginGitPRMonitor": ["DevHubCore"],
   "PluginJira": ["DevHubCore"],
   "PluginLyrics": ["PluginMediaCore"],
   "PluginSlack": ["PluginKeychain"],
-  "PluginSpotify": ["PluginMediaCore", "PluginKeychain"],
+  "PluginSpotify": ["PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
   "PluginWorktreeOpenSpec": ["DevHubCore"],
   "PluginYouTubeMusic": ["PluginMediaCore"],
 ]
@@ -74,6 +74,7 @@ let package = Package(
       name: "NotchCore", dependencies: ["NotchPluginSDK"], exclude: notchCoreExcludes,
       resources: notchCoreResources, swiftSettings: swiftSettings),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
+    .target(name: "OAuthLoopback", swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
@@ -86,7 +87,8 @@ let package = Package(
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
-        "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginKeychain", "PluginMediaCore",
+        "DevHubCore", "NotchCore", "NotchPluginSDK", "OAuthLoopback", "PluginKeychain",
+        "PluginMediaCore",
       ] + plugins,
       swiftSettings: swiftSettings
     ),

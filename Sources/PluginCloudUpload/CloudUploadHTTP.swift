@@ -65,7 +65,18 @@ public enum CloudUploadHTTPSecurity {
     provider: CloudProviderID,
     secret: String
   ) async throws -> (Data, HTTPURLResponse) {
-    guard isAllowedURL(request.url, allowedHosts: provider.allowedAPIHosts) else {
+    try await validatedSend(
+      using: client, request: request, body: body, allowedHosts: provider.allowedAPIHosts)
+  }
+
+  /// Same checks against an explicit host set (the OAuth token and revoke endpoints).
+  static func validatedSend(
+    using client: any CloudUploadHTTPClient,
+    request: URLRequest,
+    body: Data,
+    allowedHosts: Set<String>
+  ) async throws -> (Data, HTTPURLResponse) {
+    guard isAllowedURL(request.url, allowedHosts: allowedHosts) else {
       throw CloudUploadError.blockedRequest
     }
     let (data, response): (Data, HTTPURLResponse)
@@ -90,7 +101,7 @@ public enum CloudUploadHTTPSecurity {
       throw CloudUploadError.responseTooLarge
     }
     if let responseURL = response.url,
-      !isAllowedURL(responseURL, allowedHosts: provider.allowedAPIHosts)
+      !isAllowedURL(responseURL, allowedHosts: allowedHosts)
     {
       throw CloudUploadError.blockedRequest
     }
