@@ -8,6 +8,8 @@ public enum EyeBreakEnvironmentEvent: Hashable, Sendable {
   case systemDidWake
   case callStarted
   case callEnded
+  /// The wall clock or the time zone changed (set by the user, NTP, travel or DST handling).
+  case clockChanged
 }
 
 /// Clock and calendar abstraction so tests control dates, sleep, and midnight boundaries cleanly.
@@ -18,7 +20,7 @@ public struct EyeBreakClock: Sendable {
 
   public init(
     now: @escaping @MainActor @Sendable () -> Date,
-    calendar: @escaping @Sendable () -> Calendar = { Calendar.current },
+    calendar: @escaping @Sendable () -> Calendar = { Calendar.autoupdatingCurrent },
     sleep: @escaping @MainActor @Sendable (TimeInterval) async throws -> Void
   ) {
     self.now = now
@@ -28,7 +30,7 @@ public struct EyeBreakClock: Sendable {
 
   public static let system = Self(
     now: { Date() },
-    calendar: { Calendar.current },
+    calendar: { Calendar.autoupdatingCurrent },
     sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
   )
 }
