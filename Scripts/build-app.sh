@@ -205,6 +205,12 @@ swift "$SCRIPT_DIR/generate-icon.swift" "$STAGE_APP/Contents/Resources/AppIcon.i
   done
 )
 
+# Extract App Intents metadata before signing so it is sealed inside the app bundle
+"$SCRIPT_DIR/extract-app-intents.sh" \
+  --repo-root "$REPO_ROOT" \
+  --bin-dir "$BIN_DIR" \
+  --output "$STAGE_APP/Contents/Resources"
+
 # Copy Sparkle.framework preserving symlinks
 ditto "$SPARKLE_SRC" "$STAGE_APP/Contents/Frameworks/Sparkle.framework"
 
@@ -286,6 +292,14 @@ if ! otool -l "$APP_BIN" | grep -q "@executable_path/../Frameworks"; then
 fi
 if [[ ! -f "$STAGE_APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle" ]]; then
   echo "error: Sparkle.framework dylib missing inside app bundle" >&2
+  exit 1
+fi
+if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/extract.actionsdata" ]]; then
+  echo "error: Metadata.appintents/extract.actionsdata missing inside app bundle" >&2
+  exit 1
+fi
+if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/version.json" ]]; then
+  echo "error: Metadata.appintents/version.json missing inside app bundle" >&2
   exit 1
 fi
 codesign --verify --deep --strict "$STAGE_APP"
