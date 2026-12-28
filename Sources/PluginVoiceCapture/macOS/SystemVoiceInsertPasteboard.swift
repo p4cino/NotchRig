@@ -105,19 +105,22 @@
       let layoutData = Unmanaged<CFData>.fromOpaque(rawData).takeUnretainedValue()
       guard let bytes = CFDataGetBytePtr(layoutData) else { return fallback }
       let keyboardType = source.keyboardType
-      return bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
-        for code in 0..<UInt16(128) {
-          var deadKeys: UInt32 = 0
-          var length = 0
-          var chars = [UniChar](repeating: 0, count: 4)
-          let status = UCKeyTranslate(
-            layout, code, UInt16(kUCKeyActionDown), 0, keyboardType,
-            OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, chars.count, &length, &chars)
-          if status == noErr, length == 1, chars[0] == UniChar(UInt8(ascii: "v")) {
-            return CGKeyCode(code)
+      // `layoutData` belongs to `layoutSource`: keep the source alive for the whole scan.
+      return withExtendedLifetime(layoutSource) {
+        bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
+          for code in 0..<UInt16(128) {
+            var deadKeys: UInt32 = 0
+            var length = 0
+            var chars = [UniChar](repeating: 0, count: 4)
+            let status = UCKeyTranslate(
+              layout, code, UInt16(kUCKeyActionDown), 0, keyboardType,
+              OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, chars.count, &length, &chars)
+            if status == noErr, length == 1, chars[0] == UniChar(UInt8(ascii: "v")) {
+              return CGKeyCode(code)
+            }
           }
+          return fallback
         }
-        return fallback
       }
     }
   }
