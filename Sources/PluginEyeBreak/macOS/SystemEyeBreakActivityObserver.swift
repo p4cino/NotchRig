@@ -10,6 +10,7 @@
   final class SystemEyeBreakActivityObserver: EyeBreakActivityObserver {
     private var distributedObservers: [any NSObjectProtocol] = []
     private var workspaceObservers: [any NSObjectProtocol] = []
+    private var clockObservers: [any NSObjectProtocol] = []
     private var onEvent: (@MainActor @Sendable (EyeBreakEnvironmentEvent) -> Void)?
 
     private var defaultInputListener: AudioObjectPropertyListenerBlock?
@@ -92,6 +93,20 @@
       }
       workspaceObservers = [sleepObserver, wakeObserver]
 
+      // The wall clock or the time zone changed (travel, DST handling, a manual change): the
+      // reminders recompute their armed date. Event-driven, no polling.
+      clockObservers = [
+        Notification.Name.NSSystemClockDidChange, Notification.Name.NSSystemTimeZoneDidChange,
+      ].map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+          [weak self] _ in
+          MainActor.assumeIsolated {
+            guard let self, self.generation.withLock({ $0 }) == activeGeneration else { return }
+            self.onEvent?(.clockChanged)
+          }
+        }
+      }
+
       installDefaultInputListener(generation: activeGeneration)
       refreshWatchedInputDevice(generation: activeGeneration)
     }
@@ -111,6 +126,11 @@
         workspaceCenter.removeObserver(observer)
       }
       workspaceObservers.removeAll()
+
+      for observer in clockObservers {
+        NotificationCenter.default.removeObserver(observer)
+      }
+      clockObservers.removeAll()
 
       removeDeviceRunningListener()
       removeDefaultInputListener()

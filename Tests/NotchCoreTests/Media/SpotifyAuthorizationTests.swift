@@ -83,7 +83,8 @@ struct SpotifyAuthorizationTests {
 
   @Test func descriptionsRedactSecrets() {
     let tokens = SpotifyTokens(
-      accessToken: "secret-access-token", refreshToken: "secret-refresh-token",
+      clientID: Self.validID, accessToken: "secret-access-token",
+      refreshToken: "secret-refresh-token",
       expiresAt: Date(timeIntervalSinceReferenceDate: 0))
     for text in [String(describing: tokens), String(reflecting: tokens)] {
       #expect(!text.contains("secret-access-token"))
@@ -103,18 +104,23 @@ struct SpotifyAuthorizationTests {
     #expect(fields["client_secret"] == nil)
   }
 
-  @Test func everyAttemptUsesFreshSecrets() {
-    let attempts = (0..<2).map { _ in
-      SpotifyAuthorization(clientID: authorization.clientID, redirectURI: "app:/")
+  #if os(macOS)
+    @Test func everyAttemptUsesFreshSecrets() throws {
+      let attempts = try (0..<2).map { _ in
+        try SpotifyAuthorization(
+          clientID: authorization.clientID, redirectURI: "app:/",
+          random: SecureSpotifyRandomSource())
+      }
+      #expect(attempts[0].verifier != attempts[1].verifier)
+      #expect(attempts[0].state != attempts[1].state)
+      #expect((43...128).contains(attempts[0].verifier.count))
     }
-    #expect(attempts[0].verifier != attempts[1].verifier)
-    #expect(attempts[0].state != attempts[1].state)
-    #expect((43...128).contains(attempts[0].verifier.count))
-  }
+  #endif
 
   @Test func tokenExpiresShortlyBeforeItsDeadline() {
     let now = Date(timeIntervalSinceReferenceDate: 0)
-    let tokens = SpotifyTokens(accessToken: "a", refreshToken: "r", expiresAt: now + 3600)
+    let tokens = SpotifyTokens(
+      clientID: Self.validID, accessToken: "a", refreshToken: "r", expiresAt: now + 3600)
     #expect(!tokens.isExpired(at: now))
     #expect(tokens.isExpired(at: now + 3550))
   }

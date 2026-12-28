@@ -30,8 +30,15 @@ public final class EyeBreakModel {
   public private(set) var activePauseReasons: Set<EyeBreakPauseReason> = []
 
   public var isScreenTimePaused: Bool {
-    isScreenLocked || isSystemSleeping
+    environment.isScreenLocked || environment.isSystemSleeping
   }
+
+  /// Lock, sleep and call state, shared with the movement reminders of the same plugin.
+  public private(set) var environment = EyeBreakEnvironment()
+
+  /// Called with every environment event after Eye Break has handled it, so the movement
+  /// reminders pause on exactly the same conditions without a second observer.
+  @ObservationIgnored var environmentSink: (@MainActor (EyeBreakEnvironmentEvent) -> Void)?
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let observer: any EyeBreakActivityObserver
@@ -39,15 +46,16 @@ public final class EyeBreakModel {
   @ObservationIgnored private var scheduler = EyeBreakScheduler()
   @ObservationIgnored private var driverTask: Task<Void, Never>?
   @ObservationIgnored private var isStopped = false
-  @ObservationIgnored private var isScreenLocked = false
-  @ObservationIgnored private var isSystemSleeping = false
+  @ObservationIgnored private let commandSink: BreakCommandSink
 
   init(
     context: PluginContext,
     observer: any EyeBreakActivityObserver,
-    clock: EyeBreakClock
+    clock: EyeBreakClock,
+    commandSink: BreakCommandSink? = nil
   ) {
     self.context = context
+    self.commandSink = commandSink ?? { [context] in context.setCommands($0) }
     self.observer = observer
     self.clock = clock
     self.configuration =
@@ -131,34 +139,29 @@ public final class EyeBreakModel {
     let now = clock.now()
     let calendar = clock.calendar()
 
+    let change = environment.apply(event)
     switch event {
-    case .screenLocked:
-      isScreenLocked = true
+    case .screenLocked, .systemWillSleep:
       screenTime.endActiveSegment(at: now, calendar: calendar)
-      scheduler.pause(reason: .screenLocked, at: now)
-    case .screenUnlocked:
-      isScreenLocked = false
-      if !isSystemSleeping {
+    case .screenUnlocked, .systemDidWake:
+      if !environment.isScreenLocked && !environment.isSystemSleeping {
         screenTime.beginActiveSegment(at: now, calendar: calendar)
       }
-      scheduler.resume(reason: .screenLocked, at: now, configuration: configuration)
-    case .systemWillSleep:
-      isSystemSleeping = true
-      screenTime.endActiveSegment(at: now, calendar: calendar)
-      scheduler.pause(reason: .systemSleep, at: now)
-    case .systemDidWake:
-      isSystemSleeping = false
-      if !isScreenLocked {
-        screenTime.beginActiveSegment(at: now, calendar: calendar)
-      }
-      scheduler.resume(reason: .systemSleep, at: now, configuration: configuration)
-    case .callStarted:
-      scheduler.pause(reason: .activeCall, at: now)
-    case .callEnded:
-      scheduler.resume(reason: .activeCall, at: now, configuration: configuration)
+    case .callStarted, .callEnded, .clockChanged:
+      break
+    }
+
+    switch change {
+    case .paused(let reason):
+      scheduler.pause(reason: reason, at: now)
+    case .resumed(let reason):
+      scheduler.resume(reason: reason, at: now, configuration: configuration)
+    case .none:
+      break
     }
 
     syncState()
+    environmentSink?(event)
   }
 
   public func stop() {
@@ -169,7 +172,8 @@ public final class EyeBreakModel {
     scheduler.stop()
     state = .idle
     context.endActivity(key: Self.activityKey)
-    context.setCommands([])
+    commandSink([])
+    environmentSink = nil
   }
 
   private func syncState() {
@@ -279,7 +283,7 @@ public final class EyeBreakModel {
           $0.skipBreak()
         })
     }
-    context.setCommands(commands)
+    commandSink(commands)
   }
 
   private func command(

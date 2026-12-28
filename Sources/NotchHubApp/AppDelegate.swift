@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
+  private lazy var onboardingWindow = OnboardingWindowController(hub: hub)
 
   override init() {
     let store = UserDefaultsStore()
@@ -36,7 +37,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // A new user chooses their plugins first, so none starts that they are about to switch off.
+    let showsOnboarding = hub.settings.needsOnboarding
+    if showsOnboarding {
+      hub.plugins.deferActivation()
+    }
     registerPlugins()
+    hub.onboardingPresenter = { [weak self] in self?.onboardingWindow.present() }
+    if showsOnboarding {
+      onboardingWindow.present()
+    }
     hub.externalPlugins.startTrustedPlugins()
     hub.globalShortcut.setTriggerHandler { [weak self] in
       self?.toggleCommandPalette()
@@ -67,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func registerPlugins() {
     do {
-      try BuiltInPlugins(hub: hub, media: media).registerAll()
+      hub.onboardingGroups = try BuiltInPlugins(hub: hub, media: media).registerAll()
     } catch {
       assertionFailure("Built-in plugins must have unique identifiers: \(error)")
     }

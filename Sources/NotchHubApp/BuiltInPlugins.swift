@@ -1,5 +1,6 @@
 import DevHubCore
 import NotchCore
+import NotchPluginSDK
 import PluginAIAgents
 import PluginAIQuota
 import PluginAppleMusic
@@ -14,6 +15,7 @@ import PluginCleaningLock
 import PluginClipboardOCR
 import PluginCloudUpload
 import PluginColorPickerQR
+import PluginDisks
 import PluginDownloadsActivity
 import PluginEqualizer
 import PluginEyeBreak
@@ -65,11 +67,21 @@ struct BuiltInPlugins {
     self.media = media
   }
 
-  func registerAll() throws {
-    try registerEveryday()
-    try registerMedia()
-    try registerDeveloper()
-    try registerSystem()
+  /// Registers every group and returns which group each plugin is in, for the onboarding.
+  func registerAll() throws -> [PluginID: OnboardingGroup] {
+    var groups: [PluginID: OnboardingGroup] = [:]
+    func register(_ group: OnboardingGroup, _ body: () throws -> Void) throws {
+      let first = hub.plugins.entries.count
+      try body()
+      for entry in hub.plugins.entries[first...] {
+        groups[entry.id] = group
+      }
+    }
+    try register(.everyday, registerEveryday)
+    try register(.media, registerMedia)
+    try register(.developer, registerDeveloper)
+    try register(.system, registerSystem)
+    return groups
   }
 
   /// Time, files, meetings, the clipboard, the call tools and the weather.
@@ -77,7 +89,9 @@ struct BuiltInPlugins {
     try hub.plugins.register(TimersPlugin.self) { TimersPlugin() }
     try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
     try hub.plugins.register(CalendarPlugin.self) { CalendarPlugin() }
-    try hub.plugins.register(ClipboardOCRPlugin.self) { ClipboardOCRPlugin() }
+    try hub.plugins.register(ClipboardOCRPlugin.self) { [hub] in
+      ClipboardOCRPlugin { hub.settings.values.isHiddenFromScreenCapture }
+    }
     try hub.plugins.register(CameraMirrorPlugin.self) { CameraMirrorPlugin() }
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin() }
     try hub.plugins.register(DownloadsActivityPlugin.self) { DownloadsActivityPlugin() }
@@ -218,5 +232,6 @@ struct BuiltInPlugins {
     try hub.plugins.register(CleaningLockPlugin.self) { CleaningLockPlugin() }
     try hub.plugins.register(EyeBreakPlugin.self) { EyeBreakPlugin() }
     try hub.plugins.register(WindowSnappingPlugin.self) { WindowSnappingPlugin() }
+    try hub.plugins.register(DisksPlugin.self) { DisksPlugin() }
   }
 }

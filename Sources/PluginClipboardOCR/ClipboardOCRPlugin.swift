@@ -12,19 +12,23 @@ public final class ClipboardOCRPlugin: NotchPlugin, FileDropReceiver {
     name: "Clipboard & OCR",
     shortName: "Clipboard",
     summary:
-      "Local clipboard history with instant search, privacy filtering and offline Vision OCR.",
+      "Local clipboard history, privacy filtering and offline Vision OCR of images and screen areas.",
     category: .productivity,
     systemImage: "doc.on.clipboard",
     isEnabledByDefault: true,
-    permissions: []
+    permissions: [.screenRecording]
   )
 
   private(set) var model: ClipboardOCRModel?
   private let services: ClipboardServices
 
   #if canImport(AppKit)
-    public convenience init() {
-      self.init(services: .system)
+    /// `hidesFromScreenCapture` is the host's "Hide from screen capture" setting. The screen
+    /// selection overlay follows it, read each time the overlay opens.
+    public convenience init(
+      hidesFromScreenCapture: @escaping @MainActor @Sendable () -> Bool = { true }
+    ) {
+      self.init(services: .system(hidesFromScreenCapture: hidesFromScreenCapture))
     }
   #endif
 
