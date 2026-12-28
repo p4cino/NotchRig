@@ -20,7 +20,11 @@
     @Parameter(title: "Hide categories")
     public var hiddenCategories: [FocusFilterCategory]?
 
-    @Parameter(title: "Hide plugins")
+    @Parameter(
+      title: "Hide plugins",
+      description:
+        "Their tab, commands and activities are hidden while this Focus is on. Nothing is turned off, and everything returns when the Focus ends."
+    )
     public var hiddenPlugins: [FocusPluginEntity]?
 
     @Parameter(title: "Only show plugins")
@@ -56,11 +60,11 @@
 
     public var policy: FocusFilterPolicy {
       FocusFilterPolicy(
-        minimumPriority: timeSensitiveOnly ? .timeSensitive : .ambient,
+        timeSensitiveOnly: timeSensitiveOnly,
         context: context?.smartContext,
-        hiddenCategories: Set((hiddenCategories ?? []).map(\.pluginCategory)),
-        hiddenPlugins: Set((hiddenPlugins ?? []).map(\.pluginID)),
-        allowedPlugins: allowedPlugins.flatMap { $0.isEmpty ? nil : Set($0.map(\.pluginID)) }
+        hiddenCategories: hiddenCategories?.map(\.pluginCategory),
+        hiddenPlugins: hiddenPlugins?.map(\.pluginID),
+        allowedPlugins: allowedPlugins?.map(\.pluginID)
       )
     }
 
@@ -172,6 +176,10 @@
       )
     }
 
+    init(descriptor: FocusPluginCatalog.Descriptor) {
+      self.init(id: descriptor.id, name: descriptor.name, systemImage: descriptor.systemImage)
+    }
+
     public var displayRepresentation: DisplayRepresentation {
       DisplayRepresentation(title: "\(name)", image: .init(systemName: systemImage))
     }
@@ -182,19 +190,19 @@
 
     public init() {}
 
+    /// Resolves every saved identifier, also for a plugin that is not around right now (an
+    /// external one that is not running, or was removed), so that a hidden plugin is not silently
+    /// dropped from the Focus and shows up again when it returns.
     @MainActor
     public func entities(for identifiers: [String]) async throws -> [FocusPluginEntity] {
-      let byID = Dictionary(
-        uniqueKeysWithValues: hub.plugins.entries.map {
-          ($0.manifest.id.rawValue, FocusPluginEntity(manifest: $0.manifest))
-        }
-      )
-      return identifiers.compactMap { byID[$0] }
+      FocusPluginCatalog.descriptors(for: identifiers, among: hub.focusSelectablePlugins)
+        .map(FocusPluginEntity.init(descriptor:))
     }
 
     @MainActor
     public func suggestedEntities() async throws -> [FocusPluginEntity] {
-      hub.plugins.entries.map { FocusPluginEntity(manifest: $0.manifest) }
+      FocusPluginCatalog.suggestions(from: hub.focusSelectablePlugins)
+        .map(FocusPluginEntity.init(descriptor:))
     }
   }
 #endif
