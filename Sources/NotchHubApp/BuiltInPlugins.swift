@@ -28,6 +28,7 @@ import PluginLauncher
 import PluginLocalAPI
 import PluginLyrics
 import PluginMediaCore
+import PluginMeetingStatus
 import PluginMicMute
 import PluginNotchTerminal
 import PluginNotifications
@@ -98,6 +99,7 @@ struct BuiltInPlugins {
     try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
     try hub.plugins.register(LauncherPlugin.self) { LauncherPlugin() }
     try hub.plugins.register(LocalAPIPlugin.self) { LocalAPIPlugin() }
+    try hub.plugins.register(MeetingStatusPlugin.self) { MeetingStatusPlugin() }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {
