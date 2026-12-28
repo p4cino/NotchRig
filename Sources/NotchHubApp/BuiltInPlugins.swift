@@ -37,6 +37,7 @@ import PluginNotifications
 import PluginPerAppAudio
 import PluginQuickCalc
 import PluginShortcuts
+import PluginSlack
 import PluginSpotify
 import PluginSystemHUD
 import PluginSystemMonitor
@@ -100,9 +101,11 @@ struct BuiltInPlugins {
     try hub.plugins.register(TasksPlannerPlugin.self) { TasksPlannerPlugin() }
     try hub.plugins.register(FileConverterPlugin.self) { FileConverterPlugin() }
     try hub.plugins.register(QuickCalcPlugin.self) { QuickCalcPlugin() }
-    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub] in
+    try hub.plugins.register(VoiceCapturePlugin.self) { [weak hub, devHub] in
       guard let hub else { return VoiceCapturePlugin(dispatcher: .unavailable) }
-      return VoiceCapturePlugin(dispatcher: Self.makeVoiceDispatcher(hub: hub))
+      return VoiceCapturePlugin(
+        dispatcher: Self.makeVoiceDispatcher(hub: hub),
+        agentHandoff: { DevHubVoiceAgentHandoff(hub: devHub) })
     }
     try hub.plugins.register(CloudUploadPlugin.self) { CloudUploadPlugin() }
     try hub.plugins.register(ColorPickerQRPlugin.self) { ColorPickerQRPlugin() }
@@ -114,6 +117,14 @@ struct BuiltInPlugins {
     try hub.plugins.register(LauncherPlugin.self) { LauncherPlugin() }
     try hub.plugins.register(LocalAPIPlugin.self) { LocalAPIPlugin() }
     try hub.plugins.register(MeetingStatusPlugin.self) { MeetingStatusPlugin() }
+    // Slack sets a status during calls only if the user asks for it. A plugin cannot import
+    // another plugin, so the call signal is read here, from Meeting Status, when it is running.
+    try hub.plugins.register(SlackPlugin.self) { [weak hub] in
+      SlackPlugin {
+        let meeting = hub?.plugins.activePlugin(MeetingStatusPlugin.manifest.id)
+        return (meeting as? any MeetingStatusProviding)?.isInCall
+      }
+    }
   }
 
   private static func makeVoiceDispatcher(hub: NotchHub) -> VoicePluginDispatcher {

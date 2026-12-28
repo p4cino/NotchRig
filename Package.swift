@@ -23,6 +23,7 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginJira": ["DevHubCore"],
   "PluginLyrics": ["PluginMediaCore"],
   "PluginPerAppAudio": ["PluginMediaCore"],
+  "PluginSlack": ["PluginKeychain"],
   "PluginSpotify": ["PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
   "PluginWorktreeOpenSpec": ["DevHubCore"],
   "PluginYouTubeMusic": ["PluginMediaCore"],

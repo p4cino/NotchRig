@@ -36,6 +36,16 @@
     }
 
     @ViewBuilder private var contentCard: some View {
+      if model.insertion.hasPending {
+        VoiceInsertCard(insertion: model.insertion)
+      } else if case .inserted(let method) = model.insertion.state {
+        VoiceInsertedRow(method: method, notice: model.insertion.clipboardNotice)
+      } else {
+        phaseCard
+      }
+    }
+
+    @ViewBuilder private var phaseCard: some View {
       switch model.phase {
       case .idle:
         idleContent
@@ -76,21 +86,39 @@
             .font(.caption)
             .foregroundStyle(.orange)
             .lineLimit(3)
-          Button("Try Again", systemImage: "mic.fill", action: model.beginCapture)
-            .buttonStyle(.notchProminent)
+          HStack(spacing: 8) {
+            Button("Try Again", systemImage: "mic.fill", action: model.retryCapture)
+              .buttonStyle(.notchProminent)
+            if model.workspace.isOpen {
+              Button("Back to Note", systemImage: "text.alignleft", action: model.cancel)
+            }
+          }
         }
       }
     }
 
-    private var idleContent: some View {
+    @ViewBuilder private var idleContent: some View {
+      if model.workspace.isOpen {
+        VoiceTranscriptView(model: model)
+      } else {
+        startContent
+      }
+    }
+
+    private var startContent: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Text("Speak a command in Polish or English. Audio stays on this Mac.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(2)
+        Text(
+          "Speak a command in Polish or English, or record a note of up to 30 seconds. "
+            + "Audio stays on this Mac."
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(2)
         HStack(spacing: 8) {
           Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
             .buttonStyle(.notchProminent)
+          Button("Dictate", systemImage: "text.cursor", action: model.beginDictation)
+          Button("Record Note", systemImage: "waveform", action: model.beginRecording)
           if model.hotkeyConflict {
             Text("⌥ Space conflict")
               .font(.caption2)
