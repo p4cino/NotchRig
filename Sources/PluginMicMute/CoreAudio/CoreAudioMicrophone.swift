@@ -4,7 +4,14 @@
 
   extension MicMutePlugin {
     public convenience init() {
-      self.init(control: CoreAudioMicrophone())
+      #if os(macOS)
+        self.init(
+          control: CoreAudioMicrophone(),
+          makeHotkeyRegistrar: { CarbonMicMuteHotkeyRegistrar() }
+        )
+      #else
+        self.init(control: CoreAudioMicrophone())
+      #endif
     }
   }
 

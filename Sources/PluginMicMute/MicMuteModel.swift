@@ -8,36 +8,78 @@ import Observation
 @Observable
 @MainActor
 final class MicMuteModel {
+  enum Status: Equatable, Sendable {
+    case unavailable
+    case disabled
+    case suspended(MicMuteShortcut)
+    case registered(MicMuteShortcut)
+    case conflict(MicMuteShortcut, osStatus: Int32)
+  }
+
   static let commandKey = "toggle"
   static let activityKey = "muted"
+  static let shortcutPreferenceKey = "shortcut"
 
   private(set) var state: MicrophoneState
   private(set) var lastError: MicrophoneError?
+  private(set) var shortcut: MicMuteShortcut?
+  private(set) var status: Status
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let control: any MicrophoneControl
+  @ObservationIgnored private let hotkeyRegistrar: any MicMuteHotkeyRegistrar
   @ObservationIgnored private var observation: (any MicrophoneObservation)?
+  @ObservationIgnored private var activeShortcut: MicMuteShortcut?
+  @ObservationIgnored private var isRecording = false
   /// Set once by `shutDown()`. Late calls check it, so a stopped model cannot change anything.
   @ObservationIgnored private var isShutDown = false
 
-  init(context: PluginContext, control: any MicrophoneControl) {
+  init(
+    context: PluginContext,
+    control: any MicrophoneControl,
+    hotkeyRegistrar: any MicMuteHotkeyRegistrar = UnavailableMicMuteHotkeyRegistrar()
+  ) {
     self.context = context
     self.control = control
+    self.hotkeyRegistrar = hotkeyRegistrar
+
+    let stored = context.preference(MicMuteShortcut.self, forKey: Self.shortcutPreferenceKey)
+    if let stored, !stored.isValid {
+      shortcut = nil
+      try? context.setPreference(
+        Optional<MicMuteShortcut>.none, forKey: Self.shortcutPreferenceKey)
+    } else {
+      shortcut = stored
+    }
+    status = hotkeyRegistrar.isAvailable ? .disabled : .unavailable
+
     state = control.state
     observation = control.observe { [weak self] in self?.refresh() }
     // A change between the first read and the subscription would otherwise go unnoticed.
     state = control.state
     publish()
+    reconcile()
+  }
+
+  var isHotkeyAvailable: Bool {
+    hotkeyRegistrar.isAvailable
   }
 
   // MARK: Actions
 
   func toggle() {
+    guard !isShutDown else { return }
     switch state {
     case .live: setMuted(true)
     case .muted: setMuted(false)
     case .unavailable: break
     }
+  }
+
+  /// Toggles microphone mute safely only while the model is active and not stopped.
+  func toggleMute() {
+    guard !isShutDown, context.isActive else { return }
+    toggle()
   }
 
   func setMuted(_ isMuted: Bool) {
@@ -52,6 +94,72 @@ final class MicMuteModel {
     refresh()
   }
 
+  /// Persists a valid global shortcut (or `nil` to clear) and reconciles OS registration.
+  ///
+  /// Invalid shortcuts are ignored without changing persisted settings or active registration.
+  func setShortcut(_ newShortcut: MicMuteShortcut?) {
+    guard !isShutDown else { return }
+    if let newShortcut, !newShortcut.isValid {
+      return
+    }
+    shortcut = newShortcut
+    do {
+      try context.setPreference(newShortcut, forKey: Self.shortcutPreferenceKey)
+    } catch PluginContextError.inactive {
+      return
+    } catch {
+      assertionFailure("MicMuteShortcut must always be encodable: \(error)")
+    }
+    reconcile()
+  }
+
+  /// Suspends the active global shortcut while recording a new combination so pressing it does
+  /// not immediately toggle the microphone.
+  func setRecording(_ isRecording: Bool) {
+    guard !isShutDown, self.isRecording != isRecording else { return }
+    self.isRecording = isRecording
+    reconcile()
+  }
+
+  /// Synchronizes OS hotkey registration with persisted settings, availability, and recording.
+  func reconcile() {
+    guard !isShutDown else { return }
+    guard hotkeyRegistrar.isAvailable else {
+      unregisterHotkeyIfNeeded()
+      status = .unavailable
+      return
+    }
+    guard let desired = shortcut, desired.isValid else {
+      unregisterHotkeyIfNeeded()
+      status = .disabled
+      return
+    }
+    guard !isRecording else {
+      unregisterHotkeyIfNeeded()
+      status = .suspended(desired)
+      return
+    }
+    if activeShortcut == desired, status == .registered(desired) {
+      return
+    }
+
+    unregisterHotkeyIfNeeded()
+    switch hotkeyRegistrar.register(desired, onTrigger: { [weak self] in self?.handleTrigger() }) {
+    case .success:
+      activeShortcut = desired
+      status = .registered(desired)
+    case .failure(.conflict(let osStatus)):
+      activeShortcut = nil
+      status = .conflict(desired, osStatus: osStatus)
+    case .failure(.unavailable):
+      activeShortcut = nil
+      status = .unavailable
+    case .failure(.invalidShortcut):
+      activeShortcut = nil
+      status = .disabled
+    }
+  }
+
   /// Re-reads the device. Called by the observation and after every `setMuted`.
   func refresh() {
     guard !isShutDown else { return }
@@ -64,9 +172,26 @@ final class MicMuteModel {
   func shutDown() {
     guard !isShutDown else { return }
     isShutDown = true
+    isRecording = false
+    activeShortcut = nil
     observation?.cancel()
     observation = nil
+    hotkeyRegistrar.unregister()
+    status = hotkeyRegistrar.isAvailable ? .disabled : .unavailable
     context.endActivity(key: Self.activityKey)
+  }
+
+  // MARK: Hotkey
+
+  private func unregisterHotkeyIfNeeded() {
+    guard activeShortcut != nil else { return }
+    activeShortcut = nil
+    hotkeyRegistrar.unregister()
+  }
+
+  private func handleTrigger() {
+    guard !isShutDown, context.isActive, !isRecording, activeShortcut != nil else { return }
+    toggleMute()
   }
 
   // MARK: Publishing
