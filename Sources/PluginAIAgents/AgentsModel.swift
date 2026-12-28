@@ -140,7 +140,7 @@ final class AgentsModel: AgentService {
   private func confirmFirstRun(of custom: CustomRun, in id: AgentRunRecord.ID) async throws {
     guard !configuration.isConfirmed(custom.definition) else { return }
     let request = ApprovalRequest(
-      id: "first-run", toolName: "Run Custom Agent",
+      id: "first-run", toolName: "Run Custom Agent “\(custom.definition.name.logExcerpt)”",
       input: [
         "command":
           .string(

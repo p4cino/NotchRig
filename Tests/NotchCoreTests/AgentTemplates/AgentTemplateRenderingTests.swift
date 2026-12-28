@@ -294,4 +294,21 @@ struct AgentTemplateRenderingTests {
       definition(["--", "{prompt}"]), values: try values(prompt: "e\u{301}\u{20DD}"))
     #expect(rendered.displayText.contains(#""e\u{301}\u{20DD}""#))
   }
+
+  @Test func anythingThatPassesRenderingPassesProcessValidation() throws {
+    // Rendering must refuse exactly what `ProcessCommand` would, so nobody approves a command
+    // that then fails to start.
+    for length in [499_990, 500_000, 524_000, 524_286, 524_287, 524_288, 524_289] {
+      let key = try #require(Self.key)
+      let values = AgentTemplateValues(
+        ticket: AgentTicket(key: key, title: "t"), prompt: "x", worktree: "/w")
+      let filler = String(repeating: "a", count: length % 4096)
+      let templates = Array(repeating: String(repeating: "a", count: 4000), count: length / 4096)
+      let definition = definition(["--"] + templates + [filler])
+      if let rendered = try? CustomAgentRenderer.render(definition, values: values) {
+        let total = rendered.arguments.reduce(0) { $0 + $1.utf8.count + 1 }
+        #expect(total <= ProcessCommand.maximumArgumentBytes)
+      }
+    }
+  }
 }

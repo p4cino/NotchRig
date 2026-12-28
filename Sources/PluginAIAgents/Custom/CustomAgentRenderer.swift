@@ -157,7 +157,8 @@ enum CustomAgentRenderer {
           shown += RenderedAgentCommand.abbreviated(inserted)
         }
         // Stops early: a template may repeat a long placeholder many times.
-        if totalBytes + argument.utf8.count > ProcessCommand.maximumArgumentBytes {
+        // Each argument costs its bytes and a terminator, as `ProcessCommand.validate` counts them.
+        if totalBytes + argument.utf8.count + 1 > ProcessCommand.maximumArgumentBytes {
           throw .invalidCustomAgent("The arguments are too long once the ticket text is filled in.")
         }
       }

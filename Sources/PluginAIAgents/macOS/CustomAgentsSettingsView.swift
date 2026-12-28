@@ -66,7 +66,7 @@
       )
       .font(.caption)
       .foregroundStyle(.secondary)
-      ForEach(issues, id: \.self) { issue in
+      ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
         Label {
           Text(verbatim: issue.description)
         } icon: {

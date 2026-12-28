@@ -80,7 +80,7 @@ struct AgentTemplateConfirmationTests {
     try await waitUntil { model.nextApproval != nil }
 
     let (record, request) = try #require(model.nextApproval)
-    #expect(request.toolName == "Run Custom Agent")
+    #expect(request.toolName == "Run Custom Agent “My CLI”")
     #expect(request.details.contains("First run of “My CLI”"))
     #expect(request.details.contains(#"Executable: "\#(tool)""#))
     #expect(
