@@ -44,6 +44,13 @@ public final class NotchSettings {
     public var visibleActivityLimit = 2 {
       didSet { visibleActivityLimit = Self.clampedLimit(visibleActivityLimit) }
     }
+    /// User-defined plugin tie-breaking order for Live Activities with equal priority and Smart
+    /// Context relevance. Earlier plugins win ties; unlisted plugins rank after listed ones.
+    public var activityPriorityOrder: [PluginID] = [] {
+      didSet {
+        activityPriorityOrder = Self.normalizedPriorityOrder(activityPriorityOrder)
+      }
+    }
     public var commandPaletteShortcut: GlobalShortcut? {
       didSet {
         commandPaletteShortcut = Self.sanitizedShortcut(commandPaletteShortcut)
@@ -83,6 +90,8 @@ public final class NotchSettings {
         .isHiddenFromScreenCapture, or: defaults.isHiddenFromScreenCapture)
       visibleActivityLimit = Self.clampedLimit(
         read(.visibleActivityLimit, or: defaults.visibleActivityLimit))
+      activityPriorityOrder = Self.normalizedPriorityOrder(
+        read(.activityPriorityOrder, or: defaults.activityPriorityOrder))
       commandPaletteShortcut = Self.sanitizedShortcut(
         read(.commandPaletteShortcut, or: defaults.commandPaletteShortcut))
       pluginOverrides = read(.pluginOverrides, or: defaults.pluginOverrides)
@@ -105,6 +114,21 @@ public final class NotchSettings {
       min(max(limit, visibleActivityLimits.lowerBound), visibleActivityLimits.upperBound)
     }
 
+    private static func normalizedPriorityOrder(_ order: [PluginID]) -> [PluginID] {
+      var seen = Set<PluginID>()
+      var result: [PluginID] = []
+      result.reserveCapacity(min(order.count, maxActivityPriorityOrderCount))
+      for plugin in order {
+        let trimmed = plugin.rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { continue }
+        let normalized = PluginID(rawValue: trimmed)
+        guard seen.insert(normalized).inserted else { continue }
+        result.append(normalized)
+        if result.count == maxActivityPriorityOrderCount { break }
+      }
+      return result
+    }
+
     private static func sanitizedShortcut(_ shortcut: GlobalShortcut?) -> GlobalShortcut? {
       guard let shortcut, shortcut.isValid else { return nil }
       return shortcut
@@ -121,6 +145,7 @@ public final class NotchSettings {
   }
 
   public nonisolated static let visibleActivityLimits = 1...3
+  public nonisolated static let maxActivityPriorityOrderCount = 128
   public nonisolated static let hoverOpenDelayRange: ClosedRange<TimeInterval> = 0.0...1.0
   public nonisolated static let hoverCloseDelayRange: ClosedRange<TimeInterval> = 0.1...1.5
   static let storageKey = "core.settings"
