@@ -29,7 +29,9 @@ graph TD
   App --> Voice[PluginVoiceCapture, PluginTeleprompter]
   App --> DSP[PluginPerAppAudio, PluginEqualizer]
   App --> Care[PluginCleaningLock, PluginEyeBreak, PluginWindowSnapping]
+  App --> Extra[PluginLauncher, PluginLocalAPI]
   App -.-> Future[Other Plugin* modules]
+  CLI[NotchCTL] --> Extra
   Core --> SDK[NotchPluginSDK]
   Timers --> SDK
   Shelf --> SDK
@@ -57,6 +59,7 @@ graph TD
   DSP --> SDK
   DSP -.->|Equalizer only| Media
   Care --> SDK
+  Extra --> SDK
   Future -.-> SDK
   Future -.-> Keychain
 ```
@@ -69,6 +72,7 @@ graph TD
 | `PluginMediaCore` | Playback model, `MediaProvider`, `MediaCoordinator` and the player UI shared by the media plugins | Import `NotchCore` or a plugin |
 | `PluginKeychain` | Shared `KeychainStore`, `KeychainItem`, `KeychainError` and `SystemKeychain` | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
+| `NotchCTL` | Standalone, Linux-compatible `notchctl` CLI executable (depends only on `PluginLocalAPI`) | Import `NotchCore`, AppKit, or SwiftUI |
 | `NotchHubApp` | Startup, the list of built-in plugins (`BuiltInPlugins.swift`) and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
@@ -81,9 +85,11 @@ example, `NotchPresentation` computes the window's frame, material and corner ra
 **Adding a plugin touches no shared line.** `Package.swift` makes a target of every folder
 `Sources/Plugin<Name>` that is not a shared library (`PluginKeychain`, `PluginMediaCore`) and links
 it into the app. Only a dependency beyond `NotchPluginSDK` is listed, in `pluginDependencies`.
-`BuiltInPlugins.swift` registers the plugins in four groups (everyday, media, developer, system); the
-order of registration is the order of the tabs, and a new plugin goes at the end of its group.
-Parallel branches that each add a plugin therefore do not conflict.
+`BuiltInPlugins.swift` registers all **45** built-in plugins (every `Sources/Plugin*` folder
+excluding the shared libraries `PluginKeychain` and `PluginMediaCore`) in four groups (everyday:
+22, media: 8, developer: 6, system: 9); the order of registration is the order of the tabs, and a
+new plugin goes at the end of its group. Parallel branches that each add a plugin therefore do not
+conflict.
 
 **Tools version.** `Package.swift` declares tools version 6.2 because `.macOS(.v26)` does not exist
 in earlier manifest APIs. The language mode is still Swift 6. Warnings are errors in every target.
@@ -131,14 +137,18 @@ Only explicit user choices are stored. A plugin the user never touched follows i
   animates, so plugins do not publish every second. A running timer is one suspended task; a paused
   timer or a stopwatch has none. The exceptions are armed alert rules, which need a measurement to
   fire (System Monitor, every 5 s, only for the rules left on), plugins that poll a service the user
-  configured (Pull Requests, AI Quota, never faster than minutes), the Bluetooth battery read
-  while an accessory is connected, the size of a download in progress (Downloads, once a second, only
-  while one runs), the forecast (Weather, at most every 30 minutes, only while its view is open), the
-  break timer (Eye Break: one sleeping task while the work or break interval runs), the script
-  (Teleprompter: one sleeping task until the end of the script and a frame callback, both only while
-  the text scrolls on a surface that shows it) and the expiry of a share or an automatic unlock (LAN
-  Share, Cleaning Lock, Voice Capture's confirmation: one sleeping task each, only while the thing
-  they time exists). A plugin with nothing armed or configured has no task.
+  configured (Pull Requests for GitHub and GitLab, AI Quota, never faster than minutes), the
+  Bluetooth battery read while an accessory is connected, the size of a download in progress
+  (Downloads, once a second, only while one runs), the forecast (Weather, at most every 30 minutes,
+  only while its view is open), the break timer (Eye Break: one sleeping task while the work or
+  break interval runs), the script (Teleprompter: one sleeping task until the end of the script and a
+  frame callback, both only while the text scrolls on a surface that shows it), and single-task
+  expiries (LAN Share, Cleaning Lock, Voice Capture's confirmation, and `PluginLocalAPI` TTL expiry:
+  one sleeping task each, only while the item they time exists). Event-driven exceptions with zero
+  idle polling include `PluginLocalAPI` (`DispatchSource` Unix socket IO, zero network) and
+  `PluginTasksPlanner` (coalesced EventKit store-change notifications for Calendar and Reminders).
+  Voice Capture model downloads (`PLG-VOICE-04`) touch the network only when the user presses
+  *Download*. A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -149,7 +159,9 @@ The coordinator sorts by these keys, most significant first:
 1. critical priority,
 2. relevance to the current Smart Context,
 3. priority,
-4. most recently started.
+4. custom plugin tie-breaking order from `NotchSettings.Values.activityPriorityOrder` (`CORE-06`,
+   PR #107; earlier plugins win ties, unlisted plugins rank after listed ones, capped at 128),
+5. most recently started.
 
 The top one to three activities (user setting, two by default) appear side by side. Expanding the
 notch opens the plugin that owns the top activity, unless the user picks another tab. Updating an
@@ -248,6 +260,10 @@ shortcut in *Settings › General*, `ShortcutRecorderView` delegates capture sta
 or `isolated deinit`) and suspends the active global registration until capture finishes, is
 cancelled (Escape or focus loss) or cleared (Delete). `shutDown()` unregisters synchronously and
 drops late callbacks.
+
+All four Carbon global hotkeys use distinct four-character signatures and require zero
+Accessibility permission: `"NHCP"` (`0x4E48_4350`, Command Palette), `"NHVC"` (`0x4E48_5643`, Voice
+Capture), `"NHLN"` (`0x4E48_4C4E`, Launcher), and `"NHMM"` (`0x4E48_4D4D`, Mic Mute).
 
 ## 6. Permissions
 
@@ -395,7 +411,10 @@ grace period. Output is read on one thread per program: the event loop below `re
 
 **Agents.** All CLIs write newline-delimited JSON, but neither the flags nor the event schemas are the
 same. Each format has a decoder that maps it to `AgentEvent`. Unknown events are skipped, and a
-malformed line becomes a diagnostic. Codex (`codex exec --json`) has no decoder yet.
+malformed line becomes a diagnostic. `CodexEventDecoder` (`PLG-DEV-05`, PR #102) decodes
+`codex exec --json -- <prompt>` (`RunnerTemplate.codex`), tracking item lifecycles across lines,
+keeping the turn's last `agent_message` for `turn.completed`, and ignoring internal `reasoning`
+items to match `ClaudeEventDecoder`.
 
 ```swift
 protocol AgentRunner: Sendable {
@@ -425,7 +444,10 @@ protocol (`CameraSource`, `MicrophoneControl`), so the state logic is tested on 
   other apps. `stop()` removes every listener. A device muted through its volume keeps volume zero
   if the plugin is disabled meanwhile, and unmuting later restores full volume instead of the old
   level, because the level is remembered in memory only. While muted, a Live Activity with an **Unmute**
-  button shows in the compact notch.
+  button shows in the compact notch. An optional, user-configurable Carbon global shortcut
+  (`PLG-CAM-02`, PR #103; `MicMuteShortcut` + `CarbonMicMuteHotkeyRegistrar`, signature `"NHMM"` /
+  `0x4E48_4D4D`, recommended `⌥⇧M`, unset by default, zero Accessibility permission) toggles mute
+  and is suspended while recording a new shortcut in settings.
 
 ## 13. System plugins
 
@@ -490,13 +512,20 @@ graph LR
 - **Activities.** Failing CI is `timeSensitive`; running CI and unread review requests are
   `standard`; all green is `ambient`. Drafts are left out of the CI summary. A review request is
   unread until the user leaves the tab, and one that disappears and returns is unread again.
-- **The token** is only in the Keychain (`dev.notchhub.gitprmonitor`) and in the provider's memory.
-  It goes into the `Authorization` header only, error messages are stripped of it, and redirects are
-  refused so it cannot reach another host.
-- **Links are untrusted input.** Only `https://github.com/…` URLs without credentials or a port are
-  parsed, and the model checks again before opening one.
-
-GitLab needs another `PullRequestProvider` and a way to choose it; nothing else changes.
+- **The token** is only in the Keychain (`dev.notchhub.gitprmonitor` / account `github.com` for
+  GitHub; `dev.notchhub.gitprmonitor.gitlab` / account `gitlab` for GitLab) and in the provider's
+  memory. It goes into the `Authorization` (GitHub) or `PRIVATE-TOKEN` (GitLab) header only, error
+  messages are stripped of it, and redirects are refused so it cannot reach another host.
+- **Links are untrusted input.** Only `https://github.com/…` (or the configured validated GitLab
+  origin) URLs without credentials or an unexpected port are parsed, and the model checks again
+  before opening one.
+- **GitLab REST API v4 (`PLG-DEV-08`, PR #104).** `GitLabProvider` and `GitLabParser` implement
+  `PullRequestProvider` alongside `GitHubProvider`. `PRMonitorConfiguration.validatedGitLabBaseURL`
+  defaults to `https://gitlab.com` and accepts only HTTPS origins without paths (other than a single
+  trailing `/`), queries, fragments, credentials, backslashes, `localhost`, or IP literals. It calls
+  `/api/v4/user`, `/api/v4/merge_requests`, and `/api/v4/projects/<encoded>/merge_requests`, caps
+  responses at 2 MiB, refuses redirects, and tracks `connectedProviders` independently so switching
+  providers never touches the other provider's Keychain item.
 
 ## 15. Clipboard & OCR
 
@@ -625,14 +654,17 @@ Four everyday plugins, each behind protocols that the tests replace. None of the
   (directory 0700, file 0600, written atomically, symbolic links refused); a file that cannot be read
   is set aside and never overwritten. Search is plain Swift, ignores case and diacritics, and
   ranks title over tags over URL over note. The plugin makes no network request.
-- **`PluginTasksPlanner`** (permission `.calendars`). Tasks and notes live in SwiftData in the app's
+- **`PluginTasksPlanner`** (permissions `.calendars`, `.reminders`). Tasks and notes live in SwiftData in the app's
   Application Support folder, with CloudKit off and a versioned schema with a migration plan, behind
   a `TaskStore` protocol; the planning logic is plain Swift over that protocol. Calendar events are
   read-only context behind a `PlannerEventSource`, and calendar access is requested only after
-  *Connect Calendar*; without it the planner still works with tasks alone. Week boundaries come from
-  an injected calendar and clock. Quick-add works from the Command Palette and from a small panel
-  hidden from screen capture. `TaskCapture` is the small entry point through which the planned voice
-  plugin can add a task or a note by command, without importing this plugin.
+  *Connect Calendar*; without it the planner still works with tasks alone. Apple Reminders
+  (`PLG-UTIL-03`, PR #106) sits behind `PlannerReminderSource` / `EventKitReminderSource` (no-op on
+  Linux) for reading open/due reminders, creating reminders, toggling completion, and receiving
+  coalesced store-change notifications, requested only after pressing *Connect Reminders*. Week
+  boundaries come from an injected calendar and clock. Quick-add works from the Command Palette and
+  from a small panel hidden from screen capture. `TaskCapture` is the small entry point through which
+  the planned voice plugin can add a task or a note by command, without importing this plugin.
 
 ## 20. Offline tools, files and terminal (Waves 4 and 5)
 
@@ -743,6 +775,15 @@ action.
   (a regular, non-empty file that is not group or world writable and not a symbolic link: a Homebrew link has to be given as
   its resolved path), spawns it without a shell and deletes the WAV when the run ends. The composite
   uses only the engine the user chose, with no silent fallback to the other.
+- **Opt-in `whisper.cpp` model manager (`PLG-VOICE-04`, PR #108).** `VoiceModelCatalog`,
+  `VoiceModelManager`, `VoiceModelSHA256`, and `URLSessionVoiceModelDownloader` manage official
+  `ggerganov/whisper.cpp` GGML models (`tiny`, `base`, `small`) pinned to Hugging Face LFS SHA-256
+  digests and exact byte sizes (`77,691,713`, `147,951,465`, `487,601,967` bytes). Initialization
+  creates no directories and performs zero network access. Clicking *Download* streams into
+  `<fileName>.part` under `~/Library/Application Support/NotchHub/VoiceModels` (`0700` dir, `0600`
+  model files), allows redirects only to HTTPS port 443 without userinfo on `huggingface.co`,
+  `*.hf.co`, or single-label `cdn-lfs*.huggingface.co`, verifies exact size and SHA-256 before
+  moving into place, cleans up `.part` files on cancel/`stop()`, and refuses symlinks on selection.
 - **Intent parsing** sits behind `VoiceIntentParser`. `FoundationModelsIntentParser` uses
   `SystemLanguageModel.default` when it is available, treats the transcript as untrusted data inside
   delimiters and passes the result through `VoiceIntentDTOValidator`; anything invalid, or no model, falls
@@ -922,7 +963,45 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   and an optional opt-in Carbon global shortcut toggle (`⌥⇧L`, default OFF, distinct signature
   `"NHLN"` / `0x4E48_4C4E`, `Mutex`-guarded `CallbackBox`, `isolated deinit`).
 
-## 27. Known gaps
+## 27. P1 closing batch (`CORE-06`, `CORE-09`, `PLG-COM-01`, `PLG-TIME-02`)
+
+PRs `#102`–`#110` closed the remaining P1 backlog items. Five live inline in their plugin sections
+above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UTIL-03` in §19, and
+`PLG-VOICE-04` in §22); the other four are summarized here:
+
+- **`CORE-06` — Custom Live Activity priority order (PR `#107`).** `NotchSettings.Values.activityPriorityOrder`
+  persists an ordered `[PluginID]` (normalized, deduplicated, capped at 128), edited under
+  *Settings › General › Live Activities › Priority Order*. `LiveActivityCoordinator` uses it as key
+  4 of 5 (after critical priority, Smart Context relevance, and priority level; before recency; §4).
+- **`PLG-TIME-02` — Timers completion alerts and restart persistence (PR `#105`).** `PluginTimers`
+  declares `.notifications` and keeps `notifyOnCompletion = false` (opt-in `UNUserNotificationCenter`
+  alerts via `MacTimerNotifier`, gated on running inside an `.app` bundle so CLI/`swift test` runs
+  never raise `NSInternalInconsistencyException`) and `playSoundOnCompletion = true` (local `Glass`
+  `NSSound`, falling back to `NSSound.beep()`). Active sessions (`activeSession`) and stopwatches
+  (`activeStopwatch`) persist in `UserDefaults`; overdue timers older than
+  `staleCompletionThreshold` (3600 s) on restore do not emit stale alerts.
+- **`PLG-COM-01` — Local API and `notchctl` CLI (PR `#109`).** `PluginLocalAPI`
+  (`dev.notchhub.local-api`, `.communication`, `isEnabledByDefault = true`, zero permissions, zero
+  network) hosts an event-driven same-UID `AF_UNIX` NDJSON server (`LocalAPISocketServer`) off the
+  main actor at `~/Library/Application Support/NotchHub/api.sock` on macOS
+  (`$XDG_RUNTIME_DIR/notchhub/api.sock` or `~/.local/share/notchhub/api.sock` on Linux; override via
+  `NOTCH_API_SOCKET`). It creates/validates a `0700` parent dir, refuses symlinks/non-sockets/foreign
+  owners via `lstat`, binds under temporary `umask(0o077)` + `chmod(0o600)`, checks peer UID with
+  `getpeereid` (Darwin) / `SO_PEERCRED` (Linux), caps `8` concurrent clients / `5 s` deadline /
+  `64 KiB` lines / `16` active activities / `80`-char title / `120`-char text / `1...86400 s` TTL,
+  uses `shutdown(SHUT_WR)` and tears down synchronously in `stop()`. `LocalAPICoordinator` holds at
+  most one sleeping task for TTL expiry. `Sources/NotchCTL/` builds the Linux-compatible `notchctl`
+  executable (`ping`, `list`, `clear`, `end <key>`, `publish`).
+- **`CORE-09` — English and Polish String Catalogs (PR `#110`).** `Package.swift` sets
+  `defaultLocalization: "en"`, processes `NotchCore/Resources` only on macOS (`exclude: ["Resources"]`
+  off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchHubApp/Resources`.
+  `Localizable.xcstrings` covers 143 keys in `NotchCore` and 11 in `NotchHubApp`, all with `en` and
+  `pl` `translated` units and matching printf specifiers. `NotchStrings` (pure Swift; returns the
+  English key off macOS) and `AppStrings` check `Contents/Resources/NotchHub_*.bundle` before
+  `Bundle.module`, and `Scripts/build-app.sh` verifies compiled `en.lproj` and `pl.lproj`
+  `Localizable.strings` in both bundles before replacing the output `.app`.
+
+## 28. Known gaps
 
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
@@ -946,15 +1025,29 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   `RegisterEventHotKey`, no Accessibility permission) is implemented and unit-tested with fakes;
   interactive verification on a real Mac (registration, conflict handling, recorder capture and
   toggle focus handoff) is still open.
-- Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera and with
-  built-in, USB and Bluetooth microphones is still open. Mic Mute has no global shortcut yet
-  (`CORE-07`).
+- Camera Mirror and Mic Mute are verified with mocks only; a check with a real camera, with
+  built-in, USB and Bluetooth microphones, and with Mic Mute's configurable global shortcut
+  (`PLG-CAM-02`, `"NHMM"`, recommended `⌥⇧M`, PR `#103`) is still open.
+- Timers completion alerts and restart persistence (`PLG-TIME-02`, PR `#105`) are unit-tested only;
+  interactive notification/sound delivery across relaunch in the packaged `.app` is still open.
+- Dev Hub's Codex CLI adapter (`PLG-DEV-05`, PR `#102`) and Pull Requests' GitLab REST API v4
+  provider (`PLG-DEV-08`, PR `#104`) are tested against fixtures only; live Codex CLI runs and live
+  GitHub/GitLab accounts/tokens remain unverified.
+- Voice Capture's opt-in `whisper.cpp` GGML model manager (`PLG-VOICE-04`, PR `#108`) is tested with
+  fakes only; a live Hugging Face download and real PL/EN dictation remain unverified.
+- `PluginLocalAPI` and `notchctl` (`PLG-COM-01`, PR `#109`) are tested with loopback sockets;
+  interactive script publishing against the running packaged `.app` remains unverified.
+- `CORE-09` (PR `#110`): `Packaging/Info.plist.template` does not declare `CFBundleLocalizations`
+  yet (the app bundles still resolve `en`/`pl` via `NotchStrings`/`AppStrings`), and the Linux
+  `swift:6.2` CI build/test path has not been run locally yet (gating and `NotchStrings` fallback
+  are verified by inspection).
 - Bluetooth Battery, Audio Waveform, Hardware Alerts and System Monitor's overload alerts were tested
   with fakes only. A check with real accessories, a real tap, a weak charger and a slow USB device is
   still open, and AI Quota has not met a real account.
 - Downloads, Weather, Bookmarks and Tasks & Planner were tested with fakes only. No real browser
-  download, Open-Meteo request, CoreLocation fix, browser tab or calendar was involved, and the
-  SwiftData store has not been opened by a second app version.
+  download, Open-Meteo request, CoreLocation fix, browser tab, calendar or EventKit Reminders list
+  (including interactive Calendar and Reminders TCC prompts for `PLG-UTIL-03`, PR `#106`) was
+  involved, and the SwiftData store has not been opened by a second app version.
 - The 15 plugins of Waves 4 and 5 were tested with fakes only (the list of what has to be tried on a
   real Mac is in [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md#hardware-verification-checklist)).
   The three most likely to need a fix on first contact are the ones that act on the machine itself:

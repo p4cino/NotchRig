@@ -4,17 +4,19 @@ A free, open-source hub that lives in the MacBook notch, or in a floating pill o
 one. No paywall, no account, no telemetry. Your data stays on your Mac; the few features that need
 the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
-> **Status:** early development. The core and 43 built-in plugins work: Timers, File Shelf, Calendar,
+> **Status:** early development. The core and 45 built-in plugins work: Timers, File Shelf, Calendar,
 > Clipboard & OCR, Camera Mirror, Mic Mute, Downloads, Weather, Bookmarks, Tasks & Planner, File
 > Converter, Quick Calc, Voice Capture, Cloud Upload, Color Picker & QR, Translate, Shortcuts, LAN
-> Share, Teleprompter, Notifications, the media plugins (Spotify, Apple Music, YouTube Music,
-> Lyrics, Audio Output, Audio Waveform, Per-App Audio, Equalizer), the Dev Hub, Pull Requests, AI
-> Quota, Notch Terminal, System HUD, Keep Awake, Battery, Bluetooth Battery, System Monitor, Hardware
-> Alerts, Cleaning Lock, Eye Break and Window Snapping. Community external `.notchplugin` bundles are
-> also supported out of process via `NotchPluginSDK 1.0.0` (disabled and untrusted by default). Most
-> features were tested against fakes only, not on every kind of hardware (see
-> [Needs real hardware](#needs-real-hardware)); there is no packaged release yet. Licensed under the
-> [MIT License](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the plan.
+> Share, Teleprompter, Notifications, Launcher, Local API (`notchctl`), the media plugins (Spotify,
+> Apple Music, YouTube Music, Lyrics, Audio Output, Audio Waveform, Per-App Audio, Equalizer), the
+> Dev Hub, Pull Requests (GitHub & GitLab), AI Quota, Notch Terminal, System HUD, Keep Awake, Battery,
+> Bluetooth Battery, System Monitor, Hardware Alerts, Cleaning Lock, Eye Break and Window Snapping.
+> The core and app UI are localized in English and Polish (`Localizable.xcstrings`). Community
+> external `.notchplugin` bundles are also supported out of process via `NotchPluginSDK 1.0.0`
+> (disabled and untrusted by default). Most features were tested against fakes only, not on every
+> kind of hardware (see [Needs real hardware](#needs-real-hardware)); there is no packaged release
+> yet. Licensed under the [MIT License](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
+> plan.
 
 ## Screenshots
 
@@ -80,14 +82,21 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 
 - **Notch and pill window** that follows the active display and works over full-screen apps, in
   native Liquid Glass or Classic Black.
-- **Simultaneous Live Activities**, ordered by priority and by what you are doing (Smart Context).
-- **Command Palette** for every action of every active plugin.
+- **Simultaneous Live Activities**, ordered by critical priority, Smart Context, priority level,
+  your own plugin tie-breaking order in *Settings › General › Live Activities › Priority Order*, and
+  most recently started.
+- **English and Polish UI** for the core and app chrome via String Catalogs (`Localizable.xcstrings`
+  in `NotchCore` and `NotchHubApp`, falling back to English on Linux or missing keys).
+- **Command Palette** for every action of every active plugin, with an optional configurable global
+  shortcut (no Accessibility permission required).
 - **Focus filter** that limits which activities appear during a macOS Focus.\*
 - **Settings** with *General* (display, notch trigger, launch at login), *Plugins* and *Updates*.
   Launch at login and updates work only in the packaged app.
 - **Plugins** you can turn on and off in *Settings › Plugins*. A disabled plugin is not even
   instantiated: no tasks, no observers, no permission prompts.
-- **Timers plugin**: focus timer, Pomodoro and stopwatch with laps.
+- **Timers plugin**: focus timer, Pomodoro and stopwatch with laps, opt-in completion notifications
+  (packaged app only), optional local `Glass` sound (on by default), and restart persistence for
+  active sessions and stopwatches.
 - **File Shelf plugin**: drop files on the notch, then drag them into another app, send them with
   AirDrop, or zip and unzip them. Folders you use often can be pinned. When more than one plugin
   can take the files you drag (for example the shelf and Clipboard & OCR for an image), the notch
@@ -107,21 +116,23 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Camera Mirror plugin**: a live, mirrored webcam preview to check how you look before a call. The
   camera is on only while you watch a running preview, and macOS asks for access when you press
   *Start Mirror*.
-- **Microphone Mute plugin**: mute the system microphone with one click or from the Command Palette.
-  A badge with an **Unmute** button shows in the notch while muted, and mutes done elsewhere are
-  picked up. It needs no permission.
+- **Microphone Mute plugin**: mute the system microphone with one click, from the Command Palette,
+  or via an optional configurable global shortcut (recommended `⌥⇧M`, unset by default, no
+  Accessibility permission required). A badge with an **Unmute** button shows in the notch while
+  muted, and mutes done elsewhere are picked up. It needs no permission.
 - **Clipboard & OCR plugin**: a local history of what you copy (text, links and images) with
   search, pinning and filters for passwords and other sensitive copies. Images get their text
   recognized offline with Apple's Vision framework. Nothing leaves your Mac.
 - **Lyrics plugin**: synchronized lyrics for the track that is playing, found on
   [LRCLIB](https://lrclib.net) over HTTPS. The current line can also show in the notch, and the
   lyrics open in a window of their own.
-- **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor or Antigravity plan and implement it with
-  OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from the notch. See
-  [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
-- **Pull Requests plugin**: your open GitHub pull requests with their CI status, and the reviews
-  people asked you for. The notch shows failing checks and new review requests. The token is kept
-  in the Keychain and nothing is requested until you save one. See
+- **Dev Hub**: pick a Jira ticket and let Claude Code, Cursor, Antigravity or Codex CLI plan and
+  implement it with OpenSpec in its own `git worktree`. Approve or deny Claude Code's actions from
+  the notch. See [`docs/DEV_HUB.md`](docs/DEV_HUB.md).
+- **Pull Requests plugin**: your open GitHub pull requests or GitLab merge requests (REST API v4,
+  default `https://gitlab.com` or a validated self-hosted HTTPS host) with their CI status, and the
+  reviews people asked you for. The notch shows failing checks and new review requests. Tokens are
+  kept in the Keychain and nothing is requested until you save one. See
   [`docs/PR_MONITOR.md`](docs/PR_MONITOR.md).
 
 - **System HUD plugin**: volume, display brightness and keyboard backlight as an overlay in the
@@ -158,9 +169,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   the Command Palette, sorts it into folders and tags, and finds it again with instant search. The
   library is a local file and nothing is fetched from the network. macOS asks for the Automation
   permission of a browser when you press *Connect*.
-- **Tasks & Planner plugin**: local tasks and quick notes, and a week view where you drag a task onto
-  a day, next to that day's meetings. Everything is stored on your Mac; the calendar is read only
-  after you press *Connect Calendar*, and never written to.
+- **Tasks & Planner plugin**: local tasks and quick notes, a week view where you drag a task onto
+  a day next to that day's meetings, and optional Apple Reminders integration (read, create,
+  complete, and store-change updates via EventKit). Tasks and notes stay on your Mac; Calendar and
+  Reminders are accessed only after you press *Connect Calendar* or *Connect Reminders*.
 - **Audio Output plugin**: lists the sound output devices and switches the default one with a click
   or from the Command Palette. It follows changes made elsewhere.
 - **Audio Waveform plugin**: a live waveform of the system audio, captured with a Core Audio Process
@@ -180,10 +192,12 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 - **Voice Capture plugin**: say a command in Polish or English to add a task, a note or a reminder,
   create a calendar event, start a focus timer or Pomodoro, save the current browser tab, or keep the
   Mac awake. Speech is recognized on the Mac, by Apple's on-device recognizer or by a
-  [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) that you install and point to. Calendar
-  events, bookmarks and Keep Awake always wait for your confirmation. The global shortcut ⌥ Space is
-  optional and off by default. macOS asks for the microphone, speech recognition, Reminders and
-  Calendar permissions only when you first use the matching command.
+  [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) that you install and point to. An opt-in
+  model manager lets you download official `tiny`, `base`, or `small` GGML models from Hugging Face
+  (SHA-256 verified, stored with `0700`/`0600` permissions) only when you press *Download*.
+  Calendar events, bookmarks and Keep Awake always wait for your confirmation. The global shortcut
+  ⌥ Space is optional and off by default. macOS asks for the microphone, speech recognition,
+  Reminders and Calendar permissions only when you first use the matching command.
 - **Cloud Upload plugin**: drop one file to upload it to Google Drive or Dropbox and get a share
   link. It needs an OAuth access token that you paste in the plugin's settings; the token is kept in
   the Keychain, and nothing is sent until you drop a file after saving one. Limit: 100 MiB.
@@ -236,6 +250,22 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   notifications, so it uses zero private APIs, requests no Accessibility permission and ships with a
   no-op ingestor until a safe source is wired (see
   [`docs/spikes/notifications-inline-reply.md`](docs/spikes/notifications-inline-reply.md)).
+- **Launcher plugin**: fast local search across applications, files (`NSMetadataQuery` over your
+  home folder), curated System Settings panes, and clipboard text snippets (`0700`/`0600` JSON
+  store), with an optional `⌥⇧L` global shortcut (off by default, no Accessibility permission
+  required).
+- **Local API plugin & `notchctl` CLI**: publish Live Activities from shell scripts over a
+  same-UID `AF_UNIX` NDJSON socket (default `~/Library/Application Support/NotchHub/api.sock` on
+  macOS, `$XDG_RUNTIME_DIR/notchhub/api.sock` or `~/.local/share/notchhub/api.sock` on Linux;
+  override with `--socket <path>` or `NOTCH_API_SOCKET`). Local-only with zero network access. The
+  `notchctl` executable (`swift build --product notchctl`) also builds on Linux and supports:
+
+  ```bash
+  notchctl [--socket <path>] ping | list | clear | end <key>
+  notchctl [--socket <path>] publish --key <k> --title <t> [--icon <sym>] \
+    (--text <str> | --progress <0..1> | --countdown <sec> | --elapsed) \
+    [--priority <ambient|standard|timeSensitive>] [--ttl <sec>]
+  ```
 - **External plugins (`NotchPluginSDK 1.0.0`)**: third-party `.notchplugin` bundles run out of
   process over a bounded newline-delimited JSON protocol so a plugin crash cannot take down the
   notch. Every external bundle is untrusted and disabled by default, pinned to its executable
@@ -257,7 +287,8 @@ leave (your voice, your text, your files) with what actually happens:
 | Lyrics | The title, artist, album and length of the track that is playing, while the plugin is on | `lrclib.net` |
 | Weather | Your coordinates rounded to two decimals, or the city you typed, only while the Weather tab is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
 | Spotify and Apple Music | Nothing about you; the cover is downloaded from the address the player gives (Spotify only) | Spotify's image servers |
-| Pull Requests | Your GitHub token and the repositories you list, to read pull requests and checks | `api.github.com` |
+| Pull Requests (GitHub) | Your GitHub token and the repositories you list, to read pull requests and checks, only after you save a token | `api.github.com` |
+| Pull Requests (GitLab) | Your GitLab PAT (`PRIVATE-TOKEN` header) and the projects you list, via REST API v4 (`/api/v4/user`, `/api/v4/merge_requests`, `/api/v4/projects/:id/merge_requests`), redirects refused, only after you save a token | `gitlab.com` (default) or your configured HTTPS GitLab host |
 | AI Quota | Your key, to read usage: GitHub Copilot billing and Claude API organization costs. Codex is read from local files and sends nothing | `api.github.com`, `api.anthropic.com` |
 | Jira | Your token and your queries, to read tickets | your own Jira site |
 | Dev Hub agents | The ticket text goes to the CLI you chose (Claude Code, Cursor, Antigravity, Codex), which runs on your Mac and talks to its own provider as it always does | that provider, not Notch Hub |
@@ -265,17 +296,21 @@ leave (your voice, your text, your files) with what actually happens:
 | LAN Share | The file you drop, to whoever opens the link while the share is on. The link is plain HTTP on a private (RFC 1918) address of one of your network interfaces (such as 192.168.x.x on `en0`, then other private ones; non-private addresses are never used) and contains a random 256-bit token; anyone who can reach that address and sees the link, or the traffic, can download the file. Notch Hub sends nothing to the internet or to any server of ours. Off by default; the server exists only during a share, which ends after the first download (a setting, on by default), after a timeout of 1 to 60 minutes (5 by default) or when you press *Stop* | devices on your local network |
 | Quick Calc | A request for euro exchange rates (the base currency and the currency codes, nothing else), only when you press *Refresh* after turning manual refresh on in the plugin's settings. Off by default | `api.frankfurter.dev` |
 | Translate | Nothing. Text is translated on the Mac with language packs that are already installed, and the plugin never starts a language download. The clipboard is read only when you press *Translate Clipboard*; results are kept in memory and cleared when the plugin stops | nobody |
-| Voice Capture | Nothing. The microphone is read only while you capture; Apple's recognizer is forced to on-device recognition and refuses to run without its on-device model, and a `whisper.cpp` that you chose runs as a local process. The recording is not kept (a `whisper.cpp` run writes a temporary file that is deleted when it ends). What you confirm is written to Reminders or Calendar, which sync the way those apps do (for example with iCloud) | nobody (Reminders and Calendar are Apple's own sync) |
+| Voice Capture (transcription) | Nothing. The microphone is read only while you capture; Apple's recognizer is forced to on-device recognition and refuses to run without its on-device model, and a `whisper.cpp` that you chose runs as a local process. The recording is not kept (a `whisper.cpp` run writes a temporary file that is deleted when it ends). What you confirm is written to Reminders or Calendar, which sync the way those apps do (for example with iCloud) | nobody (Reminders and Calendar are Apple's own sync) |
+| Voice Capture (model downloads) | Only when you press *Download* in the plugin's settings: fetches the selected `ggerganov/whisper.cpp` GGML model (`tiny`, `base`, or `small`) over HTTPS (port 443 only, pinned SHA-256 and exact byte size). Nothing is downloaded automatically | `huggingface.co` (redirect allowlist: `*.hf.co`, `cdn-lfs*.huggingface.co`) |
 | Teleprompter | Nothing. The script is a local file. Whether a screen-sharing app can see it is a separate question; see the Teleprompter bullet above | nobody |
+| Local API / `notchctl` | Local-only same-UID `AF_UNIX` socket (`0700` dir, `0600` socket). Zero network traffic | nobody (local machine only) |
 
 Tokens and keys are kept in the Keychain, and a plugin that needs one makes no request until you
 save it. Things you start yourself can use the network without Notch Hub's help: a Shortcut you run,
 a command you type into Notch Terminal, or an `ffmpeg` you point File Converter to (File Converter
-passes it a local file only). Everything else (timers, shelf, calendar, clipboard and OCR, camera,
-microphone, downloads, bookmarks, tasks, audio, battery, Bluetooth, system monitor, hardware
-alerts, converter, color picker, window snapping, cleaning lock, eye break and notifications)
-works offline. External plugins you explicitly trust and enable run as separate executables that
-you chose to install.
+passes it a local file only). Everything else (timers and completion alerts/persistence, shelf,
+calendar, Reminders via on-device EventKit, clipboard and OCR, camera, microphone and its global
+shortcut, downloads, bookmarks, tasks, audio, battery, Bluetooth, system monitor, hardware alerts,
+converter, color picker, window snapping, cleaning lock, eye break, notifications, Launcher, custom
+priority order, and English/Polish localization) works offline — Calendar and Reminders sync only
+if you enable macOS/iCloud sync. External plugins you explicitly trust and enable run as separate
+executables that you chose to install.
 
 ## Needs real hardware
 
@@ -286,19 +321,23 @@ run on a Mac may show a bug:
 - **Audio:** Audio Waveform, Per-App Audio and the Equalizer have not run against a real Core Audio
   Process Tap, speakers, headsets or a call.
 - **Voice and text:** Voice Capture has not heard a real microphone, Apple's on-device models, a
-  `whisper.cpp` binary, Reminders, Calendar or the ⌥ Space shortcut. Translate has not met installed
-  language packs, and Quick Calc has not made its one request.
+  `whisper.cpp` binary, a live Hugging Face model download, Reminders, Calendar or the ⌥ Space
+  shortcut. Translate has not met installed language packs, and Quick Calc has not made its one
+  request.
 - **Permissions and prompts:** Local Network and firewall for LAN Share, Accessibility for Cleaning
-  Lock and Window Snapping, Screen Recording for the QR scanner, and Automation, Bluetooth, camera
-  and location prompts of the earlier plugins.
+  Lock and Window Snapping, Screen Recording for the QR scanner, EventKit Reminders & Calendar TCC
+  prompts in Tasks & Planner, notifications across relaunch for Timers, and Automation, Bluetooth,
+  camera and location prompts of the earlier plugins.
 - **Input and windows:** the Cleaning Lock keyboard and mouse block and its Esc exit, snapping real
-  windows (also across displays), and the Teleprompter on a Mac with a notch, over screen sharing,
-  with hover in windows that are not key.
+  windows (also across displays), the Mic Mute configurable global shortcut (`⌥⇧M`), the Launcher
+  (`NSMetadataQuery`, floating panel, `⌥⇧L`), and the Teleprompter on a Mac with a notch, over
+  screen sharing, with hover in windows that are not key.
 - **Accounts and the network:** Cloud Upload with a real Google Drive or Dropbox account, LAN Share
-  with a phone scanning the QR code, Weather, Lyrics and the AI quota providers.
+  with a phone scanning the QR code, Weather, Lyrics, GitHub/GitLab Pull Requests, Codex CLI live
+  runs, and the AI quota providers.
 - **Files and processes:** the file-drop chooser with a real drag from Finder, File Converter with a
-  real `ffmpeg` and real HEIC and WebP encoders, Shortcuts with your own shortcuts, and Notch
-  Terminal with real commands.
+  real `ffmpeg` and real HEIC and WebP encoders, Shortcuts with your own shortcuts, `notchctl` talking
+  to the packaged app's Local API socket, and Notch Terminal with real commands.
 
 The checklist with the exact things to try is in
 [`docs/ORCHESTRATION_PLAN.md`](docs/ORCHESTRATION_PLAN.md#hardware-verification-checklist).
@@ -394,7 +433,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | Path | Contents |
 | --- | --- |
 | `Sources/NotchPluginSDK` | The `NotchPlugin` protocol and everything a plugin may use |
-| `Sources/NotchCore` | Plugin registry, Live Activities, Command Palette, settings, window |
+| `Sources/NotchCore` | Plugin registry, Live Activities, Command Palette, settings, window, `Resources/Localizable.xcstrings` (`en`/`pl`) |
 | `Sources/PluginTimers` | Timers plugin and reference implementation |
 | `Sources/PluginFileShelf` | File Shelf plugin |
 | `Sources/PluginCalendar` | Calendar plugin; the only module that uses EventKit |
@@ -409,7 +448,9 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginBookmarks`, `Sources/PluginTasksPlanner` | Browser tabs and tasks; Tasks & Planner is the only module that uses SwiftData |
 | `Sources/PluginFileConverter`, `Sources/PluginCloudUpload`, `Sources/PluginLANShare` | The three plugins that take dropped files besides the shelf: convert, upload, share on the local network |
 | `Sources/PluginQuickCalc`, `Sources/PluginTranslate`, `Sources/PluginColorPickerQR`, `Sources/PluginShortcuts` | Calculator, translation, color picker with QR scan, Apple Shortcuts |
-| `Sources/PluginVoiceCapture`, `Sources/PluginTeleprompter`, `Sources/PluginNotifications` | Voice commands; the script under the camera; filtered notification queue (no private APIs) |
+| `Sources/PluginVoiceCapture`, `Sources/PluginTeleprompter`, `Sources/PluginNotifications` | Voice commands and opt-in `whisper.cpp` model manager; the script under the camera; filtered notification queue (no private APIs) |
+| `Sources/PluginLauncher` | Local app, file (`NSMetadataQuery`), System Settings and snippet launcher |
+| `Sources/PluginLocalAPI`, `Sources/NotchCTL` | Same-UID `AF_UNIX` NDJSON Live Activity API plugin and Linux-compatible `notchctl` CLI |
 | `Sources/PluginPerAppAudio`, `Sources/PluginEqualizer` | Per-app volume and the equalizer; each owns a Core Audio Process Tap |
 | `Sources/PluginNotchTerminal` | Commands from the notch |
 | `Sources/PluginCleaningLock`, `Sources/PluginEyeBreak`, `Sources/PluginWindowSnapping` | Wellbeing and window plugins; Cleaning Lock and Window Snapping use Accessibility |
@@ -418,9 +459,9 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginKeychain` | Keychain access that every plugin may use; Cloud Upload keeps its tokens there |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
-| `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs, CI status and review requests |
+| `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs and GitLab MRs (REST API v4), CI status and review requests |
 | `Sources/PluginAIQuota` | AI Quota plugin: usage of Copilot, Claude API organizations and Codex |
-| `Sources/NotchHubApp` | App entry point; `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
+| `Sources/NotchHubApp` | App entry point and `Resources/Localizable.xcstrings` (`en`/`pl`); `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
 | `Examples/SampleExternalPlugin` | Standalone SwiftPM template for building a `.notchplugin` bundle |
 | `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.0.0` versioning, wire protocol and external plugin guide |
 | `docs/spikes` | Go / No-Go spike reports for `#39` (notifications / inline reply) and `#42` (Lock Screen) |
