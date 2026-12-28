@@ -87,15 +87,15 @@
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
-      // The script reports its grandchild through a FIFO, and the fake `waitid` below waits for that
-      // event. No file is polled and no time budget decides whether the shell was fast enough.
-      let pidPipe = try ChildProcessEvents.PIDPipe(in: tempDir)
+      // The script publishes its grandchild's PID, and the fake `waitid` below waits for that event.
+      // No file is polled and no time budget decides whether the shell was fast enough.
+      let pidFile = try ChildProcessEvents.PIDFile(in: tempDir)
       let script = tempDir.appending(path: "spawn-child.sh")
       let body = """
         #!/bin/sh
         trap '' TERM
         /bin/sleep 60 &
-        echo $! > "\(pidPipe.path)"
+        \(pidFile.shellCommand(reporting: "$!"))
         wait
         """
       try Data(body.utf8).write(to: script)
@@ -106,7 +106,7 @@
       // while the grandchild is still alive.
       let watch = Mutex<ChildProcessEvents.ExitWatch?>(nil)
       let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
-        if let grandchild = pidPipe.blockingPID() {
+        if let grandchild = pidFile.blockingPID() {
           watch.withLock { $0 = ChildProcessEvents.ExitWatch(pid: grandchild) }
         }
         return (-1, EINVAL)
@@ -134,7 +134,7 @@
         .appending(path: "notchhub-shortcuts-waitmsg-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
-      let readyPipe = try ChildProcessEvents.PIDPipe(in: tempDir, named: "ready")
+      let readyFile = try ChildProcessEvents.PIDFile(in: tempDir, named: "ready")
       let script = tempDir.appending(path: "noisy.sh")
       // The shell writes to stderr (like a "Killed" job notice) before it is killed. It reports only
       // once its `sleep` runs: a kill that lands while the shell is still forking would leave that
@@ -144,7 +144,7 @@
         trap '' TERM
         echo oops >&2
         /bin/sleep 60 &
-        echo $! > "\(readyPipe.path)"
+        \(readyFile.shellCommand(reporting: "$!"))
         wait
         """
       try Data(body.utf8).write(to: script)
@@ -152,7 +152,7 @@
 
       // The fake `waitid` fails once the shell reported that it printed its notice and has a child.
       let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
-        _ = readyPipe.blockingPID()
+        _ = readyFile.blockingPID()
         return (-1, EINVAL)
       }
       let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Noisy"))

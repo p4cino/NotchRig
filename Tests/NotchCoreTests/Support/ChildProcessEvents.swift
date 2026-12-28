@@ -5,46 +5,80 @@
   /// Event-based waits for the real child processes some tests start, so that no test has to guess
   /// how long a shell needs to write a PID or how long the system needs to reap a killed process.
   ///
-  /// Each wait blocks one dispatch thread in `poll(2)` or `kevent(2)`. The 60 s limit only stops a
+  /// Each wait blocks one dispatch thread in `kevent(2)`. The 60 s limit only stops a
   /// broken run from hanging: it is never what a passing test waits for.
   enum ChildProcessEvents {
     static let limitMilliseconds: Int32 = 60_000
 
-    /// A FIFO a script writes the PID of its grandchild to (`echo $! > "$path"`). The test holds it
-    /// open for reading and writing, so the script's `open` never blocks and the PID is kept
-    /// until it is read, whenever the script writes it.
-    final class PIDPipe: Sendable {
+    /// A file a script publishes the PID of its grandchild in, and the test waits for without
+    /// polling: the script writes it under a temporary name and renames it
+    /// (`shellCommand(reporting:)`), so the final name never holds a partial value, and a kqueue on
+    /// the directory, registered before the script starts, reports the rename.
+    ///
+    /// It is a file and not a FIFO on purpose: a security agent that scans a new FIFO blocks on its
+    /// read until its own timeout, and every `exec` on the machine queues behind that scan.
+    final class PIDFile: Sendable {
       let path: String
-      private let descriptor: Int32
+      private let temporaryPath: String
+      private let directory: Int32
+      private let queue: Int32
 
       init(in directory: URL, named name: String = "grandchild.pid") throws {
         path = directory.appending(path: name).path
-        guard mkfifo(path, 0o600) == 0 else {
+        temporaryPath = path + ".tmp"
+        let watched = open(directory.path, O_EVTONLY)
+        guard watched >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let queue = kqueue()
+        guard queue >= 0 else {
+          close(watched)
           throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        descriptor = open(path, O_RDWR)
-        guard descriptor >= 0 else {
-          throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        var change = kevent(
+          ident: UInt(watched), filter: Int16(EVFILT_VNODE), flags: UInt16(EV_ADD | EV_CLEAR),
+          fflags: UInt32(NOTE_WRITE | NOTE_EXTEND | NOTE_LINK | NOTE_RENAME), data: 0, udata: nil)
+        guard kevent(queue, &change, 1, nil, 0, nil) == 0 else {
+          let failure = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+          close(queue)
+          close(watched)
+          throw failure
         }
+        self.directory = watched
+        self.queue = queue
       }
 
-      deinit { close(descriptor) }
+      deinit {
+        close(queue)
+        close(directory)
+      }
 
-      /// Blocks the calling thread until the script reports a PID. For a synchronous fake `waitid`.
-      func blockingPID() -> pid_t? {
-        var polled = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
-        guard poll(&polled, 1, ChildProcessEvents.limitMilliseconds) > 0 else { return nil }
-        var buffer = [UInt8](repeating: 0, count: 32)
-        let count = read(descriptor, &buffer, buffer.count)
-        guard count > 0 else { return nil }
-        let text = String(decoding: buffer.prefix(count), as: UTF8.self)
+      /// The shell command that publishes `expression` (for example `$!`) as the PID.
+      func shellCommand(reporting expression: String) -> String {
+        "echo \(expression) > '\(temporaryPath)' && mv '\(temporaryPath)' '\(path)'"
+      }
+
+      private func publishedPID() -> pid_t? {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
         guard let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0 else {
           return nil
         }
         return pid
       }
 
-      /// Suspends until the script reports a PID.
+      /// Blocks the calling thread until the script publishes a PID. For a synchronous fake
+      /// `waitid`. `nil` only after the limit.
+      func blockingPID() -> pid_t? {
+        let deadline = ContinuousClock.now + .milliseconds(ChildProcessEvents.limitMilliseconds)
+        while true {
+          if let pid = publishedPID() { return pid }
+          let remaining = ContinuousClock.now.duration(to: deadline)
+          guard remaining > .zero else { return nil }
+          var event = kevent()
+          var limit = timespec(tv_sec: Int(remaining.components.seconds) + 1, tv_nsec: 0)
+          _ = kevent(queue, nil, 0, &event, 1, &limit)
+        }
+      }
+
+      /// Suspends until the script publishes a PID.
       func reportedPID() async -> pid_t? {
         await withCheckedContinuation { continuation in
           DispatchQueue.global().async {

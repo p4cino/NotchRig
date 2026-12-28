@@ -185,7 +185,7 @@ struct FFmpegRunnerTests {
   }
 
   #if os(macOS)
-    /// Writes a shell script that starts a grandchild `sleep`, reports its PID through a FIFO and
+    /// Writes a shell script that starts a grandchild `sleep`, reports its PID through a file the test watches and
     /// waits, then runs it through `runner.runProcess` so the whole tree lives in one process
     /// group. The returned watch was registered while the grandchild was alive, so its exit cannot
     /// be missed, and nothing polls a file or a PID.
@@ -196,9 +196,10 @@ struct FFmpegRunnerTests {
       task: Task<(exitCode: Int32, stderr: String), any Error>,
       grandchildExit: ChildProcessEvents.ExitWatch
     ) {
-      let pidPipe = try ChildProcessEvents.PIDPipe(in: directory)
+      let pidFile = try ChildProcessEvents.PIDFile(in: directory)
       // `trap '' TERM` makes only SIGKILL work, which is what the runner must send.
-      let script = "trap '' TERM; /bin/sleep 60 & echo $! > '\(pidPipe.path)'; wait"
+      let script =
+        "trap '' TERM; /bin/sleep 60 & \(pidFile.shellCommand(reporting: "$!")); wait"
       let task = Task {
         try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
       }
@@ -207,7 +208,7 @@ struct FFmpegRunnerTests {
       let pid: pid_t
       let exit: ChildProcessEvents.ExitWatch
       do {
-        pid = try #require(await pidPipe.reportedPID(), "the script never reported its grandchild")
+        pid = try #require(await pidFile.reportedPID(), "the script never reported its grandchild")
         exit = try #require(ChildProcessEvents.ExitWatch(pid: pid))
       } catch {
         runner.cancelAll()
@@ -262,13 +263,13 @@ struct FFmpegRunnerTests {
     @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
       let directory = try makeTempDirectory("fc-ffmpeg-waitfail")
       defer { try? FileManager.default.removeItem(at: directory) }
-      let pidPipe = try ChildProcessEvents.PIDPipe(in: directory)
+      let pidFile = try ChildProcessEvents.PIDFile(in: directory)
 
       // The fake `waitid` fails with EINVAL, but only once the grandchild exists. It waits for the
       // script's report and registers the exit watch while the grandchild is still alive.
       let watch = Mutex<ChildProcessEvents.ExitWatch?>(nil)
       let runner = FFmpegRunner { _ in
-        if let grandchild = pidPipe.blockingPID() {
+        if let grandchild = pidFile.blockingPID() {
           watch.withLock { $0 = ChildProcessEvents.ExitWatch(pid: grandchild) }
         }
         return (-1, EINVAL)
@@ -276,7 +277,7 @@ struct FFmpegRunnerTests {
       // stderr is closed in the leader and kept away from the grandchild, so the runner's stderr
       // drain reaches EOF at once and the (fake) wait is what has to deal with a live process.
       let script =
-        "trap '' TERM; /bin/sleep 60 2>/dev/null & echo $! > '\(pidPipe.path)'; exec 2>&-; wait"
+        "trap '' TERM; /bin/sleep 60 2>/dev/null & \(pidFile.shellCommand(reporting: "$!")); exec 2>&-; wait"
 
       let started = ContinuousClock.now
       await #expect(

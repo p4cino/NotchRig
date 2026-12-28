@@ -38,16 +38,16 @@
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
-      // The script reports its grandchild through a FIFO the test already holds open, so the test
-      // waits for that event and not for a file to show up within a time budget.
-      let pidPipe = try ChildProcessEvents.PIDPipe(in: tempDir)
+      // The script publishes its grandchild's PID and the test is told by a directory watch it set
+      // up before the script started, so nothing waits for a file within a time budget.
+      let pidFile = try ChildProcessEvents.PIDFile(in: tempDir)
 
       let script = tempDir.appending(path: "spawn-child.sh")
       let body = """
         #!/bin/sh
         trap '' TERM
         /bin/sleep 60 &
-        echo $! > "\(pidPipe.path)"
+        \(pidFile.shellCommand(reporting: "$!"))
         wait
         """
       try Data(body.utf8).write(to: script)
@@ -61,7 +61,7 @@
       // A failed `#require` below must not leave the script and its `sleep 60` behind.
       defer { runner.cancelAll() }
 
-      let pid = try #require(await pidPipe.reportedPID())
+      let pid = try #require(await pidFile.reportedPID())
       #expect(kill(pid, 0) == 0)
 
       // Registered while the grandchild is alive, so its exit cannot be missed.
