@@ -286,7 +286,7 @@ struct SlackCallStatusTests {
   }
 
   @MainActor
-  @Test func aStartRefusedByAPauseIsSentWhenRefreshLiftsIt() async throws {
+  @Test func aStartRefusedByAPauseIsSentWhenThePauseEnds() async throws {
     let call = SlackFakeCall()
     let fixture = try SlackFixture(
       service: SlackFakeService(mentions: [
@@ -302,9 +302,129 @@ struct SlackCallStatusTests {
     await settle()
     #expect(fake.statuses.isEmpty, "Slack asked for a pause")
 
-    await fixture.clock.advance(by: 100)
-    model.refresh()
+    // No Refresh, no other event: the one waiting task sends it when the pause is over.
+    await fixture.clock.advance(by: 91)
     try await waitUntil { fake.statuses.count == 1 }
+  }
+
+  @MainActor
+  @Test func aClearRefusedByAPauseIsSentWhenThePauseEnds() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [
+        .failure(.rateLimited(until: Date(timeIntervalSinceReferenceDate: 120))), .success([]),
+      ]), callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+
+    model.tabDidAppear()
+    try await waitUntil { model.status != .idle && model.status != .loading }
+    await settle()
+    call.isInCall = false
+    await settle()
+    #expect(fake.statuses.count == 1)
+
+    await fixture.clock.advance(by: 121)
+    try await waitUntil { fake.statuses.count == 2 }
+    #expect(fake.statuses[1] == .cleared)
+  }
+
+  @MainActor
+  @Test func aRateLimitedCallRequestWaitsForThePauseAndDoesNotLoop() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    fake.set { $0.statusError = .rateLimited(until: Date(timeIntervalSinceReferenceDate: 60)) }
+    call.isInCall = true
+    try await waitUntil { model.notice == SlackError.rateLimited(until: nil).description }
+    try await settled(model)
+    #expect(fake.read(\.tokens).count == 1)
+    #expect(fixture.clock.sleeperCount == 1, "the single waiting task")
+
+    fake.set { $0.statusError = nil }
+    await fixture.clock.advance(by: 30)
+    #expect(fake.statuses.isEmpty)
+    await fixture.clock.advance(by: 31)
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+    #expect(fixture.clock.sleeperCount == 0, "nothing is left armed")
+  }
+
+  @MainActor
+  @Test func theWaitingTaskIsGoneWhenThePluginStopsOrTheCallChanges() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [
+        .failure(.rateLimited(until: Date(timeIntervalSinceReferenceDate: 600)))
+      ]), callStatus: true, call: call)
+    let model = try #require(fixture.model)
+    model.tabDidAppear()
+    try await waitUntil { model.status != .idle && model.status != .loading }
+    await settle()
+    call.isInCall = true
+    await settle()
+    #expect(fixture.clock.sleeperCount >= 1)
+
+    fixture.hub.plugins.setEnabled(false, for: fixture.pluginID)
+    await settle()
+    #expect(fixture.clock.sleeperCount == 0)
+    #expect(fixture.fake?.statuses.isEmpty == true)
+  }
+
+  @MainActor
+  @Test func aPollThatHaltsForAnotherReasonDoesNotBlockTheCallStatus() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [.failure(.missingScope)]), callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    model.tabDidAppear()
+    try await waitUntil { model.status == .failed(SlackError.missingScope.description) }
+    await settle()
+    #expect(!model.isPolling)
+
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+    call.isInCall = false
+    try await waitUntil { fake.statuses.count == 2 }
+    #expect(fake.statuses[1] == .cleared)
+  }
+
+  @MainActor
+  @Test func aTokenRejectedByTheMentionPollStopsTheCallStatus() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [.failure(.unauthorized)]), callStatus: true, call: call)
+    let model = try #require(fixture.model)
+    model.tabDidAppear()
+    try await waitUntil { model.status == .failed(SlackError.unauthorized.description) }
+    await settle()
+    call.isInCall = true
+    await settle()
+    #expect(fixture.fake?.statuses.isEmpty == true)
+  }
+
+  @MainActor
+  @Test func aUserClickWhileACallRequestIsInFlightSaysSoInsteadOfVanishing() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    let gate = SlackGate()
+    fake.set { $0.statusGate = gate }
+    call.isInCall = true
+    try await waitUntil { gate.waiting == 1 }
+
+    model.clearStatus()
+    #expect(model.notice?.contains("still running") == true)
+    gate.open()
+    try await settled(model)
+    #expect(fake.statuses.count == 1, "only the call's request ran")
   }
 
   @MainActor
