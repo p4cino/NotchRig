@@ -16,6 +16,16 @@ final class VoiceCaptureModel {
   private(set) var hotkeyConflict = false
   private(set) var isHotkeyRegistered = false
   let modelManager: VoiceModelManager
+  /// The recording the user can read, summarize and hand on after `beginRecording()`.
+  let workspace: VoiceTranscriptWorkspace
+
+  /// What a capture does with its transcript.
+  enum CaptureMode: Sendable {
+    /// Parse it into an action (the default).
+    case command
+    /// Keep it as text in the workspace. Nothing is parsed or executed.
+    case recording
+  }
 
   var preferences: VoiceCapturePreferences {
     didSet {
@@ -46,6 +56,7 @@ final class VoiceCaptureModel {
   @ObservationIgnored private let time: VoiceTimeSource
 
   @ObservationIgnored private var isStopped = false
+  @ObservationIgnored private var lastCaptureMode = CaptureMode.command
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var captureTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
@@ -61,7 +72,10 @@ final class VoiceCaptureModel {
     hotkey: any VoiceHotkeyRegistrar,
     time: VoiceTimeSource,
     modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
-    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+    summarizer: any VoiceSummarizer = UnavailableVoiceSummarizer(),
+    agentHandoff: any VoiceAgentHandoff = UnavailableVoiceAgentHandoff(),
+    folderChooser: any VoiceFolderChooser = NoOpVoiceFolderChooser()
   ) {
     self.context = context
     self.transcriber = transcriber
@@ -74,6 +88,13 @@ final class VoiceCaptureModel {
     self.modelManager = VoiceModelManager(
       modelsDirectory: modelsDirectory,
       downloader: modelDownloader
+    )
+    self.workspace = VoiceTranscriptWorkspace(
+      context: context,
+      summarizer: summarizer,
+      dispatcher: dispatcher,
+      agentHandoff: agentHandoff,
+      folderChooser: folderChooser
     )
     preferences = context.preference(forKey: Self.preferencesKey) ?? VoiceCapturePreferences()
 
@@ -114,13 +135,41 @@ final class VoiceCaptureModel {
     }
   }
 
+  /// Records speech and keeps the transcript as text in `workspace`, without parsing it into an
+  /// action. Summaries and hand-offs are separate buttons on that text.
+  func beginRecording() {
+    guard !isStopped, context.isActive else { return }
+    switch phase {
+    case .listening, .transcribing, .executing: return
+    case .idle, .awaitingConfirmation, .completed, .failed: break
+    }
+    startCapture(mode: .recording)
+  }
+
+  /// Asks the on-device model for a summary of the open recording. The user pressed the button.
+  func summarizeRecording() {
+    guard !isStopped, context.isActive else { return }
+    workspace.summarize(
+      useFoundationModels: preferences.useFoundationModels, language: preferences.language)
+  }
+
   /// Starts a lazy, fully offline capture cycle.
   func beginCapture() {
+    startCapture(mode: .command)
+  }
+
+  /// Repeats the capture that just failed, as a command or as a recording.
+  func retryCapture() {
+    startCapture(mode: lastCaptureMode)
+  }
+
+  private func startCapture(mode: CaptureMode) {
     guard !isStopped, context.isActive else { return }
     if case .listening = phase { return }
     if case .transcribing = phase { return }
     if case .executing = phase { return }
 
+    lastCaptureMode = mode
     cancelBackgroundTasks()
     generation += 1
     let currentGeneration = generation
@@ -147,7 +196,8 @@ final class VoiceCaptureModel {
     refreshCommands()
 
     captureTask = context.run { [weak self] in
-      await self?.runCaptureFlow(preferences: activePreferences, generation: currentGeneration)
+      await self?.runCaptureFlow(
+        preferences: activePreferences, generation: currentGeneration, mode: mode)
     }
   }
 
@@ -198,6 +248,7 @@ final class VoiceCaptureModel {
     generation += 1
     cancelBackgroundTasks()
     modelManager.stop()
+    workspace.stop()
     transcriber.stop()
     hotkey.unregister()
     isHotkeyRegistered = false
@@ -208,8 +259,9 @@ final class VoiceCaptureModel {
 
   // MARK: Capture & parse pipeline
 
-  private func runCaptureFlow(preferences: VoiceCapturePreferences, generation expected: Int) async
-  {
+  private func runCaptureFlow(
+    preferences: VoiceCapturePreferences, generation expected: Int, mode: CaptureMode
+  ) async {
     // 1. Lazily request Microphone permission through PluginContext.
     do {
       let micGranted = try await context.requestAccess(to: .microphone) { [permissions] in
@@ -283,6 +335,11 @@ final class VoiceCaptureModel {
 
     guard isCurrent(expected) else { return }
 
+    if mode == .recording {
+      finishRecording(transcript, generation: expected)
+      return
+    }
+
     let trimmed = VoiceTextSanitizer.cleanField(transcript, maxLength: VoiceIntent.maxNotesLength)
     guard !trimmed.isEmpty else {
       fail(.emptyTranscript)
@@ -327,6 +384,19 @@ final class VoiceCaptureModel {
     publishExecutingActivity(for: intent)
     refreshCommands()
     await execute(intent, generation: expected)
+  }
+
+  /// Opens the recording in the workspace. Nothing is parsed, saved or sent.
+  private func finishRecording(_ transcript: String, generation expected: Int) {
+    guard isCurrent(expected) else { return }
+    guard !VoiceTranscriptText.normalized(transcript).isEmpty else {
+      fail(.emptyTranscript)
+      return
+    }
+    workspace.open(transcript: transcript)
+    phase = .idle
+    context.endActivity(key: Self.activityKey)
+    refreshCommands()
   }
 
   private func enterConfirmation(for intent: VoiceIntent, timeoutSeconds: Int) {
@@ -633,7 +703,15 @@ final class VoiceCaptureModel {
         systemImage: "mic"
       ) { [weak self] in
         self?.triggerFromShortcut()
-      }
+      },
+      PluginCommand(
+        key: "voice.record",
+        title: "Record Voice Note",
+        keywords: ["voice", "record", "dictate", "summary", "nagranie", "notatka", "podsumowanie"],
+        systemImage: "waveform"
+      ) { [weak self] in
+        self?.beginRecording()
+      },
     ]
 
     switch phase {

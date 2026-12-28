@@ -36,7 +36,11 @@ public final class VoiceCapturePlugin: NotchPlugin {
     let time: VoiceTimeSource
     let modelDownloader: any VoiceModelDownloader
     let modelsDirectory: URL
+    let summarizer: any VoiceSummarizer
+    let agentHandoff: any VoiceAgentHandoff
+    let folderChooser: any VoiceFolderChooser
 
+    @MainActor
     init(
       transcriber: any VoiceTranscriber,
       intentParser: any VoiceIntentParser,
@@ -46,7 +50,10 @@ public final class VoiceCapturePlugin: NotchPlugin {
       hotkey: any VoiceHotkeyRegistrar,
       time: VoiceTimeSource,
       modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
-      modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+      modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+      summarizer: any VoiceSummarizer = UnavailableVoiceSummarizer(),
+      agentHandoff: any VoiceAgentHandoff = UnavailableVoiceAgentHandoff(),
+      folderChooser: any VoiceFolderChooser = NoOpVoiceFolderChooser()
     ) {
       self.transcriber = transcriber
       self.intentParser = intentParser
@@ -57,6 +64,9 @@ public final class VoiceCapturePlugin: NotchPlugin {
       self.time = time
       self.modelDownloader = modelDownloader
       self.modelsDirectory = modelsDirectory
+      self.summarizer = summarizer
+      self.agentHandoff = agentHandoff
+      self.folderChooser = folderChooser
     }
   }
 
@@ -76,7 +86,10 @@ public final class VoiceCapturePlugin: NotchPlugin {
       hotkey: services.hotkey,
       time: services.time,
       modelDownloader: services.modelDownloader,
-      modelsDirectory: services.modelsDirectory
+      modelsDirectory: services.modelsDirectory,
+      summarizer: services.summarizer,
+      agentHandoff: services.agentHandoff,
+      folderChooser: services.folderChooser
     )
   }
 
@@ -86,7 +99,15 @@ public final class VoiceCapturePlugin: NotchPlugin {
   }
 
   #if os(macOS)
-    public convenience init(dispatcher: VoicePluginDispatcher = .unavailable) {
+    ///
+    /// - Parameter agentHandoff: Resolves the AI Agents plugin when the user sends a transcript to
+    ///   an agent. The default has no agents.
+    public convenience init(
+      dispatcher: VoicePluginDispatcher = .unavailable,
+      agentHandoff: @escaping @MainActor () -> any VoiceAgentHandoff = {
+        UnavailableVoiceAgentHandoff()
+      }
+    ) {
       self.init(makeServices: {
         Services(
           transcriber: CompositeVoiceTranscriber(),
@@ -97,7 +118,10 @@ public final class VoiceCapturePlugin: NotchPlugin {
           hotkey: CarbonHotkeyRegistrar(),
           time: .system,
           modelDownloader: URLSessionVoiceModelDownloader(),
-          modelsDirectory: VoiceModelManager.defaultModelsDirectory()
+          modelsDirectory: VoiceModelManager.defaultModelsDirectory(),
+          summarizer: FoundationModelsVoiceSummarizer(),
+          agentHandoff: agentHandoff(),
+          folderChooser: MacVoiceFolderChooser()
         )
       })
     }

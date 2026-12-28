@@ -76,13 +76,21 @@
             .font(.caption)
             .foregroundStyle(.orange)
             .lineLimit(3)
-          Button("Try Again", systemImage: "mic.fill", action: model.beginCapture)
+          Button("Try Again", systemImage: "mic.fill", action: model.retryCapture)
             .buttonStyle(.notchProminent)
         }
       }
     }
 
-    private var idleContent: some View {
+    @ViewBuilder private var idleContent: some View {
+      if model.workspace.isOpen {
+        VoiceTranscriptView(model: model)
+      } else {
+        startContent
+      }
+    }
+
+    private var startContent: some View {
       VStack(alignment: .leading, spacing: 8) {
         Text("Speak a command in Polish or English. Audio stays on this Mac.")
           .font(.caption)
@@ -91,6 +99,7 @@
         HStack(spacing: 8) {
           Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
             .buttonStyle(.notchProminent)
+          Button("Record Note", systemImage: "waveform", action: model.beginRecording)
           if model.hotkeyConflict {
             Text("⌥ Space conflict")
               .font(.caption2)
