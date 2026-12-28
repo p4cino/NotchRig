@@ -849,8 +849,12 @@ action.
 
 `Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
 holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, system audio
-recording, location and others), the App Intents metadata and the Sparkle feed. `Scripts/build-dmg.sh` wraps it in a
-`.dmg`. The release workflow (tag `v*`) runs the same quality gate as development, then builds,
+recording, location and others), the App Intents metadata and the Sparkle feed. Before code signing,
+it calls `Scripts/extract-app-intents.sh` to extract `Contents/Resources/Metadata.appintents` via
+`appintentsmetadataprocessor` (two-step `NotchCore` to `NotchHubApp` extraction from Release
+`.swiftconstvalues`, falling back to `swiftc -typecheck -wmo -parse-as-library -emit-const-values`
+when Release const values are absent) so the metadata is sealed inside the bundle signature.
+`Scripts/build-dmg.sh` wraps it in a `.dmg`. The release workflow (tag `v*`) runs the same quality gate as development, then builds,
 signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, a ready Homebrew cask
 (stable releases only) and a rolling appcast.
 
@@ -928,9 +932,11 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   AppKit hands the drag from the window's drop view to the SwiftUI tiles, that the left mouse button
   stays pressed throughout an external drag, and how a folder's URL looks are all assumed.
 - Hosted runners have no camera housing, so notch mode has to be checked on a real MacBook.
-- `swift build` does not extract App Intents metadata. The Focus filter shows up in System Settings
-  only in a packaged app (`Scripts/build-app.sh`), and the packaged app has not been tried on a Mac
-  with a Focus yet.
+- `swift build` alone does not bundle App Intents metadata. `Scripts/build-app.sh` now extracts
+  `Contents/Resources/Metadata.appintents` via `Scripts/extract-app-intents.sh` (validated to contain
+  `NotchFocusFilterIntent`, `FocusPluginEntity`, `FocusFilterCategory`, `FocusFilterContext` and
+  `FocusPluginQuery`) and seals it before signing; interactive verification of the Focus filter in
+  System Settings › Focus on a Mac with a Focus is still open.
 - No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
 - The usage descriptions are in `Packaging/Info.plist.template`, and the entitlements for Apple Events
   the camera, Bluetooth and location are in `Packaging/NotchHub.entitlements`. Ad-hoc builds do not use the
