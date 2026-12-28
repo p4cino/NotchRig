@@ -180,7 +180,7 @@ lists are done or planned. What is not:
 | --- | --- | --- |
 | No release exists; competitors advertise a signed and notarized build | `DIST-02` (`#43`, Wave 7) | Optional signing/notarization workflow is merged (`#92`); configure the 6 secrets and publish a first tag. |
 | Launcher: search apps, files and settings, snippets, from one shortcut | `PLG-UTIL-09` (`#68`), with `CORE-07` and `PLG-UTIL-08` | Needs the global shortcut first. |
-| Apple's camera island on the new MacBook Pro | `CORE-12` (`#66`) (spike) | Verify the hardware and its API before any design. |
+| Apple's camera island on the new MacBook Pro | `CORE-12` (`#66`) (spike) | **Wait for hardware / Defer** ([`docs/spikes/camera-island-geometry.md`](spikes/camera-island-geometry.md)): available `Mac17,8` is a standard Liquid Retina XDR notch Mac and `MacOSX.sdk 27.3` adds no cutout/island API beyond `safeAreaInsets` / `auxiliaryTop*Area`; keep `#66` open pending real hardware. |
 | Settings per display | `CORE-13` (`#67`) | Low priority. |
 | iPhone and Android companion | `PLG-COM-08` (`#71`) (spike) | `#40` is merged, so it can start. |
 | "Playing Next" queue | `PLG-MEDIA-08` (`#69`) | After `PLG-MEDIA-03`. |
