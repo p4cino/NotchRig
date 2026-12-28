@@ -40,6 +40,7 @@ public final class PluginRegistry {
 
   @ObservationIgnored private var factories: [PluginID: @MainActor () -> any NotchPlugin] = [:]
   @ObservationIgnored private var activations: [PluginID: Activation] = [:]
+  @ObservationIgnored private var isActivationDeferred = false
   private let settings: NotchSettings
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
@@ -69,8 +70,25 @@ public final class PluginRegistry {
     }
     factories[manifest.id] = make
     entries.append(Entry(manifest: manifest, state: .disabled))
-    if settings.isEnabled(manifest) {
+    if settings.isEnabled(manifest), !isActivationDeferred {
       activate(manifest)
+    }
+  }
+
+  /// Registers plugins from now on without starting any, until `resumeActivation()`. The first-run
+  /// onboarding uses it so that a plugin the user is about to switch off is never created. Choices
+  /// made meanwhile are stored but not applied.
+  public func deferActivation() {
+    isActivationDeferred = true
+  }
+
+  /// Starts every plugin that is enabled and not running, then lets later registrations and
+  /// choices take effect at once. Does nothing if activation was not deferred.
+  public func resumeActivation() {
+    guard isActivationDeferred else { return }
+    isActivationDeferred = false
+    for entry in entries where entry.state == .disabled && settings.isEnabled(entry.manifest) {
+      activate(entry.manifest)
     }
   }
 
@@ -83,6 +101,7 @@ public final class PluginRegistry {
   public func setEnabled(_ isEnabled: Bool, for plugin: PluginID) {
     guard let manifest = manifest(of: plugin) else { return }
     settings.setEnabled(isEnabled, for: plugin)
+    guard !isActivationDeferred else { return }
     if isEnabled {
       activate(manifest)
     } else {

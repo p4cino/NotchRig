@@ -13,6 +13,12 @@ public final class NotchHub {
   public let globalShortcut: GlobalShortcutController
   public let host = NotchHostModel()
 
+  /// The group each built-in plugin was registered in, which the onboarding lists them by. Set by
+  /// the app after it registers its plugins.
+  public var onboardingGroups: [PluginID: OnboardingGroup] = [:]
+  /// Opens the onboarding window. Set by the app; `nil` where there is no window to open.
+  public var onboardingPresenter: (@MainActor () -> Void)?
+
   public init(
     store: any KeyValueStore,
     launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService(),
@@ -44,6 +50,16 @@ public final class NotchHub {
       settings: settings,
       registrar: globalShortcutRegistrar
     )
+  }
+
+  /// A fresh onboarding over the plugins registered so far.
+  public func makeOnboardingController() -> OnboardingController {
+    OnboardingController(plugins: plugins, settings: settings, groups: onboardingGroups)
+  }
+
+  /// Opens the onboarding window, for the button in Settings.
+  public func presentOnboarding() {
+    onboardingPresenter?()
   }
 
   /// Active Focus filter controlling plugin visibility and Live Activity filtering without
