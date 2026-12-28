@@ -211,7 +211,151 @@
           in: NotchSettings.visibleActivityLimits
         )
         .accessibilityIdentifier("settings.visibleActivityLimit")
+
+        activityPriorityOrderControls
       }
+    }
+
+    @ViewBuilder
+    private var activityPriorityOrderControls: some View {
+      let order = settings.values.activityPriorityOrder
+      let available = availablePriorityPlugins
+
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Priority Order")
+          .font(.subheadline.weight(.medium))
+          .accessibilityIdentifier("settings.activityPriorityOrder.header")
+
+        if order.isEmpty {
+          Text("Default order (most recently started first).")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("settings.activityPriorityOrder.empty")
+        } else {
+          VStack(spacing: 4) {
+            ForEach(Array(order.enumerated()), id: \.element) { index, pluginID in
+              priorityOrderRow(index: index, count: order.count, pluginID: pluginID)
+            }
+          }
+          .accessibilityIdentifier("settings.activityPriorityOrder.list")
+        }
+
+        HStack(spacing: 8) {
+          Menu("Add Plugin…") {
+            ForEach(available) { entry in
+              Button(entry.manifest.name) {
+                addPriorityOrderItem(entry.id)
+              }
+              .accessibilityIdentifier("settings.activityPriorityOrder.add.\(entry.id.rawValue)")
+            }
+          }
+          .disabled(available.isEmpty)
+          .accessibilityIdentifier("settings.activityPriorityOrder.add")
+
+          Spacer()
+
+          Button("Reset to Default") {
+            settings.values.activityPriorityOrder = []
+          }
+          .disabled(order.isEmpty)
+          .accessibilityIdentifier("settings.activityPriorityOrder.reset")
+        }
+
+        Text(
+          "Higher plugins win ties when activities share the same priority and Smart Context "
+            + "relevance. Critical activities and Focus filters always apply first."
+        )
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("settings.activityPriorityOrder.footnote")
+      }
+      .padding(.top, 4)
+    }
+
+    private func priorityOrderRow(index: Int, count: Int, pluginID: PluginID) -> some View {
+      let name = pluginDisplayName(for: pluginID)
+      return HStack(spacing: 8) {
+        Text("\(index + 1).")
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+          .frame(width: 24, alignment: .trailing)
+          .accessibilityHidden(true)
+
+        Text(name)
+          .lineLimit(1)
+          .truncationMode(.tail)
+
+        Spacer()
+
+        Button {
+          movePriorityOrderItem(at: index, offset: -1)
+        } label: {
+          Image(systemName: "arrow.up")
+        }
+        .buttonStyle(.borderless)
+        .disabled(index == 0)
+        .help("Move Up")
+        .accessibilityLabel("Move \(name) up")
+        .accessibilityIdentifier("settings.activityPriorityOrder.moveUp.\(pluginID.rawValue)")
+
+        Button {
+          movePriorityOrderItem(at: index, offset: 1)
+        } label: {
+          Image(systemName: "arrow.down")
+        }
+        .buttonStyle(.borderless)
+        .disabled(index == count - 1)
+        .help("Move Down")
+        .accessibilityLabel("Move \(name) down")
+        .accessibilityIdentifier("settings.activityPriorityOrder.moveDown.\(pluginID.rawValue)")
+
+        Button(role: .destructive) {
+          removePriorityOrderItem(pluginID)
+        } label: {
+          Image(systemName: "minus.circle")
+        }
+        .buttonStyle(.borderless)
+        .help("Remove")
+        .accessibilityLabel("Remove \(name) from priority order")
+        .accessibilityIdentifier("settings.activityPriorityOrder.remove.\(pluginID.rawValue)")
+      }
+      .accessibilityIdentifier("settings.activityPriorityOrder.row.\(pluginID.rawValue)")
+    }
+
+    private var availablePriorityPlugins: [PluginRegistry.Entry] {
+      guard
+        settings.values.activityPriorityOrder.count < NotchSettings.maxActivityPriorityOrderCount
+      else { return [] }
+      let existing = Set(settings.values.activityPriorityOrder)
+      return hub.plugins.entries
+        .filter { !existing.contains($0.id) }
+        .sorted {
+          let comparison = $0.manifest.name.localizedStandardCompare($1.manifest.name)
+          return comparison == .orderedSame
+            ? $0.id.rawValue < $1.id.rawValue
+            : comparison == .orderedAscending
+        }
+    }
+
+    private func pluginDisplayName(for plugin: PluginID) -> String {
+      hub.plugins.entries.first { $0.id == plugin }?.manifest.name ?? plugin.rawValue
+    }
+
+    private func movePriorityOrderItem(at index: Int, offset: Int) {
+      var order = settings.values.activityPriorityOrder
+      let destination = index + offset
+      guard order.indices.contains(index), order.indices.contains(destination) else { return }
+      order.swapAt(index, destination)
+      settings.values.activityPriorityOrder = order
+    }
+
+    private func removePriorityOrderItem(_ plugin: PluginID) {
+      settings.values.activityPriorityOrder.removeAll { $0 == plugin }
+    }
+
+    private func addPriorityOrderItem(_ plugin: PluginID) {
+      guard !settings.values.activityPriorityOrder.contains(plugin) else { return }
+      settings.values.activityPriorityOrder.append(plugin)
     }
 
     private var privacySection: some View {
