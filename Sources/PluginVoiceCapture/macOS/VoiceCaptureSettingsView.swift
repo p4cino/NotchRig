@@ -33,12 +33,15 @@
         availabilityNote
 
         Toggle(
-          "Use Apple Foundation Models for intent parsing",
+          "Use Apple Foundation Models for intent parsing and summaries",
           isOn: $model.preferences.useFoundationModels
         )
-        Text("Falls back automatically to the deterministic PL/EN parser when unavailable.")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
+        Text(
+          "Commands fall back to the deterministic PL/EN parser when the model is unavailable. "
+            + "A summary never does by itself: you choose the plain summary."
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
 
         Toggle("Enable global shortcut (⌥ Space)", isOn: $model.preferences.hotkeyEnabled)
         if model.hotkeyConflict {
@@ -46,6 +49,8 @@
             .font(.caption2)
             .foregroundStyle(.orange)
         }
+
+        VoiceInsertSettingsSection(insertion: model.insertion)
 
         Stepper(
           "Confirmation timeout: \(model.preferences.confirmationTimeoutSeconds)s",

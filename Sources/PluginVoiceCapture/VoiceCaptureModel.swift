@@ -16,6 +16,10 @@ final class VoiceCaptureModel {
   private(set) var hotkeyConflict = false
   private(set) var isHotkeyRegistered = false
   let modelManager: VoiceModelManager
+  /// Insert-into-active-app flow for dictations (PLG-VOICE-06).
+  let insertion: VoiceInsertionModel
+  /// The recording the user can read, summarize and hand on after `beginRecording()`.
+  let workspace: VoiceTranscriptWorkspace
 
   var preferences: VoiceCapturePreferences {
     didSet {
@@ -46,6 +50,7 @@ final class VoiceCaptureModel {
   @ObservationIgnored private let time: VoiceTimeSource
 
   @ObservationIgnored private var isStopped = false
+  @ObservationIgnored private var lastCaptureMode = VoiceCaptureMode.command
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var captureTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
@@ -61,7 +66,11 @@ final class VoiceCaptureModel {
     hotkey: any VoiceHotkeyRegistrar,
     time: VoiceTimeSource,
     modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
-    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory()
+    modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+    insertServices: VoiceInsertServices? = nil,
+    summarizer: any VoiceSummarizer = UnavailableVoiceSummarizer(),
+    agentHandoff: any VoiceAgentHandoff = UnavailableVoiceAgentHandoff(),
+    folderChooser: any VoiceFolderChooser = NoOpVoiceFolderChooser()
   ) {
     self.context = context
     self.transcriber = transcriber
@@ -75,6 +84,18 @@ final class VoiceCaptureModel {
       modelsDirectory: modelsDirectory,
       downloader: modelDownloader
     )
+    self.insertion = VoiceInsertionModel(
+      context: context,
+      services: insertServices ?? .unavailable,
+      time: time
+    )
+    self.workspace = VoiceTranscriptWorkspace(
+      context: context,
+      summarizer: summarizer,
+      dispatcher: dispatcher,
+      agentHandoff: agentHandoff,
+      folderChooser: folderChooser
+    )
     preferences = context.preference(forKey: Self.preferencesKey) ?? VoiceCapturePreferences()
 
     self.modelManager.bind(
@@ -87,6 +108,10 @@ final class VoiceCaptureModel {
         self.preferences.whisperModelPath = ""
       }
     )
+
+    self.insertion.bind(onChange: { [weak self] in
+      self?.insertionDidChange()
+    })
 
     // Register global hotkey ONLY when the user explicitly opted in via Settings.
     if preferences.hotkeyEnabled {
@@ -114,13 +139,56 @@ final class VoiceCaptureModel {
     }
   }
 
-  /// Starts a lazy, fully offline capture cycle.
+  /// Starts a lazy, fully offline capture cycle that is parsed into an action.
   func beginCapture() {
+    startCapture(mode: .command)
+  }
+
+  /// Starts a dictation: the transcript is kept for "Insert into active app" instead of being parsed.
+  func beginDictation() {
+    startCapture(mode: .dictation)
+  }
+
+  /// Records speech and keeps the transcript as text in `workspace`, without parsing it into an
+  /// action. Summaries and hand-offs are separate buttons on that text.
+  func beginRecording() {
+    startCapture(mode: .recording)
+  }
+
+  /// Asks the on-device model for a summary of the open recording. The user pressed the button.
+  func summarizeRecording() {
+    guard !isStopped, context.isActive else { return }
+    workspace.summarize(
+      useFoundationModels: preferences.useFoundationModels, language: preferences.language)
+  }
+
+  /// Repeats the capture that just failed, in the mode it had.
+  func retryCapture() {
+    startCapture(mode: lastCaptureMode)
+  }
+
+  /// Entry point of the Dictate command: starts, or stops listening when already listening.
+  func triggerDictation() {
+    guard !isStopped, context.isActive else { return }
+    switch phase {
+    case .idle, .completed, .failed:
+      beginDictation()
+    case .listening:
+      finishListening()
+    case .transcribing, .awaitingConfirmation, .executing:
+      break
+    }
+  }
+
+  private func startCapture(mode: VoiceCaptureMode) {
     guard !isStopped, context.isActive else { return }
     if case .listening = phase { return }
     if case .transcribing = phase { return }
     if case .executing = phase { return }
+    // Recording again replaces the open note, and that would cancel an agent it started.
+    if mode == .recording, workspace.isAgentRunning { return }
 
+    lastCaptureMode = mode
     cancelBackgroundTasks()
     generation += 1
     let currentGeneration = generation
@@ -142,12 +210,18 @@ final class VoiceCaptureModel {
       return
     }
 
+    switch mode {
+    case .dictation: insertion.beginDictation()
+    case .command, .recording: insertion.discard()
+    }
+
     phase = .listening(partialTranscript: "")
-    publishListeningActivity(partial: "")
+    publishListeningActivity(partial: "", isRecording: mode == .recording)
     refreshCommands()
 
     captureTask = context.run { [weak self] in
-      await self?.runCaptureFlow(preferences: activePreferences, generation: currentGeneration)
+      await self?.runCaptureFlow(
+        preferences: activePreferences, mode: mode, generation: currentGeneration)
     }
   }
 
@@ -185,6 +259,7 @@ final class VoiceCaptureModel {
     generation += 1
     cancelBackgroundTasks()
     transcriber.stop()
+    insertion.discard()
     phase = .idle
     context.endActivity(key: Self.activityKey)
     refreshCommands()
@@ -198,6 +273,8 @@ final class VoiceCaptureModel {
     generation += 1
     cancelBackgroundTasks()
     modelManager.stop()
+    workspace.stop()
+    insertion.stop()
     transcriber.stop()
     hotkey.unregister()
     isHotkeyRegistered = false
@@ -208,8 +285,11 @@ final class VoiceCaptureModel {
 
   // MARK: Capture & parse pipeline
 
-  private func runCaptureFlow(preferences: VoiceCapturePreferences, generation expected: Int) async
-  {
+  private func runCaptureFlow(
+    preferences: VoiceCapturePreferences,
+    mode: VoiceCaptureMode,
+    generation expected: Int
+  ) async {
     // 1. Lazily request Microphone permission through PluginContext.
     do {
       let micGranted = try await context.requestAccess(to: .microphone) { [permissions] in
@@ -259,7 +339,10 @@ final class VoiceCaptureModel {
           guard case .listening = self.phase else { return }
           let clean = VoiceTextSanitizer.cleanField(partial, maxLength: VoiceIntent.maxNotesLength)
           self.phase = .listening(partialTranscript: clean)
-          self.publishListeningActivity(partial: clean)
+          // A dictation's words stay out of the Live Activity; the card in the notch shows them.
+          // A dictated or recorded note is private: the notch strip shows no words of it.
+          self.publishListeningActivity(
+            partial: mode == .command ? clean : "", isRecording: mode == .recording)
         },
         onTranscribing: { [weak self] in
           guard let self, self.isCurrent(expected) else { return }
@@ -283,9 +366,22 @@ final class VoiceCaptureModel {
 
     guard isCurrent(expected) else { return }
 
+    if mode == .recording {
+      finishRecording(transcript, generation: expected)
+      return
+    }
+
     let trimmed = VoiceTextSanitizer.cleanField(transcript, maxLength: VoiceIntent.maxNotesLength)
     guard !trimmed.isEmpty else {
       fail(.emptyTranscript)
+      return
+    }
+
+    // A dictation keeps the text for insertion and skips intent parsing and execution.
+    if mode == .dictation {
+      phase = .idle
+      insertion.receive(transcript: trimmed)
+      refreshCommands()
       return
     }
 
@@ -576,13 +672,27 @@ final class VoiceCaptureModel {
     clearTask = nil
   }
 
-  private func publishListeningActivity(partial: String) {
+  /// Opens the recording in the workspace. Nothing is parsed, saved or sent.
+  private func finishRecording(_ transcript: String, generation expected: Int) {
+    guard isCurrent(expected) else { return }
+    guard !VoiceTranscriptText.normalized(transcript).isEmpty else {
+      fail(.emptyTranscript)
+      return
+    }
+    workspace.open(transcript: transcript)
+    phase = .idle
+    context.endActivity(key: Self.activityKey)
+    refreshCommands()
+  }
+
+  private func publishListeningActivity(partial: String, isRecording: Bool = false) {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
         title: "Listening",
         systemImage: "mic.fill",
-        content: .text(partial.isEmpty ? "Speak command…" : partial),
+        content: .text(
+          isRecording ? "Recording…" : (partial.isEmpty ? "Speak command…" : partial)),
         priority: .timeSensitive,
         action: LiveActivity.Action(title: "Stop", commandKey: "voice.stop")
       )
@@ -624,6 +734,24 @@ final class VoiceCaptureModel {
     }
   }
 
+  /// Keeps the Command Palette and the Live Activity in step with the insertion state.
+  private func insertionDidChange() {
+    guard !isStopped, context.isActive else { return }
+    refreshCommands()
+    // Never clobber the activity of a capture that is in progress.
+    switch phase {
+    case .idle, .completed, .failed: break
+    case .listening, .transcribing, .awaitingConfirmation, .executing: return
+    }
+    if insertion.hasPending {
+      context.publish(insertionActivity())
+    } else if let notice = insertion.clipboardNotice {
+      context.publish(clipboardNoticeActivity(notice))
+    } else if case .idle = phase {
+      context.endActivity(key: Self.activityKey)
+    }
+  }
+
   private func refreshCommands() {
     var commands: [PluginCommand] = [
       PluginCommand(
@@ -633,7 +761,23 @@ final class VoiceCaptureModel {
         systemImage: "mic"
       ) { [weak self] in
         self?.triggerFromShortcut()
-      }
+      },
+      PluginCommand(
+        key: "voice.dictate",
+        title: "Dictate into Active App",
+        keywords: ["voice", "dictate", "dictation", "insert", "type", "podyktuj", "wstaw"],
+        systemImage: "text.cursor"
+      ) { [weak self] in
+        self?.triggerDictation()
+      },
+      PluginCommand(
+        key: "voice.record",
+        title: "Record Voice Note",
+        keywords: ["voice", "record", "dictate", "summary", "nagranie", "notatka", "podsumowanie"],
+        systemImage: "waveform"
+      ) { [weak self] in
+        self?.beginRecording()
+      },
     ]
 
     switch phase {
@@ -694,6 +838,15 @@ final class VoiceCaptureModel {
       break
     }
 
+    commands.append(contentsOf: insertionCommands())
     context.setCommands(commands)
   }
+}
+
+/// Whether a capture is parsed into an action, kept as text to insert, or kept as a note to read,
+/// summarize and hand on.
+enum VoiceCaptureMode: Equatable, Sendable {
+  case command
+  case dictation
+  case recording
 }
