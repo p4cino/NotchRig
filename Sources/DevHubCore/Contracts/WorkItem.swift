@@ -75,6 +75,21 @@ public struct WorkRequest: Hashable, Sendable {
   }
 }
 
+/// The ticket text that user-defined agents can place in their arguments. All text is untrusted.
+public struct AgentTicket: Hashable, Sendable {
+  public let key: IssueKey
+  public let title: String
+  /// Markdown. Empty when the stage that runs the agent has no ticket text, such as applying a
+  /// reviewed proposal.
+  public let details: String
+
+  public init(key: IssueKey, title: String, details: String = "") {
+    self.key = key
+    self.title = title
+    self.details = details
+  }
+}
+
 /// One prompt for one agent in one directory.
 public struct AgentTask: Hashable, Sendable {
   public let title: String
@@ -83,18 +98,22 @@ public struct AgentTask: Hashable, Sendable {
   public let directory: URL
   /// Added to the agent's environment.
   public let environment: [String: String]
+  /// What `{ticket.…}` placeholders of a user-defined agent stand for.
+  public let ticket: AgentTicket?
 
   public init(
     title: String,
     runnerID: String,
     prompt: String,
     directory: URL,
-    environment: [String: String] = [:]
+    environment: [String: String] = [:],
+    ticket: AgentTicket? = nil
   ) {
     self.title = title
     self.runnerID = runnerID
     self.prompt = prompt
     self.directory = directory
     self.environment = environment
+    self.ticket = ticket
   }
 }
