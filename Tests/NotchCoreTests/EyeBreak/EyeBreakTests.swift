@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import Synchronization
 import Testing
 
 @testable import PluginEyeBreak
@@ -47,6 +48,20 @@ final class EyeBreakFakeObserver: EyeBreakActivityObserver {
   }
 }
 
+/// Lets a test change the time zone while the clock's `calendar` closure stays `Sendable`.
+final class EyeBreakCalendarBox: Sendable {
+  private let storage: Mutex<Calendar>
+
+  init(_ calendar: Calendar) {
+    storage = Mutex(calendar)
+  }
+
+  var value: Calendar {
+    get { storage.withLock { $0 } }
+    set { storage.withLock { $0 = newValue } }
+  }
+}
+
 @MainActor
 final class EyeBreakFakeClock {
   private struct Sleeper {
@@ -55,7 +70,11 @@ final class EyeBreakFakeClock {
   }
 
   private(set) var now: Date
-  let calendar: Calendar
+  private let calendarBox: EyeBreakCalendarBox
+  var calendar: Calendar {
+    get { calendarBox.value }
+    set { calendarBox.value = newValue }
+  }
   private var sleepers: [UUID: Sleeper] = [:]
 
   var sleeperCount: Int { sleepers.count }
@@ -69,15 +88,20 @@ final class EyeBreakFakeClock {
     }()
   ) {
     self.now = now
-    self.calendar = calendar
+    self.calendarBox = EyeBreakCalendarBox(calendar)
   }
 
   var clock: EyeBreakClock {
     EyeBreakClock(
       now: { self.now },
-      calendar: { self.calendar },
+      calendar: { [calendarBox] in calendarBox.value },
       sleep: { try await self.sleep($0) }
     )
+  }
+
+  /// Moves the wall clock without waking sleepers, like a manual change or NTP step.
+  func jump(to date: Date) {
+    now = date
   }
 
   func advance(by seconds: TimeInterval) async {
