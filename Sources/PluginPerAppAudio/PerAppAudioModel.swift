@@ -228,12 +228,18 @@ final class PerAppAudioModel {
     isOutputUnsupported = false
   }
 
-  private func stopAllTaps() {
+  /// Stops every tap. By default it also tells the Equalizer, which must then stop excluding the
+  /// processes. `publishingExclusions: false` is for a caller that rebuilds the taps in the same
+  /// synchronous step and publishes the final set itself, so the Equalizer never sees an empty
+  /// list in between and rebuilds its own tap once, not twice.
+  private func stopAllTaps(publishingExclusions: Bool = true) {
     for session in sessions.values {
       session.stop()
     }
     sessions.removeAll()
-    publishExclusionsIfChanged()
+    if publishingExclusions {
+      publishExclusionsIfChanged()
+    }
   }
 
   private func processesChanged(_ updated: [AudioProcessInfo]) {
@@ -256,7 +262,9 @@ final class PerAppAudioModel {
       routeTask = nil
       isOutputUnsupported = false
       tapErrors.removeAll()
-      stopAllTaps()
+      // The new taps are built right below and `reconcileTaps()` publishes the result. Publishing
+      // the empty set first would make the Equalizer rebuild its tap for nothing.
+      stopAllTaps(publishingExclusions: false)
       reconcileTaps()
     }
   }
