@@ -99,9 +99,14 @@ struct AIQuotaModelEdgeTests {
     #expect(provider.callCount == 1)
     #expect(model.notice?.contains("limiting requests") == true)
 
+    let sleepsBefore = fixture.clock.sleepsStarted
     model.configuration.claude.monthlyBudgetUSD = 500
-    await settle()
+    // The pause is a sleep of its own; advancing before it exists would not end it.
+    #expect(await fixture.clock.wait { fixture.clock.sleepsStarted == sleepsBefore + 1 })
     await fixture.clock.advance(by: AIQuotaModel.editDebounce)
+    // The debounced poll finds the announced limit still in force and sleeps again without
+    // fetching: that second sleep is the proof that nothing was requested.
+    #expect(await fixture.clock.wait { fixture.clock.sleepsStarted == sleepsBefore + 2 })
     #expect(provider.callCount == 1)
 
     await fixture.clock.advance(by: 1800)
