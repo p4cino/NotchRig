@@ -58,7 +58,10 @@
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .accessibilityLabel("Transcript")
         HStack(spacing: 8) {
-          Button("Summarize", systemImage: "text.badge.star") {
+          Button(
+            workspace.summaryState == .ready ? "Summarize Again" : "Summarize",
+            systemImage: "text.badge.star"
+          ) {
             tab = .summary
             model.summarizeRecording()
           }

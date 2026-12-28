@@ -147,6 +147,8 @@ final class VoiceTranscriptWorkspace {
     reset()
   }
 
+  /// Cancels without waiting. Safe because the callers are `stop()` and a new recording, which
+  /// `VoiceCaptureModel` refuses while an agent runs.
   private func reset() {
     summaryGeneration += 1
     agentGeneration += 1
@@ -185,6 +187,11 @@ final class VoiceTranscriptWorkspace {
     }
     summaryGeneration += 1
     let current = summaryGeneration
+    // The old summary does not describe the text any more once a new one is asked for, whatever
+    // comes of the request. A stale one must not be what "Send: Summary" hands to an agent.
+    summary = nil
+    actionItems = []
+    taskMessage = nil
 
     guard useFoundationModels else {
       summaryState = .unavailable(.disabledInSettings)
@@ -194,10 +201,6 @@ final class VoiceTranscriptWorkspace {
       summaryState = .unavailable(reason)
       return
     }
-    // The old summary does not describe the text any more once a new one is asked for.
-    summary = nil
-    actionItems = []
-    taskMessage = nil
     summaryState = .summarizing
     summaryTask = context.run { [weak self, summarizer] in
       let outcome: Result<VoiceSummaryResult, VoiceSummaryError>

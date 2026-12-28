@@ -482,6 +482,22 @@ struct VoiceTranscriptWorkspaceTests {
     #expect(!h.workspace.isAgentRunning)
   }
 
+  @Test func anUnavailableModelAlsoLeavesNoStaleSummaryToSend() async {
+    let h = VoiceSummaryHarness()
+    await summarized(h)
+    h.summarizer.state.withLock { $0.availability = .unavailable(.modelNotReady) }
+    h.summarize()
+    #expect(h.workspace.summaryState == .unavailable(.modelNotReady))
+    h.workspace.dismissSummaryNotice()
+    #expect(h.workspace.summary == nil)
+    #expect(h.workspace.actionItems.isEmpty)
+    h.workspace.agentSource = .summary
+    #expect(h.workspace.agentPromptPreview == nil)
+
+    h.summarize(useFoundationModels: false)
+    #expect(h.workspace.summary == nil)
+  }
+
   @Test func aFailedSecondSummaryLeavesNoStaleSummaryToSend() async {
     let h = VoiceSummaryHarness()
     await summarized(h)
