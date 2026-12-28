@@ -225,4 +225,174 @@ struct SlackCallStatusTests {
     #expect(!old.callStatusEnabled)
     #expect(old.callPresetID == nil)
   }
+
+  // MARK: Convergence
+
+  @MainActor
+  @Test func aStartThatFailsAndACallThatEndsMeanwhileNeverClearsAnything() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    let gate = SlackGate()
+    fake.set {
+      $0.statusGate = gate
+      $0.statusError = .network
+    }
+
+    call.isInCall = true
+    try await waitUntil { gate.waiting == 1 }
+    call.isInCall = false
+    await settle()
+    gate.open()
+    try await settled(model)
+
+    #expect(fake.statuses.isEmpty, "nothing was set, so nothing is cleared")
+    #expect(fake.read(\.tokens).count == 1)
+  }
+
+  @MainActor
+  @Test func aCallThatEndsBeforeTheStartWasConfirmedClearsAfterwards() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    let gate = SlackGate()
+    fake.set { $0.statusGate = gate }
+
+    call.isInCall = true
+    try await waitUntil { gate.waiting == 1 }
+    call.isInCall = false
+    await settle()
+    gate.open()
+    try await waitUntil { fake.statuses.count == 2 }
+    try await settled(model)
+    #expect(fake.statuses[1] == .cleared)
+  }
+
+  @MainActor
+  @Test func aTokenSavedDuringACallStartsTheStatusOnceItIsSaved() async throws {
+    let call = SlackFakeCall()
+    call.isInCall = true
+    let fixture = try SlackFixture(hasToken: false, callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    await settle()
+    #expect(fake.requestCount == 0)
+
+    #expect(model.saveToken(slackToken))
+    try await waitUntil { fake.statuses.count == 1 }
+    #expect(model.configuration.hasToken)
+  }
+
+  @MainActor
+  @Test func aStartRefusedByAPauseIsSentWhenRefreshLiftsIt() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(
+      service: SlackFakeService(mentions: [
+        .failure(.rateLimited(until: Date(timeIntervalSinceReferenceDate: 90))), .success([]),
+      ]), callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    model.tabDidAppear()
+    try await waitUntil { model.status != .idle && model.status != .loading }
+    await settle()
+
+    call.isInCall = true
+    await settle()
+    #expect(fake.statuses.isEmpty, "Slack asked for a pause")
+
+    await fixture.clock.advance(by: 100)
+    model.refresh()
+    try await waitUntil { fake.statuses.count == 1 }
+  }
+
+  @MainActor
+  @Test func switchingTheFeatureOffMidCallClearsTheStatus() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+
+    model.configuration.callStatusEnabled = false
+    try await waitUntil { fake.statuses.count == 2 }
+    #expect(fake.statuses[1] == .cleared)
+  }
+
+  @MainActor
+  @Test func removingTheTokenMidCallSendsNothingAndAStaleFlagDoesNotSurvive() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+
+    model.removeToken()
+    try await waitUntil { !model.configuration.hasToken }
+    call.isInCall = false
+    await settle()
+    #expect(fake.statuses.count == 1)
+
+    // A new account later on: the end of a call must not clear what this plugin never set.
+    #expect(model.saveToken(slackToken))
+    try await waitUntil { model.configuration.hasToken }
+    await settle()
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 2 }
+    try await settled(model)
+    call.isInCall = false
+    try await waitUntil { fake.statuses.count == 3 }
+    #expect(fake.statuses[2] == .cleared)
+  }
+
+  @MainActor
+  @Test func aStatusTheUserChoseDuringACallIsNotReplacedWhileItLasts() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 1 }
+    try await settled(model)
+    model.clearStatus()
+    try await settled(model)
+    #expect(fake.statuses.count == 2)
+
+    // Other things change while the call goes on: the user's choice stays.
+    model.configuration.presets.append(SlackStatusPreset(name: "More", text: "More", emoji: ":x:"))
+    model.refresh()
+    await settle()
+    #expect(fake.statuses.count == 2)
+
+    // The next call is the plugin's again.
+    call.isInCall = false
+    await settle()
+    call.isInCall = true
+    try await waitUntil { fake.statuses.count == 3 }
+  }
+
+  @MainActor
+  @Test func aFailedRequestDoesNotRetryByItself() async throws {
+    let call = SlackFakeCall()
+    let fixture = try SlackFixture(callStatus: true, call: call)
+    let fake = try #require(fixture.fake)
+    let model = try #require(fixture.model)
+    fake.set { $0.statusError = .network }
+    call.isInCall = true
+    try await waitUntil { model.notice == SlackError.network.description }
+    try await settled(model)
+    await fixture.clock.advance(by: 3_600)
+    let attempts = fake.read(\.tokens).count
+    #expect(attempts == 1, "no loop")
+
+    // Refresh is the user asking again.
+    fake.set { $0.statusError = nil }
+    model.refresh()
+    try await waitUntil { fake.statuses.count == 1 }
+  }
 }

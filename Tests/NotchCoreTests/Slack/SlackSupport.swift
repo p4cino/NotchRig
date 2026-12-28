@@ -88,6 +88,35 @@ let slackIdentity = SlackIdentity(userID: "U1", userName: "me", teamName: "Acme"
 
 // MARK: Service
 
+/// Holds callers of `wait()` until `open()`; after that nobody waits.
+final class SlackGate: Sendable {
+  private let stream: AsyncStream<Void>
+  private let continuation: AsyncStream<Void>.Continuation
+  private let counters = Mutex((waiting: 0, isOpen: false))
+
+  init() { (stream, continuation) = AsyncStream.makeStream() }
+
+  var waiting: Int { counters.withLock { $0.waiting } }
+
+  func wait() async {
+    let isOpen = counters.withLock { state -> Bool in
+      if !state.isOpen { state.waiting += 1 }
+      return state.isOpen
+    }
+    if isOpen { return }
+    for await _ in stream { break }
+  }
+
+  func open() {
+    let count = counters.withLock { state -> Int in
+      state.isOpen = true
+      defer { state.waiting = 0 }
+      return state.waiting
+    }
+    for _ in 0..<count { continuation.yield() }
+  }
+}
+
 /// Replays results, one per call; the last one repeats. Records every call.
 final class SlackFakeService: SlackService {
   struct State {
@@ -97,6 +126,7 @@ final class SlackFakeService: SlackService {
     var nameError: SlackError?
     var statusError: SlackError?
     var presenceError: SlackError?
+    var statusGate: SlackGate?
     var authenticateCalls = 0
     var mentionCalls = 0
     var tokens: [String] = []
@@ -153,6 +183,7 @@ final class SlackFakeService: SlackService {
   }
 
   func setStatus(token: String, status: SlackStatus) async throws {
+    if let gate = state.withLock({ $0.statusGate }) { await gate.wait() }
     try state.withLock { state in
       state.tokens.append(token)
       if let error = state.statusError { throw error }

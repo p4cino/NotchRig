@@ -112,9 +112,16 @@ final class SlackModel {
   @ObservationIgnored private var isShutDown = false
   /// Bumped whenever call tracking is armed again or stopped; a late notification is ignored.
   @ObservationIgnored private var callGeneration: UInt64 = 0
-  @ObservationIgnored private var lastCallState: Bool?
-  /// True while the status on Slack is the one a call set and the user has not changed since.
-  @ObservationIgnored private var isCallStatusActive = false
+  /// What the call signal said last. Meaningful only while the call status is switched on.
+  @ObservationIgnored private var isCallOn = false
+  /// True once Slack confirmed the status a call set, until the user changes it or it is cleared.
+  /// A clear is only ever sent for a status Notch Hub knows it set.
+  @ObservationIgnored private var isCallStatusSent = false
+  /// The user chose a status during this call: it is theirs, the call does not set or clear one.
+  @ObservationIgnored private var isCallStatusOverridden = false
+  /// The last request for the call status failed. Nothing retries until something changes (the
+  /// signal, the settings, the token, Refresh), so a failure never turns into a loop.
+  @ObservationIgnored private var hasCallRequestFailed = false
 
   init(
     context: PluginContext, keychain: any KeychainStore, service: any SlackService,
@@ -267,6 +274,8 @@ final class SlackModel {
     notice = nil
     isHalted = false
     failures = 0
+    hasCallRequestFailed = false
+    syncCallStatus()
     guard status != .loading else { return }
     let wanted = SlackPollPlanner.interval(
       hasToken: true, isHalted: false, isTabVisible: isTabVisible,
@@ -516,11 +525,17 @@ final class SlackModel {
   }
 
   private func setStatus(_ status: SlackStatus, done: String) {
-    // Whatever the user sets is theirs: the end of a call no longer clears it.
-    isCallStatusActive = false
-    perform(done: done) { service, token in
-      try await service.setStatus(token: token, status: status)
-    }
+    perform(
+      done: done,
+      { service, token in
+        try await service.setStatus(token: token, status: status)
+      },
+      onSuccess: { [weak self] in
+        // Whatever the user sets is theirs: this call neither replaces it nor clears it.
+        guard let self else { return }
+        isCallStatusSent = false
+        if isCallOn { isCallStatusOverridden = true }
+      })
   }
 
   func setPresence(_ presence: SlackPresence) {
@@ -539,7 +554,6 @@ final class SlackModel {
   private func perform(
     done: String,
     _ work: @escaping @Sendable (any SlackService, String) async throws -> Void,
-    queued: Bool = false,
     onSuccess: @escaping @MainActor () -> Void = {},
     onFailure: @escaping @MainActor () -> Void = {}
   ) -> Bool {
@@ -552,10 +566,7 @@ final class SlackModel {
       notice = "The token is being updated. Try again in a moment."
       return false
     }
-    // A change the user asked for is dropped while another is in flight; one that a call asked
-    // for waits its turn, so the end of a call never gets lost behind its start.
-    guard !isBusy || queued else { return false }
-    let previous = isBusy ? actionTask : nil
+    guard !isBusy else { return false }
     if let pause = pauseRemaining() {
       notice =
         "Slack is limiting requests. Try again at "
@@ -569,7 +580,6 @@ final class SlackModel {
     let epoch = tokenEpoch
     actionTask = context.run { [weak self] in
       defer { self?.finishAction(serial) }
-      await previous?.value
       do {
         guard let self, !Task.isCancelled else { return }
         let token = try await currentToken(epoch: epoch)
@@ -593,6 +603,8 @@ final class SlackModel {
     guard actionSerial == serial else { return }
     isBusy = false
     actionTask = nil
+    // A call may have started or ended while this request was in flight.
+    syncCallStatus()
   }
 
   private func handleActionFailure(_ error: any Error) {
@@ -616,8 +628,12 @@ final class SlackModel {
   /// observation, not a timer: nothing runs until the signal changes.
   private func armCallTracking() {
     callGeneration &+= 1
+    hasCallRequestFailed = false
     guard !isShutDown, configuration.callStatusEnabled, configuration.hasToken else {
-      lastCallState = nil
+      isCallOn = false
+      isCallStatusOverridden = false
+      // Switched off, or no token: a status that was set for a call is cleared if it still can be.
+      syncCallStatus()
       return
     }
     let generation = callGeneration
@@ -626,7 +642,9 @@ final class SlackModel {
     } onChange: { [weak self] in
       Task { @MainActor in self?.callSignalChanged(generation) }
     }
-    callStateChanged(to: inCall)
+    if isCallOn, !inCall { isCallStatusOverridden = false }
+    isCallOn = inCall
+    syncCallStatus()
   }
 
   private func callSignalChanged(_ generation: UInt64) {
@@ -634,44 +652,40 @@ final class SlackModel {
     armCallTracking()
   }
 
-  private func callStateChanged(to inCall: Bool) {
-    let before = lastCallState
-    lastCallState = inCall
-    if inCall, before != true {
-      beginCallStatus()
-    } else if !inCall, before == true {
-      endCallStatus()
+  /// Brings the status on Slack in line with the call: set while a call is on, cleared when it
+  /// is over. It decides from what is known now, one request at a time, and runs again whenever
+  /// something changes, so a start that could not be sent (no token yet, a pause, a request in
+  /// flight) is sent as soon as it can be, and a clear is never sent for a status that was not set.
+  private func syncCallStatus() {
+    guard !isShutDown, !isBusy, !isUpdatingToken, !isHalted, !hasCallRequestFailed,
+      configuration.hasToken, pauseRemaining() == nil
+    else { return }
+    let wanted = configuration.callStatusEnabled && isCallOn && !isCallStatusOverridden
+    if wanted, !isCallStatusSent {
+      guard
+        let preset = configuration.presets.first(where: { $0.id == configuration.callPresetID }),
+        let status = preset.status(now: clock.now())
+      else {
+        notice = "Choose a status for calls in Settings › Plugins."
+        hasCallRequestFailed = true
+        return
+      }
+      perform(
+        done: "Call status set.",
+        { service, token in
+          try await service.setStatus(token: token, status: status)
+        },
+        onSuccess: { [weak self] in self?.isCallStatusSent = true },
+        onFailure: { [weak self] in self?.hasCallRequestFailed = true })
+    } else if !wanted, isCallStatusSent {
+      perform(
+        done: "Call status cleared.",
+        { service, token in
+          try await service.setStatus(token: token, status: .cleared)
+        },
+        onSuccess: { [weak self] in self?.isCallStatusSent = false },
+        onFailure: { [weak self] in self?.hasCallRequestFailed = true })
     }
-  }
-
-  private func beginCallStatus() {
-    guard !isHalted else { return }
-    guard
-      let preset = configuration.presets.first(where: { $0.id == configuration.callPresetID }),
-      let status = preset.status(now: clock.now())
-    else {
-      notice = "Choose a status for calls in Settings › Plugins."
-      return
-    }
-    // Marked at once: a call that ends before Slack answered must still clear the status.
-    isCallStatusActive = true
-    let started = perform(
-      done: "Call status set.",
-      { service, token in
-        try await service.setStatus(token: token, status: status)
-      }, queued: true,
-      onFailure: { [weak self] in self?.isCallStatusActive = false })
-    if !started { isCallStatusActive = false }
-  }
-
-  private func endCallStatus() {
-    guard isCallStatusActive else { return }
-    isCallStatusActive = false
-    perform(
-      done: "Call status cleared.",
-      { service, token in
-        try await service.setStatus(token: token, status: .cleared)
-      }, queued: true)
   }
 
   // MARK: The token
@@ -751,6 +765,9 @@ final class SlackModel {
       tokenEpoch &+= 1
       token = nil
       identity = nil
+      // Another token, another account: what was set under the old one is not ours to clear.
+      isCallStatusSent = false
+      isCallStatusOverridden = false
       notice = success
       isHalted = false
       status = .idle
