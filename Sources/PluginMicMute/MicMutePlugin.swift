@@ -17,13 +17,24 @@ public final class MicMutePlugin: NotchPlugin {
 
   private(set) var model: MicMuteModel?
   private let control: any MicrophoneControl
+  private let makeHotkeyRegistrar: @MainActor () -> any MicMuteHotkeyRegistrar
 
-  init(control: any MicrophoneControl) {
+  init(
+    control: any MicrophoneControl,
+    makeHotkeyRegistrar: @escaping @MainActor () -> any MicMuteHotkeyRegistrar = {
+      UnavailableMicMuteHotkeyRegistrar()
+    }
+  ) {
     self.control = control
+    self.makeHotkeyRegistrar = makeHotkeyRegistrar
   }
 
   public func start(context: PluginContext) {
-    model = MicMuteModel(context: context, control: control)
+    model = MicMuteModel(
+      context: context,
+      control: control,
+      hotkeyRegistrar: makeHotkeyRegistrar()
+    )
   }
 
   public func stop() {
@@ -34,6 +45,10 @@ public final class MicMutePlugin: NotchPlugin {
   #if os(macOS)
     public func makeExpandedView() -> AnyView? {
       model.map { AnyView(MicMuteView(model: $0)) }
+    }
+
+    public func makeSettingsView() -> AnyView? {
+      model.map { AnyView(MicMuteSettingsView(model: $0)) }
     }
   #endif
 }
