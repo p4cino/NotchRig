@@ -87,30 +87,27 @@
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
-      let pidFile = tempDir.appending(path: "grandchild.pid")
+      // The script reports its grandchild through a FIFO, and the fake `waitid` below waits for that
+      // event. No file is polled and no time budget decides whether the shell was fast enough.
+      let pidPipe = try ChildProcessEvents.PIDPipe(in: tempDir)
       let script = tempDir.appending(path: "spawn-child.sh")
       let body = """
         #!/bin/sh
         trap '' TERM
         /bin/sleep 60 &
-        echo $! > "\(pidFile.path)"
+        echo $! > "\(pidPipe.path)"
         wait
         """
       try Data(body.utf8).write(to: script)
       try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
       // The fake `waitid` fails with EINVAL, but only once the grandchild exists, so the test
-      // proves that the group (not just the leader) is killed.
-      let pidPath = pidFile.path
+      // proves that the group (not just the leader) is killed. It also registers the exit watch
+      // while the grandchild is still alive.
+      let watch = Mutex<ChildProcessEvents.ExitWatch?>(nil)
       let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
-        for _ in 0..<1500 {
-          if FileManager.default.fileExists(atPath: pidPath),
-            let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
-            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-          {
-            break
-          }
-          usleep(10_000)
+        if let grandchild = pidPipe.blockingPID() {
+          watch.withLock { $0 = ChildProcessEvents.ExitWatch(pid: grandchild) }
         }
         return (-1, EINVAL)
       }
@@ -127,18 +124,9 @@
       #expect(stderr.contains("errno \(EINVAL)"))
       #expect(elapsed < .seconds(30))
 
-      let text = try String(contentsOf: pidFile, encoding: .utf8)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      let grandchild = try #require(pid_t(text))
-      var alive = true
-      for _ in 0..<1500 {
-        if kill(grandchild, 0) != 0 && errno == ESRCH {
-          alive = false
-          break
-        }
-        try await Task.sleep(for: .milliseconds(10))
-      }
-      #expect(!alive)
+      let exited = try #require(watch.withLock { $0 }, "the grandchild was never reported")
+      // Nothing but the group kill ends a `sleep 60`; the guard in `waitForExit` bounds a broken run.
+      #expect(await exited.waitForExit())
     }
 
     @Test func aWaitFailureMessageIsNeverReplacedByWhatTheDyingShellPrints() async throws {
@@ -146,24 +134,25 @@
         .appending(path: "notchhub-shortcuts-waitmsg-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
-      let readyFile = tempDir.appending(path: "ready")
+      let readyPipe = try ChildProcessEvents.PIDPipe(in: tempDir, named: "ready")
       let script = tempDir.appending(path: "noisy.sh")
-      // The shell writes to stderr (like a "Killed" job notice) before it is killed.
+      // The shell writes to stderr (like a "Killed" job notice) before it is killed. It reports only
+      // once its `sleep` runs: a kill that lands while the shell is still forking would leave that
+      // `sleep` behind, holding stderr open.
       let body = """
         #!/bin/sh
         trap '' TERM
         echo oops >&2
-        echo ready > "\(readyFile.path)"
-        /bin/sleep 60
+        /bin/sleep 60 &
+        echo $! > "\(readyPipe.path)"
+        wait
         """
       try Data(body.utf8).write(to: script)
       try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
-      let readyPath = readyFile.path
+      // The fake `waitid` fails once the shell reported that it printed its notice and has a child.
       let runner = ProcessShortcutsRunner(executablePath: script.path) { _ in
-        for _ in 0..<1500 where !FileManager.default.fileExists(atPath: readyPath) {
-          usleep(10_000)
-        }
+        _ = readyPipe.blockingPID()
         return (-1, EINVAL)
       }
       let result = try await runner.runShortcut(named: ValidatedShortcutName.validate("Noisy"))

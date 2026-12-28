@@ -474,21 +474,15 @@ struct MediaRemoteAdapterTests {
 
     let pidText = try folder.text("child.pid").trimmingCharacters(in: .whitespacesAndNewlines)
     let pid = try #require(pid_t(pidText))
+    // Registered while the child is alive, so its exit cannot be missed. A SIGKILLed child is dead
+    // at once; who reaps the zombie is not what this test is about.
+    let exited = try #require(ChildProcessEvents.ExitWatch(pid: pid))
 
     let start = ContinuousClock.now
     transport.stopAllSynchronously()
     #expect(ContinuousClock.now - start < .seconds(2))
 
-    // Wait briefly for the kernel to reap the SIGKILLed child.
-    var alive = true
-    for _ in 0..<100 {
-      if kill(pid, 0) != 0 {
-        alive = false
-        break
-      }
-      try await Task.sleep(for: .milliseconds(20))
-    }
-    #expect(!alive)
+    #expect(await exited.waitForExit())
     #expect(!receivedExit)
   }
 

@@ -107,15 +107,43 @@ struct ProcessRunnerTests {
 
   // MARK: Cancellation
 
-  private static func isAlive(_ pid: Int32) -> Bool {
-    guard kill(pid, 0) == 0 else { return false }
-    // A container without an init process may never reap an orphan that has already ended.
-    let stat = (try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8)) ?? ""
-    return stat.split(separator: ")").last?.hasPrefix(" Z") != true
+  /// The processes a script printed the IDs of. On macOS their exits are watched through a kqueue
+  /// that is registered while they are alive, so the test waits for the exit itself and not for
+  /// the system to reap an orphan's zombie. Elsewhere it polls, because no such event exists.
+  private final class PrintedProcesses: Sendable {
+    let pids: [Int32]
+    #if canImport(Darwin)
+      private let exits: [ChildProcessEvents.ExitWatch]
+    #endif
+
+    init(_ line: String) {
+      pids = line.split(separator: " ").compactMap { Int32($0) }
+      #if canImport(Darwin)
+        exits = pids.compactMap { ChildProcessEvents.ExitWatch(pid: $0) }
+      #endif
+    }
+
+    func waitUntilGone() async throws {
+      #if canImport(Darwin)
+        #expect(exits.count == pids.count, "every process has to be watchable")
+        for exit in exits { #expect(await exit.waitForExit()) }
+      #else
+        try await waitUntil { !pids.contains(where: Self.isAlive) }
+      #endif
+    }
+
+    #if !canImport(Darwin)
+      private static func isAlive(_ pid: Int32) -> Bool {
+        guard kill(pid, 0) == 0 else { return false }
+        // A container without an init process may never reap an orphan that has already ended.
+        let stat = (try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8)) ?? ""
+        return stat.split(separator: ")").last?.hasPrefix(" Z") != true
+      }
+    #endif
   }
 
-  /// Cancels a script that prints process IDs, and returns those IDs.
-  private func cancelAfterStart(_ command: ProcessCommand) async throws -> [Int32] {
+  /// Cancels a script that prints process IDs, and returns those processes.
+  private func cancelAfterStart(_ command: ProcessCommand) async throws -> PrintedProcesses {
     let (started, continuation) = AsyncStream<String>.makeStream()
     let task = Task {
       for try await event in runner.events(of: command, input: nil) {
@@ -128,23 +156,25 @@ struct ProcessRunnerTests {
       line = text
       break
     }
+    // Watched before the cancellation, while the processes are certainly alive.
+    let printed = PrintedProcesses(try #require(line))
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
-    return try #require(line).split(separator: " ").compactMap { Int32($0) }
+    return printed
   }
 
   @Test func cancellationStopsTheProgramAndItsChildren() async throws {
-    let pids = try await cancelAfterStart(
+    let printed = try await cancelAfterStart(
       script("sleep 60 & echo $$ $!; wait"))
-    #expect(pids.count == 2)
-    try await waitUntil { !pids.contains(where: Self.isAlive) }
+    #expect(printed.pids.count == 2)
+    try await printed.waitUntilGone()
   }
 
   @Test func cancellationKillsAProgramThatIgnoresTermination() async throws {
-    let pids = try await cancelAfterStart(
+    let printed = try await cancelAfterStart(
       script("trap '' TERM; echo $$; while :; do sleep 1; done"))
-    #expect(pids.count == 1)
-    try await waitUntil { !pids.contains(where: Self.isAlive) }
+    #expect(printed.pids.count == 1)
+    try await printed.waitUntilGone()
   }
 
   @Test func cancelledTaskStartsNothing() async throws {

@@ -185,42 +185,36 @@ struct FFmpegRunnerTests {
   }
 
   #if os(macOS)
-    /// Writes a shell script that starts a grandchild `sleep`, records its PID and waits, then runs
-    /// it through `runner.runProcess` so the whole tree lives in one process group.
+    /// Writes a shell script that starts a grandchild `sleep`, reports its PID through a FIFO and
+    /// waits, then runs it through `runner.runProcess` so the whole tree lives in one process
+    /// group. The returned watch was registered while the grandchild was alive, so its exit cannot
+    /// be missed, and nothing polls a file or a PID.
     private func startTreeWithGrandchild(
       runner: FFmpegRunner,
       in directory: URL
-    ) async throws -> (task: Task<(exitCode: Int32, stderr: String), any Error>, grandchild: pid_t)
-    {
-      let pidFile = directory.appending(path: "grandchild.pid")
+    ) async throws -> (
+      task: Task<(exitCode: Int32, stderr: String), any Error>,
+      grandchildExit: ChildProcessEvents.ExitWatch
+    ) {
+      let pidPipe = try ChildProcessEvents.PIDPipe(in: directory)
       // `trap '' TERM` makes only SIGKILL work, which is what the runner must send.
-      let script = "trap '' TERM; /bin/sleep 60 & echo $! > '\(pidFile.path)'; wait"
+      let script = "trap '' TERM; /bin/sleep 60 & echo $! > '\(pidPipe.path)'; wait"
       let task = Task {
         try await runner.runProcess(executable: "/bin/sh", arguments: ["-c", script])
       }
 
-      var grandchild: pid_t?
-      for _ in 0..<1500 {
-        if let text = try? String(contentsOf: pidFile, encoding: .utf8)
-          .trimmingCharacters(in: .whitespacesAndNewlines),
-          let parsed = pid_t(text), parsed > 0
-        {
-          grandchild = parsed
-          break
-        }
-        try await Task.sleep(for: .milliseconds(10))
+      // A failed `#require` below must not leave the script and its `sleep 60` behind.
+      let pid: pid_t
+      let exit: ChildProcessEvents.ExitWatch
+      do {
+        pid = try #require(await pidPipe.reportedPID(), "the script never reported its grandchild")
+        exit = try #require(ChildProcessEvents.ExitWatch(pid: pid))
+      } catch {
+        runner.cancelAll()
+        throw error
       }
-      let pid = try #require(grandchild, "the script never recorded its grandchild")
       #expect(kill(pid, 0) == 0)
-      return (task, pid)
-    }
-
-    private func waitUntilGone(_ pid: pid_t) async throws -> Bool {
-      for _ in 0..<1500 {
-        if kill(pid, 0) != 0 && errno == ESRCH { return true }
-        try await Task.sleep(for: .milliseconds(10))
-      }
-      return false
+      return (task, exit)
     }
 
     private func makeTempDirectory(_ name: String) throws -> URL {
@@ -235,7 +229,7 @@ struct FFmpegRunnerTests {
       defer { try? FileManager.default.removeItem(at: directory) }
 
       let runner = FFmpegRunner()
-      let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
+      let (task, grandchildExit) = try await startTreeWithGrandchild(runner: runner, in: directory)
 
       // The child sleeps for 60 s: returning in well under that proves SIGKILL, not a timeout.
       let started = ContinuousClock.now
@@ -246,7 +240,7 @@ struct FFmpegRunnerTests {
       #expect(started.duration(to: .now) < .seconds(10))
 
       // The grandchild is in the same process group, so it must be gone too.
-      #expect(try await waitUntilGone(grandchild))
+      #expect(await grandchildExit.waitForExit())
     }
 
     @Test func cancellingTheTaskKillsTheGrandchildToo() async throws {
@@ -254,7 +248,7 @@ struct FFmpegRunnerTests {
       defer { try? FileManager.default.removeItem(at: directory) }
 
       let runner = FFmpegRunner()
-      let (task, grandchild) = try await startTreeWithGrandchild(runner: runner, in: directory)
+      let (task, grandchildExit) = try await startTreeWithGrandchild(runner: runner, in: directory)
 
       let started = ContinuousClock.now
       task.cancel()
@@ -262,31 +256,27 @@ struct FFmpegRunnerTests {
         _ = try await task.value
       }
       #expect(started.duration(to: .now) < .seconds(10))
-      #expect(try await waitUntilGone(grandchild))
+      #expect(await grandchildExit.waitForExit())
     }
 
     @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
       let directory = try makeTempDirectory("fc-ffmpeg-waitfail")
       defer { try? FileManager.default.removeItem(at: directory) }
-      let pidFile = directory.appending(path: "grandchild.pid")
-      let pidPath = pidFile.path
+      let pidPipe = try ChildProcessEvents.PIDPipe(in: directory)
 
-      // The fake `waitid` fails with EINVAL, but only once the grandchild exists.
+      // The fake `waitid` fails with EINVAL, but only once the grandchild exists. It waits for the
+      // script's report and registers the exit watch while the grandchild is still alive.
+      let watch = Mutex<ChildProcessEvents.ExitWatch?>(nil)
       let runner = FFmpegRunner { _ in
-        for _ in 0..<1500 {
-          if let text = try? String(contentsOfFile: pidPath, encoding: .utf8),
-            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-          {
-            break
-          }
-          usleep(10_000)
+        if let grandchild = pidPipe.blockingPID() {
+          watch.withLock { $0 = ChildProcessEvents.ExitWatch(pid: grandchild) }
         }
         return (-1, EINVAL)
       }
       // stderr is closed in the leader and kept away from the grandchild, so the runner's stderr
       // drain reaches EOF at once and the (fake) wait is what has to deal with a live process.
       let script =
-        "trap '' TERM; /bin/sleep 60 2>/dev/null & echo $! > '\(pidPath)'; exec 2>&-; wait"
+        "trap '' TERM; /bin/sleep 60 2>/dev/null & echo $! > '\(pidPipe.path)'; exec 2>&-; wait"
 
       let started = ContinuousClock.now
       await #expect(
@@ -297,10 +287,8 @@ struct FFmpegRunnerTests {
       }
       #expect(started.duration(to: .now) < .seconds(30))
 
-      let text = try String(contentsOf: pidFile, encoding: .utf8)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      let grandchild = try #require(pid_t(text))
-      #expect(try await waitUntilGone(grandchild))
+      let exited = try #require(watch.withLock { $0 }, "the grandchild was never reported")
+      #expect(await exited.waitForExit())
     }
 
     @Test func inheritableParentDescriptorDoesNotReachTheChild() async throws {

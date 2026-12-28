@@ -162,28 +162,31 @@
       let id = plugin.id
       #expect(hub.externalPlugins.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
 
+      // A file exists before the script has written its PID into it, so wait for a whole number.
+      func recordedPID(_ name: String) -> pid_t? {
+        guard let text = try? folder.text(name) else { return nil }
+        return pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
+      }
       try await wait {
         hub.externalPlugins.runtimeStates[id] == .running
-          && folder.exists("child.pid")
-          && folder.exists("grandchild.pid")
+          && recordedPID("child.pid") != nil
+          && recordedPID("grandchild.pid") != nil
       }
-
-      let childPID = pid_t(
-        try folder.text("child.pid").trimmingCharacters(in: .whitespacesAndNewlines))!
-      let grandchildPID = pid_t(
-        try folder.text("grandchild.pid").trimmingCharacters(in: .whitespacesAndNewlines))!
+      let childPID = try #require(recordedPID("child.pid"))
+      let grandchildPID = try #require(recordedPID("grandchild.pid"))
 
       #expect(isProcessAlive(childPID))
       #expect(isProcessAlive(grandchildPID))
+      // Registered while both are alive, so neither exit can be missed. The grandchild is an
+      // orphan whose zombie stays until the system reaps it; the exit itself is the event.
+      let childExit = try #require(ChildProcessEvents.ExitWatch(pid: childPID))
+      let grandchildExit = try #require(ChildProcessEvents.ExitWatch(pid: grandchildPID))
 
       hub.externalPlugins.stop(plugin: id)
       #expect(hub.externalPlugins.runtimeStates[id] == .stopped)
 
-      try await wait {
-        !isProcessAlive(childPID) && !isProcessAlive(grandchildPID)
-      }
-      #expect(!isProcessAlive(childPID))
-      #expect(!isProcessAlive(grandchildPID))
+      #expect(await childExit.waitForExit())
+      #expect(await grandchildExit.waitForExit())
     }
 
     @Test("Natural exit/crash kills orphaned grandchild holding stdout/stderr open")
@@ -246,10 +249,13 @@
         Issue.record("Expected crashed(exitCode: 7)")
       }
 
-      let grandchildPID = pid_t(
-        try folder.text("gc.pid").trimmingCharacters(in: .whitespacesAndNewlines))!
-      try await wait { !isProcessAlive(grandchildPID) }
-      #expect(!isProcessAlive(grandchildPID))
+      // The script wrote the PID before it reported ready, so the file is complete. The runner
+      // kills the orphan on the exit; a zombie counts as gone, and so does a process that is
+      // already reaped.
+      let grandchildPID = try #require(
+        pid_t(try folder.text("gc.pid").trimmingCharacters(in: .whitespacesAndNewlines)))
+      let grandchildExit = try #require(ChildProcessEvents.ExitWatch(pid: grandchildPID))
+      #expect(await grandchildExit.waitForExit())
     }
 
     @Test("Pre-spawn SHA-256 check refuses tampered executable")
