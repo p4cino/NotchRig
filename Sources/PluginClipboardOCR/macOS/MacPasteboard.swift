@@ -4,7 +4,9 @@
   import UniformTypeIdentifiers
 
   extension ClipboardServices {
-    @MainActor static var system: Self {
+    @MainActor static func system(
+      hidesFromScreenCapture: @escaping @MainActor @Sendable () -> Bool
+    ) -> Self {
       Self(
         pasteboard: MacPasteboard(),
         environmentObserver: MacClipboardEnvironmentObserver(),
@@ -12,6 +14,7 @@
         imageProcessor: ImageThumbnailer(),
         textRecognizer: VisionTextRecognizer(),
         workspace: MacClipboardWorkspace(),
+        screenOCR: .system(hidesFromScreenCapture: hidesFromScreenCapture),
         time: .system
       )
     }

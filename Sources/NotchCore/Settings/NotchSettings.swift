@@ -59,6 +59,9 @@ public final class NotchSettings {
     /// Explicit user choices only, so changing a plugin's default still reaches users who never
     /// touched its toggle.
     var pluginOverrides: [String: Bool] = [:]
+    /// How the first-run onboarding ended, or `nil` if it never did. Settings that were stored
+    /// before this field existed read as `nil` too, see `NotchSettings.needsOnboarding`.
+    public var onboardingStatus: OnboardingStatus?
     /// Per-display overrides keyed by `DisplayMetrics.stableID`. Entries of displays that are not
     /// connected stay, so they apply again when the display returns. Empty means every display uses
     /// the global settings above.
@@ -95,6 +98,7 @@ public final class NotchSettings {
       commandPaletteShortcut = Self.sanitizedShortcut(
         read(.commandPaletteShortcut, or: defaults.commandPaletteShortcut))
       pluginOverrides = read(.pluginOverrides, or: defaults.pluginOverrides)
+      onboardingStatus = read(.onboardingStatus, or: defaults.onboardingStatus)
       // Entry by entry, so one damaged display cannot drop the configuration of the others.
       let storedConfigurations =
         (try? container.decodeIfPresent(
@@ -158,10 +162,22 @@ public final class NotchSettings {
     }
   }
 
+  /// Whether settings were already stored when this object was created. Fixed for its lifetime, so
+  /// it tells a user who has run the app before from one who never has.
+  public let hadStoredValues: Bool
+
+  /// Whether the onboarding should open by itself: for a user who has never run the app and has
+  /// not finished or skipped it. Someone who upgrades from a version without it is not asked.
+  public var needsOnboarding: Bool {
+    OnboardingPolicy.shouldPresent(
+      status: values.onboardingStatus, hadStoredSettings: hadStoredValues)
+  }
+
   @ObservationIgnored private let store: any KeyValueStore
 
   public init(store: any KeyValueStore) {
     self.store = store
+    hadStoredValues = store.data(forKey: Self.storageKey) != nil
     values = store.value(forKey: Self.storageKey) ?? Values()
   }
 

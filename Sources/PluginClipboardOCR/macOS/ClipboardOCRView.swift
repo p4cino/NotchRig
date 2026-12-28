@@ -35,6 +35,7 @@
         Spacer(minLength: 4)
         searchControl
         ocrControl
+        screenOCRControl
         Button("Clear", systemImage: "trash", action: model.clearHistory)
           .labelStyle(.iconOnly)
           .controlSize(.small)
@@ -132,6 +133,18 @@
       .onAppear { isSearchFocused = true }
     }
 
+    private var screenOCRControl: some View {
+      Button(
+        "Recognize Text from Screen", systemImage: "viewfinder.rectangular",
+        action: model.screenOCR.recognizeFromScreen
+      )
+      .labelStyle(.iconOnly)
+      .controlSize(.small)
+      .buttonStyle(.notch)
+      .disabled(model.screenOCR.state.isBusy)
+      .help("Recognize Text from Screen")
+    }
+
     @ViewBuilder private var ocrControl: some View {
       if model.isRunningOCR {
         HStack(spacing: 4) {
@@ -192,7 +205,9 @@
 
     @ViewBuilder private var content: some View {
       let filtered = model.filteredItems
-      if filtered.isEmpty {
+      if model.screenOCR.state != .idle {
+        ScreenOCRPanelView(screenOCR: model.screenOCR)
+      } else if filtered.isEmpty {
         emptyState
       } else {
         ScrollView {

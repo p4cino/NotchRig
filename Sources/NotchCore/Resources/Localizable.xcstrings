@@ -375,6 +375,40 @@
         }
       }
     },
+    "Choose Plugins…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Plugins…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz wtyczki…"
+          }
+        }
+      }
+    },
+    "Choose the plugins you want. You can change this at any time in Settings › Plugins." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the plugins you want. You can change this at any time in Settings › Plugins."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz wtyczki, których chcesz używać. Możesz to zmienić w dowolnej chwili w Ustawieniach › Wtyczki."
+          }
+        }
+      }
+    },
     "Classic Black" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -579,6 +613,40 @@
         }
       }
     },
+    "Custom" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Własne"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślne"
+          }
+        }
+      }
+    },
     "Default (%@)" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -609,6 +677,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kolejność domyślna (najpierw ostatnio uruchomione)."
+          }
+        }
+      }
+    },
+    "Default plugins that can at most ask for Calendars, Reminders, Notifications, Bluetooth, Location, Downloads or Keychain." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default plugins that can at most ask for Calendars, Reminders, Notifications, Bluetooth, Location, Downloads or Keychain."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślne wtyczki, które co najwyżej poproszą o dostęp do Kalendarzy, Przypomnień, Powiadomień, Bluetooth, Lokalizacji, Pobranych lub Pęku kluczy."
+          }
+        }
+      }
+    },
+    "Default plugins that never ask for any permission." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default plugins that never ask for any permission."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślne wtyczki, które nigdy o nic nie proszą."
           }
         }
       }
@@ -677,6 +779,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ekran %@"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gotowe"
           }
         }
       }
@@ -762,6 +881,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wczesne wersje z nadchodzącymi funkcjami i poprawkami."
+          }
+        }
+      }
+    },
+    "Essentials" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podstawowe"
+          }
+        }
+      }
+    },
+    "Every plugin, including the ones that are off by default." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every plugin, including the ones that are off by default."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie wtyczki, także te domyślnie wyłączone."
+          }
+        }
+      }
+    },
+    "Everyday" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyday"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codzienne"
+          }
+        }
+      }
+    },
+    "Everything" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystko"
           }
         }
       }
@@ -1174,6 +1361,23 @@
         }
       }
     },
+    "May ask for later: %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May ask for later: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Może później poprosić o: %@"
+          }
+        }
+      }
+    },
     "Media" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1204,6 +1408,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikrofon"
+          }
+        }
+      }
+    },
+    "Minimal" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimalne"
           }
         }
       }
@@ -1272,6 +1493,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przesuń w górę"
+          }
+        }
+      }
+    },
+    "Never asks for permissions" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never asks for permissions"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nigdy nie prosi o uprawnienia"
           }
         }
       }
@@ -1378,6 +1616,23 @@
         }
       }
     },
+    "Notch Hub turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub zamienia wycięcie w ekranie Maca w małe centrum. Najedź na nie lub kliknij, aby je otworzyć. Każda wtyczka to osobna karta, a niektóre pokazują krótką Aktywność na żywo w zwiniętym notchu."
+          }
+        }
+      }
+    },
     "Notch Trigger" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1391,6 +1646,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwieranie notcha"
+          }
+        }
+      }
+    },
+    "Nothing is requested now. A permission is only asked for when you use a feature that needs it." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is requested now. A permission is only asked for when you use a feature that needs it."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teraz o nic nie prosimy. Zgoda jest potrzebna dopiero wtedy, gdy użyjesz funkcji, która jej wymaga."
           }
         }
       }
@@ -1514,6 +1786,23 @@
         }
       }
     },
+    "Pick plugins with a preset, as on first launch. Nothing is requested." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick plugins with a preset, as on first launch. Nothing is requested."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz wtyczki z gotowego zestawu, jak przy pierwszym uruchomieniu. Nic nie jest wymagane."
+          }
+        }
+      }
+    },
     "Plugin name or description" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1561,6 +1850,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wtyczki na tym ekranie"
+          }
+        }
+      }
+    },
+    "Preset" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zestaw"
           }
         }
       }
@@ -2058,6 +2364,40 @@
         }
       }
     },
+    "Skip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomiń"
+          }
+        }
+      }
+    },
+    "Skip keeps the default plugins." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip keeps the default plugins."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pominięcie zachowuje domyślne wtyczki."
+          }
+        }
+      }
+    },
     "Speech Recognition" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2228,6 +2568,23 @@
         }
       }
     },
+    "The plugins that are on in a fresh install." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plugins that are on in a fresh install."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wtyczki włączone w świeżej instalacji."
+          }
+        }
+      }
+    },
     "Trust & Enable" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2394,6 +2751,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oczekiwanie…"
+          }
+        }
+      }
+    },
+    "Welcome" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powitanie"
+          }
+        }
+      }
+    },
+    "Welcome to Notch Hub" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to Notch Hub"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witaj w Notch Hub"
           }
         }
       }

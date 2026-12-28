@@ -25,6 +25,7 @@
       TextField(
         "Extra tool folders", text: $model.configuration.toolDirectories.lines,
         prompt: Text("One per line, such as ~/.nvm/versions/node/v24.0.0/bin"), axis: .vertical)
+      CustomAgentsSettingsView(model: model)
     }
 
     private func addRunner() {

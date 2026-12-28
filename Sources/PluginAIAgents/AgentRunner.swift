@@ -105,6 +105,12 @@ enum AgentError: UserFacingError, Hashable, Sendable {
   case failed(String)
   /// The process ended without reporting a result.
   case endedEarly(status: Int32, message: String)
+  /// A user-defined agent that cannot be run as saved.
+  case invalidCustomAgent(String)
+  /// A user-defined agent that uses `{ticket.…}` was started without a ticket.
+  case missingTicket
+  /// The user did not approve the first run of a new or edited user-defined agent.
+  case notConfirmed
 
   var description: String {
     switch self {
@@ -114,6 +120,9 @@ enum AgentError: UserFacingError, Hashable, Sendable {
     case .failed(let reason): reason.isEmpty ? "The agent reported a failure." : reason
     case .endedEarly(let status, let message):
       message.isEmpty ? "The agent stopped with status \(status)." : message
+    case .invalidCustomAgent(let reason): "This agent cannot run: \(reason)"
+    case .missingTicket: "This agent uses ticket placeholders, but this run has no ticket."
+    case .notConfirmed: "The first run of this agent was not approved."
     }
   }
 }
