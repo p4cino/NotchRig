@@ -51,6 +51,29 @@
       }
     }
 
+    /// Recognises text in an image that is already in memory, such as a screen region.
+    func recognizeText(in cgImage: CGImage, languages: [String]) async throws -> OCRResult {
+      let (product, overflow) = cgImage.width.multipliedReportingOverflow(by: cgImage.height)
+      guard cgImage.width > 0, cgImage.height > 0 else { throw OCRError.unreadableImage }
+      guard !overflow, product <= maxPixelCount else { throw OCRError.imageDimensionsTooLarge }
+      try Task.checkCancellation()
+
+      let requestedLanguages = languages.isEmpty ? ["pl-PL", "en-US"] : languages
+      let cancellation = CancellationFlag()
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { continuation in
+          DispatchQueue.global(qos: .userInitiated).async {
+            let result = Self.performRequest(
+              on: cgImage, orientation: .up, languages: requestedLanguages,
+              cancellation: cancellation)
+            continuation.resume(with: result)
+          }
+        }
+      } onCancel: {
+        cancellation.cancel()
+      }
+    }
+
     private static func performRecognition(
       imageData: Data,
       languages: [String],
@@ -91,6 +114,17 @@
       let rawOrientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value
       let orientation = rawOrientation.flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
 
+      return performRequest(
+        on: cgImage, orientation: orientation, languages: languages, cancellation: cancellation)
+    }
+
+    /// Runs one accurate-level recognition request on an already decoded image.
+    private static func performRequest(
+      on cgImage: CGImage,
+      orientation: CGImagePropertyOrientation,
+      languages: [String],
+      cancellation: CancellationFlag
+    ) -> Result<OCRResult, any Error> {
       let request = VNRecognizeTextRequest()
       request.recognitionLevel = .accurate
       request.usesLanguageCorrection = true

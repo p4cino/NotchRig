@@ -481,6 +481,7 @@ struct FakeClipboardEnvironment {
   let imageProcessor: FakeImageProcessor
   let textRecognizer: FakeTextRecognizer
   let workspace: FakeClipboardWorkspace
+  let screenOCR: ScreenOCRFakes
 }
 
 @MainActor
@@ -492,6 +493,7 @@ func makeFakeClipboardServices(
   imageProcessor: FakeImageProcessor = FakeImageProcessor(),
   textRecognizer: FakeTextRecognizer = FakeTextRecognizer(),
   workspace: FakeClipboardWorkspace = FakeClipboardWorkspace(),
+  screenOCR: ScreenOCRFakes = ScreenOCRFakes(),
   maxImageByteCount: Int = 16 * 1024 * 1024,
   maxThumbnailPixels: Int = 160,
   maxImagePixelCount: Int = 64_000_000,
@@ -504,6 +506,7 @@ func makeFakeClipboardServices(
     imageProcessor: imageProcessor,
     textRecognizer: textRecognizer,
     workspace: workspace,
+    screenOCR: screenOCR.services,
     time: clock.timeSource,
     maxImageByteCount: maxImageByteCount,
     maxThumbnailPixels: maxThumbnailPixels,
@@ -517,7 +520,8 @@ func makeFakeClipboardServices(
     storage: storage,
     imageProcessor: imageProcessor,
     textRecognizer: textRecognizer,
-    workspace: workspace
+    workspace: workspace,
+    screenOCR: screenOCR
   )
   return (services, fakes)
 }
