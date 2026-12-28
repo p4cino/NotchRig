@@ -47,6 +47,8 @@
             .foregroundStyle(.orange)
         }
 
+        VoiceInsertSettingsSection(insertion: model.insertion)
+
         Stepper(
           "Confirmation timeout: \(model.preferences.confirmationTimeoutSeconds)s",
           value: $model.preferences.confirmationTimeoutSeconds,

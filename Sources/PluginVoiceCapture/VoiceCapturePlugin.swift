@@ -10,7 +10,9 @@ import NotchPluginSDK
 /// Supports on-device Apple Speech (`requiresOnDeviceRecognition = true`) or a user-configured local
 /// `whisper.cpp` CLI + `.bin` model, with optional Apple Foundation Models intent parsing and a
 /// deterministic pure-Swift fallback. All permissions are requested lazily on user action, and
-/// Calendar events, Bookmarks, and Keep Awake always require explicit confirmation.
+/// Calendar events, Bookmarks, and Keep Awake always require explicit confirmation. A dictation can
+/// be inserted into the app that was frontmost when it started; Accessibility is requested only
+/// after the user presses Insert.
 public final class VoiceCapturePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.voice-capture"),
@@ -20,7 +22,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
     category: .productivity,
     systemImage: "mic",
     isEnabledByDefault: true,
-    permissions: [.microphone, .speechRecognition, .reminders, .calendars]
+    permissions: [.microphone, .speechRecognition, .reminders, .calendars, .accessibility]
   )
 
   private(set) var model: VoiceCaptureModel?
@@ -36,6 +38,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
     let time: VoiceTimeSource
     let modelDownloader: any VoiceModelDownloader
     let modelsDirectory: URL
+    let insert: VoiceInsertServices?
     let summarizer: any VoiceSummarizer
     let agentHandoff: any VoiceAgentHandoff
     let folderChooser: any VoiceFolderChooser
@@ -51,10 +54,15 @@ public final class VoiceCapturePlugin: NotchPlugin {
       time: VoiceTimeSource,
       modelDownloader: any VoiceModelDownloader = NoOpVoiceModelDownloader(),
       modelsDirectory: URL = VoiceModelManager.defaultModelsDirectory(),
+      insert: VoiceInsertServices? = nil,
       summarizer: any VoiceSummarizer = UnavailableVoiceSummarizer(),
       agentHandoff: any VoiceAgentHandoff = UnavailableVoiceAgentHandoff(),
       folderChooser: any VoiceFolderChooser = NoOpVoiceFolderChooser()
     ) {
+      self.summarizer = summarizer
+      self.agentHandoff = agentHandoff
+      self.folderChooser = folderChooser
+      self.insert = insert
       self.transcriber = transcriber
       self.intentParser = intentParser
       self.permissions = permissions
@@ -64,9 +72,6 @@ public final class VoiceCapturePlugin: NotchPlugin {
       self.time = time
       self.modelDownloader = modelDownloader
       self.modelsDirectory = modelsDirectory
-      self.summarizer = summarizer
-      self.agentHandoff = agentHandoff
-      self.folderChooser = folderChooser
     }
   }
 
@@ -87,6 +92,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
       time: services.time,
       modelDownloader: services.modelDownloader,
       modelsDirectory: services.modelsDirectory,
+      insertServices: services.insert,
       summarizer: services.summarizer,
       agentHandoff: services.agentHandoff,
       folderChooser: services.folderChooser
@@ -121,6 +127,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
           time: .system,
           modelDownloader: URLSessionVoiceModelDownloader(),
           modelsDirectory: VoiceModelManager.defaultModelsDirectory(),
+          insert: SystemVoiceInsertServices.make(),
           summarizer: FoundationModelsVoiceSummarizer(),
           agentHandoff: agentHandoff(),
           folderChooser: MacVoiceFolderChooser()

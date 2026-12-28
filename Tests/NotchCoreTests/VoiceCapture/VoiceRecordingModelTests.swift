@@ -223,4 +223,20 @@ struct VoiceRecordingModelTests {
     await voiceSummaryWait { rig.transcriber.state.withLock { $0.transcribeCalls } == 2 }
     #expect(rig.transcriber.state.withLock { $0.transcribeCalls } == 2)
   }
+
+  @Test func aRecordingIsNotADictationAndADictationIsNotARecording() async throws {
+    let rig = try makeRig()
+    rig.transcriber.state.withLock { $0.result = .success("A recorded note.") }
+    rig.model.beginRecording()
+    await voiceSummaryWait { rig.model.workspace.isOpen }
+    #expect(!rig.model.insertion.hasPending)
+
+    rig.model.workspace.discard()
+    rig.transcriber.state.withLock { $0.result = .success("A dictation.") }
+    rig.model.beginDictation()
+    await voiceSummaryWait { rig.model.insertion.hasPending }
+    #expect(rig.model.insertion.hasPending)
+    #expect(!rig.model.workspace.isOpen)
+    #expect(rig.host.performCommand("voice.dictate"))
+  }
 }
