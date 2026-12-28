@@ -9,7 +9,9 @@
   /// `symlinkAllowList` (or at one) is followed. macOS 26 ships Safari as
   /// `/Applications/Safari.app -> ../System/Cryptexes/App/System/Applications/Safari.app`, so
   /// refusing every link hides it. A link anywhere else (a bundle in a folder the user can write
-  /// pointing at an arbitrary place, or a dangling one) is still skipped.
+  /// pointing at an arbitrary place, or a dangling one) is still skipped. The hidden flag is read on
+  /// the real item, because macOS itself flags the Safari link hidden; a link someone hid on
+  /// purpose therefore still lists its bundle.
   struct LauncherApplicationScanner: Sendable {
     static let maximumInfoPlistBytes = 512 * 1024
     /// Folders below a root that are searched: the root itself and one level of subfolders.
@@ -35,7 +37,11 @@
     }
 
     func scan() -> [LauncherApplication] {
-      var scan = Scan(allowed: symlinkAllowList.compactMap(Self.realPath))
+      // An entry is resolved through its parents (`/System/Cryptexes` is itself behind a link),
+      // but an entry that is a link at its last component is not trusted: `~/Applications` is
+      // writable by the user, and a link there must not turn its target into an allowed root.
+      var scan = Scan(
+        allowed: symlinkAllowList.compactMap { Self.isLink($0) ? nil : Self.realPath($0) })
       for root in roots {
         if Task.isCancelled { return [] }
         guard let real = Self.followed(root, allowed: scan.allowed), Self.isDirectory(real) else {
@@ -100,6 +106,11 @@
         allowed.contains(where: { target == $0 || target.hasPrefix($0 + "/") })
       else { return nil }
       return target
+    }
+
+    private static func isLink(_ path: String) -> Bool {
+      var info = stat()
+      return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 
     private static func realPath(_ path: String) -> String? {

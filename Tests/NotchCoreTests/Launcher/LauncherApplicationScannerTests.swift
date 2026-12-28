@@ -144,12 +144,22 @@
       #expect(scan(roots: ["ForbiddenRoot"], allowing: ["Cryptex"]).isEmpty)
     }
 
-    @Test func anAllowListEntryThatIsALinkIsResolvedFirst() throws {
+    @Test func anAllowListEntryThatIsItselfALinkIsNotTrusted() throws {
+      // `~/Applications` is writable by the user: a link there must not make its target a root.
       try bundle("Real/Safari.app")
       try link("Allowed", to: "Real")
       try link("Apps/Safari.app", to: "../Real/Safari.app")
 
-      #expect(scan(roots: ["Apps"], allowing: ["Allowed"]).map(\.name) == ["Safari"])
+      #expect(scan(roots: ["Apps"], allowing: ["Allowed"]).isEmpty)
+    }
+
+    @Test func anAllowListEntryBehindALinkedParentIsResolved() throws {
+      // Like `/System/Cryptexes`, which is reached through a link above the entry.
+      try bundle("Real/Cryptex/Safari.app")
+      try link("Parent", to: "Real")
+      try link("Apps/Safari.app", to: "../Real/Cryptex/Safari.app")
+
+      #expect(scan(roots: ["Apps"], allowing: ["Parent/Cryptex"]).map(\.name) == ["Safari"])
     }
 
     @Test func listsABundleOnceWhenTwoRootsReachIt() throws {

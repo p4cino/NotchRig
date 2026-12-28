@@ -15,21 +15,21 @@ import Testing
   @Suite(.serialized)
   @MainActor
   struct AudioTapExclusionContractTests {
-    /// What an Equalizer receives, kept in order and as a stream a test can await. Nothing here
-    /// sleeps: the test suspends until the notification has been delivered.
+    /// What an Equalizer receives, in order. A test suspends in `waitForCount` until the
+    /// notification has been delivered, so a lost one fails after the guard instead of hanging.
     @MainActor
     private final class AudioTapExclusionInbox {
       private(set) var received: [Set<UInt32>] = []
-      let sets: AsyncStream<Set<UInt32>>
-      var observation: (any EqualizerObservation)?
+      private var observation: (any EqualizerObservation)?
 
       init() {
-        let (stream, continuation) = AsyncStream<Set<UInt32>>.makeStream()
-        sets = stream
         observation = NotificationExcludedProcessObserver().observe { [weak self] ids in
           self?.received.append(ids)
-          continuation.yield(ids)
         }
+      }
+
+      func waitForCount(_ count: Int) async throws {
+        try await waitUntil { received.count >= count }
       }
 
       func stop() {
@@ -38,19 +38,19 @@ import Testing
       }
     }
 
-    @Test func aSetPublishedByPerAppAudioReachesTheEqualizerSorted() async {
+    @Test func aSetPublishedByPerAppAudioReachesTheEqualizerSorted() async throws {
       let inbox = AudioTapExclusionInbox()
       let publisher = NotificationPerAppAudioExclusionPublisher()
       defer { publisher.stop() }
-      var arrivals = inbox.sets.makeAsyncIterator()
 
       publisher.publish(excludedProcessObjectIDs: [305, 7, 42])
+      try await inbox.waitForCount(1)
 
-      #expect(await arrivals.next() == [7, 42, 305])
+      #expect(inbox.received == [[7, 42, 305]])
       inbox.stop()
     }
 
-    @Test func anEqualizerThatStartsLaterAsksForTheCurrentSet() async {
+    @Test func anEqualizerThatStartsLaterAsksForTheCurrentSet() async throws {
       let publisher = NotificationPerAppAudioExclusionPublisher()
       defer { publisher.stop() }
       // Nobody listens yet.
@@ -58,37 +58,37 @@ import Testing
 
       // Starting the observer posts the request, and the publisher answers it.
       let inbox = AudioTapExclusionInbox()
-      var arrivals = inbox.sets.makeAsyncIterator()
+      try await inbox.waitForCount(1)
 
-      #expect(await arrivals.next() == [11, 12])
+      #expect(inbox.received == [[11, 12]])
       inbox.stop()
     }
 
-    @Test func stoppingThePublisherReleasesTheProcessesToTheEqualizer() async {
+    @Test func stoppingThePublisherReleasesTheProcessesToTheEqualizer() async throws {
       let inbox = AudioTapExclusionInbox()
-      var arrivals = inbox.sets.makeAsyncIterator()
       let publisher = NotificationPerAppAudioExclusionPublisher()
       publisher.publish(excludedProcessObjectIDs: [5])
-      #expect(await arrivals.next() == [5])
+      try await inbox.waitForCount(1)
 
       publisher.stop()
+      try await inbox.waitForCount(2)
 
-      #expect(await arrivals.next() == [])
+      #expect(inbox.received == [[5], []])
       inbox.stop()
     }
 
-    @Test func aCancelledEqualizerObserverHearsNothingMore() async {
+    @Test func aCancelledEqualizerObserverHearsNothingMore() async throws {
       let cancelled = AudioTapExclusionInbox()
       let listening = AudioTapExclusionInbox()
-      var arrivals = listening.sets.makeAsyncIterator()
       let publisher = NotificationPerAppAudioExclusionPublisher()
       defer { publisher.stop() }
       cancelled.stop()
 
       publisher.publish(excludedProcessObjectIDs: [9])
+      try await listening.waitForCount(1)
 
       // The cancelled observer was registered first, so it would have been called first.
-      #expect(await arrivals.next() == [9])
+      #expect(listening.received == [[9]])
       #expect(cancelled.received.isEmpty)
       listening.stop()
     }
