@@ -319,6 +319,36 @@ struct VoiceInsertionModelTests {
     #expect(h.platform.setCalls.isEmpty && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
   }
 
+  @Test func unreadableFocusIsNeverPastedIntoEvenWithTheFallback() async throws {
+    let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = .unavailable(.cannotComplete)
+    }
+    dictate(h)
+    await insertAndSettle(h)
+    #expect(h.model.state == .failed(.focusUnreadable))
+    #expect(h.platform.setCalls.isEmpty)
+    #expect(
+      h.platform.snapshotCalls == 0 && h.platform.writes.isEmpty && h.platform.keystrokes == 0)
+  }
+
+  @Test func appWithNoFocusedElementPastesOnlyWhenTheFallbackIsOn() async throws {
+    let off = try makeHarness { $0.probe = .unavailable(.noValue) }
+    dictate(off)
+    await insertAndSettle(off)
+    #expect(off.model.state == .failed(.noFocusedField))
+    #expect(off.platform.writes.isEmpty)
+
+    let on = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
+    {
+      $0.probe = .unavailable(.noValue)
+    }
+    dictate(on)
+    await insertAndSettle(on)
+    #expect(on.model.state == .inserted(.pasteboard))
+    #expect(on.platform.events == ["snapshot", "write", "keystroke"])
+  }
+
   // MARK: Pasteboard route
 
   @Test func pasteFallbackSavesPutsPastesAndRestoresTheOriginalClipboard() async throws {
@@ -527,7 +557,8 @@ struct VoiceInsertionModelTests {
   @Test func insertedTextIsNeverPartOfAnyErrorMessage() {
     let all: [VoiceInsertError] = [
       .accessibilityNeedsPrompt, .accessibilityNotGranted, .accessibilityPromptShown,
-      .noFrontmostApp, .ownApplication, .secureField, .secureInputActive, .noFocusedField,
+      .focusUnreadable, .noFrontmostApp, .ownApplication, .secureField, .secureInputActive,
+      .noFocusedField,
       .fieldNotWritable, .accessibilityFailed, .targetUnavailable, .clipboardNotRestorable,
       .clipboardWriteFailed, .keystrokeFailed, .nothingToInsert,
     ]

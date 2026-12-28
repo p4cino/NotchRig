@@ -30,7 +30,7 @@
   /// messaging timeout so a hung target cannot block the main thread for long.
   @MainActor
   final class SystemVoiceInsertAccessibility: VoiceInsertAccessibility {
-    private static let messagingTimeout: Float = 0.8
+    private static let messagingTimeout: Float = 0.5
 
     func isTrusted() -> Bool {
       AXIsProcessTrusted()
@@ -55,14 +55,20 @@
         guard AXUIElementGetPid(element, &elementPID) == .success else {
           return .unavailable(.invalidElement)
         }
+        let role: String?
+        let subrole: String?
+        switch readRoleAndSubrole(of: element) {
+        case .failure(let status): return .unavailable(status)
+        case .success(let pair): (role, subrole) = pair
+        }
         var settable: DarwinBoolean = false
         let settableStatus = AXUIElementIsAttributeSettable(
           element, kAXSelectedTextAttribute as CFString, &settable)
         return .element(
           VoiceInsertFocusInfo(
             processID: elementPID,
-            role: stringAttribute(kAXRoleAttribute, of: element),
-            subrole: stringAttribute(kAXSubroleAttribute, of: element),
+            role: role,
+            subrole: subrole,
             isSelectedTextSettable: settableStatus == .success && settable.boolValue
           ))
       }
@@ -84,10 +90,15 @@
       guard AXUIElementGetPid(element, &elementPID) == .success, elementPID == processID else {
         return .invalidElement
       }
-      let role = stringAttribute(kAXRoleAttribute, of: element)
-      let subrole = stringAttribute(kAXSubroleAttribute, of: element)
+      let role: String?
+      let subrole: String?
+      switch readRoleAndSubrole(of: element) {
+      case .failure(let status): return status
+      case .success(let pair): (role, subrole) = pair
+      }
+      guard role != nil else { return .failure }
       if VoiceInsertFieldPolicy.isSecure(role: role, subrole: subrole) {
-        return .invalidElement
+        return .secureFieldRefused
       }
 
       let result = AXUIElementSetAttributeValue(
@@ -113,12 +124,32 @@
       return .success(element)
     }
 
-    private func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
+    /// Reads role and subrole. A missing attribute (`noValue`, `attributeUnsupported`) is a valid
+    /// `nil`; any other failure, such as a timeout, means the element could not be inspected.
+    private func readRoleAndSubrole(
+      of element: AXUIElement
+    ) -> Result<(role: String?, subrole: String?), VoiceInsertAXStatus> {
+      switch stringAttribute(kAXRoleAttribute, of: element) {
+      case .failure(let status): return .failure(status)
+      case .success(let role):
+        switch stringAttribute(kAXSubroleAttribute, of: element) {
+        case .failure(let status): return .failure(status)
+        case .success(let subrole): return .success((role, subrole))
+        }
+      }
+    }
+
+    private func stringAttribute(
+      _ name: String,
+      of element: AXUIElement
+    ) -> Result<String?, VoiceInsertAXStatus> {
       var value: CFTypeRef?
-      guard
-        AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success
-      else { return nil }
-      return value as? String
+      let status = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+      switch status {
+      case .success: return .success(value as? String)
+      case .noValue, .attributeUnsupported: return .success(nil)
+      default: return .failure(VoiceInsertAXStatus(rawCode: status.rawValue))
+      }
     }
   }
 

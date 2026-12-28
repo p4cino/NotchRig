@@ -88,6 +88,19 @@ struct VoiceInsertLogicTests {
     #expect(!VoiceInsertFieldPolicy.isSecure(role: nil, subrole: nil))
   }
 
+  @Test func elementWithAnUnreadableRoleIsNeverWrittenOrPasted() {
+    let unknown = VoiceInsertFocusProbe.element(
+      VoiceInsertFocusInfo(processID: 501, role: nil, subrole: nil, isSelectedTextSettable: true))
+    #expect(
+      VoiceInsertRoutePolicy.plan(
+        probe: unknown, target: notes, isSecureInputActive: false, allowPasteFallback: false)
+        == .refuse(.focusUnreadable))
+    #expect(
+      VoiceInsertRoutePolicy.plan(
+        probe: unknown, target: notes, isSecureInputActive: false, allowPasteFallback: true)
+        == .refuse(.focusUnreadable))
+  }
+
   // MARK: Route planning
 
   private func element(
@@ -138,7 +151,11 @@ struct VoiceInsertLogicTests {
   @Test func unreadableFocusFallsBackOnlyWhenAllowedAndNeverForMissingPermission() {
     #expect(plan(.unavailable(.noValue)) == .refuse(.noFocusedField))
     #expect(plan(.unavailable(.noValue), fallback: true) == .pasteboard)
-    #expect(plan(.unavailable(.cannotComplete), fallback: true) == .pasteboard)
+    #expect(plan(.unavailable(.attributeUnsupported), fallback: true) == .pasteboard)
+    // A timeout or any other failure means the field was never inspected: never paste.
+    #expect(plan(.unavailable(.cannotComplete)) == .refuse(.focusUnreadable))
+    #expect(plan(.unavailable(.cannotComplete), fallback: true) == .refuse(.focusUnreadable))
+    #expect(plan(.unavailable(.failure), fallback: true) == .refuse(.focusUnreadable))
     #expect(plan(.unavailable(.apiDisabled), fallback: true) == .refuse(.accessibilityNotGranted))
     #expect(plan(.unavailable(.invalidElement), fallback: true) == .refuse(.targetUnavailable))
   }
@@ -160,11 +177,13 @@ struct VoiceInsertLogicTests {
     #expect(VoiceInsertErrorMapper.error(forWrite: .invalidElement) == .targetUnavailable)
     #expect(VoiceInsertErrorMapper.error(forWrite: .attributeUnsupported) == .fieldNotWritable)
     #expect(VoiceInsertErrorMapper.error(forWrite: .cannotComplete) == .accessibilityFailed)
+    #expect(VoiceInsertErrorMapper.error(forWrite: .secureFieldRefused) == .secureField)
 
     let eligible: [VoiceInsertError] = [.noFocusedField, .fieldNotWritable, .accessibilityFailed]
     let never: [VoiceInsertError] = [
       .accessibilityNeedsPrompt, .accessibilityNotGranted, .accessibilityPromptShown,
-      .noFrontmostApp, .ownApplication, .secureField, .secureInputActive, .targetUnavailable,
+      .focusUnreadable, .noFrontmostApp, .ownApplication, .secureField, .secureInputActive,
+      .targetUnavailable,
       .clipboardNotRestorable, .clipboardWriteFailed, .keystrokeFailed, .nothingToInsert,
     ]
     for error in eligible { #expect(VoiceInsertErrorMapper.allowsPasteFallback(after: error)) }

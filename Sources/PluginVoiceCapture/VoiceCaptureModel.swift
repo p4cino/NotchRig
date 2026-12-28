@@ -52,7 +52,6 @@ final class VoiceCaptureModel {
   @ObservationIgnored private var captureTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
   @ObservationIgnored private var clearTask: Task<Void, Never>?
-  @ObservationIgnored private var captureMode: VoiceCaptureMode = .command
 
   init(
     context: PluginContext,
@@ -177,7 +176,6 @@ final class VoiceCaptureModel {
       return
     }
 
-    captureMode = mode
     switch mode {
     case .dictation: insertion.beginDictation()
     case .command: insertion.discard()

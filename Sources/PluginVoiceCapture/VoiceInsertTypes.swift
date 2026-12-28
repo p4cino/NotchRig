@@ -105,6 +105,8 @@ enum VoiceInsertAXStatus: Error, Equatable, Sendable {
   case apiDisabled
   case noValue
   case other(Int32)
+  /// Not an `AXError`: the adapter refused a secure field right before writing.
+  case secureFieldRefused
 
   init(rawCode: Int32) {
     switch rawCode {
@@ -144,6 +146,7 @@ enum VoiceInsertError: Error, Equatable, Sendable {
   case secureField
   case secureInputActive
   case noFocusedField
+  case focusUnreadable
   case fieldNotWritable
   case accessibilityFailed
   case targetUnavailable
@@ -170,6 +173,8 @@ enum VoiceInsertError: Error, Equatable, Sendable {
       "Secure input is active (a password field or Secure Keyboard Entry). Nothing was inserted."
     case .noFocusedField:
       "No text field is focused in the target app. Enable the clipboard paste fallback in Settings to paste anyway."
+    case .focusUnreadable:
+      "Could not check what is focused in the target app, so nothing was inserted. Try again."
     case .fieldNotWritable:
       "The focused field does not accept inserted text. Enable the clipboard paste fallback in Settings to paste instead."
     case .accessibilityFailed:
@@ -203,18 +208,24 @@ enum VoiceInsertErrorMapper {
     case .success: .accessibilityFailed
     case .apiDisabled: .accessibilityNotGranted
     case .invalidElement: .targetUnavailable
+    case .secureFieldRefused: .secureField
     case .attributeUnsupported, .noValue, .notImplemented: .fieldNotWritable
     case .failure, .illegalArgument, .cannotComplete, .other: .accessibilityFailed
     }
   }
 
   /// Maps an `AXError` raised while reading the focused element.
+  ///
+  /// Only "there is genuinely no focused element" (`noValue`, `attributeUnsupported`,
+  /// `notImplemented`) is `.noFocusedField`. A timeout or any other failure means the field could
+  /// not be inspected, which is `.focusUnreadable` and never falls back to the clipboard.
   static func error(forFocusRead status: VoiceInsertAXStatus) -> VoiceInsertError {
     switch status {
     case .apiDisabled: .accessibilityNotGranted
     case .invalidElement: .targetUnavailable
+    case .secureFieldRefused: .secureField
     case .noValue, .attributeUnsupported, .notImplemented: .noFocusedField
-    case .success, .failure, .illegalArgument, .cannotComplete, .other: .noFocusedField
+    case .success, .failure, .illegalArgument, .cannotComplete, .other: .focusUnreadable
     }
   }
 
@@ -224,7 +235,7 @@ enum VoiceInsertErrorMapper {
     switch error {
     case .noFocusedField, .fieldNotWritable, .accessibilityFailed: true
     case .accessibilityNeedsPrompt, .accessibilityNotGranted, .accessibilityPromptShown,
-      .noFrontmostApp, .ownApplication,
+      .focusUnreadable, .noFrontmostApp, .ownApplication,
       .secureField, .secureInputActive, .targetUnavailable, .clipboardNotRestorable,
       .clipboardWriteFailed, .keystrokeFailed, .nothingToInsert:
       false
@@ -257,6 +268,8 @@ enum VoiceInsertRoutePolicy {
     switch probe {
     case .element(let info):
       if info.processID != target.processID { return .refuse(.targetUnavailable) }
+      // An element whose role could not be read was never verified as not being a password field.
+      guard info.role != nil else { return .refuse(.focusUnreadable) }
       if VoiceInsertFieldPolicy.isSecure(role: info.role, subrole: info.subrole) {
         return .refuse(.secureField)
       }
@@ -302,7 +315,7 @@ enum VoicePasteboardPolicy {
 
   /// How long the transcript stays on the pasteboard before the original contents come back. Long
   /// enough for a slow target app to read it on Cmd+V.
-  static let restoreDelay: TimeInterval = 0.75
+  static let restoreDelay: TimeInterval = 1.0
 
   /// Types that tell clipboard managers to skip an item.
   static let transientType = "org.nspasteboard.TransientType"

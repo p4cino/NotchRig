@@ -58,14 +58,16 @@
     func restore(_ snapshot: VoicePasteboardSnapshot) -> Bool {
       pasteboard.clearContents()
       guard !snapshot.isEmpty else { return true }
+      var allTypesWritten = true
       let items = snapshot.items.map { stored -> NSPasteboardItem in
         let item = NSPasteboardItem()
-        for entry in stored.entries {
-          item.setData(entry.data, forType: NSPasteboard.PasteboardType(entry.type))
+        for entry in stored.entries
+        where !item.setData(entry.data, forType: NSPasteboard.PasteboardType(entry.type)) {
+          allTypesWritten = false
         }
         return item
       }
-      return pasteboard.writeObjects(items)
+      return pasteboard.writeObjects(items) && allTypesWritten
     }
   }
 
