@@ -25,7 +25,7 @@ struct PluginTimersTests {
 
   @Test func isEnabledByDefaultAndIdle() throws {
     #expect(TimersPlugin.manifest.isEnabledByDefault)
-    #expect(TimersPlugin.manifest.permissions.isEmpty)
+    #expect(TimersPlugin.manifest.permissions == [.notifications])
     #expect(try activeModel().session == nil)
     #expect(hub.activities.ranked.isEmpty)
     #expect(clock.sleeperCount == 0)

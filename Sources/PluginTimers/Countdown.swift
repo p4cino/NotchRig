@@ -1,8 +1,8 @@
 import Foundation
 
 /// A pausable countdown. Pure state: every transition takes the current time.
-struct Countdown: Hashable, Sendable {
-  enum Phase: Hashable, Sendable {
+struct Countdown: Hashable, Codable, Sendable {
+  enum Phase: Hashable, Codable, Sendable {
     case running(endsAt: Date)
     case paused(remaining: TimeInterval)
   }
@@ -11,9 +11,14 @@ struct Countdown: Hashable, Sendable {
   private(set) var phase: Phase
 
   init(duration: TimeInterval, startingAt now: Date) {
-    let clamped = max(0, duration)
-    self.duration = clamped
-    phase = .running(endsAt: now.addingTimeInterval(clamped))
+    self.init(duration: duration, remaining: duration, at: now)
+  }
+
+  init(duration: TimeInterval, remaining: TimeInterval, at now: Date) {
+    let clampedDuration = max(0, duration)
+    let clampedRemaining = min(clampedDuration, max(0, remaining))
+    self.duration = clampedDuration
+    phase = .running(endsAt: now.addingTimeInterval(clampedRemaining))
   }
 
   var isPaused: Bool {

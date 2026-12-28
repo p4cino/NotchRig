@@ -17,6 +17,10 @@ struct TimersConfiguration: Hashable, Codable, Sendable {
   var roundsBeforeLongBreak = 4 {
     didSet { roundsBeforeLongBreak = Self.clamp(roundsBeforeLongBreak, to: Self.roundsRange) }
   }
+  /// Opt-in macOS completion notifications. Never enabled without explicit user consent.
+  var notifyOnCompletion = false
+  /// Plays a local system sound on completion without requiring notification permission.
+  var playSoundOnCompletion = true
 
   init() {}
 
@@ -35,6 +39,12 @@ struct TimersConfiguration: Hashable, Codable, Sendable {
       .longBreakMinutes, or: defaults.longBreakMinutes, in: Self.minutesRange)
     roundsBeforeLongBreak = read(
       .roundsBeforeLongBreak, or: defaults.roundsBeforeLongBreak, in: Self.roundsRange)
+    notifyOnCompletion =
+      (try? container.decodeIfPresent(Bool.self, forKey: .notifyOnCompletion))
+      ?? defaults.notifyOnCompletion
+    playSoundOnCompletion =
+      (try? container.decodeIfPresent(Bool.self, forKey: .playSoundOnCompletion))
+      ?? defaults.playSoundOnCompletion
   }
 
   private static func clamp(_ value: Int, to range: ClosedRange<Int>) -> Int {
@@ -43,7 +53,7 @@ struct TimersConfiguration: Hashable, Codable, Sendable {
 }
 
 /// Position within a Pomodoro cycle.
-enum PomodoroPhase: Hashable, Sendable {
+enum PomodoroPhase: Hashable, Codable, Sendable {
   case focus(round: Int)
   case shortBreak(afterRound: Int)
   case longBreak
@@ -68,5 +78,14 @@ enum PomodoroPhase: Hashable, Sendable {
       }
     // A zero-length phase, possible only with hand-edited preferences, would cycle endlessly.
     return TimeInterval(max(1, minutes) * 60)
+  }
+
+  /// Total duration of one complete cycle of focus rounds, short breaks and the long break.
+  static func cycleDuration(_ configuration: TimersConfiguration) -> TimeInterval {
+    let rounds = max(1, configuration.roundsBeforeLongBreak)
+    let focus = Self.focus(round: 1).duration(configuration)
+    let shortBreak = Self.shortBreak(afterRound: 1).duration(configuration)
+    let longBreak = Self.longBreak.duration(configuration)
+    return Double(rounds) * focus + Double(rounds - 1) * shortBreak + longBreak
   }
 }
