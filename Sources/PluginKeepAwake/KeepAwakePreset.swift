@@ -28,6 +28,17 @@ enum KeepAwakePreset: String, CaseIterable, Hashable, Codable, Sendable, Identif
     }
   }
 
+  /// The Command Palette key that starts a session with this preset. The switch is exhaustive, so
+  /// a new preset cannot ship without a key.
+  var startCommandKey: String {
+    switch self {
+    case .fifteenMinutes: KeepAwakePlugin.CommandKey.start15Minutes
+    case .thirtyMinutes: KeepAwakePlugin.CommandKey.start30Minutes
+    case .oneHour: KeepAwakePlugin.CommandKey.start1Hour
+    case .indefinite: KeepAwakePlugin.CommandKey.startIndefinitely
+    }
+  }
+
   var title: String {
     switch self {
     case .fifteenMinutes: "15 Minutes"

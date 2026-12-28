@@ -15,6 +15,16 @@ public final class TimersPlugin: NotchPlugin {
     permissions: [.notifications]
   )
 
+  /// The plugin's Command Palette actions that other features reach it through. Voice Capture
+  /// starts a timer with these two keys and nothing else, so renaming one here must be a compile
+  /// error there, not a silent failure.
+  public enum CommandKey {
+    /// Starts the focus timer at the configured focus length.
+    public static let focusStart = "focus.start"
+    /// Starts a Pomodoro session.
+    public static let pomodoroStart = "pomodoro.start"
+  }
+
   private(set) var model: TimersModel?
   private let time: TimeSource
   private let notifier: any TimerNotifier

@@ -17,6 +17,19 @@ public final class KeepAwakePlugin: NotchPlugin {
     permissions: []
   )
 
+  /// The plugin's Command Palette actions. Voice Capture reaches Keep Awake through these keys, so
+  /// renaming one must be a compile error there, not a silent failure.
+  public enum CommandKey {
+    public static let toggle = "keepawake.toggle"
+    public static let stop = "keepawake.stop"
+    public static let start15Minutes = "keepawake.start.15m"
+    public static let start30Minutes = "keepawake.start.30m"
+    public static let start1Hour = "keepawake.start.1h"
+    public static let startIndefinitely = "keepawake.start.indefinite"
+    /// Offered only while a timed session runs.
+    public static let extend15Minutes = "keepawake.extend.15m"
+  }
+
   private(set) var model: KeepAwakeModel?
   private let driver: any SleepAssertionDriver
   private let time: KeepAwakeTimeSource

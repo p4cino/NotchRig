@@ -419,10 +419,14 @@ final class TimersModel {
   /// Offers only the actions that make sense in the current state.
   private func refreshCommands() {
     var commands = [
-      command("focus.start", "Start Focus Timer", ["countdown", "deep work"], "timer") {
+      command(
+        TimersPlugin.CommandKey.focusStart, "Start Focus Timer", ["countdown", "deep work"], "timer"
+      ) {
         $0.startFocus()
       },
-      command("pomodoro.start", "Start Pomodoro", ["focus", "break"], "repeat") {
+      command(
+        TimersPlugin.CommandKey.pomodoroStart, "Start Pomodoro", ["focus", "break"], "repeat"
+      ) {
         $0.startPomodoro()
       },
     ]
