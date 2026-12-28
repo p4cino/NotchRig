@@ -38,11 +38,13 @@ final class MeetingStatusFakeSource: MeetingSignalSource {
   var snapshot = MeetingSignalSnapshot.idle
   private(set) var observeCount = 0
   private(set) var cancelCount = 0
-  private var handler: (@MainActor () -> Void)?
+  private var handler: (@MainActor (MeetingSignalEvent) -> Void)?
 
   var isObserving: Bool { handler != nil }
 
-  func observe(_ onChange: @escaping @MainActor () -> Void) -> any MeetingSignalObservation {
+  func observe(_ onChange: @escaping @MainActor (MeetingSignalEvent) -> Void)
+    -> any MeetingSignalObservation
+  {
     observeCount += 1
     handler = onChange
     return Observation { [weak self] in
@@ -56,7 +58,12 @@ final class MeetingStatusFakeSource: MeetingSignalSource {
   func set(microphone: Bool = false, camera: Bool = false, app: String? = nil) {
     snapshot = MeetingSignalSnapshot(
       isMicrophoneInUse: microphone, isCameraInUse: camera, appName: app)
-    handler?()
+    handler?(.hardwareChanged)
+  }
+
+  /// The Mac is about to sleep.
+  func sleep() {
+    handler?(.systemWillSleep)
   }
 }
 
@@ -96,6 +103,11 @@ final class MeetingStatusFakeClock {
       calendar: { MeetingStatusTime.utc },
       sleep: { try await self.sleep($0) }
     )
+  }
+
+  /// Jumps to a moment with nobody sleeping, before a test starts its first call.
+  func setNow(_ date: Date) {
+    now = date
   }
 
   func advance(by seconds: TimeInterval) async {

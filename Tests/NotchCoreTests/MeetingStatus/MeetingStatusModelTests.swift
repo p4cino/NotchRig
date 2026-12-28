@@ -266,9 +266,138 @@ struct MeetingStatusModelTests {
     let remaining = makeContext().preference(
       [String: Int].self, forKey: MeetingStatusModel.totalsPreferenceKey)
     #expect(remaining == nil)
+    // Nothing but an empty marker is left behind, not a single day.
+    let raw = store.data(forKey: "plugin.dev.notchhub.meeting-status.dailyTotals")
+    #expect(raw == nil || String(decoding: raw ?? Data(), as: UTF8.self) == "null")
     #expect(!model.persistsDailyTotals)
     // The minutes stay in memory for this session.
     #expect(model.weekTotalMinutes() == 10)
+  }
+
+  // MARK: Sleep, icon, name
+
+  @Test func sleepEndsTheCallAtOnceAndTheTimeAsleepIsNotCounted() async {
+    let model = makeModel()
+    source.set(microphone: true, app: "Zoom")
+    await clock.advance(by: 10 * 60)
+    #expect(model.isInCall)
+
+    source.sleep()
+    #expect(!model.isInCall)
+    #expect(host.activities.isEmpty)
+    #expect(model.weekDays().last?.minutes == 10)
+
+    // The Mac is asleep for hours; on wake the microphone is idle and nothing was added.
+    await clock.advance(by: 6 * 3600)
+    source.set(microphone: false)
+    await clock.advance(by: 60)
+    #expect(model.weekTotalMinutes() == 10)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func aCallStillRunningAfterWakeStartsAFreshOne() async {
+    let model = makeModel()
+    source.set(microphone: true)
+    await clock.advance(by: 60)
+    source.sleep()
+    await clock.advance(by: 3600)
+    let wokeAt = clock.now
+    source.set(microphone: true, app: "Teams")
+    await clock.advance(by: 3)
+    #expect(model.isInCall)
+    #expect(model.callStartedAt == wokeAt)
+    #expect(host.activities[key]?.title == "In a call · Teams")
+  }
+
+  @Test func sleepWithoutACallDoesNothing() async {
+    let model = makeModel()
+    source.sleep()
+    #expect(!model.isInCall)
+    #expect(host.publishCount == 0)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func theVideoIconStaysForTheWholeCallOnceTheCameraWasOn() async {
+    _ = makeModel()
+    source.set(microphone: true, camera: true, app: "Meet")
+    await clock.advance(by: 3)
+    source.set(microphone: true)
+    #expect(host.activities[key]?.systemImage == "video.fill")
+    source.set(microphone: false)
+    #expect(host.activities[key]?.systemImage == "video.fill")
+  }
+
+  @Test func theNextCallStartsWithoutTheLastOnesIconOrName() async {
+    let model = makeModel()
+    source.set(microphone: true, camera: true, app: "Meet")
+    await clock.advance(by: 3)
+    source.set(microphone: false)
+    await clock.advance(by: 8)
+    #expect(!model.isInCall)
+
+    source.set(microphone: true)
+    await clock.advance(by: 3)
+    #expect(host.activities[key]?.title == "In a call")
+    #expect(host.activities[key]?.systemImage == "mic.fill")
+  }
+
+  @Test func theAppSeenWhileTheStartIsDebouncedNamesTheCall() async {
+    _ = makeModel()
+    source.set(microphone: true, camera: true, app: "Meet")
+    await clock.advance(by: 1)
+    // The microphone drops before the delay ends; the call that follows is still Meet's.
+    source.set(camera: true)
+    await clock.advance(by: 2)
+    #expect(host.activities[key]?.title == "In a call · Meet")
+  }
+
+  @Test func aBlipLeavesNoNameBehindForTheNextCall() async {
+    _ = makeModel()
+    source.set(microphone: true, app: "Siri")
+    await clock.advance(by: 1)
+    source.set(microphone: false)
+    await clock.advance(by: 10)
+    source.set(microphone: true)
+    await clock.advance(by: 3)
+    #expect(host.activities[key]?.title == "In a call")
+  }
+
+  // MARK: More lifecycle and persistence
+
+  @Test func settingsChangesAfterStopAreIgnored() {
+    let model = makeModel()
+    model.shutDown()
+    model.setPersistsDailyTotals(true)
+    #expect(!model.persistsDailyTotals)
+    #expect(store.data(forKey: "plugin.dev.notchhub.meeting-status.persistDailyTotals") == nil)
+  }
+
+  @Test func aCallAcrossMidnightIsSplitBetweenTwoDays() async {
+    let model = makeModel()
+    clock.setNow(MeetingStatusTime.date(28, 23, 30))
+    source.set(microphone: true)
+    await clock.advance(by: 3600)
+    source.set(microphone: false)
+    await clock.advance(by: 8)
+    let days = model.weekDays()
+    #expect(days[5].minutes == 30)
+    #expect(days[6].minutes == 30)
+  }
+
+  @Test func storedDaysOutsideTheWindowAreNotKeptWhenSaving() async throws {
+    let seed = makeContext()
+    try seed.setPreference(true, forKey: MeetingStatusModel.persistPreferenceKey)
+    try seed.setPreference(
+      ["2026-12-27": 600, "2026-11-01": 900], forKey: MeetingStatusModel.totalsPreferenceKey)
+    let model = makeModel()
+    #expect(model.weekTotalMinutes() == 10)
+    source.set(microphone: true)
+    await clock.advance(by: 300)
+    source.set(microphone: false)
+    await clock.advance(by: 8)
+    let stored = makeContext().preference(
+      [String: Int].self, forKey: MeetingStatusModel.totalsPreferenceKey)
+    #expect(stored == ["2026-12-27": 600, "2026-12-28": 300])
   }
 
   // MARK: Stop

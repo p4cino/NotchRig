@@ -74,6 +74,14 @@ enum MeetingAppName {
   }
 }
 
+/// Why the source calls back.
+enum MeetingSignalEvent: Equatable, Sendable {
+  /// A microphone, a camera or an audio process changed, or the system woke up. Read again.
+  case hardwareChanged
+  /// The Mac is about to sleep. Nothing can be known about a call until it wakes, so it ends here.
+  case systemWillSleep
+}
+
 /// A subscription to changes of the signals. `cancel()` is synchronous and idempotent, and no
 /// callback runs after it returns.
 @MainActor
@@ -91,5 +99,6 @@ protocol MeetingSignalSource: AnyObject {
   var snapshot: MeetingSignalSnapshot { get }
 
   /// Calls `onChange` on the main actor whenever `snapshot` may have changed. Nothing polls.
-  func observe(_ onChange: @escaping @MainActor () -> Void) -> any MeetingSignalObservation
+  func observe(_ onChange: @escaping @MainActor (MeetingSignalEvent) -> Void)
+    -> any MeetingSignalObservation
 }

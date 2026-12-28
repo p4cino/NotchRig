@@ -24,7 +24,9 @@
       return .interpret(raw, ownProcessID: ProcessInfo.processInfo.processIdentifier)
     }
 
-    func observe(_ onChange: @escaping @MainActor () -> Void) -> any MeetingSignalObservation {
+    func observe(_ onChange: @escaping @MainActor (MeetingSignalEvent) -> Void)
+      -> any MeetingSignalObservation
+    {
       SystemMeetingObservation(onChange: onChange)
     }
   }
@@ -80,19 +82,21 @@
       .filter { hasStreams($0, scope: kAudioObjectPropertyScopeInput) }
     }
 
-    /// Whether some process runs the input side of `device`. On a device that has output streams
-    /// the global flag also turns on for playback, so it is not used there: those devices (AirPods,
-    /// a USB headset) are covered by the per-process flag instead.
-    static func isInputRunning(_ device: AudioObjectID) -> Bool {
-      let input = address(
+    /// The property that says whether some process runs the input side of `device`, or `nil` when
+    /// it cannot be told. Reading and listening use the same one. On a device that has output
+    /// streams the global flag also turns on for playback, so it is not used there: those devices
+    /// (AirPods, a USB headset) are covered by the per-process flag instead.
+    static func inputRunningAddress(of device: AudioObjectID) -> AudioObjectPropertyAddress? {
+      var input = address(
         kAudioDevicePropertyDeviceIsRunningSomewhere, scope: kAudioObjectPropertyScopeInput)
-      var probe = input
-      if AudioObjectHasProperty(device, &probe), let value = uint32(device, input) {
-        return value != 0
-      }
-      guard !hasStreams(device, scope: kAudioObjectPropertyScopeOutput) else { return false }
-      return uint32(device, address(kAudioDevicePropertyDeviceIsRunningSomewhere)).map { $0 != 0 }
-        ?? false
+      if AudioObjectHasProperty(device, &input) { return input }
+      guard !hasStreams(device, scope: kAudioObjectPropertyScopeOutput) else { return nil }
+      return address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+    }
+
+    static func isInputRunning(_ device: AudioObjectID) -> Bool {
+      guard let address = inputRunningAddress(of: device) else { return false }
+      return (uint32(device, address) ?? 0) != 0
     }
 
     static func processObjects() -> [AudioObjectID] {
@@ -176,11 +180,12 @@
   // MARK: Observation
 
   /// Event-driven: one listener on the device list, one on the process list, one flag listener per
-  /// input device and per audio process, and one KVO observer per camera. Every listener goes in
-  /// `cancel()` (or `deinit`), and a late callback after it does nothing.
+  /// input device and per audio process, one KVO observer per camera, and the sleep and wake
+  /// notifications. Every listener goes in `cancel()` (or `deinit`), and a late callback after it
+  /// does nothing.
   @MainActor
   private final class SystemMeetingObservation: MeetingSignalObservation {
-    private var onChange: (@MainActor () -> Void)?
+    private var onChange: (@MainActor (MeetingSignalEvent) -> Void)?
     private var isCancelled = false
 
     private let system = AudioObjectID(kAudioObjectSystemObject)
@@ -189,13 +194,20 @@
       kAudioHardwarePropertyProcessObjectList)
     private var devicesBlock: AudioObjectPropertyListenerBlock?
     private var processesBlock: AudioObjectPropertyListenerBlock?
-    private var deviceListeners: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
+    /// A device is listened to on the same property it is read from, so the address is kept.
+    private struct DeviceListener {
+      var address: AudioObjectPropertyAddress
+      var block: AudioObjectPropertyListenerBlock
+    }
+    private var deviceListeners: [AudioObjectID: DeviceListener] = [:]
     private var processListeners: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
 
+    private var cameras: [AVCaptureDevice] = []
     private var cameraObservers: [NSKeyValueObservation] = []
     private var cameraNotificationTokens: [any NSObjectProtocol] = []
+    private var workspaceTokens: [any NSObjectProtocol] = []
 
-    init(onChange: @escaping @MainActor () -> Void) {
+    init(onChange: @escaping @MainActor (MeetingSignalEvent) -> Void) {
       self.onChange = onChange
 
       let devicesBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
@@ -228,6 +240,20 @@
           })
       }
       syncCameraObservers()
+
+      let workspace = NSWorkspace.shared.notificationCenter
+      workspaceTokens.append(
+        workspace.addObserver(
+          forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated { self?.notify(.systemWillSleep) }
+        })
+      workspaceTokens.append(
+        workspace.addObserver(
+          forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated { self?.notify() }
+        })
     }
 
     isolated deinit {
@@ -248,10 +274,10 @@
       }
       devicesBlock = nil
       processesBlock = nil
-      var deviceAddress = Self.deviceRunningAddress
-      for (device, block) in deviceListeners {
+      for (device, listener) in deviceListeners {
+        var address = listener.address
         _ = AudioObjectRemovePropertyListenerBlock(
-          device, &deviceAddress, DispatchQueue.main, block)
+          device, &address, DispatchQueue.main, listener.block)
       }
       deviceListeners.removeAll()
       var processAddress = Self.processRunningAddress
@@ -261,17 +287,22 @@
       }
       processListeners.removeAll()
       cameraObservers.removeAll()  // Invalidates each observation.
+      cameras.removeAll()
       for token in cameraNotificationTokens {
         NotificationCenter.default.removeObserver(token)
       }
       cameraNotificationTokens.removeAll()
+      for token in workspaceTokens {
+        NSWorkspace.shared.notificationCenter.removeObserver(token)
+      }
+      workspaceTokens.removeAll()
     }
 
     // MARK: Events
 
-    private func notify() {
+    private func notify(_ event: MeetingSignalEvent = .hardwareChanged) {
       guard !isCancelled else { return }
-      onChange?()
+      onChange?(event)
     }
 
     private func devicesChanged() {
@@ -294,30 +325,27 @@
 
     // MARK: Listener bookkeeping
 
-    private static var deviceRunningAddress: AudioObjectPropertyAddress {
-      CoreAudioInputReader.address(
-        kAudioDevicePropertyDeviceIsRunningSomewhere, scope: kAudioObjectPropertyScopeInput)
-    }
-
     private static var processRunningAddress: AudioObjectPropertyAddress {
       CoreAudioInputReader.address(kAudioProcessPropertyIsRunningInput)
     }
 
     private func syncDeviceListeners() {
       let current = Set(CoreAudioInputReader.inputDevices())
-      var address = Self.deviceRunningAddress
-      for (device, block) in deviceListeners where !current.contains(device) {
-        _ = AudioObjectRemovePropertyListenerBlock(device, &address, DispatchQueue.main, block)
+      for (device, listener) in deviceListeners where !current.contains(device) {
+        var address = listener.address
+        _ = AudioObjectRemovePropertyListenerBlock(
+          device, &address, DispatchQueue.main, listener.block)
         deviceListeners[device] = nil
       }
       for device in current where deviceListeners[device] == nil {
+        guard var address = CoreAudioInputReader.inputRunningAddress(of: device) else { continue }
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
           MainActor.assumeIsolated { self?.notify() }
         }
         if AudioObjectAddPropertyListenerBlock(device, &address, DispatchQueue.main, block)
           == noErr
         {
-          deviceListeners[device] = block
+          deviceListeners[device] = DeviceListener(address: address, block: block)
         }
       }
     }
@@ -343,7 +371,9 @@
 
     private func syncCameraObservers() {
       cameraObservers.removeAll()
-      for camera in CameraUsageReader.cameras() {
+      // Kept next to the observers: a key-value observation does not own what it observes.
+      cameras = CameraUsageReader.cameras()
+      for camera in cameras {
         cameraObservers.append(
           camera.observe(\.isInUseByAnotherApplication, options: []) { [weak self] _, _ in
             DispatchQueue.main.async {

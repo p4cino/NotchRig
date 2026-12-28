@@ -20,6 +20,9 @@ final class MeetingStatusModel {
   private(set) var callStartedAt: Date?
   /// The app that held the microphone during the current call, when it could be named.
   private(set) var callAppName: String?
+  /// Whether the camera was in use at any time of the current call, so the icon does not flip
+  /// back to the microphone when the camera drops during the grace period.
+  private var callUsedCamera = false
   private(set) var persistsDailyTotals: Bool
 
   @ObservationIgnored private let context: PluginContext
@@ -56,7 +59,7 @@ final class MeetingStatusModel {
       ledger = MeetingMinutesLedger()
     }
 
-    observation = source.observe { [weak self] in self?.refresh() }
+    observation = source.observe { [weak self] in self?.handle($0) }
     // A change between the first read and the subscription would otherwise go unnoticed.
     refresh()
   }
@@ -97,6 +100,24 @@ final class MeetingStatusModel {
 
   // MARK: Reacting
 
+  func handle(_ event: MeetingSignalEvent) {
+    switch event {
+    case .hardwareChanged:
+      refresh()
+    case .systemWillSleep:
+      endForSleep()
+    }
+  }
+
+  /// A call does not continue while the Mac sleeps, so it ends now and the minutes asleep are not
+  /// counted. If the hardware is still in use on wake, the next reading starts a new call.
+  private func endForSleep() {
+    guard !isShutDown, context.isActive else { return }
+    apply(machine.finish(at: clock.now()))
+    present()
+    armDeadline()
+  }
+
   /// Re-reads the hardware and moves the state machine. Called by the source and by the debounce
   /// timer, so a missed event is repaired by the next one.
   func refresh() {
@@ -104,8 +125,14 @@ final class MeetingStatusModel {
     snapshot = source.snapshot
     let transitions = machine.update(isActive: snapshot.isActive, at: clock.now())
     apply(transitions)
-    if machine.isInCall, let name = snapshot.appName {
-      callAppName = name
+    if machine.phase != .idle {
+      // Names and sources are taken from the start of the debounce, not only once it is confirmed.
+      if let name = snapshot.appName { callAppName = name }
+      if snapshot.isCameraInUse { callUsedCamera = true }
+    } else {
+      // A blip that never became a call leaves nothing behind.
+      callAppName = nil
+      callUsedCamera = false
     }
     present()
     armDeadline()
@@ -123,6 +150,7 @@ final class MeetingStatusModel {
     isShutDown = true
     callStartedAt = nil
     callAppName = nil
+    callUsedCamera = false
     publishedActivity = nil
     context.endActivity(key: Self.activityKey)
   }
@@ -134,6 +162,7 @@ final class MeetingStatusModel {
         break
       case .callEnded(let start, let end):
         callAppName = nil
+        callUsedCamera = false
         ledger.record(from: start, to: end, calendar: clock.calendar())
         ledger.prune(now: clock.now(), calendar: clock.calendar())
         saveTotals()
@@ -143,6 +172,7 @@ final class MeetingStatusModel {
 
   private func saveTotals() {
     guard persistsDailyTotals else { return }
+    ledger.prune(now: clock.now(), calendar: clock.calendar())
     try? context.setPreference(ledger.secondsByDay, forKey: Self.totalsPreferenceKey)
   }
 
@@ -160,7 +190,7 @@ final class MeetingStatusModel {
     let activity = LiveActivity(
       key: Self.activityKey,
       title: MeetingStatusFormatting.activityTitle(appName: callAppName),
-      systemImage: snapshot.isCameraInUse ? "video.fill" : "mic.fill",
+      systemImage: callUsedCamera ? "video.fill" : "mic.fill",
       content: .elapsed(since: start),
       priority: .standard,
       relevantContexts: [.meeting]
