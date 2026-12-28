@@ -26,6 +26,8 @@
           Text("Symlinks are rejected for security. Use the resolved real file paths.")
             .font(.caption2)
             .foregroundStyle(.secondary)
+
+          whisperModelsSection
         }
 
         availabilityNote
@@ -52,6 +54,124 @@
           step: 5
         )
       }
+    }
+
+    @ViewBuilder private var whisperModelsSection: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Whisper Models")
+          .font(.caption.weight(.semibold))
+        Text(VoiceModelCatalog.disclosureText)
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+
+        ForEach(model.modelManager.catalog) { spec in
+          modelRow(spec)
+        }
+      }
+      .padding(.top, 4)
+    }
+
+    @ViewBuilder private func modelRow(_ spec: VoiceModelSpec) -> some View {
+      let state = model.modelManager.state(for: spec)
+      let isSelected = model.modelManager.isSelected(
+        spec, currentModelPath: model.preferences.whisperModelPath)
+      let otherBusy = model.modelManager.isBusy && model.modelManager.activeModelID != spec.id
+
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 8) {
+          VStack(alignment: .leading, spacing: 1) {
+            Text(spec.displayName)
+              .font(.caption.weight(.medium))
+            Text(modelSubtitle(spec: spec, state: state, isSelected: isSelected))
+              .font(.caption2)
+              .foregroundStyle(subtitleColor(state: state, isSelected: isSelected))
+              .lineLimit(2)
+          }
+
+          Spacer(minLength: 8)
+
+          switch state {
+          case .idle, .failed:
+            Button("Download") {
+              model.modelManager.download(spec)
+            }
+            .controlSize(.small)
+            .disabled(otherBusy)
+
+          case .downloading:
+            Button("Cancel") {
+              model.modelManager.cancel(spec)
+            }
+            .controlSize(.small)
+
+          case .verifying:
+            ProgressView()
+              .controlSize(.small)
+
+          case .installed:
+            if isSelected {
+              Text("Active")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.green)
+            } else {
+              Button("Use") {
+                model.modelManager.use(spec)
+              }
+              .controlSize(.small)
+            }
+            Button("Delete", role: .destructive) {
+              model.modelManager.delete(
+                spec, currentModelPath: model.preferences.whisperModelPath)
+            }
+            .controlSize(.small)
+          }
+        }
+
+        if case .downloading(let progress, let bytesReceived) = state {
+          ProgressView(value: progress)
+            .progressViewStyle(.linear)
+          Text(
+            "\(Self.formatBytes(bytesReceived)) / \(Self.formatBytes(spec.exactBytes))"
+          )
+          .font(.caption2.monospacedDigit())
+          .foregroundStyle(.secondary)
+        }
+      }
+      .padding(.vertical, 2)
+    }
+
+    private func modelSubtitle(
+      spec: VoiceModelSpec,
+      state: VoiceModelState,
+      isSelected: Bool
+    ) -> String {
+      switch state {
+      case .idle:
+        return "\(spec.fileName) · ~\(spec.approximateMB) MB"
+      case .downloading:
+        return "\(spec.fileName) · Downloading…"
+      case .verifying:
+        return "\(spec.fileName) · Verifying SHA-256…"
+      case .installed:
+        return isSelected
+          ? "\(spec.fileName) · Installed (\(Self.formatBytes(spec.exactBytes))) · Selected"
+          : "\(spec.fileName) · Installed (\(Self.formatBytes(spec.exactBytes)))"
+      case .failed(let message):
+        return message
+      }
+    }
+
+    private func subtitleColor(state: VoiceModelState, isSelected: Bool) -> Color {
+      switch state {
+      case .failed: .orange
+      case .installed: isSelected ? .green : .secondary
+      case .idle, .downloading, .verifying: .secondary
+      }
+    }
+
+    private static func formatBytes(_ count: Int64) -> String {
+      ByteCountFormatter.string(fromByteCount: count, countStyle: .file)
     }
 
     @ViewBuilder private var availabilityNote: some View {
