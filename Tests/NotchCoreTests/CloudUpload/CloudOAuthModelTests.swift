@@ -91,9 +91,12 @@ private final class CloudOAuthModelHarness {
     return try? JSONDecoder().decode(CloudOAuthTokenSet.self, from: Data(json.utf8))
   }
 
-  func signInWith(_ callback: CloudOAuthCallback) {
+  func signIn(code: String? = "AUTH", error: String? = nil) {
     let listener = self.listener
-    browser.onOpen = { _ in listener.sessions.last?.deliver(callback) }
+    let browser = self.browser
+    browser.onOpen = { _ in
+      listener.sessions.last?.deliver(browser.redirect(code: code, error: error))
+    }
   }
 }
 
@@ -120,7 +123,7 @@ struct CloudOAuthModelTests {
   @Test("Connect (Google): tokens and the user's own client secret land only in the Keychain")
   func connectGoogle() async throws {
     let harness = CloudOAuthModelHarness(answers: [.init(body: CloudOAuthTestJSON.token())])
-    harness.signInWith(.code("AUTH"))
+    harness.signIn()
     harness.model.connect(.googleDrive, clientID: " my-client ", clientSecret: " GOCSPX-secret ")
     #expect(harness.model.connectingProvider == .googleDrive)
     await harness.finishConnect()
@@ -153,7 +156,7 @@ struct CloudOAuthModelTests {
   @Test("Connect (Dropbox) ignores a client secret and uses the Dropbox endpoints")
   func connectDropbox() async throws {
     let harness = CloudOAuthModelHarness(answers: [.init(body: CloudOAuthTestJSON.token())])
-    harness.signInWith(.code("AUTH"))
+    harness.signIn()
     harness.model.connect(.dropbox, clientID: "dbx-key", clientSecret: "ignored")
     await harness.finishConnect()
     #expect(harness.model.configuration.oauthConnectedProviders == [.dropbox])
@@ -183,7 +186,7 @@ struct CloudOAuthModelTests {
   @Test("A refused or failed sign-in stores nothing and says why")
   func connectFailureStoresNothing() async {
     let denied = CloudOAuthModelHarness()
-    denied.signInWith(.denied)
+    denied.signIn(code: nil, error: "access_denied")
     denied.model.connect(.dropbox, clientID: "key")
     await denied.finishConnect()
     #expect(denied.model.notice == CloudUploadError.oauthDenied.description)
@@ -194,7 +197,7 @@ struct CloudOAuthModelTests {
     let rejected = CloudOAuthModelHarness(answers: [
       .init(status: 400, body: CloudOAuthTestJSON.error("invalid_client", description: "tok-123"))
     ])
-    rejected.signInWith(.code("AUTH"))
+    rejected.signIn()
     rejected.model.connect(.googleDrive, clientID: "key", clientSecret: "typed-secret")
     await rejected.finishConnect()
     #expect(rejected.model.notice == CloudOAuthErrorCode.invalidClient.description)
@@ -206,7 +209,7 @@ struct CloudOAuthModelTests {
   @Test("A failed Reconnect keeps the client ID that the stored tokens belong to")
   func failedReconnectKeepsClientID() async throws {
     let harness = CloudOAuthModelHarness.connected(clientID: "old-client")
-    harness.signInWith(.denied)
+    harness.signIn(code: nil, error: "access_denied")
     harness.model.connect(.googleDrive, clientID: "new-client")
     await harness.finishConnect()
     #expect(harness.model.configuration.oauthClientID(for: .googleDrive) == "old-client")
@@ -242,7 +245,7 @@ struct CloudOAuthModelTests {
     #expect(second.closeCount >= 1)
     #expect(stopped.model.connectingProvider == nil)
     // A redirect that arrives after stop() is dropped.
-    second.deliver(.code("LATE"))
+    second.deliver(stopped.browser.redirect(code: "LATE"))
     await task?.value
     #expect(stopped.http.requests.isEmpty)
     #expect(await stopped.keychain.secrets.isEmpty)

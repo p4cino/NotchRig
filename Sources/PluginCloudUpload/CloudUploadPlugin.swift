@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import OAuthLoopback
 import PluginKeychain
 
 #if os(macOS)
@@ -25,7 +26,7 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   private let keychain: any KeychainStore
   private let httpClient: any CloudUploadHTTPClient
   private let fileReader: any CloudUploadFileReading
-  private let redirectListener: any CloudOAuthRedirectListening
+  private let redirectListener: any OAuthLoopbackListening
   private let browser: any CloudOAuthBrowserOpening
   private let random: any CloudOAuthRandomSource
   private let sleep: CloudOAuthFlow.Sleeper
@@ -37,7 +38,8 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
         keychain: SystemKeychain(),
         httpClient: URLSessionCloudUploadHTTPClient(),
         fileReader: POSIXCloudUploadFileReader(),
-        redirectListener: NWCloudOAuthRedirectListener(),
+        redirectListener: NetworkOAuthLoopbackListener(
+          unavailable: CloudUploadError.oauthListenerFailed),
         browser: WorkspaceCloudOAuthBrowserOpener(),
         now: { Date() }
       )
@@ -48,7 +50,7 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
     keychain: any KeychainStore,
     httpClient: any CloudUploadHTTPClient,
     fileReader: any CloudUploadFileReading,
-    redirectListener: any CloudOAuthRedirectListening = CloudOAuthUnavailableListener(),
+    redirectListener: any OAuthLoopbackListening = CloudOAuthUnavailableListener(),
     browser: any CloudOAuthBrowserOpening = CloudOAuthUnavailableBrowser(),
     random: any CloudOAuthRandomSource = CloudOAuthSystemRandomSource(),
     sleep: @escaping CloudOAuthFlow.Sleeper = { try await Task.sleep(for: $0) },

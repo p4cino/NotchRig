@@ -2,6 +2,7 @@
   import Dispatch
   import Foundation
   import Network
+  import OAuthLoopback
   import Synchronization
   import Testing
 
@@ -78,13 +79,31 @@
       "GET \(target) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nConnection: close\r\n\r\n"
     }
 
+    private func open() async throws -> (any OAuthLoopbackSession, UInt16) {
+      let session = try await NetworkOAuthLoopbackListener(
+        unavailable: CloudUploadError.oauthListenerFailed
+      ).open()
+      let port = try #require(
+        URL(string: session.redirectURI).flatMap(\.port).flatMap { UInt16(exactly: $0) })
+      return (session, port)
+    }
+
+    private func wait(
+      _ session: any OAuthLoopbackSession, state: String
+    ) -> Task<URL, any Error> {
+      Task { @MainActor in
+        try await session.callback(accepting: {
+          CloudOAuthCallbackParser.hasMatchingState($0, expectedState: state)
+        })
+      }
+    }
+
     @Test("Only the request with the expected state is accepted, once, then the port closes")
     func acceptsOneMatchingRequest() async throws {
-      let session = try await NWCloudOAuthRedirectListener().open(expectedState: "STATE-1")
+      let (session, port) = try await open()
       defer { session.close() }
-      let port = session.port
       #expect(port > 0)
-      let waiter = Task { try await session.awaitCallback() }
+      let waiter = wait(session, state: "STATE-1")
 
       let wrong = await CloudOAuthLoopbackClient(port: port)
         .exchange(request(port: port, target: "/callback?code=EVIL&state=WRONG"))
@@ -101,7 +120,8 @@
         .exchange(request(port: port, target: "/callback?code=GOOD-CODE&state=STATE-1"))
       #expect(good?.hasPrefix("HTTP/1.1 200") == true)
       #expect(good?.contains("GOOD-CODE") == false)
-      #expect(try await waiter.value == .code("GOOD-CODE"))
+      let accepted = try await waiter.value
+      #expect(try CloudOAuthCallbackParser.callback(from: accepted) == .code("GOOD-CODE"))
 
       let late = await CloudOAuthLoopbackClient(port: port)
         .exchange(request(port: port, target: "/callback?code=SECOND&state=STATE-1"))
@@ -110,9 +130,8 @@
 
     @Test("close() ends a pending wait and frees the port")
     func closeEndsWait() async throws {
-      let session = try await NWCloudOAuthRedirectListener().open(expectedState: "S")
-      let port = session.port
-      let waiter = Task { try await session.awaitCallback() }
+      let (session, port) = try await open()
+      let waiter = wait(session, state: "S")
       await Task.yield()
       session.close()
       await #expect(throws: CancellationError.self) { _ = try await waiter.value }

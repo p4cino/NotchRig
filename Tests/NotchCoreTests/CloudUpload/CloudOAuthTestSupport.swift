@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import OAuthLoopback
 import PluginKeychain
 import Synchronization
 
@@ -19,38 +20,40 @@ final class CloudOAuthFakeRandom: CloudOAuthRandomSource, Sendable {
 }
 
 @MainActor
-final class CloudOAuthFakeSession: CloudOAuthRedirectSession {
-  let port: UInt16
-  let expectedState: String
+final class CloudOAuthFakeSession: OAuthLoopbackSession {
+  let redirectURI: String
   private(set) var closeCount = 0
-  private var continuation: CheckedContinuation<CloudOAuthCallback, any Error>?
-  private var pending: CloudOAuthCallback?
+  private var pending: [URL] = []
+  private var waiter:
+    (continuation: CheckedContinuation<URL, any Error>, accepts: @Sendable (URL) -> Bool)?
 
-  init(port: UInt16, expectedState: String) {
-    self.port = port
-    self.expectedState = expectedState
+  init(port: UInt16) {
+    redirectURI = "http://127.0.0.1:\(port)/callback"
   }
 
-  /// What the browser's redirect would deliver.
-  func deliver(_ callback: CloudOAuthCallback) {
-    if let continuation {
-      self.continuation = nil
-      continuation.resume(returning: callback)
+  /// A request that reaches the listener. Like the real one it hands over only the first request
+  /// that the plugin accepts (its state matches) and ignores the others.
+  func deliver(_ url: URL) {
+    if let waiter {
+      if waiter.accepts(url) {
+        self.waiter = nil
+        waiter.continuation.resume(returning: url)
+      }
     } else {
-      pending = callback
+      pending.append(url)
     }
   }
 
-  func awaitCallback() async throws -> CloudOAuthCallback {
+  func callback(accepting accepts: @escaping @Sendable (URL) -> Bool) async throws -> URL {
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
-        if let pending {
-          self.pending = nil
-          continuation.resume(returning: pending)
+        if let match = pending.first(where: accepts) {
+          pending.removeAll()
+          continuation.resume(returning: match)
         } else if closeCount > 0 {
           continuation.resume(throwing: CancellationError())
         } else {
-          self.continuation = continuation
+          waiter = (continuation, accepts)
         }
       }
     } onCancel: {
@@ -60,22 +63,22 @@ final class CloudOAuthFakeSession: CloudOAuthRedirectSession {
 
   func close() {
     closeCount += 1
-    continuation?.resume(throwing: CancellationError())
-    continuation = nil
+    waiter?.continuation.resume(throwing: CancellationError())
+    waiter = nil
   }
 }
 
 @MainActor
-final class CloudOAuthFakeListener: CloudOAuthRedirectListening {
+final class CloudOAuthFakeListener: OAuthLoopbackListening {
   var failure: (any Error)?
   private(set) var openCount = 0
   private(set) var sessions: [CloudOAuthFakeSession] = []
   var port: UInt16 = 54321
 
-  func open(expectedState: String) async throws -> any CloudOAuthRedirectSession {
+  func open() async throws -> any OAuthLoopbackSession {
     openCount += 1
     if let failure { throw failure }
-    let session = CloudOAuthFakeSession(port: port, expectedState: expectedState)
+    let session = CloudOAuthFakeSession(port: port)
     sessions.append(session)
     return session
   }
@@ -92,6 +95,19 @@ final class CloudOAuthFakeBrowser: CloudOAuthBrowserOpening {
     opened.append(url)
     onOpen?(url)
     return result
+  }
+
+  /// The `state` of the sign-in page that was opened last.
+  var lastState: String { lastQuery["state"] ?? "" }
+
+  /// The redirect that the real browser would send back for the page that was opened last.
+  func redirect(code: String? = "AUTH-CODE", error: String? = nil, state: String? = nil) -> URL {
+    var items = [URLQueryItem(name: "state", value: state ?? lastState)]
+    if let code { items.append(URLQueryItem(name: "code", value: code)) }
+    if let error { items.append(URLQueryItem(name: "error", value: error)) }
+    var components = URLComponents(string: lastQuery["redirect_uri"] ?? "")
+    components?.queryItems = items
+    return components?.url ?? URL(fileURLWithPath: "/")
   }
 
   var lastQuery: [String: String] {

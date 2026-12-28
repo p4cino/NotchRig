@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import OAuthLoopback
 import PluginKeychain
 import Testing
 
@@ -28,10 +29,14 @@ private struct CloudOAuthFlowHarness {
       random: CloudOAuthFakeRandom(), sleep: sleep)
   }
 
-  /// Makes the "browser" finish the sign-in with `callback` as soon as the page opens.
-  func completeSignIn(with callback: CloudOAuthCallback) {
+  /// Makes the "browser" finish the sign-in as soon as the page opens: the redirect carries the
+  /// state of that page, plus `code` or `error`.
+  func completeSignIn(code: String? = "AUTH-CODE", error: String? = nil) {
     let listener = self.listener
-    browser.onOpen = { _ in listener.sessions.last?.deliver(callback) }
+    let browser = self.browser
+    browser.onOpen = { _ in
+      listener.sessions.last?.deliver(browser.redirect(code: code, error: error))
+    }
   }
 
   func connect(
@@ -179,7 +184,7 @@ struct CloudOAuthFlowTests {
   @Test("Connect: listener first, browser opens the PKCE URL, one matching redirect is exchanged")
   func flowSuccess() async throws {
     let harness = CloudOAuthFlowHarness(answers: [.init(body: CloudOAuthTestJSON.token())])
-    harness.completeSignIn(with: .code("AUTH-CODE"))
+    harness.completeSignIn()
     let tokens = try await harness.connect(.googleDrive, clientID: "  my-client  ", secret: "S")
 
     #expect(tokens.accessToken == "ya29.NEW_ACCESS")
@@ -192,7 +197,7 @@ struct CloudOAuthFlowTests {
     #expect(harness.browser.opened.count == 1)
     #expect(harness.browser.opened.first?.host == "accounts.google.com")
     #expect(query["client_id"] == "my-client")
-    #expect(query["state"] == session.expectedState)
+    #expect(!harness.browser.lastState.isEmpty)
     #expect(query["redirect_uri"] == "http://127.0.0.1:54321/callback")
 
     // The verifier sent in the exchange belongs to the challenge shown to the browser.
@@ -202,13 +207,13 @@ struct CloudOAuthFlowTests {
     #expect(fields["client_secret"] == "S")
     let verifier = try #require(fields["code_verifier"])
     #expect(CloudOAuthPKCE(verifier: verifier).challenge == query["code_challenge"])
-    #expect(verifier != session.expectedState)
+    #expect(verifier != harness.browser.lastState)
   }
 
   @Test("A refused sign-in, a missing browser and a dead listener stop cleanly and send nothing")
   func flowFailures() async throws {
     let denied = CloudOAuthFlowHarness()
-    denied.completeSignIn(with: .denied)
+    denied.completeSignIn(code: nil, error: "access_denied")
     await #expect(throws: CloudUploadError.oauthDenied) { _ = try await denied.connect() }
     #expect(denied.http.requests.isEmpty)
     #expect(try #require(denied.listener.sessions.first).closeCount >= 1)
@@ -273,7 +278,7 @@ struct CloudOAuthFlowTests {
     let harness = CloudOAuthFlowHarness(answers: [
       .init(status: 400, body: CloudOAuthTestJSON.error("invalid_client"))
     ])
-    harness.completeSignIn(with: .code("C"))
+    harness.completeSignIn(code: "C")
     await #expect(throws: CloudUploadError.oauthRejected(.invalidClient)) {
       _ = try await harness.connect()
     }

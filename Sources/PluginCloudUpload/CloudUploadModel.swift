@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import OAuthLoopback
 import Observation
 import PluginKeychain
 
@@ -56,7 +57,7 @@ public final class CloudUploadModel {
     keychain: any KeychainStore,
     httpClient: any CloudUploadHTTPClient,
     fileReader: any CloudUploadFileReading,
-    redirectListener: any CloudOAuthRedirectListening = CloudOAuthUnavailableListener(),
+    redirectListener: any OAuthLoopbackListening = CloudOAuthUnavailableListener(),
     browser: any CloudOAuthBrowserOpening = CloudOAuthUnavailableBrowser(),
     random: any CloudOAuthRandomSource = CloudOAuthSystemRandomSource(),
     sleep: @escaping CloudOAuthFlow.Sleeper = { try await Task.sleep(for: $0) },

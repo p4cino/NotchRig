@@ -1,4 +1,5 @@
 import Foundation
+import OAuthLoopback
 import Testing
 
 @testable import PluginCloudUpload
@@ -127,108 +128,77 @@ struct CloudOAuthPureTests {
     #expect(withSecret["grant_type"] == "refresh_token")
   }
 
-  // MARK: Callback evaluation
+  // MARK: Callback parsing (the HTTP request itself is read by the shared OAuthLoopback module)
 
-  private static func request(
-    target: String, method: String = "GET", host: String? = "127.0.0.1:5555",
-    version: String = "HTTP/1.1"
-  ) -> Data {
-    var lines = ["\(method) \(target) \(version)"]
-    if let host { lines.append("Host: \(host)") }
-    lines.append("User-Agent: test")
-    return Data(lines.joined(separator: "\r\n").utf8)
+  private static func url(_ query: String) -> URL {
+    URL(string: "http://127.0.0.1:5555/callback?\(query)")!
   }
 
-  private static func evaluate(_ head: Data) -> CloudOAuthCallbackEvaluator.Outcome {
-    CloudOAuthCallbackEvaluator.evaluate(head: head, expectedState: "GOOD-state_1", port: 5555)
+  @Test("Only a redirect with exactly one matching state belongs to this sign-in")
+  func callbackState() {
+    func matches(_ query: String, expected: String = "GOOD-state_1") -> Bool {
+      CloudOAuthCallbackParser.hasMatchingState(Self.url(query), expectedState: expected)
+    }
+    #expect(matches("code=X&state=GOOD-state_1"))
+    #expect(!matches("code=X&state=BAD"))
+    #expect(!matches("code=X"))
+    #expect(!matches("code=X&state="))
+    #expect(!matches("code=X&state=GOOD-state_1&state=GOOD-state_1"))
+    #expect(!matches("code=X&state=GOOD-state_1&state=BAD"))
+    #expect(!matches("code=X&state=GOOD-state_1x"))
+    #expect(!matches("code=X&state=GOOD-state_"))
+    #expect(!matches("code=X&state=", expected: ""))
+    // A refusal needs the right state too.
+    #expect(!matches("error=access_denied"))
   }
 
-  @Test("A request with the matching state and a code is accepted")
-  func callbackAccepted() {
+  @Test("A matching redirect yields the code or the refusal; anything odd is invalid")
+  func callbackParsing() throws {
     #expect(
-      Self.evaluate(Self.request(target: "/callback?code=4%2F0AbC&state=GOOD-state_1"))
-        == .accepted(.code("4/0AbC")))
-    // Provider-side refusal still needs the right state.
+      try CloudOAuthCallbackParser.callback(from: Self.url("code=4%2F0AbC&state=S"))
+        == .code("4/0AbC"))
     #expect(
-      Self.evaluate(Self.request(target: "/callback?error=access_denied&state=GOOD-state_1"))
-        == .accepted(.denied))
-  }
-
-  @Test("Wrong, missing, duplicate or foreign requests are rejected and never accepted")
-  func callbackRejected() {
-    let rejected: [(String, Data)] = [
-      ("wrong state", Self.request(target: "/callback?code=X&state=BAD")),
-      ("missing state", Self.request(target: "/callback?code=X")),
-      ("empty state", Self.request(target: "/callback?code=X&state=")),
-      (
-        "duplicate state",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1&state=GOOD-state_1")
-      ),
-      ("duplicate code", Self.request(target: "/callback?code=X&code=Y&state=GOOD-state_1")),
-      ("error without state", Self.request(target: "/callback?error=access_denied")),
-      ("no code", Self.request(target: "/callback?state=GOOD-state_1")),
-      ("empty code", Self.request(target: "/callback?code=&state=GOOD-state_1")),
-      ("non-ASCII code", Self.request(target: "/callback?code=%C5%82&state=GOOD-state_1")),
-      ("control in code", Self.request(target: "/callback?code=a%0Ab&state=GOOD-state_1")),
-      ("wrong path", Self.request(target: "/other?code=X&state=GOOD-state_1")),
-      ("path prefix", Self.request(target: "/callbackx?code=X&state=GOOD-state_1")),
-      ("POST", Self.request(target: "/callback?code=X&state=GOOD-state_1", method: "POST")),
-      (
-        "foreign host",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1", host: "evil.example")
-      ),
-      (
-        "wrong port",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1", host: "127.0.0.1:1")
-      ),
-      (
-        "localhost host",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1", host: "localhost:5555")
-      ),
-      ("no host", Self.request(target: "/callback?code=X&state=GOOD-state_1", host: nil)),
-      (
-        "http/2 line",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1", version: "HTTP/2")
-      ),
-      ("garbage", Data("hello".utf8)),
-      ("not utf8", Data([0xFF, 0xFE, 0xFD])),
-      ("empty", Data()),
-      (
-        "oversized",
-        Self.request(target: "/callback?code=X&state=GOOD-state_1")
-          + Data(repeating: 0x41, count: CloudOAuthCallbackEvaluator.maximumRequestHeadBytes)
-      ),
-    ]
-    for (name, head) in rejected {
-      guard case .rejected = Self.evaluate(head) else {
-        Issue.record("\(name) must be rejected")
-        continue
+      try CloudOAuthCallbackParser.callback(from: Self.url("error=access_denied&state=S"))
+        == .denied)
+    #expect(
+      try CloudOAuthCallbackParser.callback(from: Self.url("error=access_denied&code=X&state=S"))
+        == .denied)
+    for query in [
+      "state=S",
+      "code=&state=S",
+      "code=a&code=b&state=S",
+      "error=a&error=b&state=S",
+      "code=%C5%82&state=S",
+      "code=a%0Ab&state=S",
+      "code=a%20b&state=S",
+      "code=\(String(repeating: "a", count: CloudOAuthCallbackParser.maximumCodeLength + 1))&state=S",
+    ] {
+      #expect(throws: CloudUploadError.oauthCallbackInvalid, "\(query.prefix(30))") {
+        _ = try CloudOAuthCallbackParser.callback(from: Self.url(query))
       }
     }
-    #expect(Self.evaluate(Self.request(target: "/other")) == .rejected(status: 404))
-    #expect(
-      Self.evaluate(Self.request(target: "/callback", method: "POST")) == .rejected(status: 405))
-    // An empty expected state can never match.
-    #expect(
-      CloudOAuthCallbackEvaluator.evaluate(
-        head: Self.request(target: "/callback?code=X&state="), expectedState: "", port: 5555)
-        == .rejected(status: 400))
+    #expect(!"\(CloudOAuthCallback.code("SECRET"))".contains("SECRET"))
   }
 
-  @Test("Answer pages are fixed, never reflect the request and forbid referrers and caching")
-  func callbackResponse() {
-    let ok = String(
-      decoding: CloudOAuthCallbackEvaluator.responseData(for: .accepted(.code("SECRETCODE"))),
-      as: UTF8.self)
-    #expect(ok.hasPrefix("HTTP/1.1 200 OK\r\n"))
-    #expect(!ok.contains("SECRETCODE"))
-    #expect(ok.contains("Referrer-Policy: no-referrer"))
-    #expect(ok.contains("Cache-Control: no-store"))
-    #expect(ok.contains("Connection: close"))
-    let bad = String(
-      decoding: CloudOAuthCallbackEvaluator.responseData(for: .rejected(status: 405)),
-      as: UTF8.self)
-    #expect(bad.hasPrefix("HTTP/1.1 405 Method Not Allowed\r\n"))
+  @Test("The shared request reader and this plugin's state check agree on what is accepted")
+  func readerAndParserTogether() throws {
+    func head(_ target: String, host: String = "127.0.0.1:5555") -> Data {
+      Data("GET \(target) HTTP/1.1\r\nHost: \(host)\r\n\r\n".utf8)
+    }
+    guard
+      case .callback(let url) = OAuthLoopbackRequest.read(
+        head("/callback?code=C&state=GOOD-state_1"), port: 5555)
+    else {
+      Issue.record("a well-formed redirect must be read")
+      return
+    }
+    #expect(CloudOAuthCallbackParser.hasMatchingState(url, expectedState: "GOOD-state_1"))
+    #expect(try CloudOAuthCallbackParser.callback(from: url) == .code("C"))
+    // Foreign Host (DNS rebinding), wrong path and wrong method never reach the plugin.
+    #expect(
+      OAuthLoopbackRequest.read(head("/callback?code=C&state=S", host: "evil.example"), port: 5555)
+        == .rejected(status: 400))
+    #expect(OAuthLoopbackRequest.read(head("/other"), port: 5555) == .rejected(status: 404))
   }
 
   // MARK: Tokens

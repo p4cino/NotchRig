@@ -116,12 +116,6 @@ enum CloudOAuthClientIDValidator {
 }
 
 enum CloudOAuthRequests {
-  static let redirectPath = "/callback"
-
-  static func redirectURI(port: UInt16) -> String {
-    "http://127.0.0.1:\(port)\(redirectPath)"
-  }
-
   /// The browser URL. Returns `nil` unless it is HTTPS on the provider's authorization host.
   static func authorizationURL(
     provider: CloudProviderID,
