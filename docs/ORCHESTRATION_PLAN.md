@@ -29,17 +29,23 @@
 
 **Status (29 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`), as
 are the P1 batch (`#102`–`#110`), the P2 batch (`#112`–`#126`), deterministic test hardening
-(`#128`), UX & search polish (`#129`–`#133`), Wave 1 (`#134`–`#136`), and Wave 2 (`#138`–`#145`), with 48 built-in plugins
-plus isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.1.0` (compatible with
-`1.0.0` bundles). Nothing from the P2 batch or Wave 1
-has met a real account, device, microphone, screen capture, live Music.app/YouTube Music queue,
-live Process Tap, or Mac Focus; the open work is the
-[checklist below](#hardware-verification-checklist) and the
+(`#128`), UX & search polish (`#129`–`#133`), Wave 1 (`#134`–`#136`), Wave 2 (`#138`–`#145`), and
+the [Architectural & Quality Overhaul (Items 1–11)](#architectural--quality-overhaul-items-111),
+with 48 built-in plugins (**12** curated defaults / **9** fresh-install tabs; **15** when all 48 are
+enabled via `PluginTabGroup`), full EN/PL localization across all **51** `Localizable.xcstrings`
+catalogs, modular `Sources/NotchCore/macOS/Settings/`, and isolated out-of-process `.notchplugin`
+support on `NotchPluginSDK 1.2.0` (backward-compatible with `1.0.0` and `1.1.0` bundles). Nothing
+from the P2 batch, Wave 1, or the overhaul's macOS integrations has met a real account, device,
+microphone, screen capture, live Music.app/YouTube Music queue, live Process Tap, or Mac Focus; the
+open work is the [checklist below](#hardware-verification-checklist) and the
 [open decisions](#open-decisions-after-the-p2-batch).
 PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` (MIT) and updated
 `.github/workflows/ci.yml` (formatting lint, `-warnings-as-errors`, Linux job) are added in the
-Wave 6–7 closing PR. GitHub Actions do not start (the account's billing blocks them), so every merge
-so far was verified locally. Remaining: fix CI billing, finish interactive TCC/hardware checks
+Wave 6–7 closing PR. Hosted GitHub Actions do not start (the account's billing blocks them), so
+merges are verified locally via `Scripts/verify-local-ci.sh` (with opt-in
+`.github/workflows/ci-self-hosted.yml` ready for a `[self-hosted, macOS, ARM64]` runner). Remaining
+external/physical work: fix hosted CI billing or register a self-hosted runner, finish interactive
+TCC/hardware checks on a signed/Hardened Runtime `.app`
 ([checklist below](#hardware-verification-checklist)), add optional signing secrets and
 `SPARKLE_EDDSA_PRIVATE_KEY`, publish tag `v0.1.0`, and resolve the two remaining open
 competitive-review issues (`#66` waiting for hardware, and `#71`). The review follow-ups are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów* and
@@ -114,6 +120,31 @@ before treating a leftover in `BACKLOG.md` as open.
 
 ---
 
+## Architectural & Quality Overhaul (Items 1–11)
+
+Follow-up refactor, hardening, curation, and localization pass building on Wave 2 (`#138`–`#145`):
+
+| Item | Commit(s) | Scope | Modules | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | `527e8e7` | Shared call detector | `CallActivityCore`, `PluginMeetingStatus`, `PluginEqualizer`, `PluginEyeBreak` | ✅ Extracted `CallActivityCore` with duplex headset/AirPods per-process input check and own-PID exclusion; never imported by `NotchCore`/`NotchPluginSDK` |
+| 2 | `66fadca` | `O(1)` pointer path & `clickOnly` detach | `NotchCore` | ✅ `PluginRegistry` `indexByID` + `activeFileDropReceiverIDs`, cached `NotchWindowState` snapshot in `PresentationObserver`, `GlobalMovementMonitorPolicy` detaches `.mouseMoved` monitor in `clickOnly` + `.compact` |
+| 3 | `e666ec5` | Calendar entitlement & single bundle sign | `Packaging/`, `Scripts/build-app.sh` | ✅ Added `com.apple.security.personal-information.calendars` (6 entitlement keys total), single ad-hoc `codesign` pass, automated entitlement assertion |
+| 4 | `e666ec5` | Self-hosted & local CI gate | `.github/workflows/ci-self-hosted.yml`, `Scripts/verify-local-ci.sh` | ✅ 4-step local gate (format lint, build, tests, signed bundle + entitlement check) and opt-in `[self-hosted, macOS, ARM64]` workflow |
+| 5 | `a1f8689`, `b5b612b`, `b6c4cc6`, `e489b7d`, `221291b`, `b90aef4` | Shared crypto, audio, media, process, input, HTTP & clock modules | `NotchSHA256`, `CoreAudioTapCore`, `PluginMediaCore`, `ProcessSpawn`, `MacInputPanelCore`, `NotchHTTP`, `NotchPluginSDK` | ✅ Removed 5× SHA-256, 3× Process Tap backends, internal media views/runner (`ScriptRunner`/`Subprocess`/`ScrubBar`/`ArtworkView` now `public`; `ManagedSubprocess.swift` + `BoundedLineSplitter.swift` moved to `ProcessSpawn`), 4× Carbon hotkey registrars & 9× floating panels, 12× HTTP `RedirectRefuser` clients, and 20× `*Clock` structs (`NotchClock`) |
+| 6 | `c4667c2` | Curated defaults & tab grouping | `NotchPluginSDK`, `NotchCore`, plugins | ✅ 12 default-enabled plugins / 9 fresh-install tabs (15 when all 48 enabled); `PluginTabGroup` static presets + `showsMemberPicker` pill strip |
+| 7 | `e666ec5` | `NotificationsPlugin` default & Focus wiring | `PluginNotifications`, `NotchHubApp` | ✅ `isEnabledByDefault: false`, `isFocusSuppressed` wired to `!hub.focusPolicy.allows(NotificationsPlugin.manifest)` in `BuiltInPlugins.swift` |
+| 8 | `9e68358`–`983a53d` | Full EN/PL localization (51 catalogs) | `NotchPluginSDK`, `NotchCore`, `NotchHubApp`, `PluginMediaCore`, 48 plugins | ✅ Added `PluginStrings` helper; populated all 51 `Localizable.xcstrings` catalogs; `LocalizationCatalogTests` enforces non-empty EN/PL with matching placeholders; `build-app.sh` checks per-bundle compiled strings |
+| 9 | Wave 5 (in flight) | Explicit `Package.swift` & 6-target test split | `Package.swift`, `Tests/` | 🔄 Replaces `FileManager` directory scan with explicit `pluginNames`; splits `NotchCoreTests` into `NotchTestSupport` + `NotchCoreTests` (zero plugins linked), `MediaPluginTests`, `DevPluginTests`, `SystemPluginTests`, `UtilityPluginTests`, and `NotchIntegrationTests` with `PackageManifestCoverageTests` |
+| 10 | `3b50fee` | Modular `Settings/` & SDK `1.2.0` | `NotchPluginSDK`, `NotchCore/macOS/Settings/`, `NotchCore/ExternalPlugins/` | ✅ Split `SettingsView.swift` into 5 files; upgraded to `NotchPluginSDK 1.2.0` declarative `setExpandedCard`, `registerSettings`, and `updateSetting` (backward-compatible with `1.0.0`/`1.1.0` `setExpandedText`) |
+| 11 | This commit | Doc sync | `ARCHITECTURE.md`, `docs/ORCHESTRATION_PLAN.md` | ✅ Synced module table, persistence, SDK `1.2.0`, settings, packaging, localization, Voice Capture, OAuth/PKCE, Item 9 design, and known gaps |
+
+**Still requires physical / external action:**
+- **CI:** Restore GitHub Actions billing for hosted runners, or register a `[self-hosted, macOS, ARM64]` runner and set `ENABLE_SELF_HOSTED_CI=true` (local merges currently run `Scripts/verify-local-ci.sh`).
+- **Signing & release:** Configure the 6 optional Developer ID signing secrets and `SPARKLE_EDDSA_PRIVATE_KEY`, then tag `v0.1.0`.
+- **Interactive hardware checks:** Run the [checklist below](#hardware-verification-checklist) on a signed / Hardened Runtime `.app` on a physical MacBook (with notch, Core Audio headsets, Focus filters, Accessibility dictation, Screen OCR, OAuth accounts, and live players).
+
+---
+
 ## Complete Issue Mapping (`#20`–`#47`)
 
 | Issue | Title / ID | Modules | Wave | Key Dependencies / Notes |
@@ -164,9 +195,8 @@ before treating a leftover in `BACKLOG.md` as open.
    require explicit tile confirmation. LAN Share also stays off by default.
 2. **Core Audio Process Tap sequencing (`#25` → `#46`):** Land `PluginAudioWaveform` (`#25`) in
    Wave 2 to validate macOS 26+ Process Tap setup, suspension, and teardown before building
-   `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4. Done, but each of the three plugins
-   carries its own backend; a shared tap module is an open decision (ARCHITECTURE §27), and none of
-   them has run a real tap.
+   `PluginPerAppAudio` and `PluginEqualizer` (`#46`) in Wave 4. Done, and the shared primitives are
+   now extracted into `CoreAudioTapCore` (`b5b612b`); none of them has run a real tap on hardware yet.
 3. **Shared `PluginKeychain`:** Non-DevHub plugins (`#30 PluginAIQuota`, `#45 PluginCloudUpload`, and
    future `SpotifyTokenStore`) import `PluginKeychain` directly rather than `DevHubCore`. Neither
    `NotchCore` nor `NotchPluginSDK` may ever depend on `PluginKeychain` or import `Security`.
@@ -183,11 +213,13 @@ before treating a leftover in `BACKLOG.md` as open.
    conflicted only in `Sources/NotchHubApp/BuiltInPlugins.swift` and in `Package.swift`
    (`pluginDependencies` and the test target's dependency list), always additively.
 5. **Shared modules that are not plugins:** `OAuthLoopback` (the redirect listener of the OAuth
-   sign-ins, extracted from Spotify's when Cloud Upload needed the same; PKCE primitives stayed
-   separate) and `VoiceCaptureWiring` (the Voice Capture dispatcher and route table, so that wiring
-   which lives in the app target can be tested). Neither starts with `Plugin`, so `Package.swift` does
-   not register them as plugins. When two plugins need the same code, move it verbatim into a library
-   of this kind after the first one has merged, and let the second PR do the move.
+   sign-ins, plus shared `OAuthPKCE`, `OAuthSHA256`, and `OAuthEncoding` since PR `#142`, backed by
+   `NotchSHA256`), `VoiceCaptureWiring` (the Voice Capture dispatcher and route table, so that
+   wiring which lives in the app target can be tested), and the overhaul's extracted shared
+   libraries: `NotchSHA256`, `NotchHTTP`, `CallActivityCore`, `CoreAudioTapCore`,
+   `MacInputPanelCore`, and `ProcessSpawn`. None starts with `Plugin`, so `Package.swift` does not
+   register them as plugins. When two plugins need the same code, move it into a library of this
+   kind after the first one has merged.
 
 ---
 
@@ -276,8 +308,8 @@ description. The decisions that nobody has taken yet:
 | Decision | State |
 | --- | --- |
 | Shared process-runner module | ✅ Resolved (`#145`, `0a8660c`): `Sources/ProcessSpawn/ProcessGroupSpawn.swift` migrated across all 5 `posix_spawn` runners |
-| Shared Core Audio Process Tap module | Deferred pending hardware verification (Waveform, Per-App Audio and the Equalizer each carry a backend; none has run a real tap) |
-| One shared call detector | Deferred pending hardware verification (Breaks, the Equalizer and Meeting Status each infer a call differently; §28.3 of `ARCHITECTURE.md`) |
+| Shared Core Audio Process Tap module | ✅ Resolved (`b5b612b`): `Sources/CoreAudioTapCore/CoreAudioTapUtilities.swift` shared by `PluginAudioWaveform`, `PluginPerAppAudio`, and `PluginEqualizer` (real-hardware tap test still pending) |
+| One shared call detector | ✅ Resolved (`527e8e7`): `Sources/CallActivityCore/` (`SystemCallActivitySource`) shared by `PluginMeetingStatus`, `PluginEqualizer`, and `PluginEyeBreak` with duplex headset and own-PID exclusion (real-call test still pending) |
 | Spotify portless loopback redirect | Spotify's documents disagree on whether `http://127.0.0.1/callback` without a port is accepted. If the dashboard refuses it, sign-in cannot succeed until a fixed-port setting exists |
 | Google Desktop client secret | Google's token endpoint may still demand the secret with PKCE; the optional field exists, unconfirmed |
 | Dropbox `sharing.read` | Needed only by the rare `list_shared_links` fallback; today that case ends in `forbidden` |
