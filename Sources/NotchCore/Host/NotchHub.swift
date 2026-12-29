@@ -407,11 +407,21 @@ public final class NotchHub {
     return commands.perform(ContributionID(plugin: item.id.plugin, key: action.commandKey))
   }
 
-  /// Whether any visible active plugin accepts dropped files. Reads only `plugins.entries` and
-  /// `activities.focusPolicy`, so `PresentationObserver` does not re-evaluate when the user
+  /// Whether any visible active plugin accepts dropped files. Reads only
+  /// `plugins.activeFileDropReceiverIDs`, `plugins.entries`, `activities.focusPolicy`, and
+  /// `hostSettings.hiddenPlugins`, so `PresentationObserver` does not re-evaluate when the user
   /// switches tabs.
   private var hasFileDropTarget: Bool {
-    visiblePlugins.contains { plugins.activePlugin($0) is any FileDropReceiver }
+    let receiverIDs = plugins.activeFileDropReceiverIDs
+    guard !receiverIDs.isEmpty else { return false }
+    let policy = activities.focusPolicy
+    let hidden = hostSettings.hiddenPlugins
+    return receiverIDs.contains { id in
+      guard !hidden.contains(id.rawValue), let manifest = plugins.manifest(of: id) else {
+        return false
+      }
+      return policy.allows(manifest)
+    }
   }
 
   /// Geometry of the display that hosts the notch, or `nil` while no display is connected or the

@@ -11,15 +11,26 @@
   /// Entirely event-driven: it does no work while nothing changes.
   @MainActor
   public final class NotchWindowController: NSObject {
+    private static let movementEvents: NSEvent.EventTypeMask = [
+      .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+      .leftMouseUp, .rightMouseUp, .otherMouseUp,
+    ]
+
     private let hub: NotchHub
     private let panel = NotchPanel()
-    /// Transparent and never click-through. Created only while an active plugin accepts file drops
-    /// and the Command Palette is closed. See `FileDropView`.
+    /// Transparent and never click-through. Created while an active plugin accepts file drops
+    /// (and the Command Palette is closed) or while click-only compact mode needs a click target
+    /// with the global movement monitor detached. See `FileDropView`.
     private var dropPanel: NotchPanel?
     private let surface: NotchSurfaceView
     private var presentationObserver: PresentationObserver?
     private var visualizerVisibilityObserver: VisualizerVisibilityObserver?
     private var eventMonitors: [Any] = []
+    private var globalMovementMonitor: Any?
+    private var currentPresentation: NotchPresentation?
+    private var currentHoverZones: HoverZones?
+    private var currentHoverConfiguration: HoverStateMachine.Configuration = .default
+    private var currentMode: NotchHostModel.Mode = .compact
     /// Tracks active menus and popovers weakly so duplicate or missed close events cannot drift.
     private let openMenusAndPopovers = NSHashTable<NSObject>.weakObjects()
     private var isTrackingPanelDrag = false
@@ -52,6 +63,7 @@
         presentationObserver != nil
           || visualizerVisibilityObserver != nil
           || !eventMonitors.isEmpty
+          || globalMovementMonitor != nil
           || dropPanel != nil
       else {
         return
@@ -64,6 +76,7 @@
       DistributedNotificationCenter.default().removeObserver(self)
       eventMonitors.forEach(NSEvent.removeMonitor)
       eventMonitors = []
+      tearDownGlobalMovementMonitor()
       panel.orderOut(nil)
       tearDownDropPanel()
     }
@@ -104,9 +117,10 @@
       DistributedNotificationCenter.default().removeObserver(self)
       eventMonitors.forEach(NSEvent.removeMonitor)
       eventMonitors = []
+      tearDownGlobalMovementMonitor()
       openMenusAndPopovers.removeAllObjects()
       isTrackingPanelDrag = false
-      hover.stop()
+      hover.stop(configuration: currentHoverConfiguration)
       orderOut()
     }
 
@@ -149,7 +163,11 @@
     }
 
     private func updateDropPanel(for presentation: NotchPresentation, panelWasReordered: Bool) {
-      guard let dropFrame = presentation.fileDropFrame else {
+      let dropFrame =
+        presentation.fileDropFrame
+        ?? (currentMode == .compact && !currentHoverConfiguration.opensOnHover
+          ? presentation.frame : nil)
+      guard let dropFrame else {
         tearDownDropPanel()
         return
       }
@@ -232,21 +250,18 @@
       // A click is the cheapest signal that the user moved to another display. Unlike keyboard
       // monitors, global mouse monitors need no Accessibility permission.
       let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-      addGlobalMonitor(for: clicks) { [weak self] in
-        self?.handleExternalClick()
+      if let monitor = NSEvent.addGlobalMonitorForEvents(
+        matching: clicks, handler: { [weak self] _ in self?.handleExternalClick() })
+      {
+        eventMonitors.append(monitor)
       }
 
-      // A click-through window receives no mouse events, so the pointer has to be watched globally.
-      // The local monitor covers the time when it is over this app's own windows.
-      let movements: NSEvent.EventTypeMask = [
-        .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
-        .leftMouseUp, .rightMouseUp, .otherMouseUp,
-      ]
-      addGlobalMonitor(for: movements) { [weak self] in
-        self?.pointerDidChange()
-      }
-      let localMonitor = NSEvent.addLocalMonitorForEvents(matching: movements.union(clicks)) {
-        [weak self] event in
+      // The local monitor covers the time when the pointer is over this app's own windows. The
+      // global movement monitor is managed dynamically in `syncGlobalMovementMonitor()` so it stays
+      // detached in click-only compact mode.
+      let localMonitor = NSEvent.addLocalMonitorForEvents(
+        matching: Self.movementEvents.union(clicks)
+      ) { [weak self] event in
         self?.handleLocalMouseEvent(event)
         return event
       }
@@ -255,14 +270,27 @@
       }
     }
 
-    private func addGlobalMonitor(
-      for events: NSEvent.EventTypeMask, handler: @escaping () -> Void
-    ) {
-      if let monitor = NSEvent.addGlobalMonitorForEvents(
-        matching: events, handler: { _ in handler() })
-      {
-        eventMonitors.append(monitor)
+    private func syncGlobalMovementMonitor() {
+      let shouldMonitor = GlobalMovementMonitorPolicy.shouldMonitor(
+        hasPresentation: currentPresentation != nil,
+        opensOnHover: currentHoverConfiguration.opensOnHover,
+        mode: currentMode
+      )
+      if shouldMonitor {
+        guard globalMovementMonitor == nil else { return }
+        globalMovementMonitor = NSEvent.addGlobalMonitorForEvents(
+          matching: Self.movementEvents,
+          handler: { [weak self] _ in self?.pointerDidChange() }
+        )
+      } else {
+        tearDownGlobalMovementMonitor()
       }
+    }
+
+    private func tearDownGlobalMovementMonitor() {
+      guard let monitor = globalMovementMonitor else { return }
+      globalMovementMonitor = nil
+      NSEvent.removeMonitor(monitor)
     }
 
     private var hasOpenMenuOrPopover: Bool {
@@ -305,7 +333,11 @@
     }
 
     private func pointerDidChange() {
-      hover.refresh()
+      hover.refresh(
+        zones: currentHoverZones,
+        configuration: currentHoverConfiguration,
+        mode: currentMode
+      )
       updateClickThrough()
     }
 
@@ -319,7 +351,7 @@
         setIgnoresMouseEvents(false)
         return
       }
-      let presentation = hub.presentation
+      let presentation = currentPresentation
       let isOverNotch =
         presentation?.frame.containsBoundaryPointer(NSEvent.mouseLocation) ?? false
       // External drags only need the panel when a plugin can accept dropped files.
@@ -409,15 +441,20 @@
 
     // MARK: Presentation
 
-    private func apply(_ presentation: NotchPresentation?) {
-      guard let presentation else {
+    private func apply(_ state: NotchWindowState) {
+      currentPresentation = state.presentation
+      currentHoverZones = state.hoverZones
+      currentHoverConfiguration = state.hoverConfiguration
+      currentMode = state.mode
+      syncGlobalMovementMonitor()
+      guard let presentation = state.presentation else {
         panel.acceptsKeyboard = false
         isTrackingPanelDrag = false
-        if hub.host.mode != .compact {
+        if state.mode != .compact {
           hub.host.collapse()
         }
         orderOut()
-        hover.stop()
+        hover.stop(configuration: state.hoverConfiguration)
         return
       }
       // Ordering the panel out returns the keyboard to the app the user came from.

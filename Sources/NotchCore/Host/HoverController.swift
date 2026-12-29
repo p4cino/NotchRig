@@ -1,9 +1,24 @@
 import Foundation
 
+/// Decides whether the global pointer-movement event monitor needs to be attached.
+///
+/// In `clickOnly` + `.compact` mode, hover cannot open the notch and the click target panel
+/// handles expansion directly, so the global `.mouseMoved` monitor can stay detached.
+enum GlobalMovementMonitorPolicy {
+  static func shouldMonitor(
+    hasPresentation: Bool,
+    opensOnHover: Bool,
+    mode: NotchHostModel.Mode
+  ) -> Bool {
+    hasPresentation && (opensOnHover || mode != .compact)
+  }
+}
+
 /// Opens and closes the notch as the pointer comes and goes.
 ///
-/// The window layer calls `refresh()` whenever something may have changed. The controller then samples
-/// the pointer itself, so it does not matter which event caused the call, or how many did.
+/// The window layer calls `refresh(zones:configuration:mode:)` with cached state whenever something
+/// may have changed. The controller then samples the pointer itself, so it does not matter which
+/// event caused the call, or how many did.
 @MainActor
 final class HoverController {
   struct Pointer {
@@ -41,14 +56,26 @@ final class HoverController {
   }
 
   func refresh() {
-    guard let zones = hub.hoverZones else {
-      stop()
+    refresh(
+      zones: hub.hoverZones,
+      configuration: hub.hoverConfiguration,
+      mode: hub.host.mode
+    )
+  }
+
+  func refresh(
+    zones: HoverZones?,
+    configuration: HoverStateMachine.Configuration,
+    mode: NotchHostModel.Mode
+  ) {
+    guard let zones else {
+      stop(configuration: configuration)
       return
     }
     let pointer = samplePointer()
-    machine.configuration = hub.hoverConfiguration
+    machine.configuration = configuration
     let input = HoverStateMachine.Input(
-      mode: hub.host.mode,
+      mode: mode,
       pointer: pointer.location,
       zones: zones,
       isInteracting: pointer.isInteracting
@@ -62,8 +89,12 @@ final class HoverController {
   }
 
   func stop() {
+    stop(configuration: hub.hoverConfiguration)
+  }
+
+  func stop(configuration: HoverStateMachine.Configuration) {
     schedule(nil)
-    machine = HoverStateMachine(configuration: hub.hoverConfiguration)
+    machine = HoverStateMachine(configuration: configuration)
   }
 
   private func schedule(_ deadline: TimeInterval?) {

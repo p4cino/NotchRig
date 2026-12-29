@@ -37,7 +37,10 @@ public final class PluginRegistry {
 
   /// All registered plugins, in registration order.
   public private(set) var entries: [Entry] = []
+  /// Identifiers of currently active plugins that conform to `FileDropReceiver`.
+  public private(set) var activeFileDropReceiverIDs: Set<PluginID> = []
 
+  @ObservationIgnored private var indexByID: [PluginID: Int] = [:]
   @ObservationIgnored private var factories: [PluginID: @MainActor () -> any NotchPlugin] = [:]
   @ObservationIgnored private var activations: [PluginID: Activation] = [:]
   @ObservationIgnored private var isActivationDeferred = false
@@ -72,6 +75,7 @@ public final class PluginRegistry {
       throw RegistrationError.duplicateIdentifier(manifest.id)
     }
     factories[manifest.id] = make
+    indexByID[manifest.id] = entries.count
     entries.append(Entry(manifest: manifest, state: .disabled))
     if settings.isEnabled(manifest), !isActivationDeferred {
       activate(manifest)
@@ -116,7 +120,7 @@ public final class PluginRegistry {
   /// The running instance, or `nil` if the plugin is not active.
   public func activePlugin(_ plugin: PluginID) -> (any NotchPlugin)? {
     // Reading `entries` makes observers re-evaluate when the plugin starts or stops.
-    guard entries.first(where: { $0.id == plugin })?.state == .active else { return nil }
+    guard let index = indexByID[plugin], entries[index].state == .active else { return nil }
     return activations[plugin]?.plugin
   }
 
@@ -143,6 +147,9 @@ public final class PluginRegistry {
     do {
       try plugin.start(context: context)
       activations[manifest.id] = Activation(plugin: plugin, context: context)
+      if plugin is any FileDropReceiver {
+        activeFileDropReceiverIDs.insert(manifest.id)
+      }
       setState(.active, of: manifest.id)
     } catch {
       release(context)
@@ -152,6 +159,9 @@ public final class PluginRegistry {
 
   private func deactivate(_ plugin: PluginID) {
     if let activation = activations.removeValue(forKey: plugin) {
+      if activation.plugin is any FileDropReceiver {
+        activeFileDropReceiverIDs.remove(plugin)
+      }
       activation.plugin.stop()
       release(activation.context)
     }
@@ -165,12 +175,12 @@ public final class PluginRegistry {
     activities.endAll(from: context.manifest.id)
   }
 
-  private func manifest(of plugin: PluginID) -> PluginManifest? {
-    entries.first { $0.id == plugin }?.manifest
+  func manifest(of plugin: PluginID) -> PluginManifest? {
+    indexByID[plugin].map { entries[$0].manifest }
   }
 
   private func setState(_ state: State, of plugin: PluginID) {
-    guard let index = entries.firstIndex(where: { $0.id == plugin }) else { return }
+    guard let index = indexByID[plugin] else { return }
     entries[index].state = state
   }
 }

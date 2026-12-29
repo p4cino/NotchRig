@@ -236,6 +236,83 @@ struct HoverControllerTests {
     #expect(hub.host.mode == .compact)
     #expect(clock.sleeperCount == 0)
   }
+
+  @Test func refreshWithCachedValuesDrivesTransitionsWithoutReadingHubState() async throws {
+    let zones = try #require(hub.hoverZones)
+    let config = HoverStateMachine.Configuration(
+      opensOnHover: true, enterDwell: 0.1, exitGrace: 0.2)
+    // Remove display from hub to confirm `refresh(zones:configuration:mode:)` uses the supplied
+    // cached values rather than re-reading `hub.hoverZones`.
+    hub.host.displays = []
+
+    mouse.pointer.location = Mouse.housing
+    controller.refresh(zones: zones, configuration: config, mode: .compact)
+    #expect(hub.host.mode == .compact)
+    await clock.advance(by: 0.11)
+    #expect(hub.host.mode == .compact, "timer fired with no hub display so it stopped cleanly")
+
+    hub.host.displays = [.macBook]
+    mouse.pointer.location = Mouse.housing
+    controller.refresh(zones: zones, configuration: config, mode: .compact)
+    await clock.advance(by: 0.11)
+    #expect(hub.host.mode == .expanded)
+
+    controller.refresh(zones: nil, configuration: config, mode: .expanded)
+    #expect(clock.sleeperCount == 0)
+  }
+
+  @Test func globalMovementMonitorPolicyMatchesModeAndTriggerSettings() {
+    #expect(
+      !GlobalMovementMonitorPolicy.shouldMonitor(
+        hasPresentation: true, opensOnHover: false, mode: .compact))
+    #expect(
+      GlobalMovementMonitorPolicy.shouldMonitor(
+        hasPresentation: true, opensOnHover: true, mode: .compact))
+    #expect(
+      GlobalMovementMonitorPolicy.shouldMonitor(
+        hasPresentation: true, opensOnHover: false, mode: .expanded))
+    #expect(
+      GlobalMovementMonitorPolicy.shouldMonitor(
+        hasPresentation: true, opensOnHover: false, mode: .commandPalette))
+
+    for opensOnHover in [false, true] {
+      for mode in [NotchHostModel.Mode.compact, .expanded, .commandPalette] {
+        #expect(
+          !GlobalMovementMonitorPolicy.shouldMonitor(
+            hasPresentation: false, opensOnHover: opensOnHover, mode: mode))
+      }
+    }
+  }
+
+  @Test func presentationObserverTracksWindowStateAndDeduplicatesPresentationConvenience() async {
+    var states: [NotchWindowState] = []
+    var presentations: [NotchPresentation?] = []
+    let stateObserver = PresentationObserver(hub: hub) { states.append($0) }
+    let presentationObserver = PresentationObserver(hub: hub) { presentations.append($0) }
+
+    #expect(states.count == 1)
+    #expect(presentations.count == 1)
+
+    hub.settings.values.hoverOpenDelay = 0.25
+    await settle()
+    #expect(states.count == 2)
+    #expect(states.last?.hoverConfiguration.enterDwell == 0.25)
+    #expect(presentations.count == 1, "presentation did not change")
+
+    hub.settings.values.triggerMode = .clickOnly
+    await settle()
+    #expect(states.count == 3)
+    #expect(states.last?.hoverConfiguration.opensOnHover == false)
+    #expect(presentations.count == 1)
+
+    hub.host.expand()
+    await settle()
+    #expect(states.count == 4)
+    #expect(states.last?.mode == .expanded)
+    #expect(presentations.count == 2)
+
+    withExtendedLifetime((stateObserver, presentationObserver)) {}
+  }
 }
 
 struct ScrollOverflowTests {

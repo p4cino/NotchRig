@@ -1,3 +1,4 @@
+import Foundation
 import NotchPluginSDK
 import Testing
 
@@ -146,4 +147,106 @@ struct PluginRegistryTests {
     hub.plugins.setEnabled(true, for: probeID)
     #expect(state == .active)
   }
+
+  @Test func indexedLookupsTrackRegistrationActivationAndDeactivation() throws {
+    #expect(hub.plugins.manifest(of: probeID) == nil)
+    #expect(hub.plugins.activePlugin(probeID) == nil)
+
+    try registerProbe()
+    try hub.plugins.register(OptInPlugin.self) { OptInPlugin() }
+    let optInID = OptInPlugin.manifest.id
+
+    #expect(hub.plugins.manifest(of: probeID) == ProbePlugin.manifest)
+    #expect(hub.plugins.manifest(of: optInID) == OptInPlugin.manifest)
+    #expect(hub.plugins.activePlugin(probeID) === probe.plugin)
+    #expect(hub.plugins.activePlugin(optInID) == nil)
+
+    hub.plugins.setEnabled(false, for: probeID)
+    #expect(hub.plugins.manifest(of: probeID) == ProbePlugin.manifest)
+    #expect(hub.plugins.activePlugin(probeID) == nil)
+
+    hub.plugins.setEnabled(true, for: probeID)
+    #expect(hub.plugins.activePlugin(probeID) === probe.plugin)
+    #expect(hub.plugins.manifest(of: PluginID("test.unknown")) == nil)
+  }
+
+  @Test func activeFileDropReceiverIDsTracksLifecycleAndIgnoresNonReceivers() throws {
+    let dropID = RegistryDropPlugin.manifest.id
+    let control = RegistryDropControl()
+    try registerProbe()
+    try hub.plugins.register(RegistryDropPlugin.self) { RegistryDropPlugin(control: control) }
+
+    #expect(hub.plugins.activeFileDropReceiverIDs == [dropID])
+
+    hub.plugins.setEnabled(false, for: dropID)
+    #expect(hub.plugins.activeFileDropReceiverIDs.isEmpty)
+
+    control.shouldFail = true
+    hub.plugins.setEnabled(true, for: dropID)
+    #expect(hub.plugins.activeFileDropReceiverIDs.isEmpty)
+
+    control.shouldFail = false
+    hub.plugins.setEnabled(true, for: dropID)
+    #expect(hub.plugins.activeFileDropReceiverIDs == [dropID])
+
+    hub.plugins.shutDown()
+    #expect(hub.plugins.activeFileDropReceiverIDs.isEmpty)
+  }
+
+  @Test func presentationFileDropFrameRespectsFocusAndPerDisplayHiddenPlugins() throws {
+    let dropID = RegistryDropPlugin.manifest.id
+    let control = RegistryDropControl()
+    hub.host.displays = [DisplayHubDisplays.laptop, DisplayHubDisplays.studio]
+    hub.host.pointer = DisplayHubDisplays.laptopPointer
+    try hub.plugins.register(RegistryDropPlugin.self) { RegistryDropPlugin(control: control) }
+
+    #expect(hub.presentation?.fileDropFrame != nil)
+
+    hub.focusPolicy = FocusFilterPolicy(hiddenPlugins: [dropID])
+    #expect(hub.presentation?.fileDropFrame == nil)
+
+    hub.focusPolicy = .unrestricted
+    #expect(hub.presentation?.fileDropFrame != nil)
+
+    hub.settings.setConfiguration(
+      DisplayConfiguration(hiddenPlugins: [dropID.rawValue]),
+      forDisplay: DisplayHubDisplays.laptop.stableID)
+    #expect(hub.presentation?.fileDropFrame == nil)
+
+    hub.host.pointer = DisplayHubDisplays.studioPointer
+    #expect(hub.presentation?.fileDropFrame != nil)
+  }
+}
+
+@MainActor
+private final class RegistryDropControl {
+  var shouldFail = false
+}
+
+private final class RegistryDropPlugin: FileDropReceiver {
+  struct StartFailure: Error {}
+
+  static let manifest = PluginManifest(
+    id: PluginID("test.registry-drop"),
+    name: "Registry Drop",
+    summary: "Tracks active file drop receiver IDs.",
+    category: .system,
+    systemImage: "ant"
+  )
+
+  private let control: RegistryDropControl
+
+  init(control: RegistryDropControl) {
+    self.control = control
+  }
+
+  func start(context: PluginContext) throws {
+    if control.shouldFail {
+      throw StartFailure()
+    }
+  }
+
+  func stop() {}
+
+  func receiveDroppedFiles(_ urls: [URL]) {}
 }
