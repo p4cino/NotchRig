@@ -27,10 +27,13 @@
   `PLG-MEDIA-03`, `PLG-UTIL-13`, `PLG-COM-02`, `PLG-VOICE-05`/`06`/`07`, `PLG-COM-03`) plus three
   hardening PRs (`#124`, `#125`, `#126`).
 
-**Status (28 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`), as
-are the P1 batch (`#102`–`#110`) and the P2 batch (`#112`–`#126`), with 48 built-in plugins plus
-isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.0.0`. Nothing from the P2 batch
-has met a real account, device, microphone, screen capture or Mac Focus; the open work is the
+**Status (29 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`), as
+are the P1 batch (`#102`–`#110`), the P2 batch (`#112`–`#126`), deterministic test hardening
+(`#128`), UX & search polish (`#129`–`#133`), and Wave 1 (`#134`–`#136`), with 48 built-in plugins
+plus isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.1.0` (compatible with
+`1.0.0` bundles). Nothing from the P2 batch or Wave 1
+has met a real account, device, microphone, screen capture, live Music.app/YouTube Music queue,
+live Process Tap, or Mac Focus; the open work is the
 [checklist below](#hardware-verification-checklist) and the
 [open decisions](#open-decisions-after-the-p2-batch).
 PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` (MIT) and updated
@@ -38,8 +41,8 @@ PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` 
 Wave 6–7 closing PR. GitHub Actions do not start (the account's billing blocks them), so every merge
 so far was verified locally. Remaining: fix CI billing, finish interactive TCC/hardware checks
 ([checklist below](#hardware-verification-checklist)), add optional signing secrets and
-`SPARKLE_EDDSA_PRIVATE_KEY`, publish tag `v0.1.0`, and triage the six competitive-review issues
-(`#66`–`#71`). The review follow-ups are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów* and
+`SPARKLE_EDDSA_PRIVATE_KEY`, publish tag `v0.1.0`, and resolve the two remaining open
+competitive-review issues (`#66` waiting for hardware, and `#71`). The review follow-ups are in `BACKLOG.md` (*Fale 4 i 5: otwarte uwagi z przeglądów* and
 *P2: otwarte uwagi z przeglądów*). The README screenshots of the P2 plugins (Disks, Meeting Status,
 Slack, Breaks, Spotify's *Playing Next*, Cloud Upload's not-connected state, Voice Capture's dictation,
 Recognize Text, Launcher, Reminders) and of the onboarding window were added by the PR that closed the
@@ -74,9 +77,25 @@ Status: ✅ code and tests merged; 🟡 not verified on real hardware or account
 Hardening 2 (`#126`, merged before this table was finished) fixed the Launcher hiding Safari (symlinks
 into the system app roots), declared `CFBundleLocalizations` (`en`, `pl`) and made Per-App Audio publish
 the exclusion set once with one shared `AudioTapExclusionChannel`; it left the shared call detector and
-the process-runner and Process Tap deduplication open. The fixes for the flaky timing tests are not in
-any merged PR: they sit on a local branch, `t3/hardening-flaky-tests`, that was not pushed. Check
-`gh pr list` before treating a leftover in `BACKLOG.md` as open.
+the process-runner and Process Tap deduplication open. The deterministic timing-test fixes later
+landed on `origin/main` in PR `#128` (`TestClock.wait`, `ChildProcessEvents`). Check `gh pr list`
+before treating a leftover in `BACKLOG.md` as open.
+
+---
+
+## Post-P2 Hardening, UX Polish & Wave 1 (PRs `#128`–`#136`)
+
+| PR | Item | Modules | Notes |
+| --- | --- | --- | --- |
+| `#128` | Deterministic timing & child-process tests | `Tests/NotchCoreTests` | ✅ Merged: `TestClock.wait`, `ChildProcessEvents` (`kqueue` + renamed PID file, no FIFO / `kill(pid, 0)` polling) |
+| `#129` | Selected tab persistence & unified `.music` model | `NotchPluginSDK`, `NotchCore`, `PluginMediaCore`, media plugins | ✅ `PluginTabGroup`/`NotchTab`, `collapse()` preserves `selectedPlugin`, `.music` group for Spotify / Apple Music / YouTube Music |
+| `#130` | Dynamic Island animations & tab-bar scroll fix | `NotchCore` | ✅ Single-contour `NotchShape`, asymmetric Dynamic Island springs, `ScrollPosition(id:anchor:)` in `PluginTabBar` |
+| `#131` | Unified Music tab UI wiring | `NotchCore` | ✅ Wires `NotchHub.visibleTabs` / `.music` group into `NotchHostView` and `PluginTabBar` |
+| `#132` | iOS Liquid Glass search morph & Command Palette | `NotchCore` | ✅ Hero morph (`matchedGeometryEffect("searchPill")`, spring `0.36/0.88`) and Command Palette overhaul |
+| `#133` | Search bar animation clipping fix | `NotchCore` | ✅ Inset `SpecularSheenBorder` inside matched capsule, outer scale removed, `CommandPaletteView` / `ScrollView` clipped |
+| `#134` | `PLG-SYS-02` Apple Silicon thermals & fans spike | Docs RFC | ✅ [`spikes/apple-silicon-thermals-fans.md`](spikes/apple-silicon-thermals-fans.md): **NO-GO** for undocumented die temps / fan RPM; **Scoped GO** for `ProcessInfo.thermalState`; live `Mac17,8` probe recorded |
+| `#135` | `PLG-MEDIA-09` (`#70`) compact music visualizer | `NotchPluginSDK`, `NotchCore`, `PluginAudioWaveform` | ✅ 🟡 `NotchPluginSDK 1.1.0`, lock-free `AudioLevelSink`, `CALayer` `CompactVisualizerView`, `CompactVisualizerMode` default `.off` (`priority: .ambient`, `relevantContexts: []`) |
+| `#136` | `PLG-MEDIA-08` (`#69`) Playing Next & click-to-skip | `PluginMediaCore`, `PluginAppleMusic`, `PluginYouTubeMusic` | ✅ 🟡 Closes `#69`. Apple Music (honest empty on shuffle, `apple-music-db:<int>`, cap `50`) and YouTube Music (single-call DOM queue, fallback clears); Spotify stays read-only |
 
 ---
 
@@ -110,7 +129,7 @@ any merged PR: they sit on a local branch, `t3/hardening-flaky-tests`, that was 
 | `#45` | `[PLG-SYS-04]` Cleaning Lock, Eye Break, Snapping & Cloud | `PluginCleaningLock`, `PluginEyeBreak`, `PluginWindowSnapping`, `PluginCloudUpload` | 5 | Merged in `#85`. `PluginCleaningLock` (5× Esc failsafe, hard-capped timeout, fails open), `PluginEyeBreak`, `PluginWindowSnapping` (Accessibility, drag-to-top off by default) and `PluginCloudUpload` (one file, 43 extensions, Keychain token, pinned HTTPS hosts; `PluginKeychain` dependency). Nothing was tried against the real system or a real account. |
 | `#39` | `[PLG-COMM-02]` Notifications (+ Inline Reply Spike) | `PluginNotifications` | 6 | Merged in `#93`. Spike `docs/spikes/notifications-inline-reply.md`: **NO-GO** for NC DB/FDA/default Accessibility scraping and third-party inline replies; **GO** for ingestor-fed queue (`NoOpNotificationIngestor` default) and separate `PLG-COM-03`. Per-app allow/deny filters, Focus Filters, Unicode `Cc`/`Cf`/bidi sanitization. |
 | `#42` | `[PLG-COMM-05]` Lock Screen Widgets (Spike) | RFC / Spike doc | 6 | Closed in `#91`. **NO-GO** via public APIs on macOS 26/27 (`docs/spikes/lock-screen-widgets.md`); no dummy plugin added. |
-| `#41` | `[DIST-03]` Public `NotchPluginSDK` & External Plugins | `NotchPluginSDK`, `NotchCore/ExternalPlugins`, `Examples/SampleExternalPlugin` | 7 | Merged in `#94`. `NotchPluginSDKVersion` (`1.0.0`) + DocC, out-of-process `.notchplugin` loader with SHA-256 trust pinning, `reservedIDs`, pre-spawn `O_NOFOLLOW` verification, bounded `EventDispatcher`, *Settings › Plugins* approval dialog, and `docs/EXTERNAL_PLUGINS.md`. |
+| `#41` | `[DIST-03]` Public `NotchPluginSDK` & External Plugins | `NotchPluginSDK`, `NotchCore/ExternalPlugins`, `Examples/SampleExternalPlugin` | 7 | Merged in `#94`. `NotchPluginSDKVersion` (`1.0.0`, bumped to `1.1.0` in `#135`) + DocC, out-of-process `.notchplugin` loader with SHA-256 trust pinning, `reservedIDs`, pre-spawn `O_NOFOLLOW` verification, bounded `EventDispatcher`, *Settings › Plugins* approval dialog, and `docs/EXTERNAL_PLUGINS.md`. |
 | `#43` | `[DIST-02]` Optional Developer ID Signing & Notarization | Release workflow / `Scripts/` / `README.md` | 7 | Merged in `#92`. Conditional 6-secret signing/notarization in `release.yml`, fail-fast validator, post-staple `.sha256`/EdDSA/cask ordering, and macOS 26/27 Gatekeeper docs in `README.md`. Not yet run against real Apple credentials. |
 
 ---
@@ -226,6 +245,9 @@ first.
 | Notch layout | Open every new plugin tab on a notch Mac and on an external display | Each view fits the expanded notch (`608 × 192 pt`); Notch Terminal, Quick Calc, File Converter, Color Picker & QR and Notifications scroll vertically with pinned header/footer |
 | Notifications (`#39`) | Open the Notifications tab and *Settings › Plugins › Notifications*; toggle a Focus filter hiding Communication plugins | Empty state explains macOS's public-API limit honestly with no permission prompt; Focus hides the tab and suppresses any future Live Activity |
 | External Plugins (`#41`) | Run `Examples/SampleExternalPlugin/build.sh`, install the bundle into `~/Library/Application Support/NotchHub/ExternalPlugins`, click *Rescan* in *Settings › Plugins*, approve *Trust & Enable…*, then rebuild the binary and rescan | Disabled and untrusted until approved; dialog shows SDK version, sanitized path, permissions and SHA-256 prefix; rebuilt binary invalidates and disables trust automatically |
+| Apple Music queue (`#69`, `#136`) | Play a Music.app playlist with shuffle **off**, expand the unified *Music* tab, and click a row in *Playing Next*; toggle shuffle **on** and refresh | Up to 50 upcoming tracks appear and clicking skips to the exact `apple-music-db:<int>` track; with shuffle **on**, the list honestly shows empty instead of a stale or wrong order |
+| YouTube Music queue (`#69`, `#136`) | Play a YouTube Music playlist in Safari/Chrome with *Connect* enabled, verify *Playing Next* populates and click a row to skip; switch playback to the optional `mediaremote-adapter` fallback | Live DOM queue selectors capture upcoming tracks with zero extra polling and click-to-skip plays the selected index; fallback playback clears the queue and disables click-to-skip cleanly |
+| Compact music visualizer (`#70`, `PLG-MEDIA-09`, `#135`) | With Audio Waveform connected, test *Off*, *Decorative*, and *Live levels*; play audio while collapsed, lock the screen / sleep the display, toggle Accessibility *Reduce Motion*, monitor battery/Activity Monitor draw, and quit or disable the plugin | Default is *Off*; *Live levels* reacts smoothly at 20 Hz via `CALayer` and shows flat bars on silence; sleep/screen lock pause capture and animation; Reduce Motion renders static bars; no `dev.notchhub.*` aggregate device leaks; record real `coreaudiod`/battery impact |
 
 
 ## Review leftovers and open decisions after the P2 batch
@@ -247,7 +269,8 @@ description. The decisions that nobody has taken yet:
 | PKCE convergence | Spotify (CryptoKit, `SecRandomCopyBytes`) and Cloud Upload (pure Swift) differ; only the redirect listener is shared |
 | Voice timer duration | The timer command starts the configured focus length, not the spoken one; needs a parameterised command |
 
-Open GitHub issues that this batch does not close: `#66`, `#69` and `#71` (competitive review) as listed below.
+Open GitHub issues remaining: `#66` (`CORE-12` camera island spike, waiting for hardware) and `#71`
+(`PLG-COM-08` iPhone/Android companion spike). `#69` was closed by PR `#136`.
 No new issue was created for the leftovers above; write one when a checklist item fails.
 
 ## Wave Thread Prompts
@@ -273,7 +296,7 @@ lists are done or planned. What is not:
 | Apple's camera island on the new MacBook Pro | `CORE-12` (`#66`) (spike) | **Wait for hardware / Defer** ([`docs/spikes/camera-island-geometry.md`](spikes/camera-island-geometry.md)): available `Mac17,8` is a standard Liquid Retina XDR notch Mac and `MacOSX.sdk 27.3` adds no cutout/island API beyond `safeAreaInsets` / `auxiliaryTop*Area`; keep `#66` open pending real hardware. |
 | Settings per display | `CORE-13` (`#67`) | Low priority. |
 | iPhone and Android companion | `PLG-COM-08` (`#71`) (spike) | `#40` is merged, so it can start. |
-| "Playing Next" queue | `PLG-MEDIA-08` (`#69`) | Partly done: `PLG-MEDIA-03` (`#118`) added the shared `MediaQueueProvider` model and a basic list filled by Spotify. Open: richer UI and other sources. |
-| Music visualizer in the compact notch | `PLG-MEDIA-09` (`#70`) (spike done) | **Scoped GO** ([`docs/spikes/compact-music-visualizer.md`](spikes/compact-music-visualizer.md)): Option 2 (`NotchPluginSDK 1.1.0` `.audioVisualizer` + lock-free `AudioLevelSink`) with mandatory `CALayer` renderer (`0.901%` live 20 Hz w/ 48 kHz ring, `0.007%` decorative; SwiftUI `TimelineView`/`Canvas` rejected at `3.972%–9.517%`). Zero production code yet; follow-up PR pending. |
+| "Playing Next" queue | `PLG-MEDIA-08` (`#69`) | Closed in PR `#136` (extending `PLG-MEDIA-03` `#118`): Apple Music (honest empty on shuffle, `apple-music-db:<int>`, cap `50`) and YouTube Music (single-call DOM queue, fallback clears) with clickable `NowPlayingView.UpNextList` rows; Spotify stays read-only. Pending live MacBook checks. |
+| Music visualizer in the compact notch | `PLG-MEDIA-09` (`#70`) | Implemented in PR `#135` per [`spikes/compact-music-visualizer.md`](spikes/compact-music-visualizer.md): `NotchPluginSDK 1.1.0`, lock-free `AudioLevelSink`, `CALayer` `CompactVisualizerView`, `CompactVisualizerMode` default `.off` (`priority: .ambient`, `relevantContexts: []`). Pending live MacBook & battery checks. |
 
 Not goals: Intel Macs and macOS older than 26 (several competitors support them). The issues are `#66`–`#71`.

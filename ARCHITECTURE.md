@@ -175,7 +175,15 @@ nothing in that window requests a permission. See §28.4.
   least 5 s between reads), Slack (every 30 s while its tab is visible, every 2 minutes while mention
   alerts are on, none otherwise), Breaks (one sleeping task for the next movement deadline), Meeting
   Status (one sleeping task only while a 3 s or 8 s debounce is pending) and Disks (expiry timers of
-  a visible activity). A plugin with nothing armed or configured has no task.
+  a visible activity). For the opt-in compact music visualizer (`PLG-MEDIA-09`, PR #135),
+  `.live(channelKey:)` runs one `20 Hz` (`50 ms`) `DispatchSourceTimer` inside `NotchCore`'s
+  `CompactVisualizerView` reading a lock-free `AudioLevelSink` only while mounted in a compact wing
+  (never when hidden, evicted, expanded, asleep, screen-locked or under Reduce Motion);
+  `.decorative` uses a render-server `CABasicAnimation` with zero timer. **The no per-frame
+  publishing rule remains intact:** plugins publish the `LiveActivity` descriptor once (just like
+  `.countdown` or `.elapsed`) and never call `publish()` per frame. YouTube Music's *Playing Next*
+  queue (`PLG-MEDIA-08`, PR #136) rides inside the existing single `stateJavaScript` call with zero
+  extra polling. A plugin with nothing armed or configured has no task.
 - `PresentationObserver` uses `withObservationTracking`, not `Observations`. Swift 6.3 (Xcode 26)
   miscompiles main-actor closures passed to `Observations`: it crashes the compiler or the app.
 
@@ -210,6 +218,24 @@ A critical activity of a hidden plugin still shows and its button works.
 An activity can carry one button (`LiveActivity.Action`). It names a command of the same plugin
 rather than holding a closure, so activities stay comparable values and the button dies with the
 command. Because hovering expands the notch, the button is also shown in the expanded header.
+
+**Compact audio visualizer (`PLG-MEDIA-09`, PR #135).** `LiveActivity.Content.audioVisualizer(AudioVisualizerSpec)`
+(`barCount` clamped to `3...8`, default `5`) supports `.live(channelKey:)` (backed by lock-free
+`AudioLevelSink` using `Synchronization` and `InlineArray<8, Atomic<UInt32>>`, zero
+`@unchecked Sendable`) and `.decorative` (render-server `CABasicAnimation` driven solely by
+playback state). `AudioLevelChannelRegistry` tracks registered in-process channels;
+`PluginRegistry.release(_:)` calls `audioChannels.unregisterAll(from:)` synchronously before
+dropping the plugin. `NotchHub.visibleCompactAudioVisualizerChannels` mirrors `CompactNotchView`'s
+slot rules and `docs/spikes/compact-music-visualizer.md` §5.3 (returning empty when expanded, in
+the Command Palette, asleep, screen-locked, or under Reduce Motion). `NotchWindowController`
+observes `willSleepNotification`, `didWakeNotification`, `screensDidSleepNotification`,
+`screensDidWakeNotification`, `com.apple.screenIsLocked`, `com.apple.screenIsUnlocked`, and
+`accessibilityDisplayOptionsDidChangeNotification`. **Ranking gotcha:** because `isRelevant`
+(key 2) outranks `priority.rawValue` (key 3), ambient visualizer activities **must** be published
+with `priority: .ambient` and `relevantContexts: []` so `.standard`/`.timeSensitive`/`.critical`
+activities always evict them regardless of the frontmost app. `CompactVisualizerView` (under
+`Sources/NotchCore/macOS/`) is the mandatory `CALayer` renderer (`20 Hz` `DispatchSourceTimer` for
+`.live`, `CABasicAnimation` for `.decorative`, static bars under Reduce Motion).
 
 ## 5. Window and displays
 
@@ -258,6 +284,20 @@ the camera housing and clears towards the bottom; Classic Black is a plain fill.
 black in both themes, because glass would reveal the outline of the camera housing. Plugins get
 `NotchButtonStyle` by default and `notchCard()` for grouping from the SDK. System button styles are
 avoided because they turn gray in a window that is not key.
+
+**Unified Music tab, notch animations and search morph (PRs #129–#133).**
+`PluginManifest.tabGroup: PluginTabGroup?` merges visible peers sharing the same group ID into one
+`NotchTab` (`NotchHub.visibleTabs` / `activeTab`); `SpotifyPlugin`, `AppleMusicPlugin`, and
+`YouTubeMusicPlugin` share `tabGroup: .music` (wired into `NotchHostView` and `PluginTabBar` in
+PR #131). `NotchHostModel.collapse()` preserves `selectedPlugin` across collapses.
+`NotchShape` is a single closed `InsettableShape` contour with `strokeBorder` (replacing dual
+`Path.union` calls) animated with asymmetric Dynamic Island springs (`notchExpand` `0.36/0.78`,
+`notchCollapse` `0.24/0.92`, `notchCompact` `0.30/0.84`, `notchTab` `0.26/0.86`,
+`notchSearchMorph` `0.36/0.88`), while `PluginTabBar` uses `ScrollPosition(id:anchor:)` to avoid
+an initial scroll sweep on open (PR #130). The expanded search pill morphs into `CommandPaletteView`
+through `matchedGeometryEffect(id: "searchPill", ...)` with an inset animatable
+`SpecularSheenBorder` inside the matched capsule and clipping on `CommandPaletteView` and its
+results `ScrollView` so animations stay strictly inside the notch (PRs #132–#133).
 
 **Screen capture.** The privacy toggle sets `sharingType = .none`. It hid the window from
 `screencapture` on macOS 26.7.3 and 27.0.1. Still treat it as best effort: the window was
@@ -398,13 +438,23 @@ observer or task.
 - **Artwork** is loaded only when it is shown. Spotify supplies an HTTPS URL, and the
   cover is downloaded from it. This is the only network request; Music exports the cover locally.
 
-**The queue (`PLG-MEDIA-03`, PR #118).** `PluginSpotify` reads Spotify's *Playing Next* list through
-OAuth Authorization Code + PKCE with the user's own Client ID, and the shared model is
-`MediaSession.upNext` in `PluginMediaCore`. Any source can fill it by adopting `MediaQueueProvider`
-(`observeQueue(onChange:)` and `queueVisibilityDidChange(isVisible:)`, driven by
-`MediaCoordinator.setQueueVisible(_:for:)`), without touching the coordinator or the views;
-`NowPlayingView` shows at most about three rows under the player plus a status row supplied by the
-plugin (sign-in prompt, waiting, error). The sign-in, token and network rules are in §28.1 and §28.2.
+**The queue (`PLG-MEDIA-03`, PR #118; `PLG-MEDIA-08`, `#69`, PR #136).** The shared model is
+`MediaSession.upNext` (capped at `MediaSession.maximumUpNextCount = 50`) in `PluginMediaCore`,
+driven by `MediaQueueProvider` (`observeQueue(onChange:)`, `queueVisibilityDidChange(isVisible:)`,
+`canPlayQueuedTrack`, and `playQueuedTrack(_:at:)`) via `MediaCoordinator.setQueueVisible(_:for:)`.
+`NowPlayingView.UpNextList` renders clickable rows fitting the `608 × 192 pt` expanded notch
+(`maxHeight: 40` vertical scroll).
+
+- **Spotify (`PluginSpotify`):** OAuth Authorization Code + PKCE with the user's own Client ID
+  (§28.1, §28.2). Remains read-only (`user-modify-playback-state` is not requested).
+- **Apple Music (`PluginAppleMusic`):** reads upcoming tracks from `current playlist` when shuffle
+  is off and returns an honest empty queue when `shuffle enabled` is true, using `\u{1E}` record
+  and `\u{1F}` (`PlayerScript.fieldSeparator`) field delimiters, `apple-music-db:<int>` IDs passed
+  via `argv`, and cap `50`. Clicking a row skips via `argv`.
+- **YouTube Music (`PluginYouTubeMusic`):** extracts up to `50` queued DOM items inside the
+  single `stateJavaScript` call (zero extra polling), skips via `playQueueItemScript(at:in:)`
+  passing the index through `argv`, and clears the queue (and refuses skips) in
+  `YouTubeMusicFallbackProvider.emitEffectiveQueue()` whenever fallback playback is active.
 
 The private MediaRemote framework is not a foundation: Apple restricted it in macOS 15.4.
 
@@ -649,6 +699,15 @@ Three plugins read the machine through public APIs only. None of them prompts at
 Every bridge to IOKit or IOBluetooth is released synchronously in `stop()`; late callbacks are
 dropped.
 
+**Thermals & fans spike (`PLG-SYS-02`, PR #134).** [`docs/spikes/apple-silicon-thermals-fans.md`](docs/spikes/apple-silicon-thermals-fans.md)
+records **NO-GO** for undocumented die temperatures and fan RPM (`AppleSMC`, private
+`IOHIDEventSystemClient` event APIs, `sudo powermetrics`) in default built-in plugins, **Scoped GO**
+for event-driven `ProcessInfo.thermalState` (`0.0%` idle CPU), and notes the out-of-process
+`.notchplugin` escape hatch. Live probe on `Mac17,8` (`Apple M5 Pro`, `macOS 27.3.1` / `26C91`):
+`AppleSmartBattery` exposes neither `Temperature`, `VirtualTemperature`, nor `kIOPSTemperatureKey`,
+and both `IOPMCopyCPUPowerStatus` and `IOPMGetThermalWarningLevel` returned `-536870160`
+(`kIOReturnNotFound`). No production code was added.
+
 ## 17. Audio
 
 - **`PluginAudioOutput`** lists the output devices with their transport and marks the default one; a
@@ -659,8 +718,14 @@ dropped.
   Process Tap. `start()` creates nothing. The *System Audio Recording* prompt appears only after the
   user presses *Connect*; macOS has no public API for the answer, so *Connect* records an opt-in, and
   if a player is playing but only exact zeros arrive for about 3 s the view says so and offers *Open
-  Settings*. Capture runs only while the plugin is connected, its view is visible and a player is
-  playing (or none is attached); a pause has a 1.5 s grace and hiding the view tears the tap down.
+  Settings*. Capture runs only while the plugin is connected, a visible surface needs it, and a player
+  is playing (or none is attached); a pause has a 1.5 s grace and hiding the surfaces tears the tap
+  down. `CompactVisualizerMode` (`PLG-MEDIA-09`, PR #135) defaults to **`.off`** and adds opt-in
+  `.decorative` and `.live` compact-notch modes behind dual visibility in `CaptureGate`
+  (`isExpandedVisible || isCompactVisible`), publishing once with `priority: .ambient` and
+  `relevantContexts: []`, zero per-frame `publish()`, honest decorative copy, an explicit battery
+  note in `WaveformSettingsView`, the duplex headset refusal retained, and zero fake fallback on
+  silence.
 
 The tap is built to be reused: `ProcessTap.swift` holds the backend protocol and
 `ProcessTapSession`, which always runs `stopIO`, `destroyAggregateDevice` and `destroyTap`, in that
@@ -1029,9 +1094,13 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   documents **NO-GO** for Lock Screen overlay widgets via public APIs on macOS 26/27 (no public
   API renders above `loginwindow`; `WidgetKit` `accessory*` families and `WidgetLocation` are
   unavailable on macOS). No dummy plugin was added.
-- **Public `NotchPluginSDK 1.0.0` and external plugins (`#41`):** `NotchPluginSDKVersion` adds
+- **Public `NotchPluginSDK 1.0.0` (now `1.1.0`) and external plugins (`#41`, `#70`):** `NotchPluginSDKVersion` adds
   strict SemVer parsing and compatibility checks alongside DocC comments, keeping the SDK free of
-  `NotchCore`, `PluginKeychain`, `Security` and plugin imports. Under
+  `NotchCore`, `PluginKeychain`, `Security` and plugin imports. PR #135 (`PLG-MEDIA-09`, `#70`) bumped
+  `NotchPluginSDKVersion.current` from `1.0.0` to **`1.1.0`** additively (`AudioVisualizerSpec`,
+  `AudioLevelSink`, `LiveActivity.Content.audioVisualizer`, and `PluginHost` channel methods with
+  default no-op implementations); `1.0.0` external plugins remain compatible
+  (`required.minor <= current.minor`), and `.live(channelKey:)` channels are in-process only. Under
   `Sources/NotchCore/ExternalPlugins/`, `ExternalPluginManifest`, `ExternalPluginDiscovery`
   (`realpath` containment + built-in `reservedIDs` hijack protection), `ExternalPluginTrustStore`
   (untrusted and disabled by default, pinned to executable SHA-256; stale hash invalidates and
@@ -1093,7 +1162,7 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
 - **`CORE-09` — English and Polish String Catalogs (PR `#110`).** `Package.swift` sets
   `defaultLocalization: "en"`, processes `NotchCore/Resources` only on macOS (`exclude: ["Resources"]`
   off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchHubApp/Resources`.
-  `Localizable.xcstrings` covered 143 keys in `NotchCore` (166 now) and 11 in `NotchHubApp`, all with `en` and
+  `Localizable.xcstrings` covered 143 keys in `NotchCore` (171 now) and 11 in `NotchHubApp`, all with `en` and
   `pl` `translated` units and matching printf specifiers. `NotchStrings` (pure Swift; returns the
   English key off macOS) and `AppStrings` check `Contents/Resources/NotchHub_*.bundle` before
   `Bundle.module`, and `Scripts/build-app.sh` verifies compiled `en.lproj` and `pl.lproj`
@@ -1463,3 +1532,13 @@ one to copy for any other string-keyed contract between plugins.
     warning in Translate and Color Picker is informational only.
   - *Local-only claims.* The privacy statements in the README are read from the sources and reviewed,
     not measured with a traffic monitor.
+- **Wave 1 (`#134`–`#136`) and post-P2 polish (`#128`–`#133`), unverified on real hardware:**
+  PR `#128` replaced timing-sensitive settles and `kill(pid, 0)` polling with `TestClock.wait` and
+  `ChildProcessEvents` (`kqueue` + renamed PID file). PRs `#129`–`#133` unified the `.music` tab,
+  preserved `selectedPlugin` on `collapse()`, moved to single-contour `NotchShape` and asymmetric
+  Dynamic Island springs, and added the clipped iOS search pill morph. PR `#134` (`PLG-SYS-02`) is a
+  docs-only RFC (**NO-GO** for undocumented die temps / fan RPM; **Scoped GO** for
+  `ProcessInfo.thermalState`). PR `#135` (`PLG-MEDIA-09`, `#70`) has not met a live Process Tap
+  (`coreaudiod` overhead), sleep/screen-lock cycle, Reduce Motion toggle, or battery measurement.
+  PR `#136` (`PLG-MEDIA-08`, `#69`) has not met a live Music.app library (shuffled vs unshuffled) or
+  live YouTube Music DOM queue selectors and fallback transitions.

@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after the P2 batch (PRs #112–#126).
+It is rewritten after each wave with what the wave taught. Last updated after Wave 1 (PRs #128–#136).
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -112,13 +112,16 @@ RULES OF THE CODEBASE
 - The screenshot demo reuses your test fakes, so keep them `internal` (not `private`), named with
   your plugin's prefix, and free of real I/O. Tell the orchestrator in "For the orchestrator" which
   state looks best and fits the expanded notch.
+- `NotchPluginSDK 1.1.0` ranking gotcha: in `LiveActivityCoordinator`, `isRelevant` (key 2) outranks
+  `priority.rawValue` (key 3), so ambient compact activities (like `.audioVisualizer`) must publish
+  with `priority: .ambient` and `relevantContexts: []` or they outrank `.standard`/`.timeSensitive`
+  activities from other apps when their context is frontmost.
+- Deterministic timing tests (PR #128): wait on `TestClock.wait` / `waitForSleepers` instead of
+  yield/settle sleeps, and use `ChildProcessEvents` (`kqueue` + renamed PID file, not a FIFO or
+  `kill(pid, 0)` polling) for real child-process tests.
 - Four agents building and testing on one Mac overload it (load average above 60) and produce timing
-  failures in suites nobody touched. Flakes reported in PRs #112–#126, each green on a rerun:
-  `AIQuotaModelLifecycleTests.refreshPollsEveryReadyProviderAgainAtOnce`,
-  `ShortcutsProcessRunnerTests.cancelAllKillsGrandchildProcessGroupWithSIGKILL`,
-  `LocalAPISocketLoopbackTests` and `LocalAPICoordinatorTests`. Run at most two heavy threads at a
-  time, never two gates in one worktree, rerun a failing test alone first, and never add a test that
-  waits on real time. (The fixes sit on an unpushed local branch, `t3/hardening-flaky-tests`.)
+  failures in suites nobody touched. Run at most two heavy threads at a time, never two gates in one
+  worktree, rerun a failing test alone first, and never add a test that waits on real time.
 - Merging a batch in sequence conflicts only in `Sources/NotchHubApp/BuiltInPlugins.swift` and
   `Package.swift` (`pluginDependencies`, the test target's dependency list), always additively: keep
   both sides and build.
