@@ -300,11 +300,39 @@ nothing.
 an app switch, a Space change or a display change, not on every mouse move. Global *mouse* monitors
 need no Accessibility permission. A missing display falls back to the primary one.
 
-**Appearance.** Liquid Glass is SwiftUI's `glassEffect` under a black gradient that is opaque beside
-the camera housing and clears towards the bottom; Classic Black is a plain fill. A compact notch is
-black in both themes, because glass would reveal the outline of the camera housing. Plugins get
-`NotchButtonStyle` by default and `notchCard()` for grouping from the SDK. System button styles are
-avoided because they turn gray in a window that is not key.
+**Appearance.** Liquid Glass is SwiftUI's `glassEffect(.regular)` with a black tint, a black scrim
+and a thin white specular edge, in the shape of the notch; Classic Black is a plain fill, drawn
+exactly as before. A compact notch is black in both themes, because glass would reveal the outline
+of the camera housing. Plugins get `NotchButtonStyle` by default and `notchCard()` for grouping
+from the SDK. System button styles are avoided because they turn gray in a window that is not key.
+
+*Glass material (Liquid Glass like a macOS widget).*
+- **Darkness mapping.** *Settings › General › Appearance › Glass darkness* stores
+  `NotchSettings.Values.glassDarkness` in `0...1` (clamped on assignment and on decoding, NaN gives
+  the default; settings stored before it existed decode to the default). `NotchGlassStyle`
+  (`Sources/NotchCore/Settings`, no SwiftUI) maps it linearly to five opacities: the black tint of
+  the glass (`0` to `0.3`), the scrim over the glass (`0` to `0.7` at the top, `0` to `0.55` at the
+  bottom) and the specular edge (`0.5` to `0.1` at the top, `0.16` to `0.1` at the bottom). `0` is
+  the system glass with nothing black over it, `1` is the near-black look the theme had before.
+  `NotchPresentation.glassDarkness` carries the value, so the slider animates like any other change.
+- **Camera housing.** Where `opaqueHeight > 0` the scrim is opaque black at any darkness and fades
+  into the glass over 14 pt, so the physical notch never looks cut. The specular edge starts below
+  the housing, for the same reason.
+- **Soft shadow.** The glass casts a widget-like shadow, but only the part outside the outline is
+  drawn: a shadow under translucent glass would show through it.
+- **Legibility.** The panel is always dark Aqua and plugin text is white or white at reduced
+  opacity, so a surface that is lighter than the glass at the default would lose it. The default
+  darkness is `0.5`: measured on rendered notches over a nearly white wallpaper, white text has
+  4.3:1 contrast there (2.9:1 at `0`, 6.9:1 at `1`) and 6.9:1 over a dark wallpaper. `.regular`
+  glass keeps the dark appearance, which darkens what is behind it; `.clear` glass turned a light
+  wallpaper into 1.6:1 white text and was dropped. Reduce Transparency and Increase Contrast select
+  the darkest style (`NotchGlassStyle(darkness:reduceTransparency:increaseContrast:)`), whatever the
+  slider says. Light-appearance widgets (dark text on light glass) are not reproduced: they would
+  need every plugin to drop its fixed white text, and Classic Black needs it.
+- **Other glass users.** The YouTube Music mini player (`MiniPlayerHostAppearance.Glass`) and the
+  Lyrics strip and pop-out (`LyricsHostGlass`) receive the same opacities from the host, since a
+  plugin cannot import `NotchCore`; their defaults are the look they had before. The mini player
+  reads them when its panel is built or its observed state changes.
 
 **Unified Music tab, notch animations and search morph (PRs #129–#133).**
 `PluginManifest.tabGroup: PluginTabGroup?` merges visible peers sharing the same group ID into one

@@ -81,7 +81,7 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
 | **Command Palette** | **Settings** | **Plugins** |
 | --- | --- | --- |
-| <img src="docs/screenshots/command-palette.png" width="420" alt="Command Palette with the results for &quot;app&quot;"> | <img src="docs/screenshots/settings-general.png" width="200" alt="General settings: the Choose Plugins button, launch at login, appearance and display"> | <img src="docs/screenshots/settings-plugins.png" width="200" alt="Plugin settings: plugins grouped in collapsible categories with the number of enabled plugins, Collapse All, and External Plugins with its Community Catalog"> |
+| <img src="docs/screenshots/command-palette.png" width="420" alt="Command Palette with the results for &quot;app&quot;"> | <img src="docs/screenshots/settings-general.png" width="200" alt="General settings: the Choose Plugins button, launch at login, appearance with the Glass darkness slider, and display"> | <img src="docs/screenshots/settings-plugins.png" width="200" alt="Plugin settings: plugins grouped in collapsible categories with the number of enabled plugins, Collapse All, and External Plugins with its Community Catalog"> |
 
 | **First-run onboarding** |
 | --- |
@@ -98,10 +98,11 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 ## What works today
 
 - **Notch and pill window** that follows the active display and works over full-screen apps, in
-  native Liquid Glass or Classic Black, with a single-contour notch outline, asymmetric Dynamic
-  Island springs, selected-tab persistence across collapse, a unified *Music* tab grouping Spotify,
-  Apple Music and YouTube Music, and a clipped Liquid Glass search pill morph into the Command
-  Palette.
+  native Liquid Glass (translucent like a macOS widget, with a *Glass darkness* slider in
+  *Settings › General › Appearance* from clear to the near-black look it used to have) or Classic
+  Black, with a single-contour notch outline, asymmetric Dynamic Island springs, selected-tab
+  persistence across collapse, a unified *Music* tab grouping Spotify, Apple Music and YouTube Music,
+  and a clipped Liquid Glass search pill morph into the Command Palette.
 - **Simultaneous Live Activities**, ordered by critical priority, Smart Context, priority level,
   your own plugin tie-breaking order in *Settings › General › Live Activities › Priority Order*, and
   most recently started.
