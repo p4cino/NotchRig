@@ -178,8 +178,12 @@ struct NotchHostTests {
     #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
   }
 
-  @Test func userChoiceOfTabLastsUntilCollapse() throws {
+  @Test func userChoiceOfTabPersistsAcrossCollapse() throws {
     try registerTwoPlugins()
+    #expect(hub.host.selectedPlugin == nil)
+    hub.activities.publish(.stub("song", priority: .standard), from: ProbePlugin.manifest.id)
+    #expect(hub.expandedPlugin == ProbePlugin.manifest.id)
+
     hub.host.expand()
     hub.selectPlugin(offsetBy: 1)
     #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
@@ -187,7 +191,16 @@ struct NotchHostTests {
     #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
 
     hub.host.pointerExited()
-    #expect(hub.expandedPlugin == ProbePlugin.manifest.id)
+    #expect(hub.host.mode == .compact)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+    hub.host.expand()
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
+
+    hub.activities.publish(.stub("track", priority: .ambient), from: ProbePlugin.manifest.id)
+    hub.host.collapse()
+    #expect(hub.host.mode == .compact)
+    hub.host.expand()
+    #expect(hub.expandedPlugin == OptInPlugin.manifest.id)
   }
 
   @Test func selectionLeavesPluginThatWasDisabled() throws {

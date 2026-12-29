@@ -1,6 +1,47 @@
 import Foundation
 import NotchPluginSDK
 
+/// One tab in the expanded notch: either a single standalone plugin or a group of plugins sharing a
+/// ``PluginTabGroup``.
+public struct NotchTab: Identifiable, Hashable, Sendable {
+  public let id: String
+  public let name: String
+  public let shortName: String
+  public let systemImage: String
+  public let members: [PluginRegistry.Entry]
+
+  public var primaryPluginID: PluginID { members[0].id }
+
+  public func contains(_ pluginID: PluginID) -> Bool {
+    members.contains { $0.id == pluginID }
+  }
+
+  public func preferredPluginID(selected: PluginID?, topActivityPlugin: PluginID?) -> PluginID {
+    if let selected, contains(selected) { return selected }
+    if let topActivityPlugin, contains(topActivityPlugin) { return topActivityPlugin }
+    return primaryPluginID
+  }
+
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(id)
+    hasher.combine(name)
+    hasher.combine(shortName)
+    hasher.combine(systemImage)
+    for member in members {
+      hasher.combine(member.manifest)
+      switch member.state {
+      case .disabled:
+        hasher.combine(0)
+      case .active:
+        hasher.combine(1)
+      case .failed(let reason):
+        hasher.combine(2)
+        hasher.combine(reason)
+      }
+    }
+  }
+}
+
 /// Composition root of the core. The app creates one and registers its plugins with it.
 @MainActor
 public final class NotchHub {
@@ -145,19 +186,90 @@ public final class NotchHub {
     return commands.search(query, excludingPlugins: hiddenOnDisplay.union(hiddenByFocus))
   }
 
-  /// Plugin shown in the expanded notch: the user's choice, else the publisher of the top Live
-  /// Activity, else the first visible active plugin.
+  /// Tabs shown in the expanded notch, preserving registration order and merging visible plugins
+  /// that share a non-nil ``PluginTabGroup/id`` at the first visible member's position.
+  public var visibleTabs: [NotchTab] {
+    var tabs: [NotchTab] = []
+    var groupIndexByID: [String: Int] = [:]
+    for entry in visiblePluginEntries {
+      if let group = entry.manifest.tabGroup {
+        if let index = groupIndexByID[group.id] {
+          let existing = tabs[index]
+          tabs[index] = NotchTab(
+            id: existing.id,
+            name: existing.name,
+            shortName: existing.shortName,
+            systemImage: existing.systemImage,
+            members: existing.members + [entry]
+          )
+        } else {
+          groupIndexByID[group.id] = tabs.count
+          tabs.append(
+            NotchTab(
+              id: group.id,
+              name: group.name,
+              shortName: group.shortName,
+              systemImage: group.systemImage,
+              members: [entry]
+            ))
+        }
+      } else {
+        tabs.append(
+          NotchTab(
+            id: entry.id.rawValue,
+            name: entry.manifest.name,
+            shortName: entry.manifest.shortName,
+            systemImage: entry.manifest.systemImage,
+            members: [entry]
+          ))
+      }
+    }
+    return tabs
+  }
+
+  /// Tab in ``visibleTabs`` containing ``expandedPlugin``, or `nil` if no tabs are visible.
+  public var activeTab: NotchTab? {
+    guard let expandedPlugin else { return nil }
+    return visibleTabs.first { $0.contains(expandedPlugin) }
+  }
+
+  /// Plugin shown in the expanded notch: the user's choice, a visible sibling in its tab group,
+  /// the publisher of the top Live Activity, or the first visible active plugin.
   public var expandedPlugin: PluginID? {
-    let visible = visiblePlugins
-    let candidates = [host.selectedPlugin, rankedActivities.first?.id.plugin]
-    return candidates.compactMap(\.self).first(where: visible.contains) ?? visible.first
+    let entries = visiblePluginEntries
+    let visible = entries.map(\.id)
+    let topActivity = rankedActivities.first?.id.plugin
+    if let selected = host.selectedPlugin {
+      if visible.contains(selected) {
+        return selected
+      }
+      if let group = focusSelectablePlugins.first(where: { $0.id == selected })?.tabGroup {
+        let siblings = entries.filter { $0.manifest.tabGroup?.id == group.id }.map(\.id)
+        if let topActivity, siblings.contains(topActivity) {
+          return topActivity
+        }
+        if let firstSibling = siblings.first {
+          return firstSibling
+        }
+      }
+    }
+    if let topActivity, visible.contains(topActivity) {
+      return topActivity
+    }
+    return visible.first
   }
 
   /// Moves the selection by `offset` tabs and stops at either end.
   public func selectPlugin(offsetBy offset: Int) {
-    let visible = visiblePlugins
-    guard let current = expandedPlugin.flatMap(visible.firstIndex) else { return }
-    host.selectedPlugin = visible[min(max(current + offset, 0), visible.count - 1)]
+    let tabs = visibleTabs
+    guard let expandedPlugin,
+      let current = tabs.firstIndex(where: { $0.contains(expandedPlugin) })
+    else { return }
+    let targetTab = tabs[min(max(current + offset, 0), tabs.count - 1)]
+    host.selectedPlugin = targetTab.preferredPluginID(
+      selected: nil,
+      topActivityPlugin: rankedActivities.first?.id.plugin
+    )
   }
 
   // MARK: File drops

@@ -13,7 +13,8 @@ public final class SpotifyPlugin: NotchPlugin {
     summary: "Shows and controls what the Spotify app is playing, and what plays next.",
     category: .media,
     systemImage: "waveform",
-    permissions: [.automation, .keychain]
+    permissions: [.automation, .keychain],
+    tabGroup: .music
   )
 
   private(set) var settings: SpotifySettings?
@@ -48,6 +49,12 @@ public final class SpotifyPlugin: NotchPlugin {
         context: context, settings: settings, services: services, clock: clock)
       queue = model
       media.attach(SpotifyQueueProvider(player: scripted, model: model), context: context)
+      #if os(macOS)
+        media.setStatusView(
+          { [weak model] in model.map { AnyView(SpotifyQueueStatusView(queue: $0)) } },
+          for: player.source.id
+        )
+      #endif
     } else {
       media.attach(scripted, context: context)
     }
@@ -71,11 +78,7 @@ public final class SpotifyPlugin: NotchPlugin {
     }
 
     public func makeExpandedView() -> AnyView? {
-      guard let queue else { return AnyView(NowPlayingView(media: media, home: player.source.id)) }
-      return AnyView(
-        NowPlayingView(media: media, home: player.source.id) {
-          SpotifyQueueStatusView(queue: queue)
-        })
+      AnyView(NowPlayingView(media: media, home: player.source.id))
     }
 
     public func makeSettingsView() -> AnyView? {

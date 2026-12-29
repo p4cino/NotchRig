@@ -13,7 +13,7 @@ public final class NotchHostModel {
   }
 
   public private(set) var mode = Mode.compact
-  /// Tab the user chose since the notch expanded, or `nil` to let the hub decide.
+  /// Tab the user chose, preserved across collapse and re-expand, or nil until the user picks one.
   public var selectedPlugin: PluginID?
   public var displays: [DisplayMetrics] = []
   /// Last known pointer location in global coordinates. It identifies the active display.
@@ -54,7 +54,6 @@ public final class NotchHostModel {
 
   public func collapse() {
     mode = .compact
-    selectedPlugin = nil
     fileDropChoices = []
   }
 }

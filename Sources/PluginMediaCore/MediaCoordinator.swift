@@ -2,6 +2,20 @@ import Foundation
 import NotchPluginSDK
 import Observation
 
+#if os(macOS)
+  import SwiftUI
+#endif
+
+extension PluginTabGroup {
+  /// Shared tab group uniting built-in music plugins under one expanded notch tab.
+  public static let music = PluginTabGroup(
+    id: "dev.notchhub.group.music",
+    name: "Music",
+    shortName: "Music",
+    systemImage: "music.note"
+  )
+}
+
 /// What the interface shows about one attached player.
 public struct MediaSession: Identifiable, Hashable, Sendable {
   public let source: MediaSource
@@ -55,6 +69,22 @@ public final class MediaCoordinator {
   public func session(_ source: MediaSource.ID) -> MediaSession? {
     sessions.first { $0.id == source }
   }
+
+  #if os(macOS)
+    /// Registers a status view shown under the "Playing Next" list when `source` is displayed.
+    /// Cleared automatically when `source` detaches.
+    public func setStatusView(
+      _ makeView: (@MainActor () -> AnyView?)?,
+      for source: MediaSource.ID
+    ) {
+      attachments[source]?.statusView = makeView
+    }
+
+    /// Returns the status view registered for `source`, if any.
+    public func statusView(for source: MediaSource.ID) -> AnyView? {
+      attachments[source]?.statusView?()
+    }
+  #endif
 
   // MARK: Plugin lifecycle
 
@@ -302,6 +332,10 @@ private final class Attachment {
   var pendingArtwork: ArtworkKey?
   /// Removes a paused activity after a while.
   var expiryTask: Task<Void, Never>?
+  #if os(macOS)
+    /// Optional status view rendered below the queue list when this source is shown.
+    var statusView: (@MainActor () -> AnyView?)?
+  #endif
 
   init(provider: any MediaProvider, context: PluginContext) {
     self.provider = provider
