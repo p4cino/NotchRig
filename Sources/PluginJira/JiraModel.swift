@@ -55,7 +55,7 @@ final class JiraModel {
     configuration = context.preference(forKey: Self.configurationKey) ?? JiraConfiguration()
     context.setCommands([
       PluginCommand(
-        key: "refresh", title: "Refresh Jira Tickets", keywords: ["issues", "reload"],
+        key: "refresh", title: L10n.string("Refresh Jira Tickets"), keywords: ["issues", "reload"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() }
     ])
@@ -120,10 +120,13 @@ final class JiraModel {
   /// Why the ticket cannot be run now, or `nil` if it can.
   func obstacle(to key: IssueKey) -> String? {
     guard let workspaces = hub.workspaces else {
-      return "Turn on Worktrees & OpenSpec in Settings › Plugins."
+      return L10n.string("Turn on Worktrees & OpenSpec in Settings › Plugins.")
     }
-    guard selectedRunner != nil else { return "Turn on AI Agents in Settings › Plugins." }
-    return preparing.contains(key) ? "Loading the ticket…" : workspaces.obstacle(to: key)
+    guard selectedRunner != nil else {
+      return L10n.string("Turn on AI Agents in Settings › Plugins.")
+    }
+    return preparing.contains(key)
+      ? L10n.string("Loading the ticket…") : workspaces.obstacle(to: key)
   }
 
   func status(of ticket: JiraTicket) -> String {
@@ -169,13 +172,13 @@ final class JiraModel {
   func saveToken(_ token: String) {
     let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !token.isEmpty else { return }
-    updateKeychain(notice: "The token is saved in the Keychain.") { keychain, item in
+    updateKeychain(notice: L10n.string("The token is saved in the Keychain.")) { keychain, item in
       try await keychain.setSecret(token, for: item)
     }
   }
 
   func removeToken() {
-    updateKeychain(notice: "The token is removed.") { keychain, item in
+    updateKeychain(notice: L10n.string("The token is removed.")) { keychain, item in
       try await keychain.removeSecret(for: item)
     }
   }

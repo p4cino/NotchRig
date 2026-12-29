@@ -10,8 +10,8 @@ import PluginMediaCore
 public final class LyricsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.lyrics"),
-    name: "Lyrics",
-    summary: "Synchronized live lyrics for the active track via LRCLIB.",
+    name: L10n.string("Lyrics"),
+    summary: L10n.string("Synchronized live lyrics for the active track via LRCLIB."),
     category: .media,
     systemImage: "text.quote",
     isEnabledByDefault: false,

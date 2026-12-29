@@ -99,7 +99,7 @@ final class AIQuotaModel {
   func begin() {
     context.setCommands([
       PluginCommand(
-        key: Self.refreshCommandKey, title: "Refresh AI Quotas",
+        key: Self.refreshCommandKey, title: L10n.string("Refresh AI Quotas"),
         keywords: ["usage", "limit", "claude", "codex", "copilot", "cursor", "grok", "tokens"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() }
@@ -130,16 +130,17 @@ final class AIQuotaModel {
     guard !isShutDown else { return }
     let ready = configuration.readyProviders
     guard !ready.isEmpty else {
-      notice = "Enable and set up a provider in Settings › Plugins."
+      notice = L10n.string("Enable and set up a provider in Settings › Plugins.")
       return
     }
     notice = nil
     let now = clock.now()
     for provider in ready where state(of: provider).status != .loading {
       if let until = retryNotBefore[provider], until > now {
-        notice =
-          "\(provider.title) is limiting requests. Notch Hub will ask again at "
-          + until.formatted(date: .omitted, time: .shortened) + "."
+        notice = L10n.format(
+          "%1$@ is limiting requests. Notch Hub will ask again at %2$@.",
+          provider.title,
+          until.formatted(date: .omitted, time: .shortened))
         continue
       }
       startPolling(provider)
@@ -316,10 +317,12 @@ final class AIQuotaModel {
     // Header values may not contain spaces or control characters. This also rejects a pasted
     // `Authorization: Bearer …` line, which would otherwise fail with a confusing error.
     guard secret.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else {
-      notice = "That does not look like a key."
+      notice = L10n.string("That does not look like a key.")
       return false
     }
-    updateKeychain(provider, notice: "The key is saved in the Keychain.", stores: true) {
+    updateKeychain(
+      provider, notice: L10n.string("The key is saved in the Keychain."), stores: true
+    ) {
       keychain in
       try await keychain.setSecret(secret, for: item)
     }
@@ -328,7 +331,8 @@ final class AIQuotaModel {
 
   func removeCredential(for provider: QuotaProviderID) {
     guard let item = Self.keychainItem(for: provider) else { return }
-    updateKeychain(provider, notice: "The key is removed.", stores: false) { keychain in
+    updateKeychain(provider, notice: L10n.string("The key is removed."), stores: false) {
+      keychain in
       try await keychain.removeSecret(for: item)
     }
   }
@@ -378,7 +382,8 @@ final class AIQuotaModel {
         if stores, had { startPolling(provider) }
       } catch {
         guard !Task.isCancelled, let self, !isShutDown else { return }
-        notice = (error as? KeychainError)?.description ?? "The Keychain request failed."
+        notice =
+          (error as? KeychainError)?.description ?? L10n.string("The Keychain request failed.")
         // The Keychain still holds whatever it held before, so keep watching with it.
         startPolling(provider)
       }
@@ -394,7 +399,7 @@ final class AIQuotaModel {
     // The key or a setting may have changed while the Keychain was being read.
     guard isCurrent(provider, generation) else { throw CancellationError() }
     guard let built = makeProvider(provider, configuration, credential) else {
-      throw QuotaError.notConfigured("this provider")
+      throw QuotaError.notConfigured(L10n.string("this provider"))
     }
     providers[provider] = built
     return built

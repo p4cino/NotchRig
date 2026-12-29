@@ -1,5 +1,550 @@
 {
   "sourceLanguage" : "en",
-  "strings" : {},
+  "strings" : {
+    "A Client ID has 32 characters: digits and the letters a to f." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Client ID has 32 characters: digits and the letters a to f."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Client ID ma 32 znaki: cyfry oraz litery od a do f."
+          }
+        }
+      }
+    },
+    "A request outside Spotify was blocked." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A request outside Spotify was blocked."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokowano żądanie poza Spotify."
+          }
+        }
+      }
+    },
+    "Access was declined in Spotify." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access was declined in Spotify."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmówiono dostępu w Spotify."
+          }
+        }
+      }
+    },
+    "Add your Spotify Client ID in the plugin settings first." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your Spotify Client ID in the plugin settings first."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw dodaj swój Client ID Spotify w ustawieniach wtyczki."
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj"
+          }
+        }
+      }
+    },
+    "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz aplikację w panelu deweloperskim Spotify, dodaj do niej adres przekierowania http://127.0.0.1/callback i wklej tutaj jej Client ID. Logowanie otworzy przeglądarkę. Notch Hub wysyła żądania wyłącznie do accounts.spotify.com i api.spotify.com, nie przechowuje client secret i zapisuje sesję w Pęku kluczy."
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozłącz"
+          }
+        }
+      }
+    },
+    "Notch Hub could not use the Keychain for the Spotify session." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub could not use the Keychain for the Spotify session."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub nie mógł użyć Pęku kluczy dla sesji Spotify."
+          }
+        }
+      }
+    },
+    "Notch Hub could not wait for Spotify on this Mac." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub could not wait for Spotify on this Mac."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub nie mógł oczekiwać na odpowiedź Spotify na tym Macu."
+          }
+        }
+      }
+    },
+    "Only needed for Playing Next. Playback controls work without it." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only needed for Playing Next. Playback controls work without it."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wymagane tylko dla listy Następnie w kolejce. Sterowanie odtwarzaniem działa bez tego."
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcjonalne"
+          }
+        }
+      }
+    },
+    "Playing Next" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing Next"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następnie w kolejce"
+          }
+        }
+      }
+    },
+    "See what plays next" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what plays next"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobacz, co zagra następnie"
+          }
+        }
+      }
+    },
+    "Shows and controls what the Spotify app is playing, and what plays next." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows and controls what the Spotify app is playing, and what plays next."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuje i kontroluje odtwarzanie w aplikacji Spotify oraz kolejkę utworów."
+          }
+        }
+      }
+    },
+    "Sign in to Spotify" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Spotify"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaloguj się do Spotify"
+          }
+        }
+      }
+    },
+    "Sign in to Spotify to see what plays next." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Spotify to see what plays next."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaloguj się do Spotify, aby zobaczyć kolejkę utworów."
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalogowano"
+          }
+        }
+      }
+    },
+    "Spotify" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify"
+          }
+        }
+      }
+    },
+    "Spotify Client ID" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify Client ID"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify Client ID"
+          }
+        }
+      }
+    },
+    "Spotify asked to slow down. The queue updates later." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify asked to slow down. The queue updates later."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify poprosił o zwolnienie żądań. Kolejka zaktualizuje się później."
+          }
+        }
+      }
+    },
+    "Spotify could not be reached." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify could not be reached."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się połączyć ze Spotify."
+          }
+        }
+      }
+    },
+    "Spotify did not answer in time. Try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify did not answer in time. Try again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify nie odpowiedział na czas. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Spotify did not complete the sign-in. Try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify did not complete the sign-in. Try again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify nie dokończył logowania. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Spotify ended the session. Sign in again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify ended the session. Sign in again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify zakończył sesję. Zaloguj się ponownie."
+          }
+        }
+      }
+    },
+    "Spotify had a problem. The queue updates later." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify had a problem. The queue updates later."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wystąpił problem ze Spotify. Kolejka zaktualizuje się później."
+          }
+        }
+      }
+    },
+    "Spotify refused to share the queue." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify refused to share the queue."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify odmówił udostępnienia kolejki."
+          }
+        }
+      }
+    },
+    "Spotify sent an answer Notch Hub does not understand." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify sent an answer Notch Hub does not understand."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify wysłał odpowiedź niezrozumiałą dla Notch Hub."
+          }
+        }
+      }
+    },
+    "Spotify sent an unexpectedly large answer." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify sent an unexpectedly large answer."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify wysłał nieoczekiwanie dużą odpowiedź."
+          }
+        }
+      }
+    },
+    "The Client ID changed. Sign in again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Client ID changed. Sign in again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Client ID uległ zmianie. Zaloguj się ponownie."
+          }
+        }
+      }
+    },
+    "The browser could not be opened." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The browser could not be opened."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się otworzyć przeglądarki."
+          }
+        }
+      }
+    },
+    "The system could not provide secure random numbers." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system could not provide secure random numbers."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System nie mógł dostarczyć bezpiecznych liczb losowych."
+          }
+        }
+      }
+    },
+    "Waiting for your browser…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for your browser…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczekiwanie na przeglądarkę…"
+          }
+        }
+      }
+    }
+  },
   "version" : "1.0"
 }

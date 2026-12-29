@@ -6,19 +6,19 @@
     let queue: SpotifyQueueModel?
 
     var body: some View {
-      TextField(text: $settings.clientIDText, prompt: Text("Optional")) {
-        Text("Spotify Client ID")
+      TextField(text: $settings.clientIDText, prompt: Text(L10n.string("Optional"))) {
+        Text(L10n.string("Spotify Client ID"))
         if settings.isClientIDInvalid {
-          Text("A Client ID has 32 characters: digits and the letters a to f.")
+          Text(L10n.string("A Client ID has 32 characters: digits and the letters a to f."))
             .foregroundStyle(.red)
         } else {
-          Text("Only needed for Playing Next. Playback controls work without it.")
+          Text(L10n.string("Only needed for Playing Next. Playback controls work without it."))
         }
       }
       .autocorrectionDisabled()
 
       if let queue {
-        LabeledContent("Playing Next") {
+        LabeledContent(L10n.string("Playing Next")) {
           SpotifyConnectionControls(queue: queue)
         }
         if let notice = queue.notice {
@@ -27,11 +27,9 @@
             .foregroundStyle(.red)
         }
         Text(
-          "Create an app in the Spotify developer dashboard, add the redirect URI "
-            + "http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens "
-            + "your browser. Notch Hub sends requests to accounts.spotify.com and "
-            + "api.spotify.com only, keeps no client secret, and stores the session in your "
-            + "Keychain."
+          L10n.string(
+            "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -45,18 +43,18 @@
     var body: some View {
       switch queue.connection {
       case .disconnected:
-        Button("Sign in to Spotify") { queue.connect() }
+        Button(L10n.string("Sign in to Spotify")) { queue.connect() }
           .disabled(!queue.canConnect)
       case .connecting:
         HStack {
           ProgressView().controlSize(.small)
-          Text("Waiting for your browser…")
-          Button("Cancel") { queue.cancelConnect() }
+          Text(L10n.string("Waiting for your browser…"))
+          Button(L10n.string("Cancel")) { queue.cancelConnect() }
         }
       case .connected:
         HStack {
-          Text("Signed in")
-          Button("Disconnect") { queue.disconnect() }
+          Text(L10n.string("Signed in"))
+          Button(L10n.string("Disconnect")) { queue.disconnect() }
         }
       }
     }
@@ -71,18 +69,18 @@
         switch queue.connection {
         case .disconnected where queue.canConnect:
           HStack(spacing: 8) {
-            Text("See what plays next")
+            Text(L10n.string("See what plays next"))
               .foregroundStyle(.secondary)
-            Button("Sign in to Spotify") { queue.connect() }
+            Button(L10n.string("Sign in to Spotify")) { queue.connect() }
               .buttonStyle(.notchProminent)
               .controlSize(.small)
           }
         case .connecting:
           HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text("Waiting for your browser…")
+            Text(L10n.string("Waiting for your browser…"))
               .foregroundStyle(.secondary)
-            Button("Cancel") { queue.cancelConnect() }
+            Button(L10n.string("Cancel")) { queue.cancelConnect() }
               .controlSize(.small)
           }
         default:

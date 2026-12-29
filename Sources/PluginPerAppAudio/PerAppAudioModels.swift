@@ -27,19 +27,21 @@ enum PerAppAudioError: Error, Hashable, Sendable {
   var message: String {
     switch self {
     case .noOutputDevice:
-      "No default output device is available."
+      L10n.string("No default output device is available.")
     case .unsupportedOutputDevice:
-      "Per-app routing is paused for duplex or virtual outputs to avoid activating your microphone."
+      L10n.string(
+        "Per-app routing is paused for duplex or virtual outputs to avoid activating your microphone."
+      )
     case .createTapFailed(let status):
-      "Could not create process tap (\(status))."
+      L10n.format("Could not create process tap (%d).", status)
     case .unsupportedFormat:
-      "Unsupported audio format."
+      L10n.string("Unsupported audio format.")
     case .formatUnavailable(let status):
-      "Could not read tap audio format (\(status))."
+      L10n.format("Could not read tap audio format (%d).", status)
     case .createAggregateFailed(let status):
-      "Could not create private audio device (\(status))."
+      L10n.format("Could not create private audio device (%d).", status)
     case .startFailed(let status):
-      "Could not start audio processing (\(status))."
+      L10n.format("Could not start audio processing (%d).", status)
     }
   }
 }

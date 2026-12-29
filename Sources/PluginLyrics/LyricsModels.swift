@@ -229,17 +229,17 @@ enum LRCLIBError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .invalidURL, .nonHTTPSURL:
-      "Could not build a secure LRCLIB request URL."
+      L10n.string("Could not build a secure LRCLIB request URL.")
     case .responseTooLarge:
-      "LRCLIB returned a response that exceeded the size limit."
+      L10n.string("LRCLIB returned a response that exceeded the size limit.")
     case .rateLimited:
-      "LRCLIB is temporarily rate-limiting requests. Try again shortly."
+      L10n.string("LRCLIB is temporarily rate-limiting requests. Try again shortly.")
     case .serverError(let statusCode):
-      "LRCLIB returned an unexpected error (HTTP \(statusCode))."
+      L10n.format("LRCLIB returned an unexpected error (HTTP %lld).", statusCode)
     case .invalidPayload:
-      "Could not read the lyrics response from LRCLIB."
+      L10n.string("Could not read the lyrics response from LRCLIB.")
     case .networkFailed:
-      "Could not reach LRCLIB. Check your connection and try again."
+      L10n.string("Could not reach LRCLIB. Check your connection and try again.")
     }
   }
 }

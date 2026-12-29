@@ -24,7 +24,8 @@ extension MediaQueueProvider {
   public var canPlayQueuedTrack: Bool { false }
 
   public func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws {
-    throw MediaError.commandFailed("Queue selection is not supported by \(source.name).")
+    throw MediaError.commandFailed(
+      L10n.format("Queue selection is not supported by %@.", source.name))
   }
 }
 

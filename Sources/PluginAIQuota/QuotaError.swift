@@ -26,22 +26,28 @@ enum QuotaError: Error, Hashable, Sendable, CustomStringConvertible {
 
   var description: String {
     switch self {
-    case .notConfigured(let what): "Set \(what) in Settings › Plugins."
-    case .missingCredential: "Save a key in Settings › Plugins."
-    case .keychain: "Notch Hub could not read the key from the Keychain. Press Refresh to retry."
-    case .unauthorized: "The service rejected the key. Save a new one in Settings › Plugins."
-    case .forbidden: "The key may not read this. Check its permissions."
-    case .notFound: "The service could not find the account, or the key may not see it."
-    case .rateLimited: "The service is limiting requests. Notch Hub will retry automatically."
+    case .notConfigured(let what): L10n.format("Set %@ in Settings › Plugins.", what)
+    case .missingCredential: L10n.string("Save a key in Settings › Plugins.")
+    case .keychain:
+      L10n.string("Notch Hub could not read the key from the Keychain. Press Refresh to retry.")
+    case .unauthorized:
+      L10n.string("The service rejected the key. Save a new one in Settings › Plugins.")
+    case .forbidden: L10n.string("The key may not read this. Check its permissions.")
+    case .notFound:
+      L10n.string("The service could not find the account, or the key may not see it.")
+    case .rateLimited:
+      L10n.string("The service is limiting requests. Notch Hub will retry automatically.")
     case .server(let status, let message):
-      message.isEmpty ? "The service answered with status \(status)." : message
-    case .network: "Could not reach the service."
-    case .unreadableResponse: "The service sent a response this version does not understand."
-    case .responseTooLarge: "The service sent more data than Notch Hub accepts."
-    case .blockedRequest: "Notch Hub refused to send a request to an unexpected address."
+      message.isEmpty ? L10n.format("The service answered with status %lld.", status) : message
+    case .network: L10n.string("Could not reach the service.")
+    case .unreadableResponse:
+      L10n.string("The service sent a response this version does not understand.")
+    case .responseTooLarge: L10n.string("The service sent more data than Notch Hub accepts.")
+    case .blockedRequest:
+      L10n.string("Notch Hub refused to send a request to an unexpected address.")
     case .noData(let reason): reason
     case .accessDenied:
-      "macOS does not let Notch Hub read that folder. Choose it again in Settings."
+      L10n.string("macOS does not let Notch Hub read that folder. Choose it again in Settings.")
     }
   }
 

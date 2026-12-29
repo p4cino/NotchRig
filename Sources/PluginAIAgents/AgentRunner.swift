@@ -116,18 +116,23 @@ enum AgentError: UserFacingError, Hashable, Sendable {
 
   var description: String {
     switch self {
-    case .unknownRunner(let id): "The runner “\(id)” no longer exists."
+    case .unknownRunner(let id): L10n.format("The runner “%@” no longer exists.", id)
     case .missingPromptPlaceholder:
-      "The runner's arguments must contain \(RunnerTemplate.promptPlaceholder)."
+      L10n.format("The runner's arguments must contain %@.", RunnerTemplate.promptPlaceholder)
     case .invalidRunnerArguments(let name):
-      "The runner “\(name)” lets the prompt begin an option. Put \(RunnerTemplate.promptPlaceholder) "
-        + "after a lone “--”, or attach it with “=” as in “--prompt=\(RunnerTemplate.promptPlaceholder)”."
-    case .failed(let reason): reason.isEmpty ? "The agent reported a failure." : reason
+      L10n.format(
+        "The runner “%1$@” lets the prompt begin an option. Put %2$@ after a lone “--”, or attach it with “=” as in “--prompt=%3$@”.",
+        name, RunnerTemplate.promptPlaceholder, RunnerTemplate.promptPlaceholder)
+    case .failed(let reason):
+      reason.isEmpty ? L10n.string("The agent reported a failure.") : reason
     case .endedEarly(let status, let message):
-      message.isEmpty ? "The agent stopped with status \(status)." : message
-    case .invalidCustomAgent(let reason): "This agent cannot run: \(reason)"
-    case .missingTicket: "This agent uses ticket placeholders, but this run has no ticket."
-    case .notConfirmed: "The first run of this agent was not approved."
+      message.isEmpty ? L10n.format("The agent stopped with status %d.", status) : message
+    case .invalidCustomAgent(let reason):
+      L10n.format("This agent cannot run: %@", reason)
+    case .missingTicket:
+      L10n.string("This agent uses ticket placeholders, but this run has no ticket.")
+    case .notConfirmed:
+      L10n.string("The first run of this agent was not approved.")
     }
   }
 }

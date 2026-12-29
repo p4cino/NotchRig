@@ -11,9 +11,10 @@ import NotchPluginSDK
 public final class PerAppAudioPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.per-app-audio"),
-    name: "Per-App Audio",
-    shortName: "Mixer",
-    summary: "Per-application volume sliders and mute buttons using Core Audio Process Taps.",
+    name: L10n.string("Per-App Audio"),
+    shortName: L10n.string("Mixer"),
+    summary: L10n.string(
+      "Per-application volume sliders and mute buttons using Core Audio Process Taps."),
     category: .media,
     systemImage: "slider.vertical.3",
     isEnabledByDefault: false,

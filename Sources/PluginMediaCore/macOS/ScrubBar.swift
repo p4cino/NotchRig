@@ -66,7 +66,7 @@
         },
         in: 0...duration
       ) {
-        Text("Position")
+        Text(L10n.string("Position"))
       } onEditingChanged: { editing in
         isEditing = editing
         if !editing, let draft {

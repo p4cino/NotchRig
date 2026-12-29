@@ -16,26 +16,28 @@ enum TerminalParseError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .emptyCommand:
-      "Enter a command to run."
+      L10n.string("Enter a command to run.")
     case .commandTooLong:
-      "Command exceeds the 16 KiB limit."
+      L10n.string("Command exceeds the 16 KiB limit.")
     case .containsInvalidControlCharacter:
-      "Command contains invalid control characters."
+      L10n.string("Command contains invalid control characters.")
     case .unclosedQuote:
-      "Command has an unclosed quote."
+      L10n.string("Command has an unclosed quote.")
     case .trailingBackslash:
-      "Command ends with an unescaped backslash."
+      L10n.string("Command ends with an unescaped backslash.")
     case .relativeExecutablePath:
-      "Use a command name from PATH or an absolute path in direct mode."
+      L10n.string("Use a command name from PATH or an absolute path in direct mode.")
     case .executableNotFound:
-      "Executable not found or not executable."
+      L10n.string("Executable not found or not executable.")
     case .shellUnavailable:
-      "/bin/zsh is unavailable on this system."
+      L10n.string("/bin/zsh is unavailable on this system.")
     case .shellModeMismatch(let expectedShellMode):
       if expectedShellMode {
-        "This command was saved for Shell Mode. Enable Shell Mode in Settings to run it."
+        L10n.string(
+          "This command was saved for Shell Mode. Enable Shell Mode in Settings to run it.")
       } else {
-        "This command was saved for direct argv mode. Disable Shell Mode in Settings to run it."
+        L10n.string(
+          "This command was saved for direct argv mode. Disable Shell Mode in Settings to run it.")
       }
     }
   }

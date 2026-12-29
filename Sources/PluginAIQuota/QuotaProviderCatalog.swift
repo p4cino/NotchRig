@@ -23,43 +23,36 @@ enum QuotaProviderCatalog {
     switch provider {
     case .claude:
       .supported(
-        source: "Anthropic Admin API cost report (api.anthropic.com)",
-        caveat:
-          "Needs an Admin API key of an Anthropic Console organization and shows spend against a "
-          + "monthly budget you set. Claude subscription limits (Pro and Max) have no official API."
-      )
+        source: L10n.string("Anthropic Admin API cost report (api.anthropic.com)"),
+        caveat: L10n.string(
+          "Needs an Admin API key of an Anthropic Console organization and shows spend against a monthly budget you set. Claude subscription limits (Pro and Max) have no official API."
+        ))
     case .copilot:
       .supported(
-        source: "GitHub billing REST API, usage of a personal Copilot plan (api.github.com)",
-        caveat:
-          "Needs a GitHub token that may read your billing plan. The report does not include your "
-          + "allowance, so you enter it."
-      )
+        source: L10n.string(
+          "GitHub billing REST API, usage of a personal Copilot plan (api.github.com)"),
+        caveat: L10n.string(
+          "Needs a GitHub token that may read your billing plan. The report does not include your allowance, so you enter it."
+        ))
     case .codex:
       .supported(
-        source: "Codex session logs in a folder you choose, read-only",
-        caveat:
-          "Shows the rate limits the Codex CLI recorded in its last session. Usage from other "
-          + "devices or the web app does not appear until the CLI runs here."
-      )
+        source: L10n.string("Codex session logs in a folder you choose, read-only"),
+        caveat: L10n.string(
+          "Shows the rate limits the Codex CLI recorded in its last session. Usage from other devices or the web app does not appear until the CLI runs here."
+        ))
     case .cursor:
       .supported(
-        source:
-          "Local Cursor / Grok Build SDK run stores (runs table, read-only), with optional "
-          + "cached enterprise usage snapshot from state.vscdb",
-        caveat:
-          "Local token counts cover @cursor/sdk sessions (such as T3 Code), not Grok Build "
-          + "Desktop GUI turns, and carry no dollar limit unless you set a monthly token budget. "
-          + "The opt-in enterprise snapshot reads only aiSettings.enterprisePlanUsageSnapshot "
-          + "(never auth keys) and may be stale until the app refreshes it."
-      )
+        source: L10n.string(
+          "Local Cursor / Grok Build SDK run stores (runs table, read-only), with optional cached enterprise usage snapshot from state.vscdb"
+        ),
+        caveat: L10n.string(
+          "Local token counts cover @cursor/sdk sessions (such as T3 Code), not Grok Build Desktop GUI turns, and carry no dollar limit unless you set a monthly token budget. The opt-in enterprise snapshot reads only aiSettings.enterprisePlanUsageSnapshot (never auth keys) and may be stale until the app refreshes it."
+        ))
     case .gemini:
       .unsupported(
-        reason:
-          "Google offers no API that reports the quota of a Gemini API key or a Gemini CLI login. "
-          + "Cloud Monitoring needs OAuth, not a key, and the CLI keeps no usage numbers in its "
-          + "local files."
-      )
+        reason: L10n.string(
+          "Google offers no API that reports the quota of a Gemini API key or a Gemini CLI login. Cloud Monitoring needs OAuth, not a key, and the CLI keeps no usage numbers in its local files."
+        ))
     }
   }
 

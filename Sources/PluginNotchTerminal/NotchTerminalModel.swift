@@ -92,7 +92,7 @@ final class NotchTerminalModel {
       hideFromScreenCapture: settings.values.hideInputFromScreenCapture,
       workingDirectory: effectiveWorkingDirectory
     ) { [weak self] rawCommand in
-      guard let self else { return "Plugin is no longer active." }
+      guard let self else { return L10n.string("Plugin is no longer active.") }
       return self.runCommand(rawCommand, expectedShellMode: shellModeAtPresent)
     }
   }
@@ -101,9 +101,9 @@ final class NotchTerminalModel {
   /// launch, or `nil` when started.
   @discardableResult
   func runCommand(_ rawCommand: String, expectedShellMode: Bool? = nil) -> String? {
-    guard !isStopped else { return "Plugin is stopped." }
+    guard !isStopped else { return L10n.string("Plugin is stopped.") }
     guard !isRunning else {
-      let message = "A command is already running. Stop it before starting another."
+      let message = L10n.string("A command is already running. Stop it before starting another.")
       statusMessage = message
       return message
     }
@@ -128,7 +128,7 @@ final class NotchTerminalModel {
       let message =
         switch error {
         case .missingHomeDirectory:
-          "HOME directory is unavailable."
+          L10n.string("HOME directory is unavailable.")
         case .invalidWorkingDirectory(let reason):
           reason
         }
@@ -160,7 +160,7 @@ final class NotchTerminalModel {
       statusMessage = message
       return message
     } catch {
-      let message = "Failed to launch command."
+      let message = L10n.string("Failed to launch command.")
       statusMessage = message
       return message
     }
@@ -206,7 +206,7 @@ final class NotchTerminalModel {
         return
       }
       self.lastTimedOut = true
-      self.statusMessage = "Command timed out after \(Int(timeoutSeconds)) s."
+      self.statusMessage = L10n.format("Command timed out after %lld s.", Int(timeoutSeconds))
       self.activeHandle?.cancel()
     }
 
@@ -243,7 +243,7 @@ final class NotchTerminalModel {
     activeTimeoutTask?.cancel()
     activeTimeoutTask = nil
     lastWasCancelled = true
-    statusMessage = "Stopping command…"
+    statusMessage = L10n.string("Stopping command…")
     handle.cancel()
   }
 
@@ -251,13 +251,13 @@ final class NotchTerminalModel {
   func copyOutput() {
     guard !isStopped, !outputText.isEmpty else { return }
     services.pasteboard.copy(outputText)
-    statusMessage = "Output copied."
+    statusMessage = L10n.string("Output copied.")
   }
 
   func copyHistoryOutput(_ entry: TerminalHistoryEntry) {
     guard !isStopped, let preview = entry.outputPreview, !preview.isEmpty else { return }
     services.pasteboard.copy(preview)
-    statusMessage = "Saved output copied."
+    statusMessage = L10n.string("Saved output copied.")
   }
 
   /// Pins a command with its explicit execution mode.
@@ -301,7 +301,7 @@ final class NotchTerminalModel {
       lastUsedShellMode = nil
     }
     persistHistory()
-    statusMessage = "History cleared."
+    statusMessage = L10n.string("History cleared.")
     publishCommands()
   }
 
@@ -309,7 +309,7 @@ final class NotchTerminalModel {
   /// invalid, or `nil` when saved.
   @discardableResult
   func updateWorkingDirectory(_ rawPath: String) -> String? {
-    guard !isStopped else { return "Plugin is stopped." }
+    guard !isStopped else { return L10n.string("Plugin is stopped.") }
     let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
       settings.values.workingDirectory = ""
@@ -326,7 +326,7 @@ final class NotchTerminalModel {
     } catch {
       return switch error {
       case .missingHomeDirectory:
-        "HOME directory is unavailable."
+        L10n.string("HOME directory is unavailable.")
       case .invalidWorkingDirectory(let reason):
         reason
       }
@@ -395,13 +395,13 @@ final class NotchTerminalModel {
     lastDurationSeconds = duration
 
     if timedOut {
-      statusMessage = "Command timed out after \(settings.values.timeoutSeconds) s."
+      statusMessage = L10n.format("Command timed out after %lld s.", settings.values.timeoutSeconds)
     } else if cancelled {
-      statusMessage = "Command stopped."
+      statusMessage = L10n.string("Command stopped.")
     } else if result.exitCode == 0 {
-      statusMessage = "Exited with status 0."
+      statusMessage = L10n.string("Exited with status 0.")
     } else {
-      statusMessage = "Exited with status \(result.exitCode)."
+      statusMessage = L10n.format("Exited with status %d.", result.exitCode)
     }
 
     let preview: String? =
@@ -447,7 +447,7 @@ final class NotchTerminalModel {
     do {
       try services.historyStore.save(history)
     } catch {
-      statusMessage = "Could not save command history locally."
+      statusMessage = L10n.string("Could not save command history locally.")
     }
   }
 
@@ -455,12 +455,12 @@ final class NotchTerminalModel {
     let preview = TerminalOutputSanitizer.singleLinePreview(command, maxLength: 32)
     let activity = LiveActivity(
       key: Self.runningActivityKey,
-      title: preview.isEmpty ? "Command" : preview,
+      title: preview.isEmpty ? L10n.string("Command") : preview,
       systemImage: "terminal",
       content: .elapsed(since: startedAt),
       priority: .standard,
       relevantContexts: [.development],
-      action: LiveActivity.Action(title: "Stop", commandKey: CommandKey.stopCommand)
+      action: LiveActivity.Action(title: L10n.string("Stop"), commandKey: CommandKey.stopCommand)
     )
     context.publish(activity)
   }
@@ -469,7 +469,7 @@ final class NotchTerminalModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: CommandKey.runCommand,
-        title: "Run Command…",
+        title: L10n.string("Run Command…"),
         keywords: settings.values.shellModeEnabled
           ? ["terminal", "shell", "zsh", "run"]
           : ["terminal", "command", "run", "argv"],
@@ -483,7 +483,7 @@ final class NotchTerminalModel {
       commands.append(
         PluginCommand(
           key: CommandKey.stopCommand,
-          title: "Stop Running Command",
+          title: L10n.string("Stop Running Command"),
           systemImage: "stop.fill"
         ) { [weak self] in
           self?.stopRunningCommand()
@@ -495,7 +495,7 @@ final class NotchTerminalModel {
       commands.append(
         PluginCommand(
           key: CommandKey.copyOutput,
-          title: "Copy Last Output",
+          title: L10n.string("Copy Last Output"),
           systemImage: "doc.on.doc"
         ) { [weak self] in
           self?.copyOutput()
@@ -507,7 +507,7 @@ final class NotchTerminalModel {
       commands.append(
         PluginCommand(
           key: CommandKey.clearHistory,
-          title: "Clear Terminal History",
+          title: L10n.string("Clear Terminal History"),
           systemImage: "trash"
         ) { [weak self] in
           self?.clearHistory()
@@ -520,7 +520,7 @@ final class NotchTerminalModel {
       commands.append(
         PluginCommand(
           key: CommandKey.pinnedPrefix + pinned.id.uuidString,
-          title: "Run: \(label)",
+          title: L10n.format("Run: %@", label),
           keywords: pinned.usedShellMode
             ? ["terminal", "pinned", "shell"] : ["terminal", "pinned"],
           systemImage: "pin"

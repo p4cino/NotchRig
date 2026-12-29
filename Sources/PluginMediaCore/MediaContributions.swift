@@ -20,7 +20,7 @@ extension MediaSession {
     let track = snapshot.track
     let content: LiveActivity.Content =
       if !snapshot.isPlaying {
-        .text("Paused")
+        .text(L10n.string("Paused"))
       } else if let interval = snapshot.playbackInterval {
         .countdown(interval)
       } else if track.duration == nil, let startDate = snapshot.startDate {
@@ -65,38 +65,47 @@ extension MediaSession {
     switch state {
     case .notRunning:
       commands.append(
-        command(CommandKey.open, "Open \(name)", ["launch", "start"], "arrow.up.forward.app") {
+        command(
+          CommandKey.open, L10n.format("Open %@", name), ["launch", "start"], "arrow.up.forward.app"
+        ) {
           $0.launch(id)
         })
     case .needsAccess:
       commands.append(
-        command(CommandKey.connect, "Connect \(name)", ["allow", "permission"], "link") {
+        command(
+          CommandKey.connect, L10n.format("Connect %@", name), ["allow", "permission"], "link"
+        ) {
           $0.connect(id)
         })
     case .idle:
       commands.append(
-        command(CommandKey.toggle, "Play \(name)", ["resume", "song"], "play") {
+        command(CommandKey.toggle, L10n.format("Play %@", name), ["resume", "song"], "play") {
           $0.togglePlayback(of: id)
         })
     case .loaded(let snapshot):
       let isPlaying = snapshot.isPlaying
       commands += [
         command(
-          CommandKey.toggle, isPlaying ? "Pause \(name)" : "Play \(name)",
+          CommandKey.toggle,
+          isPlaying ? L10n.format("Pause %@", name) : L10n.format("Play %@", name),
           isPlaying ? ["stop", "song"] : ["resume", "song"], isPlaying ? "pause" : "play"
         ) { $0.togglePlayback(of: id) },
-        command(CommandKey.next, "Next Track in \(name)", ["skip", "song"], "forward.end") {
+        command(
+          CommandKey.next, L10n.format("Next Track in %@", name), ["skip", "song"], "forward.end"
+        ) {
           $0.send(.next, to: id)
         },
         command(
-          CommandKey.previous, "Previous Track in \(name)", ["back", "song"], "backward.end"
+          CommandKey.previous, L10n.format("Previous Track in %@", name), ["back", "song"],
+          "backward.end"
         ) { $0.send(.previous, to: id) },
       ]
     }
     if !isActive && !isOnlySource {
       commands.append(
         command(
-          CommandKey.select, "Show \(name) in Notch", ["switch", "source"], source.systemImage
+          CommandKey.select, L10n.format("Show %@ in Notch", name), ["switch", "source"],
+          source.systemImage
         ) { $0.select(id) })
     }
     return commands

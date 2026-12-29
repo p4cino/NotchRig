@@ -21,11 +21,11 @@
 
     private var header: some View {
       HStack(spacing: 6) {
-        Label("Equalizer", systemImage: "slider.horizontal.3")
+        Label(L10n.string("Equalizer"), systemImage: "slider.horizontal.3")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         if model.phase == .bypassedForCall {
-          Text("Call Bypass")
+          Text(L10n.string("Call Bypass"))
             .font(.caption2.weight(.medium))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -33,11 +33,11 @@
             .foregroundStyle(.orange)
         }
         Spacer()
-        Button("Flat", action: model.resetFlat)
+        Button(L10n.string("Flat"), action: model.resetFlat)
           .buttonStyle(.notch)
           .controlSize(.mini)
         Toggle(
-          "Enabled",
+          L10n.string("Enabled"),
           isOn: Binding(
             get: { model.preferences.isEnabled },
             set: { model.setEnabled($0) }
@@ -46,7 +46,7 @@
         .toggleStyle(.switch)
         .controlSize(.mini)
         .labelsHidden()
-        .accessibilityLabel("Equalizer Enabled")
+        .accessibilityLabel(L10n.string("Equalizer Enabled"))
       }
     }
 
@@ -54,7 +54,7 @@
       switch model.phase {
       case .bypassedForCall:
         Label(
-          "Bypassed automatically while a call is using your microphone.",
+          L10n.string("Bypassed automatically while a call is using your microphone."),
           systemImage: "phone.fill"
         )
         .font(.caption2)
@@ -66,7 +66,7 @@
       case .active:
         if model.externallyExcludedProcessCount > 0 {
           Label(
-            "Apps adjusted in Per-App Audio bypass EQ while routed there.",
+            L10n.string("Apps adjusted in Per-App Audio bypass EQ while routed there."),
             systemImage: "info.circle"
           )
           .font(.caption2)
@@ -107,7 +107,7 @@
               ),
               in: EqualizerBand.minGainDB...EqualizerBand.maxGainDB
             )
-            .accessibilityLabel("\(band.label) band gain")
+            .accessibilityLabel(L10n.format("%@ band gain", band.label))
             Text(band.label)
               .font(.system(size: 9))
               .foregroundStyle(.secondary)
@@ -120,15 +120,15 @@
 
     private var connectFooter: some View {
       HStack(spacing: 8) {
-        Button("Connect", systemImage: "slider.horizontal.3", action: model.connect)
+        Button(L10n.string("Connect"), systemImage: "slider.horizontal.3", action: model.connect)
           .buttonStyle(.notchProminent)
           .disabled(model.phase == .connecting)
         Text(
           model.phase == .connecting
-            ? "Waiting for macOS prompt…"
+            ? L10n.string("Waiting for macOS prompt…")
             : model.connectFailed
-              ? "Could not start audio capture."
-              : "Press Connect to apply EQ to system audio."
+              ? L10n.string("Could not start audio capture.")
+              : L10n.string("Press Connect to apply EQ to system audio.")
         )
         .font(.caption2)
         .foregroundStyle(model.connectFailed ? .red : .secondary)

@@ -156,7 +156,7 @@ final class LyricsModel {
     context.run { [weak self] in
       await cache.clear()
       guard !Task.isCancelled, let self, !self.isStopped else { return }
-      self.cacheNotice = "Lyrics cache cleared."
+      self.cacheNotice = L10n.string("Lyrics cache cleared.")
     }
   }
 
@@ -336,7 +336,7 @@ final class LyricsModel {
     }
     let activity = LiveActivity(
       key: ActivityKey.liveLyric,
-      title: trackTitle.isEmpty ? "Lyrics" : trackTitle,
+      title: trackTitle.isEmpty ? L10n.string("Lyrics") : trackTitle,
       systemImage: "quote.bubble",
       content: .text(line.text.truncatedLyric(to: Self.liveActivityCharacterLimit)),
       priority: .ambient,
@@ -350,13 +350,14 @@ final class LyricsModel {
     var commands = [
       command(
         CommandKey.popOut,
-        isPopOutOpen ? "Hide Lyrics Window" : "Show Lyrics Window",
+        isPopOutOpen ? L10n.string("Hide Lyrics Window") : L10n.string("Show Lyrics Window"),
         ["lyrics", "window", "popout", "lrc"],
         "rectangle.portrait.and.arrow.right"
       ) { $0.togglePopOut() },
       command(
         CommandKey.strip,
-        preferences.showsLiveStrip ? "Hide Live Lyrics Strip" : "Show Live Lyrics Strip",
+        preferences.showsLiveStrip
+          ? L10n.string("Hide Live Lyrics Strip") : L10n.string("Show Live Lyrics Strip"),
         ["lyrics", "strip", "notch", "overlay"],
         "text.quote"
       ) { $0.toggleLiveStrip() },
@@ -365,7 +366,7 @@ final class LyricsModel {
       commands.append(
         command(
           CommandKey.refresh,
-          "Refresh Lyrics",
+          L10n.string("Refresh Lyrics"),
           ["lyrics", "reload", "lrclib"],
           "arrow.clockwise"
         ) { $0.refresh() })

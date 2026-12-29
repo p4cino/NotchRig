@@ -24,7 +24,9 @@ struct ClaudeCostProvider: QuotaProvider {
   }
 
   func fetch(now: Date) async throws -> QuotaReading {
-    guard monthlyBudgetUSD > 0 else { throw QuotaError.notConfigured("a monthly budget") }
+    guard monthlyBudgetUSD > 0 else {
+      throw QuotaError.notConfigured(L10n.string("a monthly budget"))
+    }
     let month = BillingMonth(containing: now)
     var cents = Decimal(0)
     var page: String?
@@ -43,7 +45,8 @@ struct ClaudeCostProvider: QuotaProvider {
         // An unknown route and an unknown account look the same, and this report is legacy.
         throw QuotaError.server(
           status: 404,
-          message: "Anthropic did not find the cost report. It may have been retired.")
+          message: L10n.string(
+            "Anthropic did not find the cost report. It may have been retired."))
       }
       let report = try Self.parse(data)
       cents += report.cents
@@ -63,9 +66,10 @@ struct ClaudeCostProvider: QuotaProvider {
 
   private func reading(spent: Double, month: BillingMonth, now: Date) -> QuotaReading {
     let window = QuotaWindow(
-      id: "month", label: "Spend this month", usedFraction: spent / monthlyBudgetUSD,
+      id: "month", label: L10n.string("Spend this month"), usedFraction: spent / monthlyBudgetUSD,
       resetsAt: month.end,
-      detail: "\(quotaDollars(spent)) of \(quotaDollars(monthlyBudgetUSD)) budget")
+      detail: L10n.format(
+        "%1$@ of %2$@ budget", quotaDollars(spent), quotaDollars(monthlyBudgetUSD)))
     return QuotaReading(windows: [window], fetchedAt: now)
   }
 

@@ -15,9 +15,10 @@ import PluginMediaCore
 public final class AudioWaveformPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.audio-waveform"),
-    name: "Audio Waveform",
-    shortName: "Wave",
-    summary: "Live waveform of the system audio, after you press Connect to allow recording it.",
+    name: L10n.string("Audio Waveform"),
+    shortName: L10n.string("Wave"),
+    summary: L10n.string(
+      "Live waveform of the system audio, after you press Connect to allow recording it."),
     category: .media,
     systemImage: "waveform",
     isEnabledByDefault: false,

@@ -9,8 +9,9 @@ import PluginMediaCore
 public final class SpotifyPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.spotify"),
-    name: "Spotify",
-    summary: "Shows and controls what the Spotify app is playing, and what plays next.",
+    name: L10n.string("Spotify"),
+    summary: L10n.string(
+      "Shows and controls what the Spotify app is playing, and what plays next."),
     category: .media,
     systemImage: "waveform",
     isEnabledByDefault: true,

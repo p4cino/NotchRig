@@ -24,14 +24,14 @@
       HStack {
         // Segments rather than menus: opening a menu would move the pointer off the notch and
         // collapse it.
-        Picker("Mode", selection: $model.configuration.mode) {
+        Picker(L10n.string("Mode"), selection: $model.configuration.mode) {
           ForEach(WorkflowMode.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        Picker("Runner", selection: runner) {
+        Picker(L10n.string("Runner"), selection: runner) {
           ForEach(model.runners) { Text($0.name).tag(Optional($0.id)) }
         }
         Spacer(minLength: 0)
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
           .labelStyle(.iconOnly)
           .disabled(model.state == .loading)
       }
@@ -62,7 +62,7 @@
       } else if model.configuration.account == nil {
         message(JiraError.notConfigured.description, systemImage: "gearshape")
       } else {
-        message("No tickets match your filter.", systemImage: "checkmark.circle")
+        message(L10n.string("No tickets match your filter."), systemImage: "checkmark.circle")
       }
     }
 
@@ -91,10 +91,14 @@
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(1)
-        Button("Run", systemImage: "play.fill") { model.run(ticket) }
+        Button(L10n.string("Run"), systemImage: "play.fill") { model.run(ticket) }
           .controlSize(.small)
           .disabled(obstacle != nil)
-          .help(obstacle ?? "Start \(model.configuration.mode.title) for \(ticket.key)")
+          .help(
+            obstacle
+              ?? L10n.format(
+                "Start %@ for %@", model.configuration.mode.title, ticket.key.description)
+          )
       }
     }
   }

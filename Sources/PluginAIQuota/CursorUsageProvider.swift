@@ -308,7 +308,8 @@ struct CursorUsageProvider: QuotaProvider {
     guard hasProjects || hasSnapshot else {
       throw QuotaError.notConfigured(
         settings.useEnterpriseSnapshotFallback
-          ? "the Cursor projects folder or a valid state.vscdb" : "the Cursor projects folder")
+          ? L10n.string("the Cursor projects folder or a valid state.vscdb")
+          : L10n.string("the Cursor projects folder"))
     }
 
     var staleSnapshot: CursorSnapshotSummary?
@@ -374,7 +375,8 @@ struct CursorUsageProvider: QuotaProvider {
     if sawAccessDenied, attemptedSource {
       throw QuotaError.accessDenied
     }
-    throw QuotaError.noData("No Cursor / Grok Build usage data found for this month.")
+    throw QuotaError.noData(
+      L10n.string("No Cursor / Grok Build usage data found for this month."))
   }
 
   private func spendReading(_ snapshot: CursorSnapshotSummary, now: Date, isStale: Bool)
@@ -382,13 +384,14 @@ struct CursorUsageProvider: QuotaProvider {
   {
     let spentUSD = snapshot.spendCents / 100
     let limitUSD = snapshot.effectiveLimitCents / 100
-    let tag = isStale ? "stale snapshot" : "cached snapshot"
-    let detail =
-      "\(quotaDollars(spentUSD)) / \(quotaDollars(limitUSD))"
-      + " · \(CursorTokenFormatter.format(snapshot.totalTokens)) tokens · \(tag)"
+    let tag = isStale ? L10n.string("stale snapshot") : L10n.string("cached snapshot")
+    let detail = L10n.format(
+      "%1$@ / %2$@ · %3$@ tokens · %4$@",
+      quotaDollars(spentUSD), quotaDollars(limitUSD),
+      CursorTokenFormatter.format(snapshot.totalTokens), tag)
     let window = QuotaWindow(
       id: Self.spendWindowID,
-      label: "This month (plan spend)",
+      label: L10n.string("This month (plan spend)"),
       usedFraction: snapshot.spendCents / snapshot.effectiveLimitCents,
       resetsAt: snapshot.periodEnd,
       detail: detail)
@@ -399,12 +402,13 @@ struct CursorUsageProvider: QuotaProvider {
     -> QuotaReading
   {
     let budget = settings.monthlyTokenBudget
-    let detail =
-      "\(CursorTokenFormatter.format(summary.totalTokens)) / "
-      + "\(CursorTokenFormatter.format(budget)) tokens · SDK/T3"
+    let detail = L10n.format(
+      "%1$@ / %2$@ tokens · SDK/T3",
+      CursorTokenFormatter.format(summary.totalTokens),
+      CursorTokenFormatter.format(budget))
     let window = QuotaWindow(
       id: Self.tokensWindowID,
-      label: "This month (local tokens)",
+      label: L10n.string("This month (local tokens)"),
       usedFraction: summary.totalTokens / budget,
       resetsAt: month.end,
       detail: detail)

@@ -99,14 +99,14 @@ public final class YouTubeMusicProvider: MediaQueueProvider {
     guard index >= 0, index < queue.count, index < queueDOMIndices.count,
       queue[index].id == track.id
     else {
-      throw MediaError.commandFailed("Queued track is no longer available.")
+      throw MediaError.commandFailed(L10n.string("Queued track is no longer available."))
     }
     let domIndex = queueDOMIndices[index]
     guard let browser = targetBrowser() else {
       throw MediaError.playerNotRunning
     }
     guard let script = YouTubeMusicScript.playQueueItemScript(at: domIndex, in: browser) else {
-      throw MediaError.commandFailed("Invalid queue item index.")
+      throw MediaError.commandFailed(L10n.string("Invalid queue item index."))
     }
     let generation = currentGeneration
     try await requireAccess(for: browser, generation: generation)
@@ -124,7 +124,9 @@ public final class YouTubeMusicProvider: MediaQueueProvider {
       if status != "ok" {
         refresh()
         throw MediaError.commandFailed(
-          "Queued track could not be played (\(status ?? "unrecognized response")).")
+          L10n.format(
+            "Queued track could not be played (%@).",
+            status ?? L10n.string("unrecognized response")))
       }
     } catch {
       guard generation == currentGeneration else { throw error }

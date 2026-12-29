@@ -28,29 +28,35 @@ enum PRMonitorError: UserFacingError, Hashable, Sendable {
     let name = provider.title
     switch self {
     case .missingToken:
-      return "Save a \(name) token in Settings › Plugins."
+      return L10n.format("Save a %@ token in Settings › Plugins.", name)
     case .keychain:
-      return "Notch Hub could not read the token from the Keychain. Press Refresh to retry."
+      return L10n.string(
+        "Notch Hub could not read the token from the Keychain. Press Refresh to retry.")
     case .invalidBaseURL:
-      return "GitLab base URL must be a valid https:// host with no path, query, or credentials."
+      return L10n.string(
+        "GitLab base URL must be a valid https:// host with no path, query, or credentials.")
     case .invalidRepositories:
       return provider == .gitlab
-        ? "None of the projects is written as group/project or group/subgroup/project. Fix them in Settings."
-        : "None of the repositories is written as owner/name. Fix them in Settings."
+        ? L10n.string(
+          "None of the projects is written as group/project or group/subgroup/project. Fix them in Settings."
+        )
+        : L10n.string(
+          "None of the repositories is written as owner/name. Fix them in Settings.")
     case .unauthorized:
-      return "\(name) rejected the token. Save a new one in Settings › Plugins."
+      return L10n.format("%@ rejected the token. Save a new one in Settings › Plugins.", name)
     case .forbidden:
-      return "The token may not read this. Check its permissions."
+      return L10n.string("The token may not read this. Check its permissions.")
     case .notFound:
-      return "\(name) could not find it, or the token may not see it."
+      return L10n.format("%@ could not find it, or the token may not see it.", name)
     case .rateLimited:
-      return "\(name) is limiting requests. Notch Hub will retry automatically."
+      return L10n.format("%@ is limiting requests. Notch Hub will retry automatically.", name)
     case .server(let status, let message):
-      return message.isEmpty ? "\(name) answered with status \(status)." : message
+      return message.isEmpty
+        ? L10n.format("%1$@ answered with status %2$lld.", name, status) : message
     case .network:
-      return "Could not reach \(name)."
+      return L10n.format("Could not reach %@.", name)
     case .unreadableResponse:
-      return "\(name) sent a response this version does not understand."
+      return L10n.format("%@ sent a response this version does not understand.", name)
     }
   }
 }

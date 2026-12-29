@@ -18,8 +18,8 @@
       VStack(alignment: .leading, spacing: 12) {
         Toggle(isOn: $settings.values.shellModeEnabled) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Shell Mode (/bin/zsh -c)")
-            Text("Off by default. Enables shell operators, pipes, and expansion.")
+            Text(L10n.string("Shell Mode (/bin/zsh -c)"))
+            Text(L10n.string("Off by default. Enables shell operators, pipes, and expansion."))
               .font(.caption)
               .foregroundStyle(.secondary)
           }
@@ -27,7 +27,8 @@
 
         if settings.values.shellModeEnabled {
           Label(
-            "Commands run inside /bin/zsh -c. Only enable this when you need shell syntax.",
+            L10n.string(
+              "Commands run inside /bin/zsh -c. Only enable this when you need shell syntax."),
             systemImage: "exclamationmark.triangle.fill"
           )
           .font(.caption)
@@ -37,7 +38,7 @@
         Divider()
 
         VStack(alignment: .leading, spacing: 4) {
-          Text("Working directory (empty uses $HOME)")
+          Text(L10n.string("Working directory (empty uses $HOME)"))
             .font(.caption)
             .foregroundStyle(.secondary)
           HStack {
@@ -48,7 +49,7 @@
             )
             .textFieldStyle(.roundedBorder)
             .font(.system(.caption, design: .monospaced))
-            Button("Apply") {
+            Button(L10n.string("Apply")) {
               directoryError = model.updateWorkingDirectory(directoryDraft)
             }
           }
@@ -60,39 +61,43 @@
         }
 
         Stepper(
-          "Timeout: \(settings.values.timeoutSeconds) s",
+          L10n.format("Timeout: %lld s", settings.values.timeoutSeconds),
           value: $settings.values.timeoutSeconds,
           in: TerminalSettings.minimumTimeoutSeconds...TerminalSettings.maximumTimeoutSeconds,
           step: 5
         )
 
         Toggle(
-          "Hide input panel from screen capture", isOn: $settings.values.hideInputFromScreenCapture)
+          L10n.string("Hide input panel from screen capture"),
+          isOn: $settings.values.hideInputFromScreenCapture)
 
         Toggle(isOn: $settings.values.saveOutputInHistory) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Save truncated output in history (max 4 KiB per command)")
-            Text("Off by default so command outputs stay in memory only.")
+            Text(L10n.string("Save truncated output in history (max 4 KiB per command)"))
+            Text(L10n.string("Off by default so command outputs stay in memory only."))
               .font(.caption)
               .foregroundStyle(.secondary)
           }
         }
 
         HStack {
-          Button("Clear History", role: .destructive) {
+          Button(L10n.string("Clear History"), role: .destructive) {
             model.clearHistory()
           }
           .disabled(model.history.isEmpty)
           Spacer()
-          Text("\(model.history.count) saved")
+          Text(L10n.format("%lld saved", model.history.count))
             .font(.caption)
             .foregroundStyle(.secondary)
         }
 
         if model.recoveredFromDamage {
-          Text("Previous history file was unreadable and set aside as history.corrupt.json.")
-            .font(.caption)
-            .foregroundStyle(.orange)
+          Text(
+            L10n.string(
+              "Previous history file was unreadable and set aside as history.corrupt.json.")
+          )
+          .font(.caption)
+          .foregroundStyle(.orange)
         }
       }
     }

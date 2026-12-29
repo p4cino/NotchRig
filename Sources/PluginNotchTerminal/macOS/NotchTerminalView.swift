@@ -30,7 +30,7 @@
         Button {
           model.presentCommandInput()
         } label: {
-          Label("Run Command…", systemImage: "terminal")
+          Label(L10n.string("Run Command…"), systemImage: "terminal")
         }
         .buttonStyle(.notchProminent)
         .disabled(model.isRunning)
@@ -39,7 +39,7 @@
           Button(role: .destructive) {
             model.stopRunningCommand()
           } label: {
-            Label("Stop", systemImage: "stop.fill")
+            Label(L10n.string("Stop"), systemImage: "stop.fill")
           }
           .buttonStyle(.notchProminent)
         }
@@ -47,7 +47,7 @@
         Spacer(minLength: 8)
 
         if model.settings.values.shellModeEnabled {
-          Label("Shell", systemImage: "exclamationmark.triangle.fill")
+          Label(L10n.string("Shell"), systemImage: "exclamationmark.triangle.fill")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.orange)
         }
@@ -59,7 +59,7 @@
             Image(systemName: "doc.on.doc")
           }
           .controlSize(.small)
-          .help("Copy output")
+          .help(L10n.string("Copy output"))
         }
 
         if !model.history.isEmpty {
@@ -69,7 +69,7 @@
             Image(systemName: "trash")
           }
           .controlSize(.small)
-          .help("Clear history")
+          .help(L10n.string("Clear history"))
         }
       }
     }
@@ -90,12 +90,12 @@
           }
           Spacer()
           if model.outputWasTruncated {
-            Text("Last 256 KiB")
+            Text(L10n.string("Last 256 KiB"))
               .font(.caption2)
               .foregroundStyle(.orange)
           }
           if let code = model.lastExitCode {
-            Text("Exit \(code)")
+            Text(L10n.format("Exit %d", code))
               .font(.caption2.monospaced())
               .foregroundStyle(code == 0 ? Color.secondary : Color.red)
           }
@@ -106,7 +106,7 @@
               Image(systemName: "pin")
             }
             .controlSize(.small)
-            .help("Pin command")
+            .help(L10n.string("Pin command"))
           }
         }
 
@@ -125,7 +125,7 @@
               .lineLimit(2)
           }
         } else if model.isRunning {
-          Text(model.statusMessage ?? "Running…")
+          Text(model.statusMessage ?? L10n.string("Running…"))
             .font(.caption)
             .foregroundStyle(.secondary)
         } else if let status = model.statusMessage {
@@ -133,7 +133,7 @@
             .font(.caption)
             .foregroundStyle(.secondary)
         } else {
-          Text("No output yet. Press Run Command… to execute a command.")
+          Text(L10n.string("No output yet. Press Run Command… to execute a command."))
             .font(.caption)
             .foregroundStyle(.secondary)
         }
@@ -143,7 +143,7 @@
 
     private var pinnedSection: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Pinned")
+        Text(L10n.string("Pinned"))
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         ScrollView(.horizontal, showsIndicators: false) {
@@ -166,7 +166,7 @@
                     .font(.caption2)
                 }
                 .controlSize(.small)
-                .help("Unpin")
+                .help(L10n.string("Unpin"))
               }
             }
           }
@@ -176,7 +176,7 @@
 
     private var historySection: some View {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Recent")
+        Text(L10n.string("Recent"))
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         ForEach(model.history.prefix(4)) { entry in
@@ -189,7 +189,7 @@
               Image(systemName: "terminal.fill")
                 .font(.caption2)
                 .foregroundStyle(.orange)
-                .help("Shell Mode")
+                .help(L10n.string("Shell Mode"))
             }
             Text("\(entry.exitCode)")
               .font(.caption2.monospaced())
@@ -201,7 +201,7 @@
                 Image(systemName: "doc.on.doc")
               }
               .controlSize(.small)
-              .help("Copy saved output")
+              .help(L10n.string("Copy saved output"))
             }
             Button {
               _ = model.runHistoryEntry(entry)
@@ -210,7 +210,7 @@
             }
             .controlSize(.small)
             .disabled(model.isRunning)
-            .help("Run again")
+            .help(L10n.string("Run again"))
           }
         }
       }

@@ -1,5 +1,584 @@
 {
   "sourceLanguage" : "en",
-  "strings" : {},
+  "strings" : {
+    "Active track metadata (title, artist, album, and duration) is sent over HTTPS to the public LRCLIB API (lrclib.net) to look up lyrics. No requests are made while Lyrics is disabled." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active track metadata (title, artist, album, and duration) is sent over HTTPS to the public LRCLIB API (lrclib.net) to look up lyrics. No requests are made while Lyrics is disabled."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadane bieżącego utworu (tytuł, wykonawca, album i czas trwania) są wysyłane przez HTTPS do publicznego API LRCLIB (lrclib.net) w celu wyszukania tekstu. Gdy Tekst utworu jest wyłączony, nie są wysyłane żadne żądania."
+          }
+        }
+      }
+    },
+    "Active track metadata is sent over HTTPS to LRCLIB." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active track metadata is sent over HTTPS to LRCLIB."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadane bieżącego utworu są wysyłane przez HTTPS do LRCLIB."
+          }
+        }
+      }
+    },
+    "Classic Black" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic Black"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasyczna czerń"
+          }
+        }
+      }
+    },
+    "Clear Lyrics Cache" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Lyrics Cache"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść pamięć podręczną tekstów"
+          }
+        }
+      }
+    },
+    "Close Lyrics Window" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Lyrics Window"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij okno z tekstem"
+          }
+        }
+      }
+    },
+    "Could not build a secure LRCLIB request URL." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not build a secure LRCLIB request URL."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się utworzyć bezpiecznego adresu URL żądania LRCLIB."
+          }
+        }
+      }
+    },
+    "Could not reach LRCLIB. Check your connection and try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not reach LRCLIB. Check your connection and try again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się połączyć z LRCLIB. Sprawdź połączenie i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Could not read the lyrics response from LRCLIB." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read the lyrics response from LRCLIB."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się odczytać odpowiedzi z tekstem z LRCLIB."
+          }
+        }
+      }
+    },
+    "Found lyrics are cached on this Mac (up to 200 entries, keyed by track title, artist, album, and duration) until you clear the cache. The lyrics strip and window are hidden from screen capture." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found lyrics are cached on this Mac (up to 200 entries, keyed by track title, artist, album, and duration) until you clear the cache. The lyrics strip and window are hidden from screen capture."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znalezione teksty są zapisywane w pamięci podręcznej na tym Macu (do 200 wpisów według tytułu, wykonawcy, albumu i czasu trwania), dopóki jej nie wyczyścisz. Pasek i okno tekstu są ukryte przed nagrywaniem ekranu."
+          }
+        }
+      }
+    },
+    "Hide Live Lyrics Strip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Live Lyrics Strip"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj pasek tekstu na żywo"
+          }
+        }
+      }
+    },
+    "Hide Lyrics Window" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Lyrics Window"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj okno z tekstem"
+          }
+        }
+      }
+    },
+    "Instrumental track" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrumental track"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwór instrumentalny"
+          }
+        }
+      }
+    },
+    "Keep Window on Top" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Window on Top"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze na wierzchu"
+          }
+        }
+      }
+    },
+    "LRCLIB is temporarily rate-limiting requests. Try again shortly." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB is temporarily rate-limiting requests. Try again shortly."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB tymczasowo ogranicza liczbę żądań. Spróbuj ponownie za chwilę."
+          }
+        }
+      }
+    },
+    "LRCLIB returned a response that exceeded the size limit." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB returned a response that exceeded the size limit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB zwrócił odpowiedź przekraczającą limit rozmiaru."
+          }
+        }
+      }
+    },
+    "LRCLIB returned an unexpected error (HTTP %lld)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB returned an unexpected error (HTTP %lld)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LRCLIB zwrócił nieoczekiwany błąd (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Liquid Glass" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass"
+          }
+        }
+      }
+    },
+    "Loading lyrics from LRCLIB…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading lyrics from LRCLIB…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobieranie tekstu z LRCLIB…"
+          }
+        }
+      }
+    },
+    "Lyrics" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyrics"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst utworu"
+          }
+        }
+      }
+    },
+    "Lyrics cache cleared." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyrics cache cleared."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyszczono pamięć podręczną tekstów."
+          }
+        }
+      }
+    },
+    "Lyrics from LRCLIB (HTTPS)" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyrics from LRCLIB (HTTPS)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst z LRCLIB (HTTPS)"
+          }
+        }
+      }
+    },
+    "No lyrics found on LRCLIB" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lyrics found on LRCLIB"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono tekstu w LRCLIB"
+          }
+        }
+      }
+    },
+    "Open Lyrics Window" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Lyrics Window"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz okno z tekstem"
+          }
+        }
+      }
+    },
+    "Overlay appearance" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overlay appearance"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wygląd nakładki"
+          }
+        }
+      }
+    },
+    "Play a track to see synced lyrics" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play a track to see synced lyrics"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwórz utwór, aby zobaczyć zsynchronizowany tekst"
+          }
+        }
+      }
+    },
+    "Refresh Lyrics" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Lyrics"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież tekst"
+          }
+        }
+      }
+    },
+    "Show Live Lyrics Strip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Live Lyrics Strip"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż pasek tekstu na żywo"
+          }
+        }
+      }
+    },
+    "Show Lyrics Window" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Lyrics Window"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż okno z tekstem"
+          }
+        }
+      }
+    },
+    "Show current line as a Live Activity" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show current line as a Live Activity"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj bieżącą linijkę jako aktywność na żywo"
+          }
+        }
+      }
+    },
+    "Show live lyrics strip beneath the notch" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show live lyrics strip beneath the notch"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj pasek tekstu na żywo pod notchem"
+          }
+        }
+      }
+    },
+    "Synchronized live lyrics for the active track via LRCLIB." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronized live lyrics for the active track via LRCLIB."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zsynchronizowany tekst na żywo dla bieżącego utworu z LRCLIB."
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spróbuj ponownie"
+          }
+        }
+      }
+    },
+    "Unpin Window" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin Window"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odepnij okno"
+          }
+        }
+      }
+    },
+    "Unsynced lyrics · LRCLIB" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsynced lyrics · LRCLIB"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niezesynchronizowany tekst · LRCLIB"
+          }
+        }
+      }
+    }
+  },
   "version" : "1.0"
 }

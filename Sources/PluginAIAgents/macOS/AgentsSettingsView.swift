@@ -9,29 +9,30 @@
       ForEach($model.configuration.templates) { $template in
         DisclosureGroup(template.name) {
           RunnerTemplateEditor(template: $template)
-          Button("Remove Runner", role: .destructive) {
+          Button(L10n.string("Remove Runner"), role: .destructive) {
             model.configuration.templates.removeAll { $0.id == template.id }
           }
         }
       }
       HStack {
-        Button("Add Runner", action: addRunner)
-        Button("Add Missing Built-ins") {
+        Button(L10n.string("Add Runner"), action: addRunner)
+        Button(L10n.string("Add Missing Built-ins")) {
           model.configuration.addMissingBuiltInTemplates()
         }
         .disabled(model.configuration.missingBuiltInTemplates.isEmpty)
-        Button("Restore Built-in Runners", action: restoreBuiltIn)
+        Button(L10n.string("Restore Built-in Runners"), action: restoreBuiltIn)
       }
       TextField(
-        "Extra tool folders", text: $model.configuration.toolDirectories.lines,
-        prompt: Text("One per line, such as ~/.nvm/versions/node/v24.0.0/bin"), axis: .vertical)
+        L10n.string("Extra tool folders"), text: $model.configuration.toolDirectories.lines,
+        prompt: Text(L10n.string("One per line, such as ~/.nvm/versions/node/v24.0.0/bin")),
+        axis: .vertical)
       CustomAgentsSettingsView(model: model)
     }
 
     private func addRunner() {
       model.configuration.templates.append(
         RunnerTemplate(
-          id: UUID().uuidString, name: "New Runner", executable: "",
+          id: UUID().uuidString, name: L10n.string("New Runner"), executable: "",
           arguments: [RunnerTemplate.promptPlaceholder], format: .claudeCode,
           promptDelivery: .argument))
     }
@@ -50,19 +51,23 @@
     @Binding var template: RunnerTemplate
 
     var body: some View {
-      TextField("Name", text: $template.name)
-      TextField("Executable", text: $template.executable, prompt: Text("Name or absolute path"))
-      TextField("Arguments", text: $template.arguments.lines, axis: .vertical)
+      TextField(L10n.string("Name"), text: $template.name)
+      TextField(
+        L10n.string("Executable"), text: $template.executable,
+        prompt: Text(L10n.string("Name or absolute path")))
+      TextField(L10n.string("Arguments"), text: $template.arguments.lines, axis: .vertical)
         .font(.body.monospaced())
       Text(
-        "One argument per line, never evaluated by a shell. {prompt} and {directory} are filled in."
+        L10n.string(
+          "One argument per line, never evaluated by a shell. {prompt} and {directory} are filled in."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)
-      Picker("Output format", selection: $template.format) {
+      Picker(L10n.string("Output format"), selection: $template.format) {
         ForEach(RunnerTemplate.Format.allCases, id: \.self) { Text($0.title).tag($0) }
       }
-      Picker("Prompt", selection: $template.promptDelivery) {
+      Picker(L10n.string("Prompt"), selection: $template.promptDelivery) {
         ForEach(RunnerTemplate.PromptDelivery.allCases, id: \.self) { Text($0.title).tag($0) }
       }
     }

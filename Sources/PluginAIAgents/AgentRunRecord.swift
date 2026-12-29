@@ -34,7 +34,7 @@ struct AgentRunRecord: Identifiable, Hashable, Sendable {
   private(set) var log: [LogEntry] = []
   private(set) var usage: TokenUsage?
   /// The tool in use, for the compact notch.
-  private(set) var currentStep = "Starting"
+  private(set) var currentStep = L10n.string("Starting")
   private var nextEntryID = 0
 
   init(id: UUID = UUID(), title: String, runnerName: String) {
@@ -48,15 +48,15 @@ struct AgentRunRecord: Identifiable, Hashable, Sendable {
   mutating func apply(_ event: AgentEvent) {
     switch event {
     case .started:
-      currentStep = "Working"
+      currentStep = L10n.string("Working")
     case .message(let text):
-      currentStep = "Working"
+      currentStep = L10n.string("Working")
       append(.message, text.sanitizedForDisplay.truncated(to: 4000))
     case .toolUse(let name, let summary):
       currentStep = name.logExcerpt
       append(.tool, summary.isEmpty ? name.logExcerpt : "\(name.logExcerpt): \(summary)")
     case .approvalRequested(let request):
-      append(.tool, "Asks to use \(request.toolName.logExcerpt)")
+      append(.tool, L10n.format("Asks to use %@", request.toolName.logExcerpt))
     case .approvalWithdrawn(let id):
       approvals.removeAll { $0.id == id }
     case .usage(let usage):
@@ -64,7 +64,7 @@ struct AgentRunRecord: Identifiable, Hashable, Sendable {
     case .diagnostic(let text):
       append(.diagnostic, text)
     case .finished:
-      currentStep = "Finishing"
+      currentStep = L10n.string("Finishing")
     }
   }
 
@@ -87,7 +87,7 @@ struct AgentRunRecord: Identifiable, Hashable, Sendable {
       key: activityKey,
       title: "\(title), \(runnerName)",
       systemImage: needsApproval ? "hand.raised" : "sparkles",
-      content: .text(needsApproval ? "Approve?" : currentStep),
+      content: .text(needsApproval ? L10n.string("Approve?") : currentStep),
       priority: needsApproval ? .critical : .standard,
       relevantContexts: [.development]
     )

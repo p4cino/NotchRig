@@ -10,14 +10,14 @@
         value: $model.configuration.warningThreshold,
         in: AIQuotaConfiguration.thresholdRange
       ) {
-        Text("Warn at \(model.configuration.warningThreshold)% usage")
+        Text(L10n.format("Warn at %lld%% usage", model.configuration.warningThreshold))
       }
       Stepper(
         value: $model.configuration.refreshInterval,
         in: AIQuotaConfiguration.intervalRange,
         step: 60
       ) {
-        Text("Refresh every \(model.configuration.refreshInterval / 60) min")
+        Text(L10n.format("Refresh every %lld min", model.configuration.refreshInterval / 60))
       }
       if let notice = model.notice {
         Text(notice)
@@ -37,7 +37,7 @@
 
     var body: some View {
       if case .supported(let source, let caveat) = QuotaProviderCatalog.support(for: provider) {
-        Text("Source: \(source). \(caveat)")
+        Text(L10n.format("Source: %1$@. %2$@", source, caveat))
           .font(.caption)
           .foregroundStyle(.secondary)
       }
@@ -47,20 +47,20 @@
   private struct KeyField: View {
     let model: AIQuotaModel
     let provider: QuotaProviderID
-    let title: LocalizedStringKey
+    let title: String
     let hasKey: Bool
     @State private var key = ""
 
     var body: some View {
       LabeledContent(title) {
-        SecureField(title, text: $key, prompt: Text("Stored in the Keychain"))
+        SecureField(title, text: $key, prompt: Text(L10n.string("Stored in the Keychain")))
           .labelsHidden()
-        Button("Save") {
+        Button(L10n.string("Save")) {
           // A rejected paste stays in the field, so the user can see and fix it.
           if model.saveCredential(key, for: provider) { key = "" }
         }
         .disabled(key.isEmpty)
-        Button("Remove", role: .destructive) { model.removeCredential(for: provider) }
+        Button(L10n.string("Remove"), role: .destructive) { model.removeCredential(for: provider) }
           .disabled(!hasKey)
       }
     }
@@ -72,7 +72,7 @@
     let provider: QuotaProviderID
 
     var body: some View {
-      Button("Remove saved \(provider.title) key", role: .destructive) {
+      Button(L10n.format("Remove saved %@ key", provider.title), role: .destructive) {
         model.removeCredential(for: provider)
       }
     }
@@ -88,11 +88,11 @@
       }
       if model.configuration.claude.isEnabled {
         KeyField(
-          model: model, provider: .claude, title: "Admin API key",
+          model: model, provider: .claude, title: L10n.string("Admin API key"),
           hasKey: model.configuration.claude.hasCredential)
-        LabeledContent("Monthly budget (USD)") {
+        LabeledContent(L10n.string("Monthly budget (USD)")) {
           TextField(
-            "Budget", value: $model.configuration.claude.monthlyBudgetUSD,
+            L10n.string("Budget"), value: $model.configuration.claude.monthlyBudgetUSD,
             format: .number.precision(.fractionLength(0...2))
           )
           .labelsHidden()
@@ -113,17 +113,17 @@
       }
       if model.configuration.copilot.isEnabled {
         TextField(
-          "GitHub username", text: $model.configuration.copilot.username,
+          L10n.string("GitHub username"), text: $model.configuration.copilot.username,
           prompt: Text("octocat"))
         KeyField(
-          model: model, provider: .copilot, title: "GitHub token",
+          model: model, provider: .copilot, title: L10n.string("GitHub token"),
           hasKey: model.configuration.copilot.hasCredential)
-        Picker("Plan billing", selection: $model.configuration.copilot.billing) {
+        Picker(L10n.string("Plan billing"), selection: $model.configuration.copilot.billing) {
           ForEach(CopilotSettings.Billing.allCases) { Text($0.title).tag($0) }
         }
         LabeledContent(allowanceTitle) {
           TextField(
-            "Allowance", value: $model.configuration.copilot.monthlyAllowance,
+            L10n.string("Allowance"), value: $model.configuration.copilot.monthlyAllowance,
             format: .number.precision(.fractionLength(0...2))
           )
           .labelsHidden()
@@ -133,9 +133,10 @@
       }
     }
 
-    private var allowanceTitle: LocalizedStringKey {
+    private var allowanceTitle: String {
       model.configuration.copilot.billing == .aiCredits
-        ? "Included credits per month (USD)" : "Included premium requests per month"
+        ? L10n.string("Included credits per month (USD)")
+        : L10n.string("Included premium requests per month")
     }
   }
 
@@ -145,13 +146,13 @@
     var body: some View {
       Toggle("Codex", isOn: $model.configuration.codex.isEnabled)
       if model.configuration.codex.isEnabled {
-        LabeledContent("Log folder") {
+        LabeledContent(L10n.string("Log folder")) {
           TextField(
-            "Folder", text: $model.configuration.codex.logDirectory,
+            L10n.string("Folder"), text: $model.configuration.codex.logDirectory,
             prompt: Text("/Users/you/.codex/sessions")
           )
           .labelsHidden()
-          Button("Choose…", action: choose)
+          Button(L10n.string("Choose…"), action: choose)
         }
         SourceNote(provider: .codex)
       }
@@ -163,7 +164,7 @@
       panel.canChooseDirectories = true
       panel.allowsMultipleSelection = false
       panel.showsHiddenFiles = true
-      panel.message = "Choose the folder where the Codex CLI keeps its sessions."
+      panel.message = L10n.string("Choose the folder where the Codex CLI keeps its sessions.")
       guard panel.runModal() == .OK, let url = panel.url else { return }
       model.configuration.codex.logDirectory = url.path(percentEncoded: false)
     }
@@ -176,24 +177,24 @@
     var body: some View {
       Toggle("Cursor / Grok Build", isOn: $model.configuration.cursor.isEnabled)
       if model.configuration.cursor.isEnabled {
-        LabeledContent("Projects folder") {
+        LabeledContent(L10n.string("Projects folder")) {
           TextField(
-            "Folder", text: $model.configuration.cursor.projectsDirectory,
+            L10n.string("Folder"), text: $model.configuration.cursor.projectsDirectory,
             prompt: Text("/Users/you/.cursor/projects")
           )
           .labelsHidden()
-          Button("Choose…", action: chooseProjectsFolder)
+          Button(L10n.string("Choose…"), action: chooseProjectsFolder)
         }
-        LabeledContent("Monthly token budget") {
+        LabeledContent(L10n.string("Monthly token budget")) {
           TextField(
-            "Budget", value: $model.configuration.cursor.monthlyTokenBudget,
+            L10n.string("Budget"), value: $model.configuration.cursor.monthlyTokenBudget,
             format: .number.precision(.fractionLength(0))
           )
           .labelsHidden()
           .multilineTextAlignment(.trailing)
         }
         Toggle(
-          "Use cached enterprise snapshot as fallback",
+          L10n.string("Use cached enterprise snapshot as fallback"),
           isOn: $model.configuration.cursor.useEnterpriseSnapshotFallback)
         if model.configuration.cursor.useEnterpriseSnapshotFallback {
           LabeledContent("state.vscdb") {
@@ -205,11 +206,11 @@
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .trailing)
               if !model.configuration.cursor.stateDatabasePath.isEmpty {
-                Button("Auto") {
+                Button(L10n.string("Auto")) {
                   model.configuration.cursor.stateDatabasePath = ""
                 }
               }
-              Button("Choose…", action: chooseStateDatabase)
+              Button(L10n.string("Choose…"), action: chooseStateDatabase)
             }
           }
           .task(id: model.configuration.cursor.stateDatabasePath) {
@@ -221,7 +222,10 @@
             value: $model.configuration.cursor.snapshotMaxAgeHours,
             in: CursorSettings.snapshotMaxAgeRange
           ) {
-            Text("Prefer snapshot newer than \(model.configuration.cursor.snapshotMaxAgeHours) h")
+            Text(
+              L10n.format(
+                "Prefer snapshot newer than %lld h",
+                model.configuration.cursor.snapshotMaxAgeHours))
           }
         }
         SourceNote(provider: .cursor)
@@ -242,10 +246,12 @@
         return CursorPaths.displayPath(override, homeDirectory: homeDirectory)
       }
       if let detectedStateDatabasePath {
-        return "Auto: "
-          + CursorPaths.displayPath(detectedStateDatabasePath, homeDirectory: homeDirectory)
+        return L10n.format(
+          "Auto: %@",
+          CursorPaths.displayPath(detectedStateDatabasePath, homeDirectory: homeDirectory)
+        )
       }
-      return "Not found automatically"
+      return L10n.string("Not found automatically")
     }
 
     private func chooseProjectsFolder() {
@@ -254,7 +260,8 @@
       panel.canChooseDirectories = true
       panel.allowsMultipleSelection = false
       panel.showsHiddenFiles = true
-      panel.message = "Choose the folder where Cursor / Grok Build keeps its project stores."
+      panel.message = L10n.string(
+        "Choose the folder where Cursor / Grok Build keeps its project stores.")
       guard panel.runModal() == .OK, let url = panel.url else { return }
       model.configuration.cursor.projectsDirectory = url.path(percentEncoded: false)
     }
@@ -265,7 +272,7 @@
       panel.canChooseDirectories = false
       panel.allowsMultipleSelection = false
       panel.showsHiddenFiles = true
-      panel.message = "Choose the Cursor / Grok Build state.vscdb file (read-only)."
+      panel.message = L10n.string("Choose the Cursor / Grok Build state.vscdb file (read-only).")
       guard panel.runModal() == .OK, let url = panel.url else { return }
       model.configuration.cursor.stateDatabasePath = url.path(percentEncoded: false)
     }
@@ -276,7 +283,7 @@
       ForEach(QuotaProviderCatalog.unsupported) { provider in
         if case .unsupported(let reason) = QuotaProviderCatalog.support(for: provider) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("\(provider.title) — not supported")
+            Text(L10n.format("%@ — not supported", provider.title))
             Text(reason)
               .font(.caption)
               .foregroundStyle(.secondary)

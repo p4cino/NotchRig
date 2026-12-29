@@ -84,7 +84,7 @@ final class AudioOutputModel {
         let id = device.id
         return PluginCommand(
           key: "select.\(id)",
-          title: "Switch Output to \(device.name)",
+          title: L10n.format("Switch Output to %@", device.name),
           keywords: [
             "output", "audio", "speaker", "headphones", "airpods", "bluetooth", device.name,
             device.transport.title,

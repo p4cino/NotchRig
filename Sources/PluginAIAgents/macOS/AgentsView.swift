@@ -22,8 +22,8 @@
         }
       } else {
         ContentUnavailableView(
-          "No Agent Runs", systemImage: "sparkles",
-          description: Text("Start one with Run in the Jira tab."))
+          L10n.string("No Agent Runs"), systemImage: "sparkles",
+          description: Text(L10n.string("Start one with Run in the Jira tab.")))
       }
     }
 
@@ -32,7 +32,7 @@
     }
 
     private func picker(selecting run: AgentRunRecord) -> some View {
-      Picker("Run", selection: Binding(get: { run.id }, set: { selection = $0 })) {
+      Picker(L10n.string("Run"), selection: Binding(get: { run.id }, set: { selection = $0 })) {
         ForEach(model.runs) { Text($0.title).tag($0.id) }
       }
       .pickerStyle(.segmented)
@@ -49,13 +49,13 @@
           .help(statusText(of: run))
         Spacer()
         if let usage = run.usage {
-          Text("\(usage.total) tokens")
+          Text(L10n.format("%lld tokens", usage.total))
             .foregroundStyle(.secondary)
         }
         if run.isRunning {
-          Button("Cancel", systemImage: "stop.fill") { model.cancel(run.id) }
+          Button(L10n.string("Cancel"), systemImage: "stop.fill") { model.cancel(run.id) }
         } else {
-          Button("Dismiss", systemImage: "xmark") { model.dismiss(run.id) }
+          Button(L10n.string("Dismiss"), systemImage: "xmark") { model.dismiss(run.id) }
         }
       }
       .font(.caption)
@@ -65,9 +65,9 @@
     private func statusText(of run: AgentRunRecord) -> String {
       switch run.status {
       case .running: "\(run.runnerName): \(run.currentStep)"
-      case .succeeded: "\(run.runnerName): Done"
+      case .succeeded: L10n.format("%@: Done", run.runnerName)
       case .failed(let reason): reason
-      case .cancelled: "Cancelled"
+      case .cancelled: L10n.string("Cancelled")
       }
     }
   }
@@ -81,8 +81,9 @@
       VStack(alignment: .leading, spacing: 8) {
         Label {
           Text(
-            verbatim:
-              "\(run.runnerName) wants to use \(request.toolName.logExcerpt) for \(run.title)")
+            verbatim: L10n.format(
+              "%1$@ wants to use %2$@ for %3$@",
+              run.runnerName, request.toolName.logExcerpt, run.title))
         } icon: {
           Image(systemName: "hand.raised")
         }
@@ -96,8 +97,8 @@
         }
         HStack {
           Spacer()
-          Button("Deny", role: .destructive) { decide(.deny) }
-          Button("Approve") { decide(.approve) }
+          Button(L10n.string("Deny"), role: .destructive) { decide(.deny) }
+          Button(L10n.string("Approve")) { decide(.approve) }
             .buttonStyle(.notchProminent)
         }
       }

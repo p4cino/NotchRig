@@ -19,16 +19,18 @@ enum JiraError: UserFacingError, Hashable, Sendable {
 
   var description: String {
     switch self {
-    case .notConfigured: "Enter your Jira site and email in Settings › Plugins."
-    case .missingToken: "Save a Jira API token in Settings › Plugins."
-    case .unauthorized: "Jira rejected the email or API token."
-    case .forbidden: "Your Jira account may not do this."
-    case .notFound: "Jira could not find it, or your account may not see it."
-    case .rateLimited: "Jira is limiting requests. Try again in a moment."
+    case .notConfigured: L10n.string("Enter your Jira site and email in Settings › Plugins.")
+    case .missingToken: L10n.string("Save a Jira API token in Settings › Plugins.")
+    case .unauthorized: L10n.string("Jira rejected the email or API token.")
+    case .forbidden: L10n.string("Your Jira account may not do this.")
+    case .notFound: L10n.string("Jira could not find it, or your account may not see it.")
+    case .rateLimited: L10n.string("Jira is limiting requests. Try again in a moment.")
     case .server(let status, let message):
-      message.isEmpty ? "Jira answered with status \(status)." : message
-    case .unreadableResponse: "Jira sent a response this version does not understand."
-    case .unknownTransition(let name): "The ticket cannot move to “\(name)” from its status."
+      message.isEmpty ? L10n.format("Jira answered with status %lld.", status) : message
+    case .unreadableResponse:
+      L10n.string("Jira sent a response this version does not understand.")
+    case .unknownTransition(let name):
+      L10n.format("The ticket cannot move to “%@” from its status.", name)
     }
   }
 }

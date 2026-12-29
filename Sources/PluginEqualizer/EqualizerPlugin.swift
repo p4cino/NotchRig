@@ -13,9 +13,10 @@ import PluginMediaCore
 public final class EqualizerPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.equalizer"),
-    name: "Equalizer",
-    shortName: "EQ",
-    summary: "5-band system EQ with per-player presets and automatic active-call bypass.",
+    name: L10n.string("Equalizer"),
+    shortName: L10n.string("EQ"),
+    summary: L10n.string(
+      "5-band system EQ with per-player presets and automatic active-call bypass."),
     category: .media,
     systemImage: "slider.horizontal.3",
     isEnabledByDefault: false,

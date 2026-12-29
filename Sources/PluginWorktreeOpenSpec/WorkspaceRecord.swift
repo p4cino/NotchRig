@@ -36,14 +36,14 @@ struct WorkspaceRecord: Identifiable, Hashable, Sendable {
 
   var statusText: String {
     switch phase {
-    case .idle: "Ready"
+    case .idle: L10n.string("Ready")
     case .preparing(let step): step
-    case .agentRunning(.propose): "Proposing"
-    case .agentRunning(.apply): "Applying"
-    case .awaitingReview: "Ready for review"
-    case .done: "Done"
-    case .failed: "Failed"
-    case .cancelled: "Cancelled"
+    case .agentRunning(.propose): L10n.string("Proposing")
+    case .agentRunning(.apply): L10n.string("Applying")
+    case .awaitingReview: L10n.string("Ready for review")
+    case .done: L10n.string("Done")
+    case .failed: L10n.string("Failed")
+    case .cancelled: L10n.string("Cancelled")
     }
   }
 
@@ -56,10 +56,14 @@ struct WorkspaceRecord: Identifiable, Hashable, Sendable {
     let (icon, text, priority): (String, String, LiveActivityPriority)
     switch phase {
     case .idle, .cancelled, .agentRunning: return nil
-    case .preparing: (icon, text, priority) = ("arrow.triangle.branch", "Preparing", .standard)
-    case .awaitingReview: (icon, text, priority) = ("doc.text", "Review", .timeSensitive)
-    case .done: (icon, text, priority) = ("checkmark.circle", "Done", .timeSensitive)
-    case .failed: (icon, text, priority) = ("exclamationmark.triangle", "Failed", .timeSensitive)
+    case .preparing:
+      (icon, text, priority) = ("arrow.triangle.branch", L10n.string("Preparing"), .standard)
+    case .awaitingReview:
+      (icon, text, priority) = ("doc.text", L10n.string("Review"), .timeSensitive)
+    case .done:
+      (icon, text, priority) = ("checkmark.circle", L10n.string("Done"), .timeSensitive)
+    case .failed:
+      (icon, text, priority) = ("exclamationmark.triangle", L10n.string("Failed"), .timeSensitive)
     }
     return LiveActivity(
       key: Self.activityKey(for: key), title: "\(key): \(statusText)", systemImage: icon,

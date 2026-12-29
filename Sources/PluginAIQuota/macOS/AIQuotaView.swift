@@ -25,14 +25,14 @@
 
     private var header: some View {
       HStack(spacing: 8) {
-        Text("AI Quota")
+        Text(L10n.string("AI Quota"))
           .font(.subheadline.weight(.semibold))
           .lineLimit(1)
         Spacer(minLength: 0)
         if QuotaProviderID.allCases.contains(where: { model.state(of: $0).status == .loading }) {
           ProgressView().controlSize(.small)
         }
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
           .labelStyle(.iconOnly)
           .controlSize(.small)
       }
@@ -43,7 +43,7 @@
         model.configuration.readiness(of: $0) != .disabled
       }
       if shown.isEmpty {
-        Label("Turn on a provider in Settings › Plugins.", systemImage: "gearshape")
+        Label(L10n.string("Turn on a provider in Settings › Plugins."), systemImage: "gearshape")
           .font(.callout)
           .foregroundStyle(.secondary)
           .lineLimit(1)
@@ -73,7 +73,7 @@
           .textCase(.uppercase)
           .lineLimit(1)
         if case .needsSetup(let what) = model.configuration.readiness(of: provider) {
-          Label("Set \(what) in Settings › Plugins.", systemImage: "gearshape")
+          Label(L10n.format("Set %@ in Settings › Plugins.", what), systemImage: "gearshape")
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -89,8 +89,10 @@
             if reading.windows.isEmpty {
               Text(
                 provider == .cursor
-                  ? "No spend snapshot available. Set a monthly token budget to show local tokens."
-                  : "No active window in the logs."
+                  ? L10n.string(
+                    "No spend snapshot available. Set a monthly token budget to show local tokens."
+                  )
+                  : L10n.string("No active window in the logs.")
               )
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -125,20 +127,20 @@
             .font(.caption)
             .lineLimit(1)
           if isWarning {
-            Label("High", systemImage: "exclamationmark.triangle.fill")
+            Label(L10n.string("High"), systemImage: "exclamationmark.triangle.fill")
               .labelStyle(.titleAndIcon)
               .font(.caption2.weight(.semibold))
               .foregroundStyle(color)
               .lineLimit(1)
               .fixedSize()
-              .accessibilityLabel("Usage is high")
-            Button("Dismiss", action: acknowledge)
+              .accessibilityLabel(L10n.string("Usage is high"))
+            Button(L10n.string("Dismiss"), action: acknowledge)
               .labelStyle(.iconOnly)
               .buttonStyle(.plain)
               .font(.caption2)
               .foregroundStyle(.secondary)
-              .help("Stop showing this warning")
-              .accessibilityLabel("Dismiss warning")
+              .help(L10n.string("Stop showing this warning"))
+              .accessibilityLabel(L10n.string("Dismiss warning"))
           }
           Spacer(minLength: 0)
           Text("\(window.percent)%")
@@ -155,7 +157,7 @@
         .frame(height: 6)
         .accessibilityElement()
         .accessibilityLabel(window.label)
-        .accessibilityValue("\(window.percent) percent used")
+        .accessibilityValue(L10n.format("%lld percent used", window.percent))
         Text(caption)
           .font(.caption2)
           .foregroundStyle(.secondary)
@@ -173,10 +175,12 @@
       var parts: [String] = []
       if let detail = window.detail { parts.append(detail) }
       if fetchedAt.timeIntervalSince(observedAt) > 600 {
-        parts.append("as of \(observedAt.formatted(date: .abbreviated, time: .shortened))")
+        parts.append(
+          L10n.format("as of %@", observedAt.formatted(date: .abbreviated, time: .shortened)))
       }
       if let resetsAt = window.resetsAt {
-        parts.append("resets \(resetsAt.formatted(date: .abbreviated, time: .shortened))")
+        parts.append(
+          L10n.format("resets %@", resetsAt.formatted(date: .abbreviated, time: .shortened)))
       }
       return parts.joined(separator: " · ")
     }

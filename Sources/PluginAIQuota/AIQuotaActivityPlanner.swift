@@ -27,7 +27,7 @@ enum AIQuotaActivityPlanner {
     let suffix = others > 0 ? " +\(others)" : ""
     return LiveActivity(
       key: warningKey,
-      title: "AI quota",
+      title: L10n.string("AI quota"),
       systemImage: "gauge.with.dots.needle.67percent",
       content: .text("\(worst.provider.shortTitle) \(worst.window.percent)%\(suffix)"),
       priority: .timeSensitive

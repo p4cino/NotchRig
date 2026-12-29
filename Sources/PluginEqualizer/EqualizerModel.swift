@@ -413,7 +413,8 @@ final class EqualizerModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: "toggle",
-        title: preferences.isEnabled ? "Disable Equalizer" : "Enable Equalizer",
+        title: preferences.isEnabled
+          ? L10n.string("Disable Equalizer") : L10n.string("Enable Equalizer"),
         keywords: ["eq", "equalizer", "audio", "toggle"],
         systemImage: "slider.horizontal.3"
       ) { [weak self] in
@@ -424,7 +425,7 @@ final class EqualizerModel {
       commands.append(
         PluginCommand(
           key: "preset.\(preset.rawValue)",
-          title: "EQ Preset: \(preset.displayName)",
+          title: L10n.format("EQ Preset: %@", preset.displayName),
           keywords: ["eq", "equalizer", "preset", preset.displayName.lowercased()],
           systemImage: "dial.medium"
         ) { [weak self] in

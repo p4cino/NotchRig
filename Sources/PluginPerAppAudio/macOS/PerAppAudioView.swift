@@ -21,12 +21,12 @@
 
     private var header: some View {
       HStack(spacing: 6) {
-        Label("Per-App Audio", systemImage: "slider.vertical.3")
+        Label(L10n.string("Per-App Audio"), systemImage: "slider.vertical.3")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         Spacer()
         if model.isConnected && !model.preferences.appPreferences.isEmpty {
-          Button("Reset", action: model.resetAll)
+          Button(L10n.string("Reset"), action: model.resetAll)
             .buttonStyle(.notch)
             .controlSize(.mini)
         }
@@ -37,17 +37,18 @@
       VStack(alignment: .leading, spacing: 8) {
         Text(
           model.phase == .connecting
-            ? "Waiting for your answer in the macOS prompt…"
-            : "Press Connect to control per-app volume and mute with Core Audio Process Taps."
+            ? L10n.string("Waiting for your answer in the macOS prompt…")
+            : L10n.string(
+              "Press Connect to control per-app volume and mute with Core Audio Process Taps.")
         )
         .font(.caption)
         .foregroundStyle(.secondary)
         HStack(spacing: 8) {
-          Button("Connect", systemImage: "slider.vertical.3", action: model.connect)
+          Button(L10n.string("Connect"), systemImage: "slider.vertical.3", action: model.connect)
             .buttonStyle(.notchProminent)
             .disabled(model.phase == .connecting)
           if model.connectFailed {
-            Text("Could not start audio capture.")
+            Text(L10n.string("Could not start audio capture."))
               .font(.caption2)
               .foregroundStyle(.red)
           }
@@ -59,14 +60,15 @@
       VStack(alignment: .leading, spacing: 6) {
         if model.isOutputUnsupported {
           Label(
-            "Duplex or virtual output detected; routing paused to protect your microphone.",
+            L10n.string(
+              "Duplex or virtual output detected; routing paused to protect your microphone."),
             systemImage: "exclamationmark.triangle"
           )
           .font(.caption2)
           .foregroundStyle(.orange)
         }
         if model.processes.isEmpty {
-          Text("No audio apps detected yet.")
+          Text(L10n.string("No audio apps detected yet."))
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +98,10 @@
               .frame(width: 16)
           }
           .buttonStyle(.notch)
-          .accessibilityLabel(muted ? "Unmute \(app.displayName)" : "Mute \(app.displayName)")
+          .accessibilityLabel(
+            muted
+              ? L10n.format("Unmute %@", app.displayName)
+              : L10n.format("Mute %@", app.displayName))
 
           Text(app.displayName)
             .font(.caption)
@@ -110,7 +115,7 @@
             ),
             in: 0...1
           )
-          .accessibilityLabel("\(app.displayName) volume")
+          .accessibilityLabel(L10n.format("%@ volume", app.displayName))
 
           Text("\(Int((muted ? 0 : currentVolume * 100).rounded()))%")
             .font(.caption2.monospacedDigit())

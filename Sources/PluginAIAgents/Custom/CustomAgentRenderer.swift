@@ -50,21 +50,25 @@ struct RenderedAgentCommand: Hashable, Sendable {
   /// shell command line or hide anything.
   var displayText: String {
     var lines = [
-      "Executable: \(Self.quoted(executable))", "Working directory: \(Self.quoted(directory))",
+      L10n.format("Executable: %@", Self.quoted(executable)),
+      L10n.format("Working directory: %@", Self.quoted(directory)),
     ]
-    lines.append(arguments.isEmpty ? "Arguments: none" : "Arguments:")
+    lines.append(
+      arguments.isEmpty ? L10n.string("Arguments: none") : L10n.string("Arguments:"))
     for (index, argument) in (displayArguments ?? arguments).enumerated() {
       lines.append("  \(index + 1). \(Self.quoted(argument))")
     }
     lines.append(
       environmentNames.isEmpty
-        ? "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets"
-        : "Environment: PATH, HOME and a few basics, plus "
-          + environmentNames.joined(separator: ", ")
-          + ", plus variables Notch Hub itself sets")
+        ? L10n.string(
+          "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets")
+        : L10n.format(
+          "Environment: PATH, HOME and a few basics, plus %@, plus variables Notch Hub itself sets",
+          environmentNames.joined(separator: ", ")))
     if !cutPlaceholders.isEmpty {
       lines.append(
-        "Too long, so cut: " + cutPlaceholders.map(\.token).joined(separator: ", "))
+        L10n.format(
+          "Too long, so cut: %@", cutPlaceholders.map(\.token).joined(separator: ", ")))
     }
     return lines.joined(separator: "\n")
   }
@@ -77,7 +81,8 @@ struct RenderedAgentCommand: Hashable, Sendable {
     guard scalars.count > displayLimit else { return value }
     var shown = String.UnicodeScalarView()
     shown.append(contentsOf: scalars.prefix(displayLimit))
-    return String(shown) + "[+\(scalars.count - displayLimit) more characters, sent in full]"
+    return String(shown)
+      + L10n.format("[+%@ more characters, sent in full]", String(scalars.count - displayLimit))
   }
 
   /// Hebrew, Arabic and the other scripts written right to left.
@@ -121,7 +126,7 @@ struct RenderedAgentCommand: Hashable, Sendable {
 enum CustomAgentRenderer {
   /// Longer text is cut, so one ticket cannot exceed what the system accepts for one run.
   static let maximumValueBytes = 100_000
-  static let cutMarker = "… [cut by Notch Hub]"
+  static let cutMarker = L10n.string("… [cut by Notch Hub]")
 
   /// Validates the definition and fills in its placeholders.
   ///
@@ -142,7 +147,7 @@ enum CustomAgentRenderer {
     for template in definition.arguments {
       // Already validated, so this cannot fail. It cannot be skipped either.
       guard let segments = try? AgentTemplateParser.parse(template) else {
-        throw .invalidCustomAgent("An argument could not be read.")
+        throw .invalidCustomAgent(L10n.string("An argument could not be read."))
       }
       var argument = ""
       var shown = ""
@@ -159,7 +164,8 @@ enum CustomAgentRenderer {
         // Stops early: a template may repeat a long placeholder many times.
         // Each argument costs its bytes and a terminator, as `ProcessCommand.validate` counts them.
         if totalBytes + argument.utf8.count + 1 > ProcessCommand.maximumArgumentBytes {
-          throw .invalidCustomAgent("The arguments are too long once the ticket text is filled in.")
+          throw .invalidCustomAgent(
+            L10n.string("The arguments are too long once the ticket text is filled in."))
         }
       }
       totalBytes += argument.utf8.count + 1

@@ -11,7 +11,7 @@ public enum MediaRemoteAdapterValidationError: Error, Equatable, Sendable {
   public var message: String {
     switch self {
     case .notConfigured:
-      "MediaRemote adapter paths are not configured."
+      L10n.string("MediaRemote adapter paths are not configured.")
     case .invalidPerl(let reason):
       reason
     case .invalidScript(let reason):
@@ -81,7 +81,7 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
     let perlURL: URL
     do {
       perlURL = try inspect(
-        rawPath: trimmedPerl, label: "Perl", kind: .executableFile, fileManager)
+        rawPath: trimmedPerl, label: L10n.string("Perl"), kind: .executableFile, fileManager)
     } catch {
       return .failure(.invalidPerl(Self.reason(of: error)))
     }
@@ -89,7 +89,8 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
     let scriptURL: URL
     do {
       scriptURL = try inspect(
-        rawPath: trimmedScript, label: "Adapter script", kind: .readableFile, fileManager)
+        rawPath: trimmedScript, label: L10n.string("Adapter script"), kind: .readableFile,
+        fileManager)
     } catch {
       return .failure(.invalidScript(Self.reason(of: error)))
     }
@@ -120,7 +121,7 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
   }
 
   private static func reason(of error: any Error) -> String {
-    (error as? Rejection)?.reason ?? "Path could not be validated."
+    (error as? Rejection)?.reason ?? L10n.string("Path could not be validated.")
   }
 
   private enum ItemKind {
@@ -131,16 +132,16 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
 
   private static func validateRawPath(_ path: String, label: String) -> String? {
     guard !path.isEmpty else {
-      return "\(label) path is required."
+      return L10n.format("%@ path is required.", label)
     }
     if path.utf8.contains(where: { $0 < 0x20 || $0 == 0x7F }) {
-      return "\(label) path contains invalid control characters."
+      return L10n.format("%@ path contains invalid control characters.", label)
     }
     guard path.hasPrefix("/") else {
-      return "\(label) path must be absolute."
+      return L10n.format("%@ path must be absolute.", label)
     }
     if path.split(separator: "/").contains("..") {
-      return "\(label) path cannot contain '..' components."
+      return L10n.format("%@ path cannot contain '..' components.", label)
     }
     return nil
   }
@@ -159,37 +160,38 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
     let resolvedURL = URL(fileURLWithPath: rawPath).standardizedFileURL.resolvingSymlinksInPath()
     let resolvedPath = resolvedURL.path
     if kind == .directory, resolvedURL.pathExtension.lowercased() != "framework" {
-      throw Rejection(reason: "\(label) path must resolve to a .framework directory.")
+      throw Rejection(
+        reason: L10n.format("%@ path must resolve to a .framework directory.", label))
     }
     var isDirectory: ObjCBool = false
     guard fileManager.fileExists(atPath: resolvedPath, isDirectory: &isDirectory) else {
-      throw Rejection(reason: "\(label) does not exist.")
+      throw Rejection(reason: L10n.format("%@ does not exist.", label))
     }
     guard let attributes = try? fileManager.attributesOfItem(atPath: resolvedPath) else {
-      throw Rejection(reason: "\(label) cannot be inspected.")
+      throw Rejection(reason: L10n.format("%@ cannot be inspected.", label))
     }
     let type = attributes[.type] as? FileAttributeType
     switch kind {
     case .directory:
       guard isDirectory.boolValue, type == .typeDirectory else {
-        throw Rejection(reason: "\(label) must be a directory.")
+        throw Rejection(reason: L10n.format("%@ must be a directory.", label))
       }
       guard fileManager.isReadableFile(atPath: resolvedPath) else {
-        throw Rejection(reason: "\(label) is not readable.")
+        throw Rejection(reason: L10n.format("%@ is not readable.", label))
       }
     case .readableFile:
       guard !isDirectory.boolValue, type == .typeRegular else {
-        throw Rejection(reason: "\(label) must be a regular file.")
+        throw Rejection(reason: L10n.format("%@ must be a regular file.", label))
       }
       guard fileManager.isReadableFile(atPath: resolvedPath) else {
-        throw Rejection(reason: "\(label) is not readable.")
+        throw Rejection(reason: L10n.format("%@ is not readable.", label))
       }
     case .executableFile:
       guard !isDirectory.boolValue, type == .typeRegular else {
-        throw Rejection(reason: "\(label) must be a regular file.")
+        throw Rejection(reason: L10n.format("%@ must be a regular file.", label))
       }
       guard fileManager.isExecutableFile(atPath: resolvedPath) else {
-        throw Rejection(reason: "\(label) is not executable.")
+        throw Rejection(reason: L10n.format("%@ is not executable.", label))
       }
     }
     if let reason = trustFailure(attributes, label: label) {
@@ -198,9 +200,11 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
 
     let parentPath = resolvedURL.deletingLastPathComponent().path
     guard let parentAttributes = try? fileManager.attributesOfItem(atPath: parentPath) else {
-      throw Rejection(reason: "\(label) parent directory cannot be inspected.")
+      throw Rejection(reason: L10n.format("%@ parent directory cannot be inspected.", label))
     }
-    if let reason = trustFailure(parentAttributes, label: "\(label) parent directory") {
+    if let reason = trustFailure(
+      parentAttributes, label: L10n.format("%@ parent directory", label))
+    {
       throw Rejection(reason: reason)
     }
     return resolvedURL
@@ -220,21 +224,24 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
     guard fileManager.fileExists(atPath: binaryPath, isDirectory: &isDirectory),
       !isDirectory.boolValue
     else {
-      return "MediaRemoteAdapter.framework does not contain its \(stem) binary."
+      return L10n.format("MediaRemoteAdapter.framework does not contain its %@ binary.", stem)
     }
     guard let attributes = try? fileManager.attributesOfItem(atPath: binaryPath),
       (attributes[.type] as? FileAttributeType) == .typeRegular
     else {
-      return "MediaRemoteAdapter.framework binary must be a regular file."
+      return L10n.string("MediaRemoteAdapter.framework binary must be a regular file.")
     }
-    if let reason = trustFailure(attributes, label: "MediaRemoteAdapter.framework binary") {
+    if let reason = trustFailure(
+      attributes, label: L10n.string("MediaRemoteAdapter.framework binary"))
+    {
       return reason
     }
     let parent = URL(fileURLWithPath: binaryPath).deletingLastPathComponent().path
     guard let parentAttributes = try? fileManager.attributesOfItem(atPath: parent) else {
-      return "MediaRemoteAdapter.framework binary directory cannot be inspected."
+      return L10n.string("MediaRemoteAdapter.framework binary directory cannot be inspected.")
     }
-    return trustFailure(parentAttributes, label: "MediaRemoteAdapter.framework binary directory")
+    return trustFailure(
+      parentAttributes, label: L10n.string("MediaRemoteAdapter.framework binary directory"))
   }
 
   /// Rejects items that someone other than the current user or root could modify.
@@ -245,12 +252,12 @@ public struct MediaRemoteAdapterConfiguration: Equatable, Sendable {
     guard let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value,
       owner == getuid() || owner == 0
     else {
-      return "\(label) must be owned by the current user or root."
+      return L10n.format("%@ must be owned by the current user or root.", label)
     }
     guard let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue,
       permissions & 0o022 == 0
     else {
-      return "\(label) must not be writable by group or others."
+      return L10n.format("%@ must not be writable by group or others.", label)
     }
     return nil
   }

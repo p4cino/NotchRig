@@ -16,7 +16,7 @@
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .notchCard()
         if case .loaded(.synced) = model.loadState {
-          Text("Lyrics from LRCLIB (HTTPS)")
+          Text(L10n.string("Lyrics from LRCLIB (HTTPS)"))
             .font(.caption2)
             .foregroundStyle(.tertiary)
         }
@@ -26,21 +26,24 @@
     }
 
     private var refreshButton: some View {
-      Button("Refresh Lyrics", systemImage: "arrow.clockwise") {
+      Button(L10n.string("Refresh Lyrics"), systemImage: "arrow.clockwise") {
         model.refresh()
       }
       .disabled(model.activeQuery == nil || model.loadState == .loading)
-      .help("Refresh Lyrics")
+      .help(L10n.string("Refresh Lyrics"))
     }
 
     private var popOutButton: some View {
       Button(
-        model.isPopOutOpen ? "Close Lyrics Window" : "Open Lyrics Window",
+        model.isPopOutOpen
+          ? L10n.string("Close Lyrics Window") : L10n.string("Open Lyrics Window"),
         systemImage: model.isPopOutOpen ? "pip.exit" : "pip.enter"
       ) {
         model.togglePopOut()
       }
-      .help(model.isPopOutOpen ? "Close Lyrics Window" : "Open Lyrics Window")
+      .help(
+        model.isPopOutOpen
+          ? L10n.string("Close Lyrics Window") : L10n.string("Open Lyrics Window"))
     }
   }
 
@@ -52,7 +55,7 @@
     var body: some View {
       HStack(spacing: 8) {
         VStack(alignment: .leading, spacing: 1) {
-          Text(query?.title ?? "Lyrics")
+          Text(query?.title ?? L10n.string("Lyrics"))
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
             .lineLimit(1)
@@ -84,10 +87,10 @@
       switch model.loadState {
       case .idle:
         centeredState {
-          Text("Play a track to see synced lyrics")
+          Text(L10n.string("Play a track to see synced lyrics"))
             .font(.callout.weight(.medium))
             .foregroundStyle(.primary)
-          Text("Active track metadata is sent over HTTPS to LRCLIB.")
+          Text(L10n.string("Active track metadata is sent over HTTPS to LRCLIB."))
             .font(.caption)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -97,7 +100,7 @@
           HStack(spacing: 8) {
             ProgressView()
               .controlSize(.small)
-            Text("Loading lyrics from LRCLIB…")
+            Text(L10n.string("Loading lyrics from LRCLIB…"))
               .font(.callout)
               .foregroundStyle(.secondary)
           }
@@ -108,24 +111,24 @@
             .font(.callout)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-          Button("Try Again") {
+          Button(L10n.string("Try Again")) {
             model.refresh()
           }
           .buttonStyle(.notchProminent)
         }
       case .loaded(.instrumental):
         centeredState {
-          Label("Instrumental track", systemImage: "music.note")
+          Label(L10n.string("Instrumental track"), systemImage: "music.note")
             .font(.callout)
             .foregroundStyle(.secondary)
         }
       case .loaded(.notFound):
         centeredState {
-          Text("No lyrics found on LRCLIB")
+          Text(L10n.string("No lyrics found on LRCLIB"))
             .font(.callout)
             .foregroundStyle(.secondary)
           if model.activeQuery != nil {
-            Button("Try Again") {
+            Button(L10n.string("Try Again")) {
               model.refresh()
             }
             .buttonStyle(.notchProminent)
@@ -147,7 +150,7 @@
 
     private func plainLyricsView(_ lines: [String]) -> some View {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Unsynced lyrics · LRCLIB")
+        Text(L10n.string("Unsynced lyrics · LRCLIB"))
           .font(.caption)
           .foregroundStyle(.secondary)
         ScrollView {
@@ -169,7 +172,7 @@
     private func syncedLyricsView(_ displayLines: [LyricLine]) -> some View {
       if displayLines.isEmpty {
         centeredState {
-          Label("Instrumental track", systemImage: "music.note")
+          Label(L10n.string("Instrumental track"), systemImage: "music.note")
             .font(.callout)
             .foregroundStyle(.secondary)
         }

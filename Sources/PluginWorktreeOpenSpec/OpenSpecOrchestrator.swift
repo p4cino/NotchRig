@@ -16,9 +16,9 @@ enum OpenSpecError: UserFacingError, Hashable, Sendable {
   var description: String {
     switch self {
     case .unsupportedVersion(let version):
-      "OpenSpec 2.4 or later is required, but “\(version)” is installed."
+      L10n.format("OpenSpec 2.4 or later is required, but “%@” is installed.", version)
     case .missingProposal(let name):
-      "The agent finished without creating the OpenSpec change “\(name)”."
+      L10n.format("The agent finished without creating the OpenSpec change “%@”.", name)
     }
   }
 }

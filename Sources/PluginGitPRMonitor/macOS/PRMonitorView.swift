@@ -18,7 +18,7 @@
 
     private var header: some View {
       HStack(spacing: 8) {
-        Text(isGitLab ? "Merge Requests" : "Pull Requests")
+        Text(isGitLab ? L10n.string("Merge Requests") : L10n.string("Pull Requests"))
           .font(.subheadline.weight(.semibold))
           .lineLimit(1)
         if let summary {
@@ -32,7 +32,7 @@
         if model.state == .loading {
           ProgressView().controlSize(.small)
         }
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
           .labelStyle(.iconOnly)
           .disabled(model.state == .loading)
       }
@@ -59,20 +59,23 @@
     @ViewBuilder private var content: some View {
       if !model.configuration.isConnected {
         message(
-          "Add a \(model.configuration.provider.title) token in Settings › Plugins.",
+          L10n.format("Add a %@ token in Settings › Plugins.", model.configuration.provider.title),
           systemImage: "gearshape")
       } else if let snapshot = model.snapshot {
         if snapshot.authored.isEmpty && snapshot.reviewRequests.isEmpty {
           message(
-            isGitLab ? "No open merge requests." : "No open pull requests.",
+            isGitLab
+              ? L10n.string("No open merge requests.") : L10n.string("No open pull requests."),
             systemImage: "checkmark.circle")
         } else {
           ScrollView {
             VStack(alignment: .leading, spacing: 12) {
               section(
-                isGitLab ? "Your merge requests" : "Your pull requests",
+                isGitLab
+                  ? L10n.string("Your merge requests") : L10n.string("Your pull requests"),
                 snapshot.authored, isReviewList: false)
-              section("Review requested", snapshot.reviewRequests, isReviewList: true)
+              section(
+                L10n.string("Review requested"), snapshot.reviewRequests, isReviewList: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -87,7 +90,7 @@
     }
 
     private func section(
-      _ title: LocalizedStringKey, _ pullRequests: [PullRequest], isReviewList: Bool
+      _ title: String, _ pullRequests: [PullRequest], isReviewList: Bool
     ) -> some View {
       VStack(alignment: .leading, spacing: 4) {
         if !pullRequests.isEmpty {
@@ -120,9 +123,9 @@
       let failing = authored.count { $0.ci == .failing }
       let running = authored.count { $0.ci == .pending }
       var parts: [String] = []
-      if failing > 0 { parts.append("\(failing) failing") }
-      if running > 0 { parts.append("\(running) running") }
-      if parts.isEmpty, !authored.isEmpty { parts.append("No failing checks") }
+      if failing > 0 { parts.append(L10n.format("%lld failing", failing)) }
+      if running > 0 { parts.append(L10n.format("%lld running", running)) }
+      if parts.isEmpty, !authored.isEmpty { parts.append(L10n.string("No failing checks")) }
       return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
   }
@@ -143,7 +146,7 @@
               .fill(.blue)
               .frame(width: 6, height: 6)
               .accessibilityElement()
-              .accessibilityLabel("New")
+              .accessibilityLabel(L10n.string("New"))
           }
           Text(pullRequest.title)
             .lineLimit(1)
@@ -159,10 +162,10 @@
             .frame(maxWidth: 220, alignment: .trailing)
             .help(pullRequest.ref.id)
           if pullRequest.isDraft {
-            badge("Draft", color: .secondary)
+            badge(L10n.string("Draft"), color: .secondary)
           }
           if pullRequest.hasConflicts {
-            badge("Conflicts", color: .orange)
+            badge(L10n.string("Conflicts"), color: .orange)
           }
         }
         .contentShape(Rectangle())
@@ -208,10 +211,10 @@
 
     private var ciLabel: String {
       switch pullRequest.ci {
-      case .failing: "CI failing"
-      case .pending: "CI running"
-      case .passing: "CI passing"
-      case .none: "no checks"
+      case .failing: L10n.string("CI failing")
+      case .pending: L10n.string("CI running")
+      case .passing: L10n.string("CI passing")
+      case .none: L10n.string("no checks")
       }
     }
   }

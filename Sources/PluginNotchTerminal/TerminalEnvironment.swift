@@ -95,10 +95,11 @@ struct TerminalEnvironment: Sendable {
   ) throws(TerminalEnvironmentError) -> String {
     let trimmed = workingDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
-      throw .invalidWorkingDirectory(reason: "Working directory cannot be empty.")
+      throw .invalidWorkingDirectory(reason: L10n.string("Working directory cannot be empty."))
     }
     guard !trimmed.utf8.contains(0), !trimmed.contains("\n"), !trimmed.contains("\r") else {
-      throw .invalidWorkingDirectory(reason: "Working directory contains invalid characters.")
+      throw .invalidWorkingDirectory(
+        reason: L10n.string("Working directory contains invalid characters."))
     }
 
     let expanded: String
@@ -112,10 +113,12 @@ struct TerminalEnvironment: Sendable {
     }
 
     guard expanded.hasPrefix("/") else {
-      throw .invalidWorkingDirectory(reason: "Working directory must be an absolute path.")
+      throw .invalidWorkingDirectory(
+        reason: L10n.string("Working directory must be an absolute path."))
     }
     guard validator.isExistingDirectory(path: expanded) else {
-      throw .invalidWorkingDirectory(reason: "Working directory does not exist or is not a folder.")
+      throw .invalidWorkingDirectory(
+        reason: L10n.string("Working directory does not exist or is not a folder."))
     }
     return expanded
   }

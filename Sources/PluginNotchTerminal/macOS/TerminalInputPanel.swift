@@ -55,7 +55,7 @@
         HStack(spacing: 8) {
           Image(systemName: "terminal")
             .foregroundStyle(.secondary)
-          TextField("Command (e.g. git status)", text: $command)
+          TextField(L10n.string("Command (e.g. git status)"), text: $command)
             .textFieldStyle(.plain)
             .font(.system(.body, design: .monospaced))
             .focused($isFocused)
@@ -64,11 +64,14 @@
 
         HStack(spacing: 8) {
           if shellModeEnabled {
-            Label("Shell Mode (/bin/zsh -c)", systemImage: "exclamationmark.triangle.fill")
-              .font(.caption2.weight(.semibold))
-              .foregroundStyle(.orange)
+            Label(
+              L10n.string("Shell Mode (/bin/zsh -c)"),
+              systemImage: "exclamationmark.triangle.fill"
+            )
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.orange)
           } else {
-            Label("Direct argv", systemImage: "lock.shield")
+            Label(L10n.string("Direct argv"), systemImage: "lock.shield")
               .font(.caption2)
               .foregroundStyle(.secondary)
           }

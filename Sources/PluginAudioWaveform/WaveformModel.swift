@@ -191,8 +191,8 @@ final class WaveformModel {
     if let desiredSpec {
       let title =
         switch desiredSpec.source {
-        case .decorative: "Decorative Visualizer"
-        case .live: "Audio Visualizer"
+        case .decorative: L10n.string("Decorative Visualizer")
+        case .live: L10n.string("Audio Visualizer")
         }
       context.publish(
         LiveActivity(

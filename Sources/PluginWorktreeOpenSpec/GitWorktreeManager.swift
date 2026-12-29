@@ -19,13 +19,16 @@ enum WorktreeError: UserFacingError, Hashable, Sendable {
 
   var description: String {
     switch self {
-    case .notARepository(let path): "“\(path)” is not a Git repository."
-    case .pathOccupied(let path): "“\(path)” already exists and is not a worktree of this repo."
+    case .notARepository(let path): L10n.format("“%@” is not a Git repository.", path)
+    case .pathOccupied(let path):
+      L10n.format("“%@” already exists and is not a worktree of this repo.", path)
     case .unexpectedBranch(let branch):
-      "The worktree is on “\(branch)”, which does not belong to this ticket."
-    case .uncommittedChanges(let count): "The worktree has \(count) uncommitted changes."
+      L10n.format("The worktree is on “%@”, which does not belong to this ticket.", branch)
+    case .uncommittedChanges(let count):
+      L10n.format("The worktree has %lld uncommitted changes.", count)
     case .unsafeCopy(let file):
-      "“\(file)” was not copied: Git does not ignore it, or it leads outside the repository."
+      L10n.format(
+        "“%@” was not copied: Git does not ignore it, or it leads outside the repository.", file)
     }
   }
 }
@@ -159,7 +162,7 @@ struct GitWorktreeManager: Sendable {
     guard let branch = registration.branch.flatMap(GitBranchName.init), branch.belongs(to: key)
     else {
       throw WorktreeError.unexpectedBranch(
-        (registration.branch ?? "a detached HEAD").sanitizedForDisplay)
+        (registration.branch ?? L10n.string("a detached HEAD")).sanitizedForDisplay)
     }
     return Worktree(key: key, directory: directory, branch: branch)
   }

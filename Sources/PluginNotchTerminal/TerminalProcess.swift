@@ -27,11 +27,11 @@ enum TerminalLaunchError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .spawnFailed(let code):
-      "Failed to launch process (errno \(code))."
+      L10n.format("Failed to launch process (errno %d).", code)
     case .pipeFailed(let code):
-      "Failed to create output pipe (errno \(code))."
+      L10n.format("Failed to create output pipe (errno %d).", code)
     case .alreadyFinished:
-      "Process has already finished."
+      L10n.string("Process has already finished.")
     }
   }
 }

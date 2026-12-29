@@ -54,7 +54,7 @@ public enum BrowserPreference: String, CaseIterable, Codable, Identifiable, Send
 
   public var displayName: String {
     switch self {
-    case .automatic: "Automatic (first running)"
+    case .automatic: L10n.string("Automatic (first running)")
     case .safari: YouTubeMusicBrowser.safari.displayName
     case .chrome: YouTubeMusicBrowser.chrome.displayName
     case .brave: YouTubeMusicBrowser.brave.displayName
@@ -87,11 +87,11 @@ public enum MiniPlayerEdge: String, CaseIterable, Codable, Identifiable, Sendabl
 
   public var displayName: String {
     switch self {
-    case .dock: "Near Dock"
-    case .bottomLeft: "Bottom Left"
-    case .bottomRight: "Bottom Right"
-    case .topLeft: "Top Left"
-    case .topRight: "Top Right"
+    case .dock: L10n.string("Near Dock")
+    case .bottomLeft: L10n.string("Bottom Left")
+    case .bottomRight: L10n.string("Bottom Right")
+    case .topLeft: L10n.string("Top Left")
+    case .topRight: L10n.string("Top Right")
     }
   }
 }
@@ -151,12 +151,12 @@ public enum MediaRemoteAdapterStatus: Equatable, Sendable {
 
   public var summary: String {
     switch self {
-    case .disabled: "Disabled"
-    case .notConfigured: "Not configured"
-    case .invalidConfiguration(let reason): "Invalid path: \(reason)"
-    case .waitingForMedia: "Ready — waiting for playback"
-    case .active(let sourceName): "Active (\(sourceName))"
-    case .failed(let reason): "Stopped: \(reason)"
+    case .disabled: L10n.string("Disabled")
+    case .notConfigured: L10n.string("Not configured")
+    case .invalidConfiguration(let reason): L10n.format("Invalid path: %@", reason)
+    case .waitingForMedia: L10n.string("Ready — waiting for playback")
+    case .active(let sourceName): L10n.format("Active (%@)", sourceName)
+    case .failed(let reason): L10n.format("Stopped: %@", reason)
     }
   }
 }

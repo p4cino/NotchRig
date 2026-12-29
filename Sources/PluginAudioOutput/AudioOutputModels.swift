@@ -51,12 +51,12 @@ extension AudioOutputTransport {
   /// The small label next to a device's name.
   var title: String {
     switch self {
-    case .builtIn: "Built-in"
-    case .bluetooth: "Bluetooth"
-    case .usb: "USB"
-    case .hdmi: "HDMI"
-    case .airPlay: "AirPlay"
-    case .virtual, .other: "Virtual"
+    case .builtIn: L10n.string("Built-in")
+    case .bluetooth: L10n.string("Bluetooth")
+    case .usb: L10n.string("USB")
+    case .hdmi: L10n.string("HDMI")
+    case .airPlay: L10n.string("AirPlay")
+    case .virtual, .other: L10n.string("Virtual")
     }
   }
 
@@ -111,8 +111,8 @@ enum AudioOutputError: Error, Hashable, Sendable {
   /// One line for the view.
   var message: String {
     switch self {
-    case .deviceNotFound: "That output is no longer available."
-    case .failed(let status): "macOS refused the change (\(status))."
+    case .deviceNotFound: L10n.string("That output is no longer available.")
+    case .failed(let status): L10n.format("macOS refused the change (%d).", status)
     }
   }
 }

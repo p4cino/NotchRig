@@ -10,7 +10,7 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 0) {
-        Label("Audio Waveform", systemImage: "waveform")
+        Label(L10n.string("Audio Waveform"), systemImage: "waveform")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
           // Symbols differ in height; a fixed row keeps the card from shifting between states.
@@ -69,43 +69,49 @@
     private var statusText: String {
       switch model.phase {
       case .notConnected:
-        "Press Connect to let Notch Hub listen to system audio."
+        L10n.string("Press Connect to let Notch Hub listen to system audio.")
       case .connecting:
-        "Waiting for your answer in the macOS prompt…"
+        L10n.string("Waiting for your answer in the macOS prompt…")
       case .hidden:
-        "Waveform is paused while hidden."
+        L10n.string("Waveform is paused while hidden.")
       case .paused:
-        "No supported player is playing. The waveform resumes when one does."
+        L10n.string("No supported player is playing. The waveform resumes when one does.")
       case .capturing:
         if model.showsSilenceHint {
-          "No audio received. Check System Settings › Privacy & Security › Screen & System Audio Recording"
+          L10n.string(
+            "No audio received. Check System Settings › Privacy & Security › Screen & System Audio Recording"
+          )
         } else if model.levels.allSatisfy({ $0 == 0 }) {
-          "Waiting for audio"
+          L10n.string("Waiting for audio")
         } else {
-          "Listening to system audio"
+          L10n.string("Listening to system audio")
         }
       case .failed:
-        "Audio capture could not start. It tries again when you reopen the notch."
+        L10n.string("Audio capture could not start. It tries again when you reopen the notch.")
       }
     }
 
     @ViewBuilder private var actions: some View {
       switch model.phase {
       case .notConnected, .connecting:
-        Button("Connect", systemImage: "waveform", action: model.connect)
+        Button(L10n.string("Connect"), systemImage: "waveform", action: model.connect)
           .buttonStyle(.notchProminent)
           .disabled(model.phase == .connecting)
         if model.connectFailed {
-          Text("Could not start audio capture.")
+          Text(L10n.string("Could not start audio capture."))
             .font(.caption2)
             .foregroundStyle(.red)
         }
       case .capturing where model.showsSilenceHint:
-        Button("Open Settings", systemImage: "gearshape", action: model.openPrivacySettings)
-          .buttonStyle(.notchProminent)
+        Button(
+          L10n.string("Open Settings"), systemImage: "gearshape", action: model.openPrivacySettings
+        )
+        .buttonStyle(.notchProminent)
       case .failed:
-        Button("Open Settings", systemImage: "gearshape", action: model.openPrivacySettings)
-          .buttonStyle(.notch)
+        Button(
+          L10n.string("Open Settings"), systemImage: "gearshape", action: model.openPrivacySettings
+        )
+        .buttonStyle(.notch)
       case .hidden, .paused, .capturing:
         EmptyView()
       }

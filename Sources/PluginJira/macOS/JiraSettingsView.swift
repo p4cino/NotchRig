@@ -7,17 +7,23 @@
     @State private var token = ""
 
     var body: some View {
-      TextField("Site", text: $model.configuration.site, prompt: Text("example.atlassian.net"))
-      TextField("Email", text: $model.configuration.email, prompt: Text("you@example.com"))
-      LabeledContent("API token") {
-        SecureField("API token", text: $token, prompt: Text("Stored in the Keychain"))
-          .labelsHidden()
-        Button("Save") {
+      TextField(
+        L10n.string("Site"), text: $model.configuration.site,
+        prompt: Text("example.atlassian.net"))
+      TextField(
+        L10n.string("Email"), text: $model.configuration.email, prompt: Text("you@example.com"))
+      LabeledContent(L10n.string("API token")) {
+        SecureField(
+          L10n.string("API token"), text: $token,
+          prompt: Text(L10n.string("Stored in the Keychain"))
+        )
+        .labelsHidden()
+        Button(L10n.string("Save")) {
           model.saveToken(token)
           token = ""
         }
         .disabled(token.isEmpty || model.configuration.account == nil)
-        Button("Remove", role: .destructive, action: model.removeToken)
+        Button(L10n.string("Remove"), role: .destructive, action: model.removeToken)
           .disabled(model.configuration.account == nil)
       }
       if let notice = model.notice {
@@ -26,14 +32,15 @@
           .foregroundStyle(.secondary)
       }
       TextField(
-        "Filter (JQL)", text: $model.configuration.jql, prompt: Text(JiraConfiguration.defaultJQL),
+        L10n.string("Filter (JQL)"), text: $model.configuration.jql,
+        prompt: Text(JiraConfiguration.defaultJQL),
         axis: .vertical)
       Toggle(isOn: $model.configuration.transitionsOnRun) {
-        Text("Change the ticket's status when a run starts")
-        Text("Off by default. Notch Hub never changes a ticket otherwise.")
+        Text(L10n.string("Change the ticket's status when a run starts"))
+        Text(L10n.string("Off by default. Notch Hub never changes a ticket otherwise."))
       }
       if model.configuration.transitionsOnRun {
-        TextField("New status", text: $model.configuration.transitionName)
+        TextField(L10n.string("New status"), text: $model.configuration.transitionName)
       }
     }
   }

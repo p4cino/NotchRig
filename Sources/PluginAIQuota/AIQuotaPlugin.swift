@@ -13,9 +13,10 @@ import PluginKeychain
 public final class AIQuotaPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.aiquota"),
-    name: "AI Quota",
-    shortName: "AI Quota",
-    summary: "Usage and limits of your AI coding tools, with a warning before one runs out.",
+    name: L10n.string("AI Quota"),
+    shortName: L10n.string("AI Quota"),
+    summary: L10n.string(
+      "Usage and limits of your AI coding tools, with a warning before one runs out."),
     category: .developer,
     systemImage: "gauge.with.dots.needle.67percent",
     isEnabledByDefault: false,

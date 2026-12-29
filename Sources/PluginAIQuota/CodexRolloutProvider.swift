@@ -84,19 +84,25 @@ enum RolloutParser {
     let (id, label) = identity(minutes: minutes, fallback: name)
     return QuotaWindow(
       id: id, label: label, usedFraction: percent / 100, resetsAt: resetsAt,
-      detail: "\(quotaNumber(min(max(percent, 0), 999)))% of the \(label.lowercased()) limit")
+      detail: L10n.format(
+        "%1$@%% of the %2$@ limit", quotaNumber(min(max(percent, 0), 999)), label.lowercased()))
   }
 
   private static func identity(minutes: Int?, fallback: String) -> (id: String, label: String) {
     guard let minutes else {
-      return (fallback, fallback == "primary" ? "Short window" : "Long window")
+      return (
+        fallback,
+        fallback == "primary" ? L10n.string("Short window") : L10n.string("Long window")
+      )
     }
     switch minutes {
-    case 300: return ("5h", "5-hour")
-    case 10080: return ("weekly", "Weekly")
-    case _ where minutes % 1440 == 0: return ("\(minutes)m", "\(minutes / 1440)-day")
-    case _ where minutes % 60 == 0: return ("\(minutes)m", "\(minutes / 60)-hour")
-    default: return ("\(minutes)m", "\(minutes)-minute")
+    case 300: return ("5h", L10n.string("5-hour"))
+    case 10080: return ("weekly", L10n.string("Weekly"))
+    case _ where minutes % 1440 == 0:
+      return ("\(minutes)m", L10n.format("%lld-day", minutes / 1440))
+    case _ where minutes % 60 == 0:
+      return ("\(minutes)m", L10n.format("%lld-hour", minutes / 60))
+    default: return ("\(minutes)m", L10n.format("%lld-minute", minutes))
     }
   }
 
@@ -136,7 +142,7 @@ struct CodexRolloutProvider: QuotaProvider {
 
   func fetch(now: Date) async throws -> QuotaReading {
     guard AIQuotaConfiguration.isUsableDirectory(directory) else {
-      throw QuotaError.notConfigured("the Codex log folder")
+      throw QuotaError.notConfigured(L10n.string("the Codex log folder"))
     }
     let tails = try await source.recentTails(in: directory, limit: RolloutLimits.files)
     try Task.checkCancellation()
@@ -149,7 +155,9 @@ struct CodexRolloutProvider: QuotaProvider {
     }
     guard let newest else {
       throw QuotaError.noData(
-        "The Codex logs hold no rate limits. Only sessions signed in with a ChatGPT plan record them."
+        L10n.string(
+          "The Codex logs hold no rate limits. Only sessions signed in with a ChatGPT plan record them."
+        )
       )
     }
     // A window that ended since the last event has started over; what the log says is history.

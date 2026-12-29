@@ -60,7 +60,7 @@
         backing: .buffered,
         defer: true
       )
-      created.title = "Lyrics"
+      created.title = L10n.string("Lyrics")
       created.titlebarAppearsTransparent = true
       created.appearance = NSAppearance(named: .darkAqua)
       created.backgroundColor = .clear
@@ -114,25 +114,26 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 12) {
         LyricsHeaderView(query: model.activeQuery) {
-          Button("Refresh Lyrics", systemImage: "arrow.clockwise") {
+          Button(L10n.string("Refresh Lyrics"), systemImage: "arrow.clockwise") {
             model.refresh()
           }
           .disabled(model.activeQuery == nil || model.loadState == .loading)
-          .help("Refresh Lyrics")
+          .help(L10n.string("Refresh Lyrics"))
 
           Button(
-            state.isPinned ? "Unpin Window" : "Keep Window on Top",
+            state.isPinned ? L10n.string("Unpin Window") : L10n.string("Keep Window on Top"),
             systemImage: state.isPinned ? "pin.fill" : "pin"
           ) {
             onTogglePin()
           }
-          .help(state.isPinned ? "Unpin Window" : "Keep Window on Top")
+          .help(
+            state.isPinned ? L10n.string("Unpin Window") : L10n.string("Keep Window on Top"))
         }
 
         LyricsContentBody(model: model)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-        Text("Lyrics from LRCLIB (HTTPS)")
+        Text(L10n.string("Lyrics from LRCLIB (HTTPS)"))
           .font(.caption2)
           .foregroundStyle(.secondary)
       }

@@ -9,10 +9,11 @@ import NotchPluginSDK
 public final class AIAgentsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.ai-agents"),
-    name: "AI Agents",
-    shortName: "Agents",
-    summary:
-      "Claude Code, Cursor, Antigravity, Codex and your own CLIs with live progress, Approve and Deny.",
+    name: L10n.string("AI Agents"),
+    shortName: L10n.string("Agents"),
+    summary: L10n.string(
+      "Claude Code, Cursor, Antigravity, Codex and your own CLIs with live progress, Approve and Deny."
+    ),
     category: .developer,
     systemImage: "sparkles",
     isEnabledByDefault: false,

@@ -5,51 +5,59 @@
     let model: WaveformModel
 
     var body: some View {
-      LabeledContent("Status", value: statusText)
+      LabeledContent(L10n.string("Status"), value: statusText)
       if model.isConnected {
-        Button("Disconnect", action: model.disconnect)
+        Button(L10n.string("Disconnect"), action: model.disconnect)
       } else {
-        Button("Connect", action: model.connect)
+        Button(L10n.string("Connect"), action: model.connect)
           .disabled(model.phase == .connecting)
       }
       Picker(
-        "Compact Visualizer",
+        L10n.string("Compact Visualizer"),
         selection: Binding(
           get: { model.compactVisualizerMode },
           set: { model.setCompactVisualizerMode($0) }
         )
       ) {
-        Text("Off").tag(CompactVisualizerMode.off)
-        Text("Decorative").tag(CompactVisualizerMode.decorative)
-        Text("Live levels").tag(CompactVisualizerMode.live)
+        Text(L10n.string("Off")).tag(CompactVisualizerMode.off)
+        Text(L10n.string("Decorative")).tag(CompactVisualizerMode.decorative)
+        Text(L10n.string("Live levels")).tag(CompactVisualizerMode.live)
       }
       Text(compactVisualizerDescription)
         .font(.caption)
         .foregroundStyle(.secondary)
-      Button("Open Privacy Settings…", action: model.openPrivacySettings)
+      Button(L10n.string("Open Privacy Settings…"), action: model.openPrivacySettings)
     }
 
     private var statusText: String {
       switch model.phase {
-      case .notConnected: "Not connected"
-      case .connecting: "Waiting for your answer"
-      case .hidden, .paused: "Connected, idle"
-      case .capturing: "Listening"
-      case .failed: "Could not start"
+      case .notConnected: L10n.string("Not connected")
+      case .connecting: L10n.string("Waiting for your answer")
+      case .hidden, .paused: L10n.string("Connected, idle")
+      case .capturing: L10n.string("Listening")
+      case .failed: L10n.string("Could not start")
       }
     }
 
     private var compactVisualizerDescription: String {
       switch model.compactVisualizerMode {
       case .off:
-        "Compact visualizer is off. No background audio capture or animation runs while collapsed."
+        L10n.string(
+          "Compact visualizer is off. No background audio capture or animation runs while collapsed."
+        )
       case .decorative:
-        "Decorative visualizer (not real audio levels). Animates from playback state only with near-zero CPU."
+        L10n.string(
+          "Decorative visualizer (not real audio levels). Animates from playback state only with near-zero CPU."
+        )
       case .live:
         if model.isConnected {
-          "Battery note: keeping live levels active while playback continues with the notch collapsed keeps the system audio tap running for the whole track. Silence shows flat bars."
+          L10n.string(
+            "Battery note: keeping live levels active while playback continues with the notch collapsed keeps the system audio tap running for the whole track. Silence shows flat bars."
+          )
         } else {
-          "Press Connect first to allow System Audio Recording. Battery note: live levels keep the system audio tap running during playback. Silence shows flat bars."
+          L10n.string(
+            "Press Connect first to allow System Audio Recording. Battery note: live levels keep the system audio tap running during playback. Silence shows flat bars."
+          )
         }
       }
     }

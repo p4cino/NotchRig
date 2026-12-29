@@ -5,42 +5,44 @@
     @Bindable var settings: YouTubeMusicSettings
 
     var body: some View {
-      Picker("Browser", selection: $settings.values.browserPreference) {
+      Picker(L10n.string("Browser"), selection: $settings.values.browserPreference) {
         ForEach(BrowserPreference.allCases) { preference in
           Text(preference.displayName).tag(preference)
         }
       }
       Toggle(isOn: $settings.values.isMiniPlayerEnabled) {
-        Text("Show floating mini-player")
-        Text("Displays a compact non-activating player near the Dock or screen edge.")
+        Text(L10n.string("Show floating mini-player"))
+        Text(L10n.string("Displays a compact non-activating player near the Dock or screen edge."))
       }
       if settings.values.isMiniPlayerEnabled {
-        Picker("Mini-player position", selection: $settings.values.miniPlayerEdge) {
+        Picker(L10n.string("Mini-player position"), selection: $settings.values.miniPlayerEdge) {
           ForEach(MiniPlayerEdge.allCases) { edge in
             Text(edge.displayName).tag(edge)
           }
         }
       }
       Toggle(isOn: $settings.values.isMediaRemoteFallbackEnabled) {
-        Text("Enable MediaRemote adapter fallback")
+        Text(L10n.string("Enable MediaRemote adapter fallback"))
         Text(
-          "Optional external ungive/mediaremote-adapter helper for generic Now Playing sources. Never downloads binaries or links private frameworks."
+          L10n.string(
+            "Optional external ungive/mediaremote-adapter helper for generic Now Playing sources. Never downloads binaries or links private frameworks."
+          )
         )
       }
       if settings.values.isMediaRemoteFallbackEnabled {
         TextField(
-          "Adapter script path",
+          L10n.string("Adapter script path"),
           text: $settings.values.mediaRemoteScriptPath,
-          prompt: Text("/path/to/mediaremote-adapter.pl")
+          prompt: Text(L10n.string("/path/to/mediaremote-adapter.pl"))
         )
         .autocorrectionDisabled()
         TextField(
-          "Adapter framework path",
+          L10n.string("Adapter framework path"),
           text: $settings.values.mediaRemoteFrameworkPath,
-          prompt: Text("/path/to/MediaRemoteAdapter.framework")
+          prompt: Text(L10n.string("/path/to/MediaRemoteAdapter.framework"))
         )
         .autocorrectionDisabled()
-        LabeledContent("Adapter status", value: settings.adapterStatus.summary)
+        LabeledContent(L10n.string("Adapter status"), value: settings.adapterStatus.summary)
       }
     }
   }

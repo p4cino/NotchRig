@@ -78,7 +78,8 @@ final class AgentsModel: AgentService {
         task, runnerName: template.name, runner: makeRunner(template, tools), custom: nil)
     } else if let definition = configuration.customAgents.first(where: { $0.id == task.runnerID }) {
       guard configuration.customAgents.filter({ $0.id == task.runnerID }).count == 1 else {
-        throw AgentError.invalidCustomAgent("Two custom agents share the same identifier.")
+        throw AgentError.invalidCustomAgent(
+          L10n.string("Two custom agents share the same identifier."))
       }
       // Everything that can be refused is refused before a run record exists or anything asks.
       let command = try CustomAgentRenderer.render(definition, for: task)
@@ -140,13 +141,16 @@ final class AgentsModel: AgentService {
   private func confirmFirstRun(of custom: CustomRun, in id: AgentRunRecord.ID) async throws {
     guard !configuration.isConfirmed(custom.definition) else { return }
     let request = ApprovalRequest(
-      id: "first-run", toolName: "Run Custom Agent “\(custom.definition.name.logExcerpt)”",
+      id: "first-run",
+      toolName: L10n.format("Run Custom Agent “%@”", custom.definition.name.logExcerpt),
       input: [
         "command":
           .string(
-            "First run of “\(custom.definition.name.logExcerpt)”, new or edited. It will start "
-              + "this program with exactly the arguments below, placeholders already filled in. "
-              + "Approve only if you trust it.\n\n" + custom.command.displayText)
+            L10n.format(
+              "First run of “%1$@”, new or edited. It will start this program with exactly the arguments below, placeholders already filled in. Approve only if you trust it.\n\n%2$@",
+              custom.definition.name.logExcerpt,
+              custom.command.displayText
+            ))
       ])
     let decision = await decision(on: request, in: id)
     try Task.checkCancellation()
@@ -267,7 +271,7 @@ final class AgentsModel: AgentService {
   private func refreshCommands() {
     var commands = runs.filter(\.isRunning).map { run in
       PluginCommand(
-        key: "stop.\(run.id)", title: "Stop Agent: \(run.title)",
+        key: "stop.\(run.id)", title: L10n.format("Stop Agent: %@", run.title),
         keywords: ["cancel", run.runnerName], systemImage: "stop"
       ) { [weak self] in self?.cancel(run.id) }
     }
@@ -275,11 +279,12 @@ final class AgentsModel: AgentService {
       let key = ApprovalKey(runID: run.id, requestID: request.id)
       commands += [
         PluginCommand(
-          key: "approve", title: "Approve \(request.toolName.logExcerpt)",
+          key: "approve", title: L10n.format("Approve %@", request.toolName.logExcerpt),
           keywords: ["agent", "allow"], systemImage: "checkmark"
         ) { [weak self] in self?.resolve(key, .approve) },
         PluginCommand(
-          key: "deny", title: "Deny \(request.toolName.logExcerpt)", keywords: ["agent", "refuse"],
+          key: "deny", title: L10n.format("Deny %@", request.toolName.logExcerpt),
+          keywords: ["agent", "refuse"],
           systemImage: "xmark"
         ) { [weak self] in self?.resolve(key, .deny) },
       ]

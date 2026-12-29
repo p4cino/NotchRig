@@ -28,21 +28,22 @@ enum PRActivityPlanner {
     let running = tracked.filter { $0.ci == .pending }.count
     if failing > 0 {
       return LiveActivity(
-        key: ciKey, title: "CI failing", systemImage: "xmark.octagon.fill",
-        content: .text("\(failing) failing"), priority: .timeSensitive,
+        key: ciKey, title: L10n.string("CI failing"), systemImage: "xmark.octagon.fill",
+        content: .text(L10n.format("%lld failing", failing)), priority: .timeSensitive,
         relevantContexts: [.development],
-        action: .init(title: "Open", commandKey: openFailingCommandKey))
+        action: .init(title: L10n.string("Open"), commandKey: openFailingCommandKey))
     }
     if running > 0 {
       return LiveActivity(
-        key: ciKey, title: "CI running", systemImage: "clock.arrow.circlepath",
-        content: .text("\(running) running"), priority: .standard,
+        key: ciKey, title: L10n.string("CI running"), systemImage: "clock.arrow.circlepath",
+        content: .text(L10n.format("%lld running", running)), priority: .standard,
         relevantContexts: [.development])
     }
     guard tracked.contains(where: { $0.ci == .passing }) else { return nil }
     return LiveActivity(
-      key: ciKey, title: "CI passing", systemImage: "checkmark.circle.fill",
-      content: .text("All passing"), priority: .ambient, relevantContexts: [.development])
+      key: ciKey, title: L10n.string("CI passing"), systemImage: "checkmark.circle.fill",
+      content: .text(L10n.string("All passing")), priority: .ambient,
+      relevantContexts: [.development])
   }
 
   private static func reviewsActivity(
@@ -51,9 +52,11 @@ enum PRActivityPlanner {
     let count = snapshot.reviewRequests.filter { unread.contains($0.id) }.count
     guard count > 0 else { return nil }
     return LiveActivity(
-      key: reviewsKey, title: "Review requested", systemImage: "eye.circle.fill",
-      content: .text(count == 1 ? "1 review" : "\(count) reviews"), priority: .standard,
+      key: reviewsKey, title: L10n.string("Review requested"), systemImage: "eye.circle.fill",
+      content: .text(
+        count == 1 ? L10n.string("1 review") : L10n.format("%lld reviews", count)),
+      priority: .standard,
       relevantContexts: [.development],
-      action: .init(title: "Open", commandKey: openReviewCommandKey))
+      action: .init(title: L10n.string("Open"), commandKey: openReviewCommandKey))
   }
 }

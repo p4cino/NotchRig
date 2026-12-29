@@ -157,7 +157,9 @@ public final class MediaRemoteAdapterProvider: MediaProvider {
       )
       guard result.status == 0 else {
         let trimmed = result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)
-        let message = trimmed.isEmpty ? "Command exited with status \(result.status)." : trimmed
+        let message =
+          trimmed.isEmpty
+          ? L10n.format("Command exited with status %d.", result.status) : trimmed
         throw MediaError.commandFailed(message)
       }
     } catch {
@@ -203,7 +205,9 @@ public final class MediaRemoteAdapterProvider: MediaProvider {
       isStreamRunning = false
       decoder.reset()
       let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-      let reason = trimmed.isEmpty ? "Exited with status \(statusCode)." : trimmed
+      let reason =
+        trimmed.isEmpty
+        ? L10n.format("Exited with status %d.", statusCode) : trimmed
       updateStatus(.failed(reason))
       emit(.notRunning)
     }
@@ -235,7 +239,7 @@ public final class MediaRemoteAdapterProvider: MediaProvider {
         emit(.idle)
         return
       }
-      updateStatus(.active(payload.bundleIdentifier ?? "Media"))
+      updateStatus(.active(payload.bundleIdentifier ?? L10n.string("Media")))
       emit(.loaded(snapshot))
     }
   }
@@ -285,11 +289,11 @@ public final class MediaRemoteAdapterProvider: MediaProvider {
     if let subprocessError = error as? SubprocessError {
       switch subprocessError {
       case .trackerStopped:
-        return "Adapter stopped."
+        return L10n.string("Adapter stopped.")
       case .launchFailed(let message), .outputLimitExceeded(let message):
         return message
       case .timedOut:
-        return "Adapter command timed out."
+        return L10n.string("Adapter command timed out.")
       }
     }
     return error.localizedDescription

@@ -375,7 +375,7 @@ final class PerAppAudioModel {
       commands.append(
         PluginCommand(
           key: "unmute-all",
-          title: "Unmute All Apps",
+          title: L10n.string("Unmute All Apps"),
           keywords: ["audio", "mixer", "volume", "unmute"],
           systemImage: "speaker.wave.2"
         ) { [weak self] in
@@ -387,7 +387,7 @@ final class PerAppAudioModel {
       commands.append(
         PluginCommand(
           key: "reset-all",
-          title: "Reset App Volumes",
+          title: L10n.string("Reset App Volumes"),
           keywords: ["audio", "mixer", "volume", "reset"],
           systemImage: "arrow.counterclockwise"
         ) { [weak self] in

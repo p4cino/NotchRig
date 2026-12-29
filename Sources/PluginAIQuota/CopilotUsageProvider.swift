@@ -29,9 +29,11 @@ struct CopilotUsageProvider: QuotaProvider {
 
   func fetch(now: Date) async throws -> QuotaReading {
     guard CopilotSettings.isValidUsername(username) else {
-      throw QuotaError.notConfigured("your GitHub username")
+      throw QuotaError.notConfigured(L10n.string("your GitHub username"))
     }
-    guard monthlyAllowance > 0 else { throw QuotaError.notConfigured("the monthly allowance") }
+    guard monthlyAllowance > 0 else {
+      throw QuotaError.notConfigured(L10n.string("the monthly allowance"))
+    }
     let month = BillingMonth(containing: now)
     guard let url = Self.url(username: username, billing: billing, month: month) else {
       throw QuotaError.blockedRequest
@@ -48,11 +50,13 @@ struct CopilotUsageProvider: QuotaProvider {
     let detail: String
     switch billing {
     case .aiCredits:
-      label = "AI credits this month"
-      detail = "\(quotaDollars(used)) of \(quotaDollars(monthlyAllowance)) included"
+      label = L10n.string("AI credits this month")
+      detail = L10n.format(
+        "%1$@ of %2$@ included", quotaDollars(used), quotaDollars(monthlyAllowance))
     case .premiumRequests:
-      label = "Premium requests this month"
-      detail = "\(quotaNumber(used)) of \(quotaNumber(monthlyAllowance)) requests"
+      label = L10n.string("Premium requests this month")
+      detail = L10n.format(
+        "%1$@ of %2$@ requests", quotaNumber(used), quotaNumber(monthlyAllowance))
     }
     let window = QuotaWindow(
       id: "month", label: label, usedFraction: used / monthlyAllowance, resetsAt: month.end,

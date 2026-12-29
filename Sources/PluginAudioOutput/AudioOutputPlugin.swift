@@ -8,9 +8,10 @@ import NotchPluginSDK
 public final class AudioOutputPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.audio-output"),
-    name: "Audio Output",
-    shortName: "Output",
-    summary: "Switch the sound output between speakers, headphones, AirPods and other devices.",
+    name: L10n.string("Audio Output"),
+    shortName: L10n.string("Output"),
+    summary: L10n.string(
+      "Switch the sound output between speakers, headphones, AirPods and other devices."),
     category: .media,
     systemImage: "speaker.wave.2",
     isEnabledByDefault: true,

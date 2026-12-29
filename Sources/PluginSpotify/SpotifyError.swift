@@ -48,24 +48,24 @@ enum SpotifyError: Error, Equatable, Sendable, CustomStringConvertible {
 
   var description: String {
     switch self {
-    case .notConfigured: "Add your Spotify Client ID in the plugin settings first."
-    case .browserUnavailable: "The browser could not be opened."
-    case .listenerUnavailable: "Notch Hub could not wait for Spotify on this Mac."
-    case .timedOut: "Spotify did not answer in time. Try again."
-    case .accessDenied: "Access was declined in Spotify."
-    case .authorizationFailed: "Spotify did not complete the sign-in. Try again."
-    case .randomUnavailable: "The system could not provide secure random numbers."
-    case .notConnected: "Sign in to Spotify to see what plays next."
-    case .clientIDChanged: "The Client ID changed. Sign in again."
-    case .reauthorizationRequired: "Spotify ended the session. Sign in again."
-    case .keychain: "Notch Hub could not use the Keychain for the Spotify session."
-    case .blockedRequest: "A request outside Spotify was blocked."
-    case .network: "Spotify could not be reached."
-    case .rateLimited: "Spotify asked to slow down. The queue updates later."
-    case .forbidden: "Spotify refused to share the queue."
-    case .server: "Spotify had a problem. The queue updates later."
-    case .malformedResponse: "Spotify sent an answer Notch Hub does not understand."
-    case .responseTooLarge: "Spotify sent an unexpectedly large answer."
+    case .notConfigured: L10n.string("Add your Spotify Client ID in the plugin settings first.")
+    case .browserUnavailable: L10n.string("The browser could not be opened.")
+    case .listenerUnavailable: L10n.string("Notch Hub could not wait for Spotify on this Mac.")
+    case .timedOut: L10n.string("Spotify did not answer in time. Try again.")
+    case .accessDenied: L10n.string("Access was declined in Spotify.")
+    case .authorizationFailed: L10n.string("Spotify did not complete the sign-in. Try again.")
+    case .randomUnavailable: L10n.string("The system could not provide secure random numbers.")
+    case .notConnected: L10n.string("Sign in to Spotify to see what plays next.")
+    case .clientIDChanged: L10n.string("The Client ID changed. Sign in again.")
+    case .reauthorizationRequired: L10n.string("Spotify ended the session. Sign in again.")
+    case .keychain: L10n.string("Notch Hub could not use the Keychain for the Spotify session.")
+    case .blockedRequest: L10n.string("A request outside Spotify was blocked.")
+    case .network: L10n.string("Spotify could not be reached.")
+    case .rateLimited: L10n.string("Spotify asked to slow down. The queue updates later.")
+    case .forbidden: L10n.string("Spotify refused to share the queue.")
+    case .server: L10n.string("Spotify had a problem. The queue updates later.")
+    case .malformedResponse: L10n.string("Spotify sent an answer Notch Hub does not understand.")
+    case .responseTooLarge: L10n.string("Spotify sent an unexpectedly large answer.")
     }
   }
 }

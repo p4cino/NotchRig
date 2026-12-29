@@ -65,32 +65,42 @@ enum CustomAgentIssue: Hashable, Sendable, CustomStringConvertible {
 
   var description: String {
     switch self {
-    case .emptyName: "The name is empty."
+    case .emptyName: L10n.string("The name is empty.")
     case .nameTooLong:
-      "The name is longer than \(CustomAgentValidator.maximumNameLength) characters."
-    case .invalidID: "The identifier is not valid."
-    case .duplicateID(let id): "Another runner already uses the identifier “\(id.logExcerpt)”."
-    case .controlCharacters(let field): "\(field) contains a control or invisible character."
+      L10n.format(
+        "The name is longer than %lld characters.", CustomAgentValidator.maximumNameLength)
+    case .invalidID: L10n.string("The identifier is not valid.")
+    case .duplicateID(let id):
+      L10n.format("Another runner already uses the identifier “%@”.", id.logExcerpt)
+    case .controlCharacters(let field):
+      L10n.format("%@ contains a control or invisible character.", field)
     case .executableNotAbsolute:
-      "The executable must be an absolute path such as /usr/local/bin/tool."
+      L10n.string("The executable must be an absolute path such as /usr/local/bin/tool.")
     case .executableNotNormalized:
-      "The executable path must not contain “.” or “..” components or end with a slash."
+      L10n.string(
+        "The executable path must not contain “.” or “..” components or end with a slash.")
     case .tooManyArguments:
-      "There are more than \(CustomAgentValidator.maximumArguments) arguments."
-    case .emptyArgument(let position): "Argument \(position) is empty."
-    case .argumentTooLong(let position): "Argument \(position) is too long."
-    case .syntax(let position, let error): "Argument \(position): \(error)"
+      L10n.format("There are more than %lld arguments.", CustomAgentValidator.maximumArguments)
+    case .emptyArgument(let position): L10n.format("Argument %lld is empty.", position)
+    case .argumentTooLong(let position): L10n.format("Argument %lld is too long.", position)
+    case .syntax(let position, let error):
+      L10n.format("Argument %1$lld: %2$@", position, String(describing: error))
     case .freeTextAtStart(let position):
-      "Argument \(position) starts with ticket text, which could become an option. Put “--” "
-        + "before it, or write the option and the value as one argument, such as --prompt={prompt}."
+      L10n.format(
+        "Argument %lld starts with ticket text, which could become an option. Put “--” before it, or write the option and the value as one argument, such as --prompt={prompt}.",
+        position)
     case .freeTextAfterDash(let position):
-      "Argument \(position) is an option that ends in ticket text. Attach the value with “=”, "
-        + "such as --prompt={prompt}, or put “--” before it."
+      L10n.format(
+        "Argument %lld is an option that ends in ticket text. Attach the value with “=”, such as --prompt={prompt}, or put “--” before it.",
+        position)
     case .invalidEnvironmentName(let name):
-      "“\(name.logExcerpt)” is not an acceptable environment variable name."
-    case .duplicateEnvironmentName(let name): "“\(name.logExcerpt)” is listed twice."
+      L10n.format("“%@” is not an acceptable environment variable name.", name.logExcerpt)
+    case .duplicateEnvironmentName(let name):
+      L10n.format("“%@” is listed twice.", name.logExcerpt)
     case .tooManyEnvironmentNames:
-      "There are more than \(CustomAgentValidator.maximumEnvironmentNames) environment names."
+      L10n.format(
+        "There are more than %lld environment names.",
+        CustomAgentValidator.maximumEnvironmentNames)
     }
   }
 }
@@ -129,7 +139,7 @@ enum CustomAgentValidator {
       issues.append(.nameTooLong)
     }
     if hasDisallowedCharacters(definition.name) {
-      issues.append(.controlCharacters(field: "The name"))
+      issues.append(.controlCharacters(field: L10n.string("The name")))
     }
     let id = definition.id
     if id.isEmpty || id.utf8.count > 64
@@ -147,7 +157,7 @@ enum CustomAgentValidator {
 
   private static func validateExecutable(_ path: String, into issues: inout [CustomAgentIssue]) {
     if hasDisallowedCharacters(path) {
-      issues.append(.controlCharacters(field: "The executable"))
+      issues.append(.controlCharacters(field: L10n.string("The executable")))
     }
     guard path.unicodeScalars.first == "/", path.unicodeScalars.count > 1 else {
       issues.append(.executableNotAbsolute)
@@ -179,7 +189,7 @@ enum CustomAgentValidator {
         issues.append(.argumentTooLong(position: position))
       }
       if hasDisallowedCharacters(argument) {
-        issues.append(.controlCharacters(field: "Argument \(position)"))
+        issues.append(.controlCharacters(field: L10n.format("Argument %lld", position)))
       }
       let segments: [AgentTemplateSegment]
       do {

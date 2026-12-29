@@ -12,9 +12,10 @@ import NotchPluginSDK
 public final class GitPRMonitorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.gitprmonitor"),
-    name: "Pull Requests",
-    shortName: "PRs",
-    summary: "Your open GitHub or GitLab pull/merge requests, CI status and review requests.",
+    name: L10n.string("Pull Requests"),
+    shortName: L10n.string("PRs"),
+    summary: L10n.string(
+      "Your open GitHub or GitLab pull/merge requests, CI status and review requests."),
     category: .developer,
     systemImage: "arrow.triangle.pull",
     isEnabledByDefault: false,

@@ -31,8 +31,8 @@ struct RunnerTemplate: Identifiable, Hashable, Codable, Sendable {
 
     var title: String {
       switch self {
-      case .argument: "Argument"
-      case .claudeControlProtocol: "Standard input, with Approve / Deny"
+      case .argument: L10n.string("Argument")
+      case .claudeControlProtocol: L10n.string("Standard input, with Approve / Deny")
       }
     }
   }

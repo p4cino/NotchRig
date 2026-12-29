@@ -29,21 +29,22 @@ enum EqualizerError: Error, Hashable, Sendable {
   var message: String {
     switch self {
     case .noOutputDevice:
-      "No default output device is available."
+      L10n.string("No default output device is available.")
     case .unsupportedOutputDevice:
-      "EQ routing is paused for duplex or virtual outputs to avoid activating your microphone."
+      L10n.string(
+        "EQ routing is paused for duplex or virtual outputs to avoid activating your microphone.")
     case .selfProcessUnavailable:
-      "Could not register Notch Hub with Core Audio to prevent feedback."
+      L10n.string("Could not register Notch Hub with Core Audio to prevent feedback.")
     case .createTapFailed(let status):
-      "Could not create audio tap (\(status))."
+      L10n.format("Could not create audio tap (%d).", status)
     case .unsupportedFormat:
-      "Unsupported audio format."
+      L10n.string("Unsupported audio format.")
     case .formatUnavailable(let status):
-      "Could not read tap audio format (\(status))."
+      L10n.format("Could not read tap audio format (%d).", status)
     case .createAggregateFailed(let status):
-      "Could not create private audio device (\(status))."
+      L10n.format("Could not create private audio device (%d).", status)
     case .startFailed(let status):
-      "Could not start audio processing (\(status))."
+      L10n.format("Could not start audio processing (%d).", status)
     }
   }
 }
@@ -99,13 +100,13 @@ enum EqualizerPreset: String, CaseIterable, Codable, Identifiable, Hashable, Sen
 
   var displayName: String {
     switch self {
-    case .flat: "Flat"
-    case .bassBoost: "Bass Boost"
-    case .vocal: "Vocal"
-    case .podcast: "Podcast"
-    case .rock: "Rock"
-    case .electronic: "Electronic"
-    case .custom: "Custom"
+    case .flat: L10n.string("Flat")
+    case .bassBoost: L10n.string("Bass Boost")
+    case .vocal: L10n.string("Vocal")
+    case .podcast: L10n.string("Podcast")
+    case .rock: L10n.string("Rock")
+    case .electronic: L10n.string("Electronic")
+    case .custom: L10n.string("Custom")
     }
   }
 

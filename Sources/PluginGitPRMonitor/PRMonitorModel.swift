@@ -91,16 +91,17 @@ final class PRMonitorModel {
   func begin() {
     context.setCommands([
       PluginCommand(
-        key: "refresh", title: "Refresh Pull Requests",
+        key: "refresh", title: L10n.string("Refresh Pull Requests"),
         keywords: ["github", "gitlab", "ci", "checks"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() },
       PluginCommand(
-        key: PRActivityPlanner.openFailingCommandKey, title: "Open Pull Request With Failing CI",
+        key: PRActivityPlanner.openFailingCommandKey,
+        title: L10n.string("Open Pull Request With Failing CI"),
         keywords: ["github", "gitlab", "checks", "failed"], systemImage: "xmark.octagon"
       ) { [weak self] in self?.openFailing() },
       PluginCommand(
-        key: PRActivityPlanner.openReviewCommandKey, title: "Open Requested Review",
+        key: PRActivityPlanner.openReviewCommandKey, title: L10n.string("Open Requested Review"),
         keywords: ["github", "gitlab", "review"], systemImage: "eye"
       ) { [weak self] in self?.openUnreadReview() },
     ])
@@ -306,17 +307,18 @@ final class PRMonitorModel {
     // Header values may not contain spaces or control characters. This also rejects a pasted
     // `Authorization: Bearer …` line, which would otherwise fail with a confusing error.
     guard token.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else {
-      notice = "That does not look like a \(configuration.provider.title) token."
+      notice = L10n.format("That does not look like a %@ token.", configuration.provider.title)
       return
     }
-    updateKeychain(notice: "The token is saved in the Keychain.", connects: true) {
+    updateKeychain(notice: L10n.string("The token is saved in the Keychain."), connects: true) {
       keychain, item in
       try await keychain.setSecret(token, for: item)
     }
   }
 
   func removeToken() {
-    updateKeychain(notice: "The token is removed.", connects: false) { keychain, item in
+    updateKeychain(notice: L10n.string("The token is removed."), connects: false) {
+      keychain, item in
       try await keychain.removeSecret(for: item)
     }
   }
@@ -438,7 +440,8 @@ final class PRMonitorModel {
       {
         // Set notice after flipping `isConnected` so the connection branch leaves it intact.
         configuration.isConnected = false
-        notice = "GitLab host changed. Save a token for this host in Settings › Plugins."
+        notice = L10n.string(
+          "GitLab host changed. Save a token for this host in Settings › Plugins.")
         return
       }
       if configuration.isConnected {

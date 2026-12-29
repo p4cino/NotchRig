@@ -85,7 +85,7 @@
 
     private func sourcePicker(selected: MediaSource.ID) -> some View {
       Picker(
-        "Source",
+        L10n.string("Source"),
         selection: Binding {
           selected
         } set: {
@@ -107,19 +107,19 @@
       let name = session.source.name
       switch session.state {
       case .notRunning:
-        message("\(name) is not running")
-        Button("Open \(name)") { media.launch(session.id) }
+        message(L10n.format("%@ is not running", name))
+        Button(L10n.format("Open %@", name)) { media.launch(session.id) }
         errorText(session)
       case .needsAccess(isDenied: false):
-        message("Allow access to see and control what \(name) is playing")
-        Button("Connect \(name)") { media.connect(session.id) }
+        message(L10n.format("Allow access to see and control what %@ is playing", name))
+        Button(L10n.format("Connect %@", name)) { media.connect(session.id) }
           .buttonStyle(.notchProminent)
         errorText(session)
       case .needsAccess(isDenied: true):
         AutomationDeniedView(name: name)
       case .idle:
-        message("Nothing is playing")
-        Button("Play", systemImage: "play.fill") { media.send(.play, to: session.id) }
+        message(L10n.string("Nothing is playing"))
+        Button(L10n.string("Play"), systemImage: "play.fill") { media.send(.play, to: session.id) }
         errorText(session)
       case .loaded(let snapshot):
         trackText(snapshot.track)
@@ -158,11 +158,11 @@
       case .accessDenied:
         AutomationDeniedView(name: session.source.name)
       case .playerNotInstalled:
-        errorText("\(session.source.name) is not installed")
+        errorText(L10n.format("%@ is not installed", session.source.name))
       case .launchFailed:
-        errorText("\(session.source.name) could not be opened")
+        errorText(L10n.format("%@ could not be opened", session.source.name))
       case .commandFailed, .playerNotRunning:
-        errorText("\(session.source.name) did not respond")
+        errorText(L10n.format("%@ did not respond", session.source.name))
       case nil:
         EmptyView()
       }
@@ -195,7 +195,7 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 2) {
-        Text("Playing Next")
+        Text(L10n.string("Playing Next"))
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         ScrollView(.vertical) {
@@ -209,7 +209,7 @@
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Play \(line(for: track))")
+                .accessibilityLabel(L10n.format("Play %@", line(for: track)))
               } else {
                 rowContent(for: track)
               }
@@ -259,13 +259,16 @@
 
     var body: some View {
       HStack(spacing: 16) {
-        Button("Previous Track", systemImage: "backward.fill") { send(.previous) }
-        Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
+        Button(L10n.string("Previous Track"), systemImage: "backward.fill") { send(.previous) }
+        Button(
+          isPlaying ? L10n.string("Pause") : L10n.string("Play"),
+          systemImage: isPlaying ? "pause.fill" : "play.fill"
+        ) {
           send(isPlaying ? .pause : .play)
         }
         .font(.title)
         .frame(width: 28)
-        Button("Next Track", systemImage: "forward.fill") { send(.next) }
+        Button(L10n.string("Next Track"), systemImage: "forward.fill") { send(.next) }
       }
       .font(.title3)
       .labelStyle(.iconOnly)
@@ -281,10 +284,10 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 2) {
-        Text("Access to \(name) is turned off")
+        Text(L10n.format("Access to %@ is turned off", name))
           .foregroundStyle(.secondary)
         if let settings = Self.settings {
-          Link("Open Automation Settings", destination: settings)
+          Link(L10n.string("Open Automation Settings"), destination: settings)
         }
       }
       .font(.caption)

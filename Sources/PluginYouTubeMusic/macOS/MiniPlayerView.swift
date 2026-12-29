@@ -94,17 +94,17 @@
         .frame(maxWidth: .infinity, alignment: .leading)
 
         HStack(spacing: 8) {
-          Button("Previous Track", systemImage: "backward.fill") {
+          Button(L10n.string("Previous Track"), systemImage: "backward.fill") {
             media.send(.previous, to: sourceID)
           }
           Button(
-            snapshot.isPlaying ? "Pause" : "Play",
+            snapshot.isPlaying ? L10n.string("Pause") : L10n.string("Play"),
             systemImage: snapshot.isPlaying ? "pause.fill" : "play.fill"
           ) {
             media.togglePlayback(of: sourceID)
           }
           .frame(width: 14)
-          Button("Next Track", systemImage: "forward.fill") {
+          Button(L10n.string("Next Track"), systemImage: "forward.fill") {
             media.send(.next, to: sourceID)
           }
         }

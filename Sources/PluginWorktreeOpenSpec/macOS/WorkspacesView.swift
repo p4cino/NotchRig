@@ -15,7 +15,7 @@
           ReviewView(model: model, record: record, proposal: proposal) { reviewedKey = nil }
         } else if model.records.isEmpty {
           ContentUnavailableView(
-            "No Worktrees", systemImage: "arrow.triangle.branch",
+            L10n.string("No Worktrees"), systemImage: "arrow.triangle.branch",
             description: Text(model.notice ?? emptyHint))
         } else {
           list
@@ -28,8 +28,8 @@
 
     private var emptyHint: String {
       model.configuration.mappings.isEmpty
-        ? "Connect a Jira project to a repository in Settings › Plugins."
-        : "Start one with Run in the Jira tab."
+        ? L10n.string("Connect a Jira project to a repository in Settings › Plugins.")
+        : L10n.string("Start one with Run in the Jira tab.")
     }
 
     private var reviewedRecord: WorkspaceRecord? {
@@ -72,10 +72,12 @@
         }
         if let count = record.changesBlockingRemoval {
           HStack {
-            Text("\(count) uncommitted files would be lost. The branch is kept.").font(.caption)
+            Text(
+              L10n.format("%lld uncommitted files would be lost. The branch is kept.", count)
+            ).font(.caption)
             Spacer(minLength: 0)
-            Button("Keep") { model.keepWorktree(record.key) }
-            Button("Remove Anyway", role: .destructive) {
+            Button(L10n.string("Keep")) { model.keepWorktree(record.key) }
+            Button(L10n.string("Remove Anyway"), role: .destructive) {
               model.remove(record.key, discardingChanges: true)
             }
           }
@@ -86,20 +88,20 @@
 
     @ViewBuilder private var actions: some View {
       if record.isBusy {
-        Button("Cancel", systemImage: "stop.fill") { model.cancel(record.key) }
+        Button(L10n.string("Cancel"), systemImage: "stop.fill") { model.cancel(record.key) }
       } else {
         if record.proposal != nil {
-          Button("Review", systemImage: "doc.text", action: review)
+          Button(L10n.string("Review"), systemImage: "doc.text", action: review)
         }
         if let worktree = record.worktree {
-          Button("Show in Finder", systemImage: "folder") {
+          Button(L10n.string("Show in Finder"), systemImage: "folder") {
             NSWorkspace.shared.activateFileViewerSelecting([worktree.directory])
           }
           .labelStyle(.iconOnly)
-          Button("Remove Worktree", systemImage: "trash") { model.remove(record.key) }
+          Button(L10n.string("Remove Worktree"), systemImage: "trash") { model.remove(record.key) }
             .labelStyle(.iconOnly)
         } else {
-          Button("Dismiss", systemImage: "xmark") { model.dismiss(record.key) }
+          Button(L10n.string("Dismiss"), systemImage: "xmark") { model.dismiss(record.key) }
             .labelStyle(.iconOnly)
         }
       }
@@ -116,18 +118,20 @@
     var body: some View {
       VStack(spacing: 8) {
         HStack {
-          Button("Back", systemImage: "chevron.left", action: close)
+          Button(L10n.string("Back"), systemImage: "chevron.left", action: close)
             .labelStyle(.iconOnly)
           Text(proposal.name).bold().lineLimit(1)
           Spacer()
           if record.canApply {
-            Button("Apply", systemImage: "hammer") {
+            Button(L10n.string("Apply"), systemImage: "hammer") {
               model.apply(record.key)
               close()
             }
             .buttonStyle(.notchProminent)
             .disabled(model.applyRunner == nil)
-            .help(model.applyRunner.map { "Implement with \($0.name)" } ?? "AI Agents is off")
+            .help(
+              model.applyRunner.map { L10n.format("Implement with %@", $0.name) }
+                ?? L10n.string("AI Agents is off"))
           }
         }
         .controlSize(.small)

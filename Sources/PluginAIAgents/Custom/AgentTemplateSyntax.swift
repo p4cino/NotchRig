@@ -36,10 +36,14 @@ enum AgentTemplateSyntaxError: Error, Hashable, Sendable, CustomStringConvertibl
   var description: String {
     switch self {
     case .unknownPlaceholder(let name):
-      "unknown placeholder {\(name.sanitizedForDisplay.truncated(to: 40))}. Known: "
-        + AgentPlaceholder.allCases.map(\.token).joined(separator: ", ")
-    case .unterminatedPlaceholder: "a “{” without a closing “}” (write “{{” for a literal brace)"
-    case .strayClosingBrace: "a “}” without an opening “{” (write “}}” for a literal brace)"
+      L10n.format(
+        "unknown placeholder {%1$@}. Known: %2$@",
+        name.sanitizedForDisplay.truncated(to: 40),
+        AgentPlaceholder.allCases.map(\.token).joined(separator: ", "))
+    case .unterminatedPlaceholder:
+      L10n.string("a “{” without a closing “}” (write “{{” for a literal brace)")
+    case .strayClosingBrace:
+      L10n.string("a “}” without an opening “{” (write “}}” for a literal brace)")
     }
   }
 }

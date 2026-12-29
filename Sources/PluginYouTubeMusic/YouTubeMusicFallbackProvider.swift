@@ -100,7 +100,8 @@ public final class YouTubeMusicFallbackProvider: MediaQueueProvider {
       let queueProvider = primary as? any MediaQueueProvider,
       queueProvider.canPlayQueuedTrack
     else {
-      throw MediaError.commandFailed("Queue selection is unavailable during fallback playback.")
+      throw MediaError.commandFailed(
+        L10n.string("Queue selection is unavailable during fallback playback."))
     }
     try await queueProvider.playQueuedTrack(track, at: index)
   }

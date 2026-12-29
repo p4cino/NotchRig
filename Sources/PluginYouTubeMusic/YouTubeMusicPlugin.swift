@@ -18,9 +18,10 @@ public protocol MiniPlayerControlling: AnyObject {
 public final class YouTubeMusicPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.youtube-music"),
-    name: "YouTube Music",
-    shortName: "YT Music",
-    summary: "Controls YouTube Music in your browser with optional MediaRemote adapter fallback.",
+    name: L10n.string("YouTube Music"),
+    shortName: L10n.string("YT Music"),
+    summary: L10n.string(
+      "Controls YouTube Music in your browser with optional MediaRemote adapter fallback."),
     category: .media,
     systemImage: "play.circle",
     isEnabledByDefault: true,

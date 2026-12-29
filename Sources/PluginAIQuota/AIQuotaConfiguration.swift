@@ -47,8 +47,8 @@ struct CopilotSettings: Hashable, Codable, Sendable {
 
     var title: String {
       switch self {
-      case .aiCredits: "AI credits (monthly plan)"
-      case .premiumRequests: "Premium requests (annual plan)"
+      case .aiCredits: L10n.string("AI credits (monthly plan)")
+      case .premiumRequests: L10n.string("Premium requests (annual plan)")
       }
     }
   }
@@ -211,20 +211,22 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
     switch provider {
     case .claude:
       guard claude.isEnabled else { return .disabled }
-      if !claude.hasCredential { return .needsSetup("an Admin API key") }
-      if claude.monthlyBudgetUSD <= 0 { return .needsSetup("a monthly budget") }
+      if !claude.hasCredential { return .needsSetup(L10n.string("an Admin API key")) }
+      if claude.monthlyBudgetUSD <= 0 { return .needsSetup(L10n.string("a monthly budget")) }
       return .ready
     case .copilot:
       guard copilot.isEnabled else { return .disabled }
       if !CopilotSettings.isValidUsername(copilot.username) {
-        return .needsSetup("your GitHub username")
+        return .needsSetup(L10n.string("your GitHub username"))
       }
-      if !copilot.hasCredential { return .needsSetup("a GitHub token") }
-      if copilot.monthlyAllowance <= 0 { return .needsSetup("the monthly allowance") }
+      if !copilot.hasCredential { return .needsSetup(L10n.string("a GitHub token")) }
+      if copilot.monthlyAllowance <= 0 { return .needsSetup(L10n.string("the monthly allowance")) }
       return .ready
     case .codex:
       guard codex.isEnabled else { return .disabled }
-      if !Self.isUsableDirectory(codex.logDirectory) { return .needsSetup("the Codex log folder") }
+      if !Self.isUsableDirectory(codex.logDirectory) {
+        return .needsSetup(L10n.string("the Codex log folder"))
+      }
       return .ready
     case .cursor:
       guard cursor.isEnabled else { return .disabled }
@@ -236,7 +238,8 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
       guard hasProjects || hasSnapshot else {
         return .needsSetup(
           cursor.useEnterpriseSnapshotFallback
-            ? "the Cursor projects folder or a valid state.vscdb" : "the Cursor projects folder")
+            ? L10n.string("the Cursor projects folder or a valid state.vscdb")
+            : L10n.string("the Cursor projects folder"))
       }
       return .ready
     case .gemini:

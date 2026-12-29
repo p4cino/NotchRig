@@ -9,9 +9,9 @@ import NotchPluginSDK
 public final class NotchTerminalPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.notch-terminal"),
-    name: "Notch Terminal",
-    shortName: "Terminal",
-    summary: "Run quick commands from the notch with history and 1-click output copy.",
+    name: L10n.string("Notch Terminal"),
+    shortName: L10n.string("Terminal"),
+    summary: L10n.string("Run quick commands from the notch with history and 1-click output copy."),
     category: .developer,
     systemImage: "terminal",
     isEnabledByDefault: false,

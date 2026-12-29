@@ -7,13 +7,13 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Label("Output", systemImage: "speaker.wave.2")
+        Label(L10n.string("Output"), systemImage: "speaker.wave.2")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
           // Symbols differ in height; a fixed row keeps the card from shifting between states.
           .frame(height: 16)
         if model.state.devices.isEmpty {
-          Text("No output devices")
+          Text(L10n.string("No output devices"))
             .font(.callout)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

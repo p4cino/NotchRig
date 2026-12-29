@@ -46,19 +46,19 @@ final class WorkspaceModel: WorkspaceService {
 
   func obstacle(to key: IssueKey) -> String? {
     guard let mapping = configuration.mapping(for: key) else {
-      return "Connect \(key.projectPrefix) to a repository in Settings › Plugins."
+      return L10n.format("Connect %@ to a repository in Settings › Plugins.", key.projectPrefix)
     }
     do {
       _ = try mapping.validated()
     } catch {
       return error.description
     }
-    guard hub.agents != nil else { return "Turn on AI Agents in Settings › Plugins." }
+    guard hub.agents != nil else { return L10n.string("Turn on AI Agents in Settings › Plugins.") }
     if let record = record(for: key), record.isBusy {
-      return "\(key) is already running."
+      return L10n.format("%@ is already running.", key.description)
     }
     // Two Git commands that update the same refs at once would fail.
-    return isPreparing ? "Another worktree is being prepared." : nil
+    return isPreparing ? L10n.string("Another worktree is being prepared.") : nil
   }
 
   func status(of key: IssueKey) -> String? {
@@ -71,7 +71,7 @@ final class WorkspaceModel: WorkspaceService {
       let mapping = try? configuration.mapping(for: key)?.validated()
     else { return }
     configuration.lastRunnerID = request.runner.id
-    launch(key, phase: .preparing("Creating worktree")) { model in
+    launch(key, phase: .preparing(L10n.string("Creating worktree"))) { model in
       let worktree = try await model.prepareWorktree(for: request.item, in: mapping)
       for stage in OpenSpecOrchestrator.stages(for: request.mode) {
         try await model.run(stage, for: request.item, in: worktree, runner: request.runner.id)
@@ -118,7 +118,7 @@ final class WorkspaceModel: WorkspaceService {
       let mapping = try? configuration.mapping(for: key)?.validated()
     else { return }
     let previous = record.phase
-    launch(key, phase: .preparing("Removing worktree")) { model in
+    launch(key, phase: .preparing(L10n.string("Removing worktree"))) { model in
       do {
         try await model.git.remove(
           worktree, from: mapping, discardingChanges: discardingChanges)
@@ -213,10 +213,10 @@ final class WorkspaceModel: WorkspaceService {
     let worktree = try await git.prepare(item.key, summary: item.summary, in: mapping)
     update(item.key) {
       $0.worktree = worktree
-      $0.phase = .preparing("Setting up files")
+      $0.phase = .preparing(L10n.string("Setting up files"))
     }
     try await WorktreeSetup(git: git).run(in: worktree, mapping: mapping)
-    update(item.key) { $0.phase = .preparing("Setting up OpenSpec") }
+    update(item.key) { $0.phase = .preparing(L10n.string("Setting up OpenSpec")) }
     try await openSpec.initialize(in: worktree)
     return worktree
   }
@@ -252,7 +252,7 @@ final class WorkspaceModel: WorkspaceService {
     if stage == .propose, proposal == nil { throw OpenSpecError.missingProposal(change) }
     update(key) { $0.proposal = proposal }
     if stage == .apply, isPushing, configuration.pushesAfterApply {
-      update(key) { $0.phase = .preparing("Pushing") }
+      update(key) { $0.phase = .preparing(L10n.string("Pushing")) }
       try await git.push(worktree)
     }
   }
@@ -325,13 +325,15 @@ final class WorkspaceModel: WorkspaceService {
       if record.isBusy {
         commands.append(
           PluginCommand(
-            key: "cancel.\(key)", title: "Cancel \(key)", keywords: ["stop", "worktree"],
+            key: "cancel.\(key)", title: L10n.format("Cancel %@", key.description),
+            keywords: ["stop", "worktree"],
             systemImage: "stop"
           ) { [weak self] in self?.cancel(key) })
       } else if record.phase == .awaitingReview, record.canApply {
         commands.append(
           PluginCommand(
-            key: "apply.\(key)", title: "Apply \(key)", keywords: ["openspec", "implement"],
+            key: "apply.\(key)", title: L10n.format("Apply %@", key.description),
+            keywords: ["openspec", "implement"],
             systemImage: "hammer"
           ) { [weak self] in self?.apply(key) })
       }
@@ -353,7 +355,7 @@ final class WorkspaceModel: WorkspaceService {
 enum WorkspaceError: UserFacingError, Hashable, Sendable {
   case agentsUnavailable
 
-  var description: String { "Turn on AI Agents in Settings › Plugins." }
+  var description: String { L10n.string("Turn on AI Agents in Settings › Plugins.") }
 }
 
 extension WorkspaceRecord {
