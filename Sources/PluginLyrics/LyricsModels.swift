@@ -155,6 +155,10 @@ public struct LyricsHostGlass: Equatable, Sendable {
   public var scrimBottomOpacity: Double
   public var edgeOpacity: Double
 
+  /// Nearly opaque black, for Reduce Transparency and Increase Contrast.
+  public static let accessible = LyricsHostGlass(
+    tintOpacity: 0.36, scrimTopOpacity: 0.92, scrimBottomOpacity: 0.92, edgeOpacity: 0.13)
+
   public init(
     tintOpacity: Double = 0.36, scrimTopOpacity: Double = 0.5, scrimBottomOpacity: Double = 0.3,
     edgeOpacity: Double = 0.13

@@ -132,6 +132,14 @@
   private struct LyricsStripView: View {
     let model: LyricsModel
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Reduce Transparency and Increase Contrast turn the glass into nearly opaque black.
+    private var glass: LyricsHostGlass {
+      reduceTransparency || contrast == .increased ? .accessible : model.glass
+    }
+
     var body: some View {
       Group {
         if let line = model.activeLine {
@@ -160,20 +168,20 @@
       case .liquidGlass:
         ZStack {
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(model.glass.tintOpacity)), in: .capsule)
+            .glassEffect(.regular.tint(.black.opacity(glass.tintOpacity)), in: .capsule)
           Capsule()
             .fill(
               LinearGradient(
                 colors: [
-                  .black.opacity(model.glass.scrimTopOpacity),
-                  .black.opacity(model.glass.scrimBottomOpacity),
+                  .black.opacity(glass.scrimTopOpacity),
+                  .black.opacity(glass.scrimBottomOpacity),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
               )
             )
           Capsule()
-            .strokeBorder(.white.opacity(model.glass.edgeOpacity), lineWidth: 1)
+            .strokeBorder(.white.opacity(glass.edgeOpacity), lineWidth: 1)
         }
       case .classicBlack:
         ZStack {

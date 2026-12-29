@@ -156,7 +156,7 @@
           Text(NotchStrings.string("Classic Black")).tag(NotchTheme.classicBlack)
         }
         .accessibilityIdentifier("settings.theme")
-        if settings.values.theme == .liquidGlass {
+        if usesLiquidGlass {
           glassDarknessSlider
         }
         Text(
@@ -166,6 +166,12 @@
         .font(.footnote)
         .foregroundStyle(.secondary)
       }
+    }
+
+    /// Whether the global theme or the override of any display is Liquid Glass.
+    private var usesLiquidGlass: Bool {
+      settings.values.theme == .liquidGlass
+        || settings.values.displayConfigurations.values.contains { $0.theme == .liquidGlass }
     }
 
     /// Clear is the look of a macOS widget, Dark the near-black look the theme used to have.

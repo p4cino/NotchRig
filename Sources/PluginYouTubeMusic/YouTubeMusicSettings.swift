@@ -112,6 +112,10 @@ public struct MiniPlayerHostAppearance: Equatable, Sendable {
     public var scrimBottomOpacity: Double
     public var edgeOpacity: Double
 
+    /// Nearly opaque black, for Reduce Transparency and Increase Contrast.
+    public static let accessible = Glass(
+      tintOpacity: 0.35, scrimTopOpacity: 0.92, scrimBottomOpacity: 0.92, edgeOpacity: 0.12)
+
     public init(
       tintOpacity: Double = 0.35, scrimTopOpacity: Double = 0.42,
       scrimBottomOpacity: Double = 0.24, edgeOpacity: Double = 0.12

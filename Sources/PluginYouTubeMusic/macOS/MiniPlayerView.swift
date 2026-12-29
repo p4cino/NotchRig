@@ -13,6 +13,14 @@
     let surface: MiniPlayerHostAppearance.Surface
     var glass = MiniPlayerHostAppearance.Glass()
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Reduce Transparency and Increase Contrast turn the glass into nearly opaque black.
+    private var effectiveGlass: MiniPlayerHostAppearance.Glass {
+      reduceTransparency || contrast == .increased ? .accessible : glass
+    }
+
     var body: some View {
       Group {
         if let session = media.session(sourceID), let snapshot = session.snapshot {
@@ -45,12 +53,13 @@
         switch surface {
         case .liquidGlass:
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(glass.tintOpacity)), in: shape)
+            .glassEffect(.regular.tint(.black.opacity(effectiveGlass.tintOpacity)), in: shape)
           shape
             .fill(
               LinearGradient(
                 colors: [
-                  .black.opacity(glass.scrimTopOpacity), .black.opacity(glass.scrimBottomOpacity),
+                  .black.opacity(effectiveGlass.scrimTopOpacity),
+                  .black.opacity(effectiveGlass.scrimBottomOpacity),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -62,7 +71,8 @@
         }
         shape
           .strokeBorder(
-            .white.opacity(surface == .liquidGlass ? glass.edgeOpacity : 0.12), lineWidth: 1)
+            .white.opacity(surface == .liquidGlass ? effectiveGlass.edgeOpacity : 0.12),
+            lineWidth: 1)
       }
     }
 

@@ -109,8 +109,8 @@
   /// The glass is the system material with a black tint and a black scrim whose strength follows
   /// `presentation.glassDarkness` (see `NotchGlassStyle`), and a thin white specular edge that is
   /// brightest at the top. Where the camera housing is, the top stays opaque black at any darkness,
-  /// so the physical notch never looks cut. Reduce Transparency and Increase Contrast select the
-  /// darkest style, which is nearly opaque.
+  /// so the physical notch never looks cut. Reduce Transparency and Increase Contrast select a
+  /// nearly opaque black style.
   struct NotchBackground: View {
     /// Length of the fade from the opaque housing into the glass, in points.
     private static let housingFade: CGFloat = 14
@@ -184,7 +184,9 @@
         stops: [
           .init(color: .black, location: 0),
           .init(color: .black, location: opaquePart),
-          .init(color: top, location: min(1, opaquePart + housingFadePart)),
+          .init(
+            color: .black.opacity(style.scrimBelowHousingOpacity),
+            location: min(1, opaquePart + housingFadePart)),
           .init(color: .black.opacity(style.scrimBottomOpacity), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }

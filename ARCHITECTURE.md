@@ -310,10 +310,11 @@ from the SDK. System button styles are avoided because they turn gray in a windo
 - **Darkness mapping.** *Settings › General › Appearance › Glass darkness* stores
   `NotchSettings.Values.glassDarkness` in `0...1` (clamped on assignment and on decoding, NaN gives
   the default; settings stored before it existed decode to the default). `NotchGlassStyle`
-  (`Sources/NotchCore/Settings`, no SwiftUI) maps it linearly to five opacities: the black tint of
-  the glass (`0` to `0.3`), the scrim over the glass (`0` to `0.7` at the top, `0` to `0.55` at the
-  bottom) and the specular edge (`0.5` to `0.1` at the top, `0.16` to `0.1` at the bottom). `0` is
-  the system glass with nothing black over it, `1` is the near-black look the theme had before.
+  (`Sources/NotchCore/Settings`, no SwiftUI) maps it to the layers: the black tint of the glass
+  (`0` to `0.3`), the scrim over the glass (`0` to `0.7` at the top, `0` to `0.55` at the bottom,
+  and `0` to `1` just below a camera housing, so that the old gradient is kept at the dark end) and
+  the specular edge (`0.5` to `0.1` at the top, `0.16` to `0.1` at the bottom). `0` is the system
+  glass with nothing black over it, `1` is the near-black look the theme had before.
   `NotchPresentation.glassDarkness` carries the value, so the slider animates like any other change.
 - **Camera housing.** Where `opaqueHeight > 0` the scrim is opaque black at any darkness and fades
   into the glass over 14 pt, so the physical notch never looks cut. The specular edge starts below
@@ -326,13 +327,15 @@ from the SDK. System button styles are avoided because they turn gray in a windo
   4.3:1 contrast there (2.9:1 at `0`, 6.9:1 at `1`) and 6.9:1 over a dark wallpaper. `.regular`
   glass keeps the dark appearance, which darkens what is behind it; `.clear` glass turned a light
   wallpaper into 1.6:1 white text and was dropped. Reduce Transparency and Increase Contrast select
-  the darkest style (`NotchGlassStyle(darkness:reduceTransparency:increaseContrast:)`), whatever the
-  slider says. Light-appearance widgets (dark text on light glass) are not reproduced: they would
+  `NotchGlassStyle.accessible` (`NotchGlassStyle(darkness:reduceTransparency:increaseContrast:)`):
+  black at 92 % over the darkest tint, whatever the slider says. The mini player and the lyrics
+  overlays do the same from their own views. Light-appearance widgets (dark text on light glass) are not reproduced: they would
   need every plugin to drop its fixed white text, and Classic Black needs it.
 - **Other glass users.** The YouTube Music mini player (`MiniPlayerHostAppearance.Glass`) and the
   Lyrics strip and pop-out (`LyricsHostGlass`) receive the same opacities from the host, since a
-  plugin cannot import `NotchCore`; their defaults are the look they had before. The mini player
-  reads them when its panel is built or its observed state changes.
+  plugin cannot import `NotchCore`; their defaults are the look they had before. They redraw when
+  the setting changes. The slider is shown when the global theme or any display's override is
+  Liquid Glass.
 
 **Unified Music tab, notch animations and search morph (PRs #129–#133).**
 `PluginManifest.tabGroup: PluginTabGroup?` merges visible peers sharing the same group ID into one

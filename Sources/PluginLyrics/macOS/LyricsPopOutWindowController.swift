@@ -103,6 +103,14 @@
     let state: PopOutState
     let onTogglePin: () -> Void
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Reduce Transparency and Increase Contrast turn the glass into nearly opaque black.
+    private var glass: LyricsHostGlass {
+      reduceTransparency || contrast == .increased ? .accessible : model.glass
+    }
+
     var body: some View {
       VStack(alignment: .leading, spacing: 12) {
         LyricsHeaderView(query: model.activeQuery) {
@@ -142,11 +150,11 @@
       case .liquidGlass:
         ZStack {
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(model.glass.tintOpacity)), in: Rectangle())
+            .glassEffect(.regular.tint(.black.opacity(glass.tintOpacity)), in: Rectangle())
           LinearGradient(
             colors: [
-              .black.opacity(model.glass.scrimTopOpacity),
-              .black.opacity(model.glass.scrimBottomOpacity),
+              .black.opacity(glass.scrimTopOpacity),
+              .black.opacity(glass.scrimBottomOpacity),
             ],
             startPoint: .top,
             endPoint: .bottom

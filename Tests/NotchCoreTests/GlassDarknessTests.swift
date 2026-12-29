@@ -11,6 +11,7 @@ struct GlassDarknessStyleTests {
     ("tint", \.tintOpacity),
     ("scrim top", \.scrimTopOpacity),
     ("scrim bottom", \.scrimBottomOpacity),
+    ("scrim below housing", \.scrimBelowHousingOpacity),
   ]
   /// The specular edge gets weaker as the glass gets darker, the reverse of the layers above.
   private static let fading: [(name: String, layer: KeyPath<NotchGlassStyle, Double>)] = [
@@ -25,6 +26,7 @@ struct GlassDarknessStyleTests {
     #expect(style.tintOpacity == 0)
     #expect(style.scrimTopOpacity == 0)
     #expect(style.scrimBottomOpacity == 0)
+    #expect(style.scrimBelowHousingOpacity == 0)
     #expect(style.edgeTopOpacity == 0.5)
     #expect(style.edgeBottomOpacity == 0.16)
   }
@@ -34,6 +36,8 @@ struct GlassDarknessStyleTests {
     #expect(style.tintOpacity == 0.3)
     #expect(style.scrimTopOpacity == 0.7)
     #expect(style.scrimBottomOpacity == 0.55)
+    // Below a camera housing the old gradient started at fully black.
+    #expect(style.scrimBelowHousingOpacity == 1)
     #expect(style.edgeTopOpacity == 0.1)
     #expect(style.edgeBottomOpacity == 0.1)
   }
@@ -76,22 +80,28 @@ struct GlassDarknessStyleTests {
       NotchGlassStyle(darkness: .nan) == NotchGlassStyle(darkness: NotchGlassStyle.defaultDarkness))
   }
 
-  @Test func defaultIsInsideTheRangeAndBetweenTheEnds() {
-    let value = NotchGlassStyle.defaultDarkness
-    #expect(NotchGlassStyle.darknessRange.contains(value))
-    #expect(value > 0 && value < 1)
+  @Test func defaultIsTheChosenOneAndBetweenTheEnds() {
+    // 0.5 keeps white text at 4.3:1 over a near-white wallpaper; see ARCHITECTURE.md.
+    #expect(NotchGlassStyle.defaultDarkness == 0.5)
+    #expect(NotchGlassStyle.darknessRange.contains(NotchGlassStyle.defaultDarkness))
   }
 
-  @Test func reducedTransparencyAndIncreasedContrastUseTheDarkestStyle() {
-    let darkest = NotchGlassStyle(darkness: 1)
-    for darkness in [0.0, 0.5, 1.0] {
+  @Test func reducedTransparencyAndIncreasedContrastUseTheNearlyOpaqueStyle() {
+    let accessible = NotchGlassStyle.accessible
+    for darkness in [0.0, 0.5, 1.0, .nan] {
       #expect(
         NotchGlassStyle(darkness: darkness, reduceTransparency: true, increaseContrast: false)
-          == darkest)
+          == accessible)
       #expect(
         NotchGlassStyle(darkness: darkness, reduceTransparency: false, increaseContrast: true)
-          == darkest)
+          == accessible)
     }
+    // Darker than the dark end of the slider, in every layer that darkens.
+    let darkest = NotchGlassStyle(darkness: 1)
+    for layer in Self.darkening {
+      #expect(accessible[keyPath: layer.layer] >= darkest[keyPath: layer.layer], "\(layer.name)")
+    }
+    #expect(accessible.scrimBottomOpacity >= 0.9)
     #expect(
       NotchGlassStyle(darkness: 0.2, reduceTransparency: false, increaseContrast: false)
         == NotchGlassStyle(darkness: 0.2))
@@ -177,7 +187,7 @@ struct GlassDarknessPresentationTests {
     }
   }
 
-  @Test func camerahousingStaysOpaqueAtEveryDarkness() throws {
+  @Test func cameraHousingStaysOpaqueAtEveryDarkness() throws {
     hub.host.expand()
     for darkness in [0.0, 0.5, 1.0] {
       hub.settings.values.glassDarkness = darkness
