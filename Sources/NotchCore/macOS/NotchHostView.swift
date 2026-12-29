@@ -169,8 +169,11 @@
               if others.count == 1 {
                 content(of: item)
               } else {
-                Image(systemName: item.activity.systemImage)
-                  .accessibilityLabel(item.activity.title)
+                LiveActivityIcon(
+                  systemImage: item.activity.systemImage,
+                  thumbnailData: item.activity.thumbnailData,
+                  title: item.activity.title
+                )
               }
             }
           }
@@ -230,9 +233,12 @@
         if case .audioVisualizer = item.activity.content { true } else { false }
       HStack(spacing: 4) {
         if showsIcon {
-          Image(systemName: item.activity.systemImage)
-            .accessibilityLabel(item.activity.title)
-            .accessibilityHidden(isAudioVisualizer)
+          LiveActivityIcon(
+            systemImage: item.activity.systemImage,
+            thumbnailData: item.activity.thumbnailData,
+            title: item.activity.title,
+            isAccessibilityHidden: isAudioVisualizer
+          )
         }
         content
           .monospacedDigit()
