@@ -36,7 +36,7 @@ public final class TeleprompterPlugin: NotchPlugin {
       let panel: @MainActor () -> any TeleprompterPanelPresenting = { TeleprompterNoPanel() }
     #endif
     self.init(
-      clock: .system, store: { FileTeleprompterScriptStore() }, panel: panel)
+      clock: .suspending, store: { FileTeleprompterScriptStore() }, panel: panel)
   }
 
   init(

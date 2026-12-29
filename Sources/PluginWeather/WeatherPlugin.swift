@@ -36,7 +36,7 @@ public final class WeatherPlugin: NotchPlugin {
       self.init(
         http: URLSessionWeatherHTTPClient(),
         locator: CoreLocationProvider(),
-        clock: .system,
+        clock: .system(tolerance: { _ in .seconds(5) }),
         environment: .system,
         open: { NSWorkspace.shared.open($0) }
       )

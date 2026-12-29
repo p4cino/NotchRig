@@ -28,7 +28,7 @@ public final class SystemMonitorPlugin: NotchPlugin {
     public convenience init() {
       self.init(
         provider: MachSystemMetricsProvider(),
-        clock: .system,
+        clock: .system(tolerance: { .seconds(min(1, $0 * 0.2)) }),
         thermalMonitor: ProcessInfoThermalStateMonitor())
     }
   #endif
