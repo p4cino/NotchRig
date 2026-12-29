@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import ProcessSpawn
 import Testing
 
 @testable import NotchCore

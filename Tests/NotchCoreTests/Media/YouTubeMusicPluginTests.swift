@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import ProcessSpawn
 import Testing
 
 @testable import PluginAppleMusic

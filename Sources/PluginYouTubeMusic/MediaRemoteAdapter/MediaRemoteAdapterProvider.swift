@@ -1,6 +1,7 @@
 import Foundation
 import NotchPluginSDK
 import PluginMediaCore
+import ProcessSpawn
 
 /// Optional fallback `MediaProvider` backed by a user-configured `ungive/mediaremote-adapter`
 /// script and framework pair.

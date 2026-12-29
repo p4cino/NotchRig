@@ -1,4 +1,5 @@
 import Foundation
+import ProcessSpawn
 
 /// Events produced by a running `mediaremote-adapter` stream subprocess.
 public enum MediaRemoteAdapterStreamEvent: Sendable {

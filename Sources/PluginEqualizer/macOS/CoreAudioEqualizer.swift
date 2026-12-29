@@ -2,6 +2,7 @@
   import AppKit
   import CallActivityCore
   import CoreAudio
+  import CoreAudioTapCore
   import Foundation
   import NotchPluginSDK
   import PluginMediaCore
@@ -13,16 +14,6 @@
   }
 
   extension EqualizerServices {
-    static var liveBuildIdentity: String {
-      let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-      let attributes = Bundle.main.executableURL.flatMap {
-        try? FileManager.default.attributesOfItem(atPath: $0.path)
-      }
-      let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-      let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
-      return "\(version)/\(size)/\(Int(modified))"
-    }
-
     @MainActor static var live: EqualizerServices {
       EqualizerServices(
         makeBackend: { CoreAudioEqualizerTap() },
@@ -32,7 +23,7 @@
         excludedProcesses: NotificationExcludedProcessObserver(),
         outputActivity: CoreAudioEqualizerOutputActivityObserver(),
         open: { NSWorkspace.shared.open($0) },
-        buildIdentity: Self.liveBuildIdentity
+        buildIdentity: CoreAudioBuildIdentity.live
       )
     }
   }
@@ -53,7 +44,7 @@
     {
       // Fail closed if our own process object ID cannot be resolved: an empty exclude list on a
       // `.mutedWhenTapped` global tap would cause an instant full-scale feedback howl.
-      guard let selfObjectID = Self.currentProcessObjectID() else {
+      guard let selfObjectID = CoreAudioTapUtilities.currentProcessObjectID() else {
         throw .selfProcessUnavailable
       }
       // Exclude any process currently re-routed by `PluginPerAppAudio` so those apps are not
@@ -62,70 +53,45 @@
         Set([selfObjectID] + additionalExcludedProcessObjectIDs.map { AudioObjectID($0) })
       ).sorted()
       let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
-      let uuid = UUID()
-      description.uuid = uuid
       description.name = "Notch Hub Equalizer"
       description.muteBehavior = .mutedWhenTapped
       description.isPrivate = true
-      var id = AudioObjectID(kAudioObjectUnknown)
-      let status = AudioHardwareCreateProcessTap(description, &id)
-      guard status == noErr, id != kAudioObjectUnknown else {
-        throw .createTapFailed(status)
+      do {
+        let created = try CoreAudioTapUtilities.createProcessTap(description: description)
+        tapID = created.tapID
+        tapUUID = created.uuid
+      } catch {
+        throw Self.mapError(error)
       }
-      tapID = id
-      tapUUID = uuid
     }
 
     func readFormat() throws(EqualizerError) -> EqualizerTapFormat {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioTapPropertyFormat,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var format = AudioStreamBasicDescription()
-      var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-      let status = AudioObjectGetPropertyData(tapID, &address, 0, nil, &size, &format)
-      guard status == noErr else { throw .formatUnavailable(status) }
-      let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
-      guard format.mFormatID == kAudioFormatLinearPCM, isFloat, format.mBitsPerChannel == 32,
-        format.mChannelsPerFrame > 0
-      else { throw .unsupportedFormat }
-      let isInterleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
-      tapBufferCount = isInterleaved ? 1 : Int(format.mChannelsPerFrame)
-      return EqualizerTapFormat(
-        sampleRate: format.mSampleRate, channelCount: Int(format.mChannelsPerFrame))
+      do {
+        let format = try CoreAudioTapUtilities.readTapFormat(tapID: tapID)
+        tapBufferCount = format.bufferCount
+        return EqualizerTapFormat(
+          sampleRate: format.sampleRate, channelCount: format.channelCount)
+      } catch {
+        throw Self.mapError(error)
+      }
     }
 
     func createAggregateDevice() throws(EqualizerError) {
-      guard let output = Self.defaultOutputDevice(), let tapUUID else {
+      guard let output = CoreAudioTapUtilities.defaultOutputDevice(), let tapUUID else {
         throw .noOutputDevice
       }
-      // Never add a duplex or composite output device to an aggregate: doing so switches on its
-      // microphone stream without consent (AirPods, USB headsets) or hides an input stream.
-      // Because `.mutedWhenTapped` requires a safe output sub-device, fail cleanly.
-      guard !output.hasInputStreams else {
-        throw .unsupportedOutputDevice
+      do {
+        // Because `.mutedWhenTapped` requires a safe output sub-device, refuse duplex/composite outputs.
+        aggregateID = try CoreAudioTapUtilities.createPrivateAggregateDevice(
+          name: "Notch Hub Equalizer",
+          uidPrefix: EqualizerNaming.aggregateUIDPrefix,
+          tapUUID: tapUUID,
+          output: output,
+          requireNonDuplex: true
+        )
+      } catch {
+        throw Self.mapError(error)
       }
-      let description: [String: Any] = [
-        kAudioAggregateDeviceNameKey: "Notch Hub Equalizer",
-        kAudioAggregateDeviceUIDKey: EqualizerNaming.aggregateUIDPrefix + UUID().uuidString,
-        kAudioAggregateDeviceIsPrivateKey: true,
-        kAudioAggregateDeviceIsStackedKey: false,
-        kAudioAggregateDeviceTapAutoStartKey: true,
-        kAudioAggregateDeviceMainSubDeviceKey: output.uid,
-        kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid]],
-        kAudioAggregateDeviceTapListKey: [
-          [
-            kAudioSubTapDriftCompensationKey: true,
-            kAudioSubTapUIDKey: tapUUID.uuidString,
-          ]
-        ],
-      ]
-      var id = AudioObjectID(kAudioObjectUnknown)
-      let status = AudioHardwareCreateAggregateDevice(description as CFDictionary, &id)
-      guard status == noErr, id != kAudioObjectUnknown else {
-        throw .createAggregateFailed(status)
-      }
-      aggregateID = id
     }
 
     func startIO(dsp: EqualizerDSPState) throws(EqualizerError) {
@@ -140,22 +106,30 @@
     }
 
     func stopIO() {
-      guard let procID = ioProcID else { return }
-      ioProcID = nil
-      AudioDeviceStop(aggregateID, procID)
-      AudioDeviceDestroyIOProcID(aggregateID, procID)
+      CoreAudioTapUtilities.stopAndDestroyIOProc(aggregateID: aggregateID, ioProcID: &ioProcID)
     }
 
     func destroyAggregateDevice() {
-      guard aggregateID != kAudioObjectUnknown else { return }
-      AudioHardwareDestroyAggregateDevice(aggregateID)
-      aggregateID = AudioObjectID(kAudioObjectUnknown)
+      CoreAudioTapUtilities.destroyAggregateDevice(&aggregateID)
     }
 
     func destroyTap() {
-      guard tapID != kAudioObjectUnknown else { return }
-      AudioHardwareDestroyProcessTap(tapID)
-      tapID = AudioObjectID(kAudioObjectUnknown)
+      CoreAudioTapUtilities.destroyTap(&tapID)
+    }
+
+    private static func mapError(_ error: CoreAudioTapError) -> EqualizerError {
+      switch error {
+      case .unsupportedOutputDevice:
+        .unsupportedOutputDevice
+      case .createTapFailed(let status):
+        .createTapFailed(status)
+      case .formatUnavailable(let status):
+        .formatUnavailable(status)
+      case .unsupportedFormat:
+        .unsupportedFormat
+      case .createAggregateFailed(let status):
+        .createAggregateFailed(status)
+      }
     }
 
     /// Built outside any actor so Swift 6 never attaches a `@MainActor` executor check to the
@@ -200,99 +174,20 @@
           })
       }
     }
-
-    private static func currentProcessObjectID() -> AudioObjectID? {
-      var pid = ProcessInfo.processInfo.processIdentifier
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var objectID = AudioObjectID(kAudioObjectUnknown)
-      var size = UInt32(MemoryLayout<AudioObjectID>.size)
-      let status = AudioObjectGetPropertyData(
-        AudioObjectID(kAudioObjectSystemObject),
-        &address,
-        UInt32(MemoryLayout<pid_t>.size),
-        &pid,
-        &size,
-        &objectID
-      )
-      guard status == noErr, objectID != kAudioObjectUnknown else { return nil }
-      return objectID
-    }
-
-    private struct OutputDevice {
-      let uid: String
-      let hasInputStreams: Bool
-    }
-
-    private static func defaultOutputDevice() -> OutputDevice? {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var device = AudioObjectID(kAudioObjectUnknown)
-      var size = UInt32(MemoryLayout<AudioObjectID>.size)
-      guard
-        AudioObjectGetPropertyData(
-          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-        device != kAudioObjectUnknown
-      else { return nil }
-
-      address.mSelector = kAudioDevicePropertyDeviceUID
-      var uid: Unmanaged<CFString>?
-      size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-      guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr, let uid
-      else { return nil }
-
-      address.mSelector = kAudioDevicePropertyStreams
-      address.mScope = kAudioObjectPropertyScopeInput
-      var streamsSize: UInt32 = 0
-      let hasInputs =
-        AudioObjectGetPropertyDataSize(device, &address, 0, nil, &streamsSize) != noErr
-        || streamsSize > 0
-
-      address.mSelector = kAudioDevicePropertyTransportType
-      address.mScope = kAudioObjectPropertyScopeGlobal
-      var transport: UInt32 = 0
-      var transportSize = UInt32(MemoryLayout<UInt32>.size)
-      let isComposite =
-        AudioObjectGetPropertyData(device, &address, 0, nil, &transportSize, &transport) != noErr
-        || transport == kAudioDeviceTransportTypeAggregate
-        || transport == kAudioDeviceTransportTypeVirtual
-
-      return OutputDevice(
-        uid: uid.takeRetainedValue() as String, hasInputStreams: hasInputs || isComposite)
-    }
   }
 
   // MARK: Permission Probe
 
   /// Runs a short-lived `.unmuted` global tap probe on a dedicated serial queue to trigger the
-  /// macOS System Audio Recording prompt without briefly muting system audio. An empty exclude list
-  /// is safe here because the tap is `.unmuted`, runs no IO proc, and is destroyed immediately.
+  /// macOS System Audio Recording prompt without briefly muting system audio.
   struct CoreAudioEqualizerCaptureAccess: EqualizerCaptureAccess {
-    private static let queue = DispatchQueue(
-      label: "dev.notchhub.equalizer.probe", qos: .userInitiated)
+    private let probe = CoreAudioCaptureAccessProbe(
+      label: "dev.notchhub.equalizer.probe",
+      name: "Notch Hub Equalizer Probe"
+    )
 
     func promptForAccess() async -> Bool {
-      await withCheckedContinuation { continuation in
-        Self.queue.async {
-          let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-          description.uuid = UUID()
-          description.name = "Notch Hub Equalizer Probe"
-          description.muteBehavior = .unmuted
-          description.isPrivate = true
-          var tapID = AudioObjectID(kAudioObjectUnknown)
-          let status = AudioHardwareCreateProcessTap(description, &tapID)
-          if status == noErr, tapID != kAudioObjectUnknown {
-            AudioHardwareDestroyProcessTap(tapID)
-            continuation.resume(returning: true)
-          } else {
-            continuation.resume(returning: false)
-          }
-        }
-      }
+      await probe.promptForAccess()
     }
   }
 
@@ -362,55 +257,12 @@
 
   // MARK: Route Observer
 
+  extension CoreAudioDefaultOutputRouteObserver: EqualizerObservation {}
+
   @MainActor
   final class CoreAudioEqualizerRouteObserver: EqualizerRouteObserver {
     func observe(_ onChange: @escaping @MainActor () -> Void) -> any EqualizerObservation {
-      EqualizerDefaultOutputObservation(onChange: onChange)
-    }
-  }
-
-  @MainActor
-  private final class EqualizerDefaultOutputObservation: EqualizerObservation {
-    private var onChange: (@MainActor () -> Void)?
-    private var address = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain)
-    private var block: AudioObjectPropertyListenerBlock?
-    private var isCancelled = false
-
-    init(onChange: @escaping @MainActor () -> Void) {
-      self.onChange = onChange
-      let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        MainActor.assumeIsolated {
-          self?.received()
-        }
-      }
-      if AudioObjectAddPropertyListenerBlock(
-        AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, block) == noErr
-      {
-        self.block = block
-      }
-    }
-
-    isolated deinit {
-      cancel()
-    }
-
-    func cancel() {
-      guard !isCancelled else { return }
-      isCancelled = true
-      if let block {
-        _ = AudioObjectRemovePropertyListenerBlock(
-          AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, block)
-      }
-      block = nil
-      onChange = nil
-    }
-
-    private func received() {
-      guard !isCancelled else { return }
-      onChange?()
+      CoreAudioDefaultOutputRouteObserver(onChange: onChange)
     }
   }
 
@@ -428,11 +280,7 @@
   @MainActor
   private final class OutputActivityObservation: EqualizerObservation {
     private var onChange: (@MainActor (Bool) -> Void)?
-    private var defaultAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain)
-    private var defaultBlock: AudioObjectPropertyListenerBlock?
+    private var defaultObserver: CoreAudioDefaultOutputRouteObserver?
     private var device: AudioObjectID = kAudioObjectUnknown
     private var deviceAddress = AudioObjectPropertyAddress(
       mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
@@ -444,18 +292,10 @@
 
     init(onChange: @escaping @MainActor (Bool) -> Void) {
       self.onChange = onChange
-      let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        MainActor.assumeIsolated {
-          self?.defaultDeviceChanged()
-        }
+      defaultObserver = CoreAudioDefaultOutputRouteObserver { [weak self] in
+        self?.defaultDeviceChanged()
       }
-      if AudioObjectAddPropertyListenerBlock(
-        AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, block)
-        == noErr
-      {
-        defaultBlock = block
-      }
-      attach(Self.defaultOutputDeviceID())
+      attach(CoreAudioTapUtilities.defaultOutputDeviceID())
       report()
     }
 
@@ -466,19 +306,15 @@
     func cancel() {
       guard !isCancelled else { return }
       isCancelled = true
-      if let defaultBlock {
-        _ = AudioObjectRemovePropertyListenerBlock(
-          AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, defaultBlock
-        )
-      }
-      defaultBlock = nil
+      defaultObserver?.cancel()
+      defaultObserver = nil
       detachDevice()
       onChange = nil
     }
 
     private func defaultDeviceChanged() {
       guard !isCancelled else { return }
-      let next = Self.defaultOutputDeviceID()
+      let next = CoreAudioTapUtilities.defaultOutputDeviceID()
       if next != device {
         attach(next)
       }
@@ -512,40 +348,10 @@
 
     private func report() {
       guard !isCancelled else { return }
-      let isRunning = Self.isOutputRunning(device: device)
+      let isRunning = CoreAudioTapUtilities.isDeviceRunningSomewhere(device)
       guard isRunning != lastReported else { return }
       lastReported = isRunning
       onChange?(isRunning)
-    }
-
-    private static func defaultOutputDeviceID() -> AudioObjectID? {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var device = AudioObjectID(kAudioObjectUnknown)
-      var size = UInt32(MemoryLayout<AudioObjectID>.size)
-      guard
-        AudioObjectGetPropertyData(
-          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-        device != kAudioObjectUnknown
-      else { return nil }
-      return device
-    }
-
-    /// Whether the device is playing anything, across all of its output streams.
-    private static func isOutputRunning(device: AudioObjectID) -> Bool {
-      guard device != kAudioObjectUnknown else { return false }
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var running: UInt32 = 0
-      var size = UInt32(MemoryLayout<UInt32>.size)
-      guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &running) == noErr else {
-        return false
-      }
-      return running != 0
     }
   }
 

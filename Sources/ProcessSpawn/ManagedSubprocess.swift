@@ -9,7 +9,7 @@ import Synchronization
   import Musl
 #endif
 
-/// Errors thrown by `BoundedSubprocess`.
+/// Errors thrown by `BoundedSubprocess` and `AdapterStreamProcess`.
 public enum SubprocessError: Error, Equatable, Sendable {
   case trackerStopped
   case launchFailed(String)
@@ -21,7 +21,9 @@ public enum SubprocessError: Error, Equatable, Sendable {
 ///
 /// Child processes spawned from Swift concurrency threads can inherit a signal mask that blocks
 /// `SIGTERM`, so teardown uses `SIGKILL` against the child process group when the child leads one.
-final class ProcessKillHandle: Sendable {
+/// `SIGKILL` is issued while holding the state lock so `markExited()` cannot complete before an
+/// in-flight kill returns, eliminating PID-reuse races with `waitpid`.
+public final class ProcessKillHandle: Sendable {
   private struct Target: Sendable {
     let pid: pid_t
     let isGroupLeader: Bool
@@ -36,48 +38,42 @@ final class ProcessKillHandle: Sendable {
 
   private let state = Mutex(State.pending)
 
+  public init() {}
+
   /// Records a launched child process. If `killSynchronously()` already fired before launch
   /// finished, the child is killed immediately.
-  func didLaunch(pid: pid_t) {
+  public func didLaunch(pid: pid_t, isGroupLeader: Bool? = nil) {
     guard pid > 0 else { return }
-    let target = Target(pid: pid, isGroupLeader: getpgid(pid) == pid)
-    let killNow = state.withLock { current -> Bool in
+    let target = Target(pid: pid, isGroupLeader: isGroupLeader ?? (getpgid(pid) == pid))
+    state.withLock { current in
       switch current {
       case .pending:
         current = .running(target)
-        return false
       case .killed:
-        return true
+        Self.sendSIGKILL(to: target)
       case .running, .exited:
-        return false
+        break
       }
-    }
-    if killNow {
-      Self.sendSIGKILL(to: target)
     }
   }
 
   /// Sends `SIGKILL` synchronously before returning. Safe to call repeatedly.
-  func killSynchronously() {
-    let target = state.withLock { current -> Target? in
+  public func killSynchronously() {
+    state.withLock { current in
       switch current {
       case .pending:
         current = .killed
-        return nil
       case .running(let target):
         current = .killed
-        return target
+        Self.sendSIGKILL(to: target)
       case .killed, .exited:
-        return nil
+        break
       }
-    }
-    if let target {
-      Self.sendSIGKILL(to: target)
     }
   }
 
   /// Marks the process as exited so future calls never signal a reused PID.
-  func markExited() {
+  public func markExited() {
     state.withLock { current in
       if case .running = current {
         current = .exited
@@ -89,7 +85,7 @@ final class ProcessKillHandle: Sendable {
 
   private static func sendSIGKILL(to target: Target) {
     if target.isGroupLeader {
-      _ = kill(-target.pid, SIGKILL)
+      ProcessGroupSpawn.signalGroup(target.pid, signal: SIGKILL)
     } else {
       _ = kill(target.pid, SIGKILL)
     }
@@ -97,7 +93,7 @@ final class ProcessKillHandle: Sendable {
 }
 
 /// Tracks every active subprocess owned by a provider so `stop()` kills all of them synchronously.
-final class SubprocessTracker: Sendable {
+public final class SubprocessTracker: Sendable {
   private struct State: Sendable {
     var isStopped = false
     var handles: [UUID: ProcessKillHandle] = [:]
@@ -105,13 +101,15 @@ final class SubprocessTracker: Sendable {
 
   private let state = Mutex(State())
 
+  public init() {}
+
   /// Allows registering new processes after a previous `killAllSynchronously()` on restart.
-  func begin() {
+  public func begin() {
     state.withLock { $0.isStopped = false }
   }
 
   /// Registers a new handle unless the tracker is already stopped.
-  func register() -> (id: UUID, handle: ProcessKillHandle)? {
+  public func register() -> (id: UUID, handle: ProcessKillHandle)? {
     let id = UUID()
     let handle = ProcessKillHandle()
     let accepted = state.withLock { current -> Bool in
@@ -122,12 +120,12 @@ final class SubprocessTracker: Sendable {
     return accepted ? (id, handle) : nil
   }
 
-  func unregister(_ id: UUID) {
+  public func unregister(_ id: UUID) {
     _ = state.withLock { $0.handles.removeValue(forKey: id) }
   }
 
   /// Marks the tracker stopped and sends `SIGKILL` to every registered process before returning.
-  func killAllSynchronously() {
+  public func killAllSynchronously() {
     let handles = state.withLock { current -> [ProcessKillHandle] in
       current.isStopped = true
       let live = Array(current.handles.values)
@@ -140,10 +138,27 @@ final class SubprocessTracker: Sendable {
   }
 }
 
-/// Reads stdout and stderr on a dedicated thread using `poll()` and a wake pipe.
-///
-/// Raw duplicated descriptors are transferred to the thread so the implementation avoids
-/// `readabilityHandler` / `DispatchIO` instability and stays strictly `Sendable`.
+/// Shared clean environment builder that strips `DYLD_*`, `PERL5*`, and other injection variables.
+public enum CleanProcessEnvironment {
+  public static func make(
+    from source: [String: String] = ProcessInfo.processInfo.environment
+  ) -> [String: String] {
+    var env: [String: String] = [
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+    ]
+    for key in ["HOME", "TMPDIR"] {
+      if let value = source[key], !value.isEmpty,
+        !value.utf8.contains(where: { $0 == 0 || $0 == 0x0A || $0 == 0x0D })
+      {
+        env[key] = value
+      }
+    }
+    return env
+  }
+}
+
+/// Reads stdout and stderr descriptors on a dedicated thread using `poll()` and a wake pipe.
 final class BoundedPipeDrain: Sendable {
   enum Source: Sendable {
     case output
@@ -156,51 +171,34 @@ final class BoundedPipeDrain: Sendable {
   }
 
   private let wakeWriteFD: Mutex<Int32>
-  private let isStopped = Mutex(false)
 
-  /// Starts draining duplicated copies of `outputHandle` and `errorHandle`.
-  ///
-  /// The caller should close the original write ends after `Process.run()` succeeds.
+  /// Takes ownership of `outputFD` and `errorFD` and closes them when finished or on error.
   init?(
-    outputHandle: FileHandle,
-    errorHandle: FileHandle,
+    outputFD: Int32,
+    errorFD: Int32,
     onEvent: @escaping @Sendable (Event) -> Void
   ) {
-    // Close-on-exec so a child spawned concurrently never inherits these descriptors.
-    let outFD = fcntl(outputHandle.fileDescriptor, F_DUPFD_CLOEXEC, 0)
-    guard outFD >= 0 else { return nil }
-    let errFD = fcntl(errorHandle.fileDescriptor, F_DUPFD_CLOEXEC, 0)
-    guard errFD >= 0 else {
-      _ = close(outFD)
+    guard let wakePipe = try? ProcessGroupSpawn.makePipe(closeOnExec: true) else {
+      ProcessGroupSpawn.closeFD(outputFD)
+      ProcessGroupSpawn.closeFD(errorFD)
       return nil
     }
-    var wakeFDs: [Int32] = [-1, -1]
-    guard pipe(&wakeFDs) == 0 else {
-      _ = close(outFD)
-      _ = close(errFD)
-      return nil
-    }
-    let wakeReadFD = wakeFDs[0]
-    let wakeWrite = wakeFDs[1]
-    _ = fcntl(wakeReadFD, F_SETFD, FD_CLOEXEC)
-    _ = fcntl(wakeWrite, F_SETFD, FD_CLOEXEC)
-    Self.disableBrokenPipeSignal(wakeWrite)
-    wakeWriteFD = Mutex(wakeWrite)
+    ProcessGroupSpawn.setNoSigPipe(wakePipe.writeFD)
+    wakeWriteFD = Mutex(wakePipe.writeFD)
 
     let thread = Thread {
       Self.drain(
-        sources: [(outFD, .output), (errFD, .error)],
-        wakeReadFD: wakeReadFD,
+        sources: [(outputFD, .output), (errorFD, .error)],
+        wakeReadFD: wakePipe.readFD,
         onEvent: onEvent
       )
     }
-    thread.name = "dev.notchhub.youtube-music.pipe-drain"
+    thread.name = "dev.notchhub.process-spawn.pipe-drain"
     thread.start()
   }
 
   /// Interrupts `poll()` and closes the wake write descriptor synchronously.
   func stop() {
-    isStopped.withLock { $0 = true }
     let fd = wakeWriteFD.withLock { current -> Int32 in
       let old = current
       current = -1
@@ -209,17 +207,11 @@ final class BoundedPipeDrain: Sendable {
     guard fd >= 0 else { return }
     var byte: UInt8 = 0
     _ = write(fd, &byte, 1)
-    _ = close(fd)
+    ProcessGroupSpawn.closeFD(fd)
   }
 
   deinit {
     stop()
-  }
-
-  private static func disableBrokenPipeSignal(_ fd: Int32) {
-    #if canImport(Darwin)
-      _ = fcntl(fd, F_SETNOSIGPIPE, 1)
-    #endif
   }
 
   private static func drain(
@@ -230,9 +222,9 @@ final class BoundedPipeDrain: Sendable {
     var openSources = sources
     defer {
       for item in openSources {
-        _ = close(item.fd)
+        ProcessGroupSpawn.closeFD(item.fd)
       }
-      _ = close(wakeReadFD)
+      ProcessGroupSpawn.closeFD(wakeReadFD)
     }
 
     var buffer = [UInt8](repeating: 0, count: 32 * 1024)
@@ -252,9 +244,7 @@ final class BoundedPipeDrain: Sendable {
       }
 
       var closedIndices: [Int] = []
-      for index in openSources.indices {
-        let revents = descriptors[index].revents
-        guard revents != 0 else { continue }
+      for index in openSources.indices where descriptors[index].revents != 0 {
         let entry = openSources[index]
         let count = readChunk(entry.fd, into: &buffer)
         if count > 0 {
@@ -267,7 +257,7 @@ final class BoundedPipeDrain: Sendable {
 
       for index in closedIndices.reversed() {
         let entry = openSources.remove(at: index)
-        _ = close(entry.fd)
+        ProcessGroupSpawn.closeFD(entry.fd)
       }
     }
   }
@@ -328,34 +318,98 @@ struct BoundedByteAccumulator: Sendable {
   }
 }
 
-/// Shared clean environment builder that strips `DYLD_*`, `PERL5*`, and other injection variables.
-public enum CleanProcessEnvironment {
-  public static func make(
-    from source: [String: String] = ProcessInfo.processInfo.environment
-  ) -> [String: String] {
-    var env: [String: String] = [
-      "PATH": "/usr/bin:/bin",
-      "LC_ALL": "C",
-    ]
-    for key in ["HOME", "TMPDIR"] {
-      if let value = source[key], !value.isEmpty,
-        !value.utf8.contains(where: { $0 == 0 || $0 == 0x0A || $0 == 0x0D })
-      {
-        env[key] = value
-      }
+private enum SpawnBridge {
+  static func makePipe() throws -> PipePair {
+    let raw: PipePair
+    do {
+      raw = try ProcessGroupSpawn.makePipe(closeOnExec: true)
+    } catch {
+      throw SubprocessError.launchFailed(describe(error))
     }
-    return env
+    return PipePair(
+      readFD: ProcessGroupSpawn.moveAboveStdStreams(raw.readFD),
+      writeFD: ProcessGroupSpawn.moveAboveStdStreams(raw.writeFD)
+    )
+  }
+
+  static func spawn(
+    executable: URL,
+    arguments: [String],
+    environment: [String: String],
+    outputPipe: PipePair,
+    errorPipe: PipePair
+  ) throws -> pid_t {
+    let envStrings = environment.map { "\($0.key)=\($0.value)" }
+    do {
+      return try ProcessGroupSpawn.spawn(
+        executablePath: executable.path(percentEncoded: false),
+        arguments: arguments,
+        environment: envStrings,
+        stdoutFD: outputPipe.writeFD,
+        stderrFD: errorPipe.writeFD,
+        stdinDevNull: true,
+        closeFDs: [outputPipe.readFD, errorPipe.readFD],
+        resetSignals: .all
+      )
+    } catch {
+      throw SubprocessError.launchFailed(describe(error))
+    }
+  }
+
+  static func startExitWaiter(
+    pid: pid_t,
+    handle: ProcessKillHandle,
+    name: String,
+    onExit: @escaping @Sendable (Int32) -> Void
+  ) {
+    let thread = Thread {
+      let peek = ProcessGroupSpawn.waitForExitWithoutReaping(pid: pid)
+      // Mark exited while the zombie still reserves `pid` so no concurrent `killSynchronously()`
+      // can signal a reused PID after `reap`.
+      handle.markExited()
+      if peek != .childUnavailable {
+        ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
+      }
+      let result = ProcessGroupSpawn.reap(pid: pid)
+      let status =
+        (peek == .exited && result.reaped == pid)
+        ? ProcessGroupSpawn.decodeExitCode(result.status)
+        : -1
+      onExit(status)
+    }
+    thread.name = name
+    thread.start()
+  }
+
+  private static func describe(_ error: any Error) -> String {
+    guard let spawnError = error as? ProcessSpawnError else {
+      return error.localizedDescription
+    }
+    switch spawnError {
+    case .pipeFailed(let code):
+      return "pipe failed: \(String(cString: strerror(code)))"
+    case .chdirFailed(let code):
+      return "chdir failed: \(String(cString: strerror(code)))"
+    case .spawnFailed(let code):
+      return "posix_spawn failed: \(String(cString: strerror(code)))"
+    }
   }
 }
 
-/// Runs one short-lived executable directly (never via a shell) with bounded output buffers and
-/// synchronous `SIGKILL` cancellation.
+/// Runs one short-lived executable directly via `posix_spawn` (never via a shell) with
+/// process-group isolation, bounded output buffers, and synchronous `SIGKILL` cancellation.
 @MainActor
 public final class BoundedSubprocess {
   public struct Result: Sendable {
     public let status: Int32
     public let output: String
     public let errorOutput: String
+
+    public init(status: Int32, output: String, errorOutput: String) {
+      self.status = status
+      self.output = output
+      self.errorOutput = errorOutput
+    }
   }
 
   public static let defaultMaxOutputBytes = 4 * 1024 * 1024
@@ -422,7 +476,7 @@ public final class BoundedSubprocess {
   }
 
   /// Launches `executable` directly with `arguments` and a stripped environment.
-  static func run(
+  public static func run(
     executable: URL,
     arguments: [String],
     tracker: SubprocessTracker? = nil,
@@ -448,15 +502,14 @@ public final class BoundedSubprocess {
       }
     }
 
-    let process = Process()
-    process.executableURL = executable
-    process.arguments = arguments
-    process.environment = environment
-    process.standardInput = FileHandle.nullDevice
-    let outputPipe = Pipe()
-    let errorPipe = Pipe()
-    process.standardOutput = outputPipe
-    process.standardError = errorPipe
+    let outputPipe = try SpawnBridge.makePipe()
+    let errorPipe: PipePair
+    do {
+      errorPipe = try SpawnBridge.makePipe()
+    } catch {
+      outputPipe.closeBoth()
+      throw error
+    }
 
     let collector = Collector(
       maxOutputBytes: maxOutputBytes,
@@ -465,29 +518,43 @@ public final class BoundedSubprocess {
     )
     let (doneStream, doneContinuation) = AsyncStream<Void>.makeStream()
 
-    process.terminationHandler = { terminated in
-      handle.markExited()
-      if collector.markExited(status: terminated.terminationStatus) {
-        doneContinuation.yield(())
-        doneContinuation.finish()
-      }
-    }
-
     return try await withTaskCancellationHandler {
       try Task.checkCancellation()
+      let pid: pid_t
       do {
-        try process.run()
+        pid = try SpawnBridge.spawn(
+          executable: executable,
+          arguments: arguments,
+          environment: environment,
+          outputPipe: outputPipe,
+          errorPipe: errorPipe
+        )
       } catch {
+        outputPipe.closeBoth()
+        errorPipe.closeBoth()
         handle.markExited()
         doneContinuation.finish()
-        throw SubprocessError.launchFailed(error.localizedDescription)
+        throw error
       }
-      handle.didLaunch(pid: process.processIdentifier)
+      outputPipe.closeWrite()
+      errorPipe.closeWrite()
+      handle.didLaunch(pid: pid, isGroupLeader: true)
+
+      SpawnBridge.startExitWaiter(
+        pid: pid,
+        handle: handle,
+        name: "dev.notchhub.process-spawn.waiter"
+      ) { status in
+        if collector.markExited(status: status) {
+          doneContinuation.yield(())
+          doneContinuation.finish()
+        }
+      }
 
       guard
         let drain = BoundedPipeDrain(
-          outputHandle: outputPipe.fileHandleForReading,
-          errorHandle: errorPipe.fileHandleForReading,
+          outputFD: outputPipe.readFD,
+          errorFD: errorPipe.readFD,
           onEvent: { event in
             switch event {
             case .data(let data, let source):
@@ -502,10 +569,8 @@ public final class BoundedSubprocess {
       else {
         handle.killSynchronously()
         doneContinuation.finish()
-        throw SubprocessError.launchFailed("Could not duplicate subprocess pipes.")
+        throw SubprocessError.launchFailed("Could not start subprocess pipe drain.")
       }
-      try? outputPipe.fileHandleForWriting.close()
-      try? errorPipe.fileHandleForWriting.close()
 
       // A hung child would otherwise block its caller (and every action queued behind it) forever.
       let watchdog = timeout.map { limit in
@@ -523,7 +588,6 @@ public final class BoundedSubprocess {
       }
       watchdog?.cancel()
       drain.stop()
-      withExtendedLifetime(process) {}
       try Task.checkCancellation()
       if collector.didTimeOut {
         throw SubprocessError.timedOut
@@ -549,8 +613,8 @@ public final class BoundedSubprocess {
   }
 }
 
-/// Long-lived NDJSON streaming subprocess with bounded line and stderr buffers and synchronous
-/// `SIGKILL` shutdown.
+/// Long-lived NDJSON streaming subprocess built on `ProcessGroupSpawn` with bounded line and
+/// stderr buffers and synchronous `SIGKILL` shutdown.
 @MainActor
 public final class AdapterStreamProcess {
   private final class StopFlag: Sendable {
@@ -567,7 +631,6 @@ public final class AdapterStreamProcess {
     }
   }
 
-  private let process = Process()
   private let tracker: SubprocessTracker
   private let trackerID: UUID
   private let handle: ProcessKillHandle
@@ -575,9 +638,6 @@ public final class AdapterStreamProcess {
   private var drain: BoundedPipeDrain?
 
   private init(
-    executable: URL,
-    arguments: [String],
-    environment: [String: String],
     tracker: SubprocessTracker,
     trackerID: UUID,
     handle: ProcessKillHandle
@@ -585,15 +645,11 @@ public final class AdapterStreamProcess {
     self.tracker = tracker
     self.trackerID = trackerID
     self.handle = handle
-    process.executableURL = executable
-    process.arguments = arguments
-    process.environment = environment
-    process.standardInput = FileHandle.nullDevice
   }
 
   /// Launches a streaming child process. Neither `onLine` nor `onExit` fires after
   /// `stopSynchronously()` returns.
-  static func start(
+  public static func start(
     executable: URL,
     arguments: [String],
     tracker: SubprocessTracker,
@@ -606,18 +662,27 @@ public final class AdapterStreamProcess {
     guard let registered = tracker.register() else {
       throw SubprocessError.trackerStopped
     }
+    let outputPipe: PipePair
+    let errorPipe: PipePair
+    do {
+      outputPipe = try SpawnBridge.makePipe()
+      do {
+        errorPipe = try SpawnBridge.makePipe()
+      } catch {
+        outputPipe.closeBoth()
+        throw error
+      }
+    } catch {
+      registered.handle.markExited()
+      tracker.unregister(registered.id)
+      throw error
+    }
+
     let instance = AdapterStreamProcess(
-      executable: executable,
-      arguments: arguments,
-      environment: environment,
       tracker: tracker,
       trackerID: registered.id,
       handle: registered.handle
     )
-    let outputPipe = Pipe()
-    let errorPipe = Pipe()
-    instance.process.standardOutput = outputPipe
-    instance.process.standardError = errorPipe
 
     final class StreamState: Sendable {
       struct Values: Sendable {
@@ -698,7 +763,6 @@ public final class AdapterStreamProcess {
       }
 
       func handleExit(status: Int32) {
-        handle.markExited()
         tracker.unregister(trackerID)
         let completion = values.withLock { current -> (String?, Int32, String)? in
           current.exitStatus = status
@@ -714,8 +778,7 @@ public final class AdapterStreamProcess {
       }
 
       private func finish(_ completion: (String?, Int32, String)?) {
-        guard let completion else { return }
-        guard !stopFlag.isStopped else { return }
+        guard let completion, !stopFlag.isStopped else { return }
         if let trailing = completion.0 {
           emitIfNotStopped(trailing)
         }
@@ -735,23 +798,38 @@ public final class AdapterStreamProcess {
       onExit: onExit
     )
 
-    instance.process.terminationHandler = { terminated in
-      state.handleExit(status: terminated.terminationStatus)
-    }
-
+    let pid: pid_t
     do {
-      try instance.process.run()
+      pid = try SpawnBridge.spawn(
+        executable: executable,
+        arguments: arguments,
+        environment: environment,
+        outputPipe: outputPipe,
+        errorPipe: errorPipe
+      )
     } catch {
+      outputPipe.closeBoth()
+      errorPipe.closeBoth()
       registered.handle.markExited()
       tracker.unregister(registered.id)
-      throw SubprocessError.launchFailed(error.localizedDescription)
+      throw error
     }
-    registered.handle.didLaunch(pid: instance.process.processIdentifier)
+    outputPipe.closeWrite()
+    errorPipe.closeWrite()
+    registered.handle.didLaunch(pid: pid, isGroupLeader: true)
+
+    SpawnBridge.startExitWaiter(
+      pid: pid,
+      handle: registered.handle,
+      name: "dev.notchhub.process-spawn.stream-waiter"
+    ) { status in
+      state.handleExit(status: status)
+    }
 
     guard
       let drain = BoundedPipeDrain(
-        outputHandle: outputPipe.fileHandleForReading,
-        errorHandle: errorPipe.fileHandleForReading,
+        outputFD: outputPipe.readFD,
+        errorFD: errorPipe.readFD,
         onEvent: { event in
           switch event {
           case .data(let data, let source):
@@ -762,10 +840,8 @@ public final class AdapterStreamProcess {
         })
     else {
       instance.stopSynchronously()
-      throw SubprocessError.launchFailed("Could not duplicate stream pipes.")
+      throw SubprocessError.launchFailed("Could not start stream pipe drain.")
     }
-    try? outputPipe.fileHandleForWriting.close()
-    try? errorPipe.fileHandleForWriting.close()
     instance.drain = drain
     return instance
   }

@@ -4,19 +4,33 @@
   /// Playback position with elapsed and remaining time. Dragging seeks on release.
   ///
   /// The position is interpolated from the snapshot, and only while the view is on screen.
-  struct ScrubBar: View {
-    let snapshot: PlaybackSnapshot
-    let onSeek: (TimeInterval) -> Void
+  public struct ScrubBar: View {
+    public let snapshot: PlaybackSnapshot
+    public let spacing: CGFloat
+    public let labelFont: Font
+    public let onSeek: (TimeInterval) -> Void
 
     /// Position under the user's finger while dragging.
     @State private var draft: TimeInterval?
     @State private var isEditing = false
 
-    var body: some View {
+    public init(
+      snapshot: PlaybackSnapshot,
+      spacing: CGFloat = 8,
+      labelFont: Font = .caption,
+      onSeek: @escaping (TimeInterval) -> Void
+    ) {
+      self.snapshot = snapshot
+      self.spacing = spacing
+      self.labelFont = labelFont
+      self.onSeek = onSeek
+    }
+
+    public var body: some View {
       if let duration = snapshot.track.duration {
         TimelineView(.animation(minimumInterval: 0.25, paused: isStill)) { timeline in
           if let elapsed = draft ?? snapshot.elapsed(at: timeline.date) {
-            HStack(spacing: 8) {
+            HStack(spacing: spacing) {
               timeText(elapsed, rounding: .down)
               slider(elapsed, duration: duration)
               timeText(duration - elapsed, rounding: .up, prefix: "-")
@@ -30,7 +44,7 @@
         } icon: {
           Image(systemName: "dot.radiowaves.left.and.right")
         }
-        .font(.caption)
+        .font(labelFont)
         .foregroundStyle(.secondary)
       }
     }
@@ -71,7 +85,7 @@
       prefix: String = ""
     ) -> some View {
       Text(prefix + format(interval, rounding: rounding))
-        .font(.caption.monospacedDigit())
+        .font(labelFont.monospacedDigit())
         .foregroundStyle(.secondary)
         .fixedSize()
     }

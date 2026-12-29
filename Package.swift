@@ -16,10 +16,10 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAIAgents": ["DevHubCore"],
   "PluginAIQuota": ["PluginKeychain"],
   "PluginAppleMusic": ["PluginMediaCore"],
-  "PluginAudioWaveform": ["PluginMediaCore"],
+  "PluginAudioWaveform": ["PluginMediaCore", "CoreAudioTapCore"],
   "PluginClipboardOCR": ["NotchSHA256"],
   "PluginCloudUpload": ["PluginKeychain", "OAuthLoopback"],
-  "PluginEqualizer": ["PluginMediaCore", "CallActivityCore"],
+  "PluginEqualizer": ["PluginMediaCore", "CallActivityCore", "CoreAudioTapCore"],
   "PluginEyeBreak": ["CallActivityCore"],
   "PluginFileConverter": ["ProcessSpawn"],
   "PluginGitPRMonitor": ["DevHubCore"],
@@ -27,13 +27,13 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginLyrics": ["PluginMediaCore", "NotchSHA256"],
   "PluginMeetingStatus": ["CallActivityCore"],
   "PluginNotchTerminal": ["ProcessSpawn"],
-  "PluginPerAppAudio": ["PluginMediaCore"],
+  "PluginPerAppAudio": ["PluginMediaCore", "CoreAudioTapCore"],
   "PluginShortcuts": ["ProcessSpawn"],
   "PluginSlack": ["PluginKeychain"],
   "PluginSpotify": ["PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
   "PluginVoiceCapture": ["ProcessSpawn", "NotchSHA256"],
   "PluginWorktreeOpenSpec": ["DevHubCore"],
-  "PluginYouTubeMusic": ["PluginMediaCore"],
+  "PluginYouTubeMusic": ["PluginMediaCore", "ProcessSpawn"],
 ]
 
 /// Built-in plugins: every folder `Sources/Plugin<Name>` that is not a shared library. Adding a
@@ -80,6 +80,7 @@ let package = Package(
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
     .target(name: "NotchSHA256", swiftSettings: swiftSettings),
     .target(name: "CallActivityCore", swiftSettings: swiftSettings),
+    .target(name: "CoreAudioTapCore", swiftSettings: swiftSettings),
     .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
     .target(
       name: "NotchCore", dependencies: ["NotchPluginSDK", "NotchSHA256", "ProcessSpawn"],
@@ -110,7 +111,8 @@ let package = Package(
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
-        "CallActivityCore", "DevHubCore", "NotchCore", "NotchPluginSDK", "NotchSHA256",
+        "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "NotchCore", "NotchPluginSDK",
+        "NotchSHA256",
         "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
       ] + plugins,
       swiftSettings: swiftSettings

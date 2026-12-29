@@ -10,14 +10,20 @@ import Foundation
 
 /// Runs one short-lived child process. Arguments are passed as an array, never through a shell.
 @MainActor
-final class Subprocess {
-  struct Result: Sendable {
-    let status: Int32
-    let output: String
-    let errorOutput: String
+public final class Subprocess {
+  public struct Result: Sendable {
+    public let status: Int32
+    public let output: String
+    public let errorOutput: String
+
+    public init(status: Int32, output: String, errorOutput: String) {
+      self.status = status
+      self.output = output
+      self.errorOutput = errorOutput
+    }
   }
 
-  enum SubprocessError: Error, Equatable {
+  public enum SubprocessError: Error, Equatable {
     case timedOut
   }
 
@@ -36,7 +42,7 @@ final class Subprocess {
   /// `with timeout` does not cover once the process waits on the Apple Event reply — kept the
   /// process alive and, because the coordinator serializes playback commands, blocked every later
   /// play, pause and skip for that source until the plugin was disabled.
-  static func run(
+  public static func run(
     executable: URL, arguments: [String], timeout: Duration = .seconds(10)
   ) async throws -> Result {
     let subprocess = Subprocess(executable: executable, arguments: arguments)

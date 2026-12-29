@@ -3,6 +3,7 @@
   import ApplicationServices
   import Foundation
   import PluginMediaCore
+  import ProcessSpawn
 
   /// Connects `YouTubeMusicProvider` to macOS browsers via `NSWorkspace`, Apple Events permission
   /// checks, and `/usr/bin/osascript` without ever prompting outside user actions.

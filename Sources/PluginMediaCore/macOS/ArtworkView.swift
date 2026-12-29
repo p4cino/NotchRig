@@ -3,14 +3,28 @@
   import SwiftUI
 
   /// The cover of a track, or a placeholder while there is none.
-  struct ArtworkView: View {
-    let data: Data?
-    let size: CGFloat
+  public struct ArtworkView: View {
+    public let data: Data?
+    public let size: CGFloat
+    public let cornerRadius: CGFloat
+    public let placeholderScale: CGFloat
 
     @Environment(\.displayScale) private var displayScale
     @State private var image: CGImage?
 
-    var body: some View {
+    public init(
+      data: Data?,
+      size: CGFloat,
+      cornerRadius: CGFloat = 10,
+      placeholderScale: CGFloat = 3
+    ) {
+      self.data = data
+      self.size = size
+      self.cornerRadius = cornerRadius
+      self.placeholderScale = placeholderScale
+    }
+
+    public var body: some View {
       ZStack {
         if let image {
           Image(decorative: image, scale: displayScale)
@@ -19,12 +33,12 @@
         } else {
           Rectangle().fill(.quaternary)
           Image(systemName: "music.note")
-            .font(.system(size: size / 3))
+            .font(.system(size: size / placeholderScale))
             .foregroundStyle(.secondary)
         }
       }
       .frame(width: size, height: size)
-      .clipShape(.rect(cornerRadius: 10))
+      .clipShape(.rect(cornerRadius: cornerRadius))
       .accessibilityHidden(true)
       .task(id: data) {
         guard let data else {

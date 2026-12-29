@@ -1,5 +1,4 @@
 #if os(macOS)
-  import ImageIO
   import PluginMediaCore
   import SwiftUI
 
@@ -25,11 +24,14 @@
       Group {
         if let session = media.session(sourceID), let snapshot = session.snapshot {
           HStack(spacing: 10) {
-            MiniArtworkView(data: session.artwork, size: Self.artworkSize)
+            ArtworkView(
+              data: session.artwork, size: Self.artworkSize, cornerRadius: 8, placeholderScale: 2.5)
             VStack(alignment: .leading, spacing: 4) {
               topRow(for: snapshot)
-              MiniScrubBar(snapshot: snapshot) { media.send(.seek(to: $0), to: sourceID) }
-                .id(snapshot.track.id)
+              ScrubBar(snapshot: snapshot, spacing: 6, labelFont: .caption2) {
+                media.send(.seek(to: $0), to: sourceID)
+              }
+              .id(snapshot.track.id)
             }
           }
           .padding(.horizontal, 12)
@@ -110,137 +112,6 @@
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
       }
-    }
-  }
-
-  private struct MiniArtworkView: View {
-    let data: Data?
-    let size: CGFloat
-
-    @Environment(\.displayScale) private var displayScale
-    @State private var image: CGImage?
-
-    var body: some View {
-      ZStack {
-        if let image {
-          Image(decorative: image, scale: displayScale)
-            .resizable()
-            .scaledToFill()
-        } else {
-          Rectangle().fill(.quaternary)
-          Image(systemName: "music.note")
-            .font(.system(size: size / 2.5))
-            .foregroundStyle(.secondary)
-        }
-      }
-      .frame(width: size, height: size)
-      .clipShape(.rect(cornerRadius: 8))
-      .accessibilityHidden(true)
-      .task(id: data) {
-        guard let data else {
-          image = nil
-          return
-        }
-        let thumbnail = await Self.thumbnail(of: data, maximumPixels: size * displayScale)
-        if !Task.isCancelled {
-          image = thumbnail
-        }
-      }
-    }
-
-    /// Decodes off the main actor so oversized cover art never stalls UI updates.
-    @concurrent
-    private nonisolated static func thumbnail(
-      of data: Data,
-      maximumPixels: CGFloat
-    ) async -> CGImage? {
-      let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: maximumPixels,
-      ]
-      guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    }
-  }
-
-  private struct MiniScrubBar: View {
-    let snapshot: PlaybackSnapshot
-    let onSeek: (TimeInterval) -> Void
-
-    @State private var draft: TimeInterval?
-    @State private var isEditing = false
-
-    var body: some View {
-      if let duration = snapshot.track.duration {
-        TimelineView(
-          .animation(minimumInterval: 0.25, paused: !snapshot.isPlaying || draft != nil)
-        ) { timeline in
-          if let elapsed = draft ?? snapshot.elapsed(at: timeline.date) {
-            HStack(spacing: 6) {
-              timeText(elapsed, rounding: .down)
-              slider(elapsed, duration: duration)
-              timeText(duration - elapsed, rounding: .up, prefix: "-")
-            }
-          }
-        }
-      } else if let startDate = snapshot.startDate {
-        Label {
-          Text(timerInterval: startDate...Date.distantFuture, countsDown: false)
-            .monospacedDigit()
-        } icon: {
-          Image(systemName: "dot.radiowaves.left.and.right")
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-      }
-    }
-
-    private func slider(_ elapsed: TimeInterval, duration: TimeInterval) -> some View {
-      Slider(
-        value: Binding {
-          min(max(0, elapsed), duration)
-        } set: {
-          if isEditing {
-            draft = $0
-          } else {
-            onSeek($0)
-          }
-        },
-        in: 0...duration
-      ) {
-        Text("Position")
-      } onEditingChanged: { editing in
-        isEditing = editing
-        if !editing, let draft {
-          onSeek(draft)
-          self.draft = nil
-        }
-      }
-      .labelsHidden()
-      .controlSize(.mini)
-      .accessibilityValue(Text(format(elapsed, rounding: .down)))
-    }
-
-    private func timeText(
-      _ interval: TimeInterval,
-      rounding: FloatingPointRoundingRule,
-      prefix: String = ""
-    ) -> some View {
-      Text(prefix + format(interval, rounding: rounding))
-        .font(.caption2.monospacedDigit())
-        .foregroundStyle(.secondary)
-        .fixedSize()
-    }
-
-    private func format(_ interval: TimeInterval, rounding: FloatingPointRoundingRule) -> String {
-      let clamped = max(0, interval)
-      let rounded = clamped.rounded(rounding)
-      return Duration.seconds(clamped).formatted(
-        .time(
-          pattern: rounded >= 3600
-            ? .hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: rounding)
-            : .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: rounding)))
     }
   }
 #endif
