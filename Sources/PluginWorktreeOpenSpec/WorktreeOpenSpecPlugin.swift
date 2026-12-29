@@ -13,7 +13,9 @@ public final class WorktreeOpenSpecPlugin: NotchPlugin {
     shortName: "Worktrees",
     summary: "An isolated worktree and an OpenSpec proposal for every ticket.",
     category: .developer,
-    systemImage: "arrow.triangle.branch"
+    systemImage: "arrow.triangle.branch",
+    isEnabledByDefault: false,
+    tabGroup: .devHub
   )
 
   private(set) var model: WorkspaceModel?

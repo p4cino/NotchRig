@@ -14,7 +14,8 @@ public final class SystemHUDPlugin: NotchPlugin {
     category: .system,
     systemImage: "slider.horizontal.3",
     isEnabledByDefault: true,
-    permissions: []
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: SystemHUDModel?

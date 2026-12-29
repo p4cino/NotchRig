@@ -13,6 +13,7 @@ public final class SpotifyPlugin: NotchPlugin {
     summary: "Shows and controls what the Spotify app is playing, and what plays next.",
     category: .media,
     systemImage: "waveform",
+    isEnabledByDefault: true,
     permissions: [.automation, .keychain],
     tabGroup: .music
   )

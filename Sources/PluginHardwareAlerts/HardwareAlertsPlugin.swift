@@ -14,8 +14,9 @@ public final class HardwareAlertsPlugin: NotchPlugin {
     summary: "Warns about an underpowered charger and USB devices that link slower than before.",
     category: .system,
     systemImage: "cable.connector",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: HardwareAlertsModel?

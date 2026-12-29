@@ -73,6 +73,7 @@ struct PluginKeepAwakeTests {
     try hub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   private func activeModel() throws -> KeepAwakeModel {
@@ -92,8 +93,9 @@ struct PluginKeepAwakeTests {
     "keepawake.start.indefinite",
   ]
 
-  @Test func isEnabledByDefaultAndIdle() throws {
-    #expect(KeepAwakePlugin.manifest.isEnabledByDefault)
+  @Test func isDisabledByDefaultAndIdle() throws {
+    #expect(!KeepAwakePlugin.manifest.isEnabledByDefault)
+    #expect(KeepAwakePlugin.manifest.tabGroup == .system)
     #expect(KeepAwakePlugin.manifest.permissions.isEmpty)
     #expect(KeepAwakePlugin.manifest.shortName == "Awake")
     #expect(KeepAwakePlugin.manifest.category == .system)
@@ -378,6 +380,7 @@ struct PluginKeepAwakeTests {
     try corruptHub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }
+    corruptHub.plugins.setEnabled(true, for: id)
     let corruptPlugin = try #require(corruptHub.plugins.activePlugin(id) as? KeepAwakePlugin)
     let corruptModel = try #require(corruptPlugin.model)
     #expect(corruptModel.preferences == KeepAwakePreferences())
@@ -391,6 +394,7 @@ struct PluginKeepAwakeTests {
     try partialHub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }
+    partialHub.plugins.setEnabled(true, for: id)
     let partialPlugin = try #require(partialHub.plugins.activePlugin(id) as? KeepAwakePlugin)
     let partialModel = try #require(partialPlugin.model)
     #expect(partialModel.preferences.defaultPreset == .fifteenMinutes)

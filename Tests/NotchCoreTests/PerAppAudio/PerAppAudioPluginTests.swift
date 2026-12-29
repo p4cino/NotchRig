@@ -21,10 +21,11 @@ struct PerAppAudioPluginTests {
     isRunningOutput: true
   )
 
-  @Test func manifestIsEnabledByDefaultAndDeclaresAudioCapture() {
+  @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = PerAppAudioPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.per-app-audio"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
     #expect(manifest.category == .media)
   }

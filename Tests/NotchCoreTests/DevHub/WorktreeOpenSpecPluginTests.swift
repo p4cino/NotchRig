@@ -47,6 +47,7 @@ struct WorktreeOpenSpecPluginTests {
       WorktreeOpenSpecPlugin(
         hub: devHub, processes: repository.processes, tools: repository.tools)
     }
+    hub.plugins.setEnabled(true, for: WorktreeOpenSpecPlugin.manifest.id)
   }
 
   private var folder: TemporaryFolder { repository.folder }
@@ -221,6 +222,7 @@ struct WorktreeOpenSpecPluginTests {
       WorktreeOpenSpecPlugin(
         hub: localDevHub, processes: pausingProcesses, tools: repository.tools)
     }
+    localHub.plugins.setEnabled(true, for: id)
     let plugin = try #require(localHub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)
     let model = try #require(plugin.model)
     let otherMapping = RepoMapping(
@@ -272,8 +274,10 @@ struct WorktreeOpenSpecPluginTests {
     try hub.plugins.register(WorktreeOpenSpecPlugin.self) {
       WorktreeOpenSpecPlugin(hub: devHub, processes: processes)
     }
+    hub.plugins.setEnabled(true, for: WorktreeOpenSpecPlugin.manifest.id)
     await settle()
-    #expect(WorktreeOpenSpecPlugin.manifest.isEnabledByDefault)
+    #expect(!WorktreeOpenSpecPlugin.manifest.isEnabledByDefault)
+    #expect(WorktreeOpenSpecPlugin.manifest.tabGroup == .devHub)
     #expect(devHub.workspaces != nil)
     #expect(processes.commands.isEmpty)
     #expect(hub.activities.ranked.isEmpty)

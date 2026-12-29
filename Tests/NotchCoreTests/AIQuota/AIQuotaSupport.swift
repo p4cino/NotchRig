@@ -286,6 +286,7 @@ final class AIQuotaFixture {
     try hub.plugins.register(AIQuotaPlugin.self) {
       AIQuotaPlugin(keychain: keychain, makeProvider: probe.factory, clock: quotaClock)
     }
+    hub.plugins.setEnabled(true, for: AIQuotaPlugin.manifest.id)
     self.store = store
     self.hub = hub
     self.keychain = keychain

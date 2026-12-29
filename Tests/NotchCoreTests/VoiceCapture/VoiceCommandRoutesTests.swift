@@ -60,6 +60,7 @@ struct VoiceCommandRoutesTests {
         time: KeepAwakeTimeSource(
           now: { clock.now }, sleep: { try await clock.sleep($0) }))
     }
+    hub.plugins.setEnabled(true, for: KeepAwakePlugin.manifest.id)
     try hub.plugins.register(BookmarksPlugin.self) { [clock, bookmarkStore, browsers, opener] in
       BookmarksPlugin(services: {
         BookmarksServices(
@@ -67,6 +68,7 @@ struct VoiceCommandRoutesTests {
           now: { clock.now }, makeID: { UUID() }, sleep: { try await clock.sleep($0) })
       })
     }
+    hub.plugins.setEnabled(true, for: BookmarksPlugin.manifest.id)
   }
 
   private func registered(_ id: ContributionID) -> Bool {

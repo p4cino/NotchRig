@@ -71,10 +71,15 @@
       bookmarkLibrary = try DemoProductivity.bookmarks()
       repository = try await TemporaryRepository()
       try repository.installOpenSpec()
+      hub.plugins.deferActivation()
       try registerEveryday()
       try registerMedia()
       try registerDeveloper()
       try registerSystem()
+      for entry in hub.plugins.entries where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
+      }
+      hub.plugins.resumeActivation()
       // The battery is always in the notch by default, which would crowd the compact screenshot.
       try plugin(BatteryPlugin.self).model?.preferences.visibility = .whenChargingOrLow
       try await waitUntil { self.hub.activities.ranked.count == 2 }

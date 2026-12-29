@@ -20,8 +20,9 @@ public final class AudioWaveformPlugin: NotchPlugin {
     summary: "Live waveform of the system audio, after you press Connect to allow recording it.",
     category: .media,
     systemImage: "waveform",
-    isEnabledByDefault: true,
-    permissions: [.audioCapture]
+    isEnabledByDefault: false,
+    permissions: [.audioCapture],
+    tabGroup: .audio
   )
 
   private(set) var model: WaveformModel?

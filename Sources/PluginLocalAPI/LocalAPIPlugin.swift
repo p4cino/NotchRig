@@ -13,8 +13,9 @@ public final class LocalAPIPlugin: NotchPlugin {
     summary: "Publish Live Activities from scripts via a local Unix socket.",
     category: .communication,
     systemImage: "terminal",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .tools
   )
 
   private(set) var coordinator: LocalAPICoordinator?

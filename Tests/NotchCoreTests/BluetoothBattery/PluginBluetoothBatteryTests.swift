@@ -37,6 +37,7 @@ struct PluginBluetoothBatteryTests {
     source.access = access
     source.connected = connected
     try hub.plugins.register(BluetoothBatteryPlugin.self) { makePlugin() }
+    hub.plugins.setEnabled(true, for: id)
     await settle()
     return try model()
   }
@@ -61,7 +62,8 @@ struct PluginBluetoothBatteryTests {
   @Test func manifestDeclaresBluetooth() {
     let manifest = BluetoothBatteryPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.bluetoothbattery"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .system)
     #expect(manifest.permissions == [.bluetooth])
     #expect(manifest.category == .system)
   }
@@ -103,6 +105,7 @@ struct PluginBluetoothBatteryTests {
     source.access = .granted
     source.connected = [.mouse]
     try hub.plugins.register(BluetoothBatteryPlugin.self) { makePlugin() }
+    hub.plugins.setEnabled(true, for: id)
     hub.plugins.setEnabled(false, for: id)
     let secondHub = NotchHub(store: store)
     var created = 0
@@ -465,6 +468,7 @@ struct PluginBluetoothBatteryTests {
 
     let secondHub = NotchHub(store: store)
     try secondHub.plugins.register(BluetoothBatteryPlugin.self) { makePlugin() }
+    secondHub.plugins.setEnabled(true, for: id)
     let restored = try #require(
       (secondHub.plugins.activePlugin(id) as? BluetoothBatteryPlugin)?.model)
     #expect(restored.preferences.lowBatteryThreshold == 50)

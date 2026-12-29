@@ -18,8 +18,9 @@ public final class EqualizerPlugin: NotchPlugin {
     summary: "5-band system EQ with per-player presets and automatic active-call bypass.",
     category: .media,
     systemImage: "slider.horizontal.3",
-    isEnabledByDefault: true,
-    permissions: [.audioCapture]
+    isEnabledByDefault: false,
+    permissions: [.audioCapture],
+    tabGroup: .audio
   )
 
   private(set) var model: EqualizerModel?

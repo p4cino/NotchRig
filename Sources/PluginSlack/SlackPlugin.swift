@@ -17,8 +17,9 @@ public final class SlackPlugin: NotchPlugin {
     summary: "Unread Slack mentions, and your Slack status and presence, with a token you create.",
     category: .communication,
     systemImage: "text.bubble",
-    isEnabledByDefault: true,
-    permissions: [.keychain]
+    isEnabledByDefault: false,
+    permissions: [.keychain],
+    tabGroup: .calls
   )
 
   private(set) var model: SlackModel?

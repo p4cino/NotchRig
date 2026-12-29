@@ -36,6 +36,7 @@ struct PluginCameraMirrorTests {
     try hub.plugins.register(CameraMirrorPlugin.self) {
       CameraMirrorPlugin(source: source, open: { opened.urls.append($0) })
     }
+    hub.plugins.setEnabled(true, for: CameraMirrorPlugin.manifest.id)
   }
 
   private func activeModel() throws -> CameraMirrorModel {
@@ -57,7 +58,8 @@ struct PluginCameraMirrorTests {
     #expect(manifest.id == PluginID("dev.notchhub.camera-mirror"))
     #expect(manifest.shortName == "Mirror")
     #expect(manifest.category == .communication)
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .calls)
     #expect(manifest.permissions == [.camera])
   }
 

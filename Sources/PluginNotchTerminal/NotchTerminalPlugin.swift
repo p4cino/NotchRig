@@ -14,8 +14,9 @@ public final class NotchTerminalPlugin: NotchPlugin {
     summary: "Run quick commands from the notch with history and 1-click output copy.",
     category: .developer,
     systemImage: "terminal",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .devHub
   )
 
   private(set) var model: NotchTerminalModel?

@@ -22,6 +22,7 @@
           serverFactory: { _ in LayoutFakeServer() }
         )
       }
+      hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
       )
@@ -45,6 +46,7 @@
           }
         )
       }
+      hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
       )
@@ -60,6 +62,7 @@
           serverFactory: { _ in LayoutFakeServer() }
         )
       }
+      hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
       )

@@ -19,8 +19,9 @@ public final class DownloadsActivityPlugin: NotchPlugin {
     summary: "Progress of downloads in the Downloads folder, with drag-out of finished files.",
     category: .productivity,
     systemImage: "arrow.down.circle",
-    isEnabledByDefault: true,
-    permissions: [.downloadsFolder]
+    isEnabledByDefault: false,
+    permissions: [.downloadsFolder],
+    tabGroup: .files
   )
 
   private(set) var model: DownloadsModel?

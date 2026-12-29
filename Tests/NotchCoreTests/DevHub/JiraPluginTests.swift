@@ -56,6 +56,7 @@ struct JiraPluginTests {
     try hub.plugins.register(JiraPlugin.self) { [devHub, keychain, http] in
       JiraPlugin(hub: devHub, keychain: keychain, http: http)
     }
+    hub.plugins.setEnabled(true, for: JiraPlugin.manifest.id)
   }
 
   private func activeModel(isConfigured: Bool = true) throws -> JiraModel {
@@ -75,7 +76,8 @@ struct JiraPluginTests {
   }
 
   @Test func idlePluginTouchesNothing() async throws {
-    #expect(JiraPlugin.manifest.isEnabledByDefault)
+    #expect(!JiraPlugin.manifest.isEnabledByDefault)
+    #expect(JiraPlugin.manifest.tabGroup == .devHub)
     #expect(JiraPlugin.manifest.permissions == [.keychain])
     try activeModel(isConfigured: false).refreshIfNeeded()
     await settle()

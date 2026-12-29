@@ -18,8 +18,9 @@ public final class FileConverterPlugin: NotchPlugin, FileDropReceiver {
     summary: "Offline conversion for images, video, audio, and documents.",
     category: .productivity,
     systemImage: "arrow.triangle.2.circlepath",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .files
   )
 
   private(set) var model: FileConverterModel?

@@ -38,6 +38,7 @@ struct AgentTemplateConfirmationTests {
           CustomAgentRunner(command: command, tools: tools, processes: processes)
         })
     }
+    hub.plugins.setEnabled(true, for: AIAgentsPlugin.manifest.id)
     let plugin = try #require(hub.plugins.activePlugin(id) as? AIAgentsPlugin)
     let model = try #require(plugin.model)
     if let custom { #expect(model.configuration.saveCustomAgent(custom).isEmpty) }

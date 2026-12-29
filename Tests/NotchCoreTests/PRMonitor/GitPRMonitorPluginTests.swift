@@ -50,6 +50,7 @@ private final class PRPluginFixture {
     store: InMemoryStore = InMemoryStore(),
     configuration: PRMonitorConfiguration? = nil,
     secrets: [KeychainItem: String] = [PRMonitorModel.keychainItem: "ghp_TEST_TOKEN"],
+    enabled: Bool = true,
     makeProvider: @escaping PRMonitorModel.ProviderFactory
   ) throws {
     // Seeded before registration, so the first start already sees a connected plugin.
@@ -64,6 +65,9 @@ private final class PRPluginFixture {
       GitPRMonitorPlugin(
         keychain: keychain, makeProvider: makeProvider, clock: pollClock,
         opener: { _ in })
+    }
+    if enabled {
+      hub.plugins.setEnabled(true, for: GitPRMonitorPlugin.manifest.id)
     }
     self.store = store
     self.hub = hub
@@ -98,9 +102,10 @@ private final class PRPluginWeakModel {
 
 @MainActor
 struct GitPRMonitorPluginTests {
-  @Test func manifestIsADefaultOnDeveloperPluginThatNeedsOnlyTheKeychain() {
+  @Test func manifestIsAnOptInDeveloperPluginThatNeedsOnlyTheKeychain() {
     let manifest = GitPRMonitorPlugin.manifest
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .devHub)
     #expect(manifest.permissions == [.keychain])
     #expect(manifest.id.rawValue == "dev.notchhub.gitprmonitor")
     #expect(manifest.category == .developer)
@@ -260,7 +265,8 @@ struct GitPRMonitorPluginTests {
 
     let recorder = PRPluginRecorder()
     let second = try PRPluginFixture(
-      store: first.store, makeProvider: prPluginFactory(recorder, FakeProvider(makeSnapshot())))
+      store: first.store, enabled: false,
+      makeProvider: prPluginFactory(recorder, FakeProvider(makeSnapshot())))
     await settle()
     #expect(second.model == nil)
     #expect(!second.hub.plugins.isEnabled(second.pluginID))

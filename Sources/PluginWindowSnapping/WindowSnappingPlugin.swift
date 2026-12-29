@@ -13,8 +13,9 @@ public final class WindowSnappingPlugin: NotchPlugin {
     summary: "Snap windows to halves, quarters, center, or maximize across displays.",
     category: .system,
     systemImage: "uiwindow.split.2x1",
-    isEnabledByDefault: true,
-    permissions: [.accessibility]
+    isEnabledByDefault: false,
+    permissions: [.accessibility],
+    tabGroup: .system
   )
 
   private(set) var model: WindowSnappingModel?

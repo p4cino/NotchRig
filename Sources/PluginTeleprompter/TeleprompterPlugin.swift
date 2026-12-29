@@ -18,7 +18,8 @@ public final class TeleprompterPlugin: NotchPlugin {
       "A script that scrolls beneath the camera; its floating panel hides from screen sharing.",
     category: .communication,
     systemImage: "scroll",
-    isEnabledByDefault: true
+    isEnabledByDefault: false,
+    tabGroup: .calls
   )
 
   private(set) var model: TeleprompterModel?

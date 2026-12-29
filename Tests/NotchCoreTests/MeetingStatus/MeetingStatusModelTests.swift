@@ -32,10 +32,11 @@ struct MeetingStatusModelTests {
 
   // MARK: Manifest
 
-  @Test func manifestIsEnabledByDefaultAndNeedsNoPermission() {
+  @Test func manifestIsDisabledByDefaultAndNeedsNoPermission() {
     let manifest = MeetingStatusPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.meeting-status"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .calls)
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.category == .communication)
     #expect(manifest.shortName.count <= 6)
@@ -484,6 +485,7 @@ struct MeetingStatusModelTests {
       created += 1
       return MeetingStatusPlugin(source: fakeSource, clock: clock.clock)
     }
+    hub.plugins.setEnabled(true, for: MeetingStatusPlugin.manifest.id)
     #expect(created == 1)
     #expect(fakeSource.observeCount == 1)
 
@@ -525,6 +527,7 @@ struct MeetingStatusModelTests {
     try hub.plugins.register(MeetingStatusPlugin.self) { [source, clock] in
       MeetingStatusPlugin(source: source, clock: clock.clock)
     }
+    hub.plugins.setEnabled(true, for: id)
     let reader = try #require(hub.plugins.activePlugin(id) as? any MeetingStatusProviding)
     #expect(!reader.isInCall)
     #expect(reader.callStartedAt == nil)

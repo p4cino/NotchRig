@@ -33,6 +33,7 @@ struct PluginDownloadsActivityTests {
   @discardableResult
   private func start() async throws -> DownloadsModel {
     try hub.plugins.register(DownloadsActivityPlugin.self) { makePlugin() }
+    hub.plugins.setEnabled(true, for: id)
     await settle()
     return try model()
   }
@@ -69,7 +70,8 @@ struct PluginDownloadsActivityTests {
   @Test func manifestDeclaresTheDownloadsFolder() {
     let manifest = DownloadsActivityPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.downloads-activity"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .files)
     #expect(manifest.permissions == [.downloadsFolder])
   }
 

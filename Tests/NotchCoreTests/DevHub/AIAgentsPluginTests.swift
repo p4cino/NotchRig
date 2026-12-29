@@ -20,6 +20,7 @@ struct AIAgentsPluginTests {
     try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in
       AIAgentsPlugin(hub: devHub) { _, _ in ScriptedAgent(behavior: behavior) }
     }
+    hub.plugins.setEnabled(true, for: id)
     let plugin = try #require(hub.plugins.activePlugin(id) as? AIAgentsPlugin)
     return try #require(plugin.model)
   }
@@ -36,7 +37,8 @@ struct AIAgentsPluginTests {
   }
 
   @Test func idlePluginOffersRunnersAndDoesNothing() throws {
-    #expect(AIAgentsPlugin.manifest.isEnabledByDefault)
+    #expect(!AIAgentsPlugin.manifest.isEnabledByDefault)
+    #expect(AIAgentsPlugin.manifest.tabGroup == .devHub)
     let model = try start { _, _ in }
     #expect(devHub.agents === model)
     #expect(model.runners.map(\.id) == ["claude", "cursor", "antigravity", "codex"])

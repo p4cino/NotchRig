@@ -385,6 +385,7 @@ final class EqualizerFixture {
     try hub.plugins.register(EqualizerPlugin.self) { [self] in
       EqualizerPlugin(media: media, services: services, clock: clock.mediaClock)
     }
+    hub.plugins.setEnabled(true, for: EqualizerPlugin.manifest.id)
   }
 
   var plugin: EqualizerPlugin? {

@@ -16,8 +16,9 @@ public final class MeetingStatusPlugin: NotchPlugin, MeetingStatusProviding {
     summary: "Shows when a call is on, from microphone and camera use. Nothing is recorded.",
     category: .communication,
     systemImage: "person.wave.2",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .calls
   )
 
   private(set) var model: MeetingStatusModel?

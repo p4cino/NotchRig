@@ -106,6 +106,7 @@
             makeStore: makeStore, source: fixture.source, presenter: fixture.presenter,
             environment: environment)
         }
+        fixture.hub.plugins.setEnabled(true, for: fixture.id)
         let model = try fixture.model()
         model.plannerDidAppear()
         await settle()
@@ -232,6 +233,7 @@
           makeStore: { try SwiftDataTaskStore(directory: blocked) }, source: fixture.source,
           presenter: fixture.presenter, environment: environment)
       }
+      fixture.hub.plugins.setEnabled(true, for: fixture.id)
       let model = try fixture.model()
       model.plannerDidAppear()
       await settle()

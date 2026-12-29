@@ -422,7 +422,8 @@ struct WeatherPluginTests {
     let manifest = WeatherPlugin.manifest
 
     #expect(manifest.id == PluginID("dev.notchhub.weather"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == nil)
     #expect(manifest.permissions == [.location])
     #expect(manifest.category == .productivity)
   }

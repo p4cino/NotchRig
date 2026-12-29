@@ -14,8 +14,9 @@ public final class SystemMonitorPlugin: NotchPlugin {
     summary: "CPU, memory, GPU, network, disk and thermal pressure, with sparklines and alerts.",
     category: .system,
     systemImage: "cpu",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: SystemMonitorModel?

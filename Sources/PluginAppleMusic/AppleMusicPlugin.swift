@@ -14,6 +14,7 @@ public final class AppleMusicPlugin: NotchPlugin {
     summary: "Shows and controls what the Music app is playing.",
     category: .media,
     systemImage: "music.note",
+    isEnabledByDefault: true,
     permissions: [.automation],
     tabGroup: .music
   )

@@ -238,6 +238,7 @@
     @Test func plannerShowsRemindersOnceTheInboxIsInTheWeek() async throws {
       let planner = DemoPlanner()
       try hub.plugins.register(TasksPlannerPlugin.self) { planner.makePlugin() }
+      hub.plugins.setEnabled(true, for: TasksPlannerPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(TasksPlannerPlugin.manifest.id) as? TasksPlannerPlugin)
       let model = try #require(plugin.model)

@@ -398,6 +398,8 @@ final class PlannerFixture {
     }
   }
 
+  private var isDisabled = false
+
   /// Registers the plugin, which starts it unless the user switched it off.
   func register() throws {
     let environment = clock.environment { [weak self] in self?.opened.append($0) }
@@ -412,9 +414,13 @@ final class PlannerFixture {
         source: source, reminderSource: reminderSource, presenter: presenter,
         environment: environment)
     }
+    if !isDisabled {
+      hub.plugins.setEnabled(true, for: id)
+    }
   }
 
   func disable() throws {
+    isDisabled = true
     hub.settings.values = try JSONDecoder().decode(
       NotchSettings.Values.self, from: Data(#"{"pluginOverrides": {"\#(id)": false}}"#.utf8))
   }

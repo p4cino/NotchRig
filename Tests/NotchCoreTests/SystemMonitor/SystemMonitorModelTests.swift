@@ -26,6 +26,7 @@ struct SystemMonitorModelTests {
     try hub.plugins.register(SystemMonitorPlugin.self) { [provider, time] in
       SystemMonitorPlugin(provider: provider, clock: time.clock)
     }
+    hub.plugins.setEnabled(true, for: id)
     await settle()
     return try activeModel()
   }
@@ -53,10 +54,11 @@ struct SystemMonitorModelTests {
 
   // MARK: Manifest
 
-  @Test func manifestIsEnabledByDefaultAndNeedsNoPermission() {
+  @Test func manifestIsDisabledByDefaultAndNeedsNoPermission() {
     let manifest = SystemMonitorPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.system-monitor"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .system)
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.category == .system)
   }

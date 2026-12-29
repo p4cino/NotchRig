@@ -41,6 +41,7 @@ final class WeatherHarness {
   @discardableResult
   func start() async throws -> WeatherModel {
     try hub.plugins.register(WeatherPlugin.self) { [self] in makePlugin() }
+    hub.plugins.setEnabled(true, for: WeatherPlugin.manifest.id)
     await settle()
     return try model()
   }

@@ -111,6 +111,7 @@
     // MARK: Registration, in the order of the app
 
     func registerEveryday() throws {
+      let first = hub.plugins.entries.count
       let images = converterImages
       let media = converterMedia
       let documents = converterDocuments
@@ -205,12 +206,14 @@
           ingestorFactory: { notificationsIngestor }, clock: notificationsClock)
       }
 
-      // These plugins are off by default. The demo turns them on.
-      hub.plugins.setEnabled(true, for: LANSharePlugin.manifest.id)
-      hub.plugins.setEnabled(true, for: NotificationsPlugin.manifest.id)
+      // Enable all demoed plugins registered in this group (most are off by default).
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
+      }
     }
 
     func registerMedia(media: MediaCoordinator) throws {
+      let first = hub.plugins.entries.count
       let recorder = mixerRecorder
       let access = mixerAccess
       let processes = mixerProcesses
@@ -238,9 +241,13 @@
             outputActivity: outputActivity, open: { _ in },
             buildIdentity: "demo"))
       }
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
+      }
     }
 
     func registerDeveloper() throws {
+      let first = hub.plugins.entries.count
       let runner = terminalRunner
       let history = terminalHistory
       try hub.plugins.register(NotchTerminalPlugin.self) {
@@ -257,9 +264,13 @@
             sleep: { try await Task.sleep(for: .seconds($0)) })
         })
       }
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
+      }
     }
 
     func registerSystem() throws {
+      let first = hub.plugins.entries.count
       let inputGuard = cleaningGuard
       try hub.plugins.register(CleaningLockPlugin.self) {
         CleaningLockPlugin(
@@ -275,6 +286,9 @@
         WindowSnappingPlugin(
           snapper: snapper, permissions: WindowSnappingFakePermissions(),
           dragWatcher: WindowSnappingFakeWatcher())
+      }
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
       }
     }
 

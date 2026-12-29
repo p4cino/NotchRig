@@ -127,6 +127,7 @@ final class QuickCalcFixture {
         )
       })
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   func model() throws -> QuickCalcModel {

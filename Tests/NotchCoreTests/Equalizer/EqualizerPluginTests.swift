@@ -8,10 +8,11 @@ import Testing
 
 @MainActor
 struct EqualizerPluginTests {
-  @Test func manifestIsEnabledByDefaultAndDeclaresAudioCapture() {
+  @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = EqualizerPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.equalizer"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
     #expect(manifest.category == .media)
   }

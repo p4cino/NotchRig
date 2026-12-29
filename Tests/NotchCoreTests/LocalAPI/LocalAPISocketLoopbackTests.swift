@@ -24,6 +24,7 @@ struct LocalAPISocketLoopbackTests {
         serverFactory: { LocalAPISocketServer(path: $0) }
       )
     }
+    hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
     defer { hub.plugins.setEnabled(false, for: LocalAPIPlugin.manifest.id) }
 
     var info = stat()

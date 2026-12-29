@@ -14,7 +14,7 @@ public final class LyricsPlugin: NotchPlugin {
     summary: "Synchronized live lyrics for the active track via LRCLIB.",
     category: .media,
     systemImage: "text.quote",
-    isEnabledByDefault: true,
+    isEnabledByDefault: false,
     permissions: []
   )
 

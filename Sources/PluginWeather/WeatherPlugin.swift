@@ -20,7 +20,7 @@ public final class WeatherPlugin: NotchPlugin {
     summary: "Temperature, conditions and a short forecast for your city, with no account.",
     category: .productivity,
     systemImage: "cloud.sun",
-    isEnabledByDefault: true,
+    isEnabledByDefault: false,
     permissions: [.location]
   )
 

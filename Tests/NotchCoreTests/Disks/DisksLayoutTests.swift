@@ -25,6 +25,7 @@
           clock: DiskClock(
             now: { clock.now }, sleep: { try await clock.sleep($0) }))
       }
+      hub.plugins.setEnabled(true, for: DisksPlugin.manifest.id)
       await settle()
       let model = try #require(
         (hub.plugins.activePlugin(DisksPlugin.manifest.id) as? DisksPlugin)?.model)

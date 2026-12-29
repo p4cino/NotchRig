@@ -11,9 +11,10 @@ import Testing
 struct TasksPlannerLifecycleTests {
   // MARK: Manifest
 
-  @Test func isEnabledByDefaultAndDeclaresCalendarsAndReminders() {
+  @Test func isDisabledByDefaultAndDeclaresCalendarsAndReminders() {
     let manifest = TasksPlannerPlugin.manifest
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == nil)
     #expect(manifest.permissions == [.calendars, .reminders])
     #expect(manifest.category == .productivity)
   }

@@ -14,7 +14,8 @@ public final class BatteryPlugin: NotchPlugin {
     category: .system,
     systemImage: "battery.100percent",
     isEnabledByDefault: true,
-    permissions: []
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: BatteryModel?

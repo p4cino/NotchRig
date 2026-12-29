@@ -17,7 +17,8 @@ struct LyricsPluginTests {
     #expect(manifest.id == PluginID("dev.notchhub.lyrics"))
     #expect(manifest.name == "Lyrics")
     #expect(manifest.category == .media)
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == nil)
     #expect(manifest.permissions.isEmpty)
   }
 
@@ -103,6 +104,7 @@ struct LyricsPluginTests {
       LyricsPlugin(
         media: media, transport: transport, cacheDirectory: nil, clock: clock.mediaClock)
     }
+    hub.plugins.setEnabled(true, for: LyricsPlugin.manifest.id)
     await settle()
 
     let track = MediaTrack(id: "rate-1", title: "Fast Song", artist: "Artist", duration: 120)
@@ -361,7 +363,7 @@ struct LyricsPluginTests {
         hooksCreated += 1
         return RecordingWindowHooks()
       })
-    try second.register()
+    try second.register(enabled: false)
     second.playSpotify("Ignored", position: 10)
     await settle()
 
@@ -474,7 +476,7 @@ private final class LyricsFixture {
     }
   }
 
-  func register() throws {
+  func register(enabled: Bool = true) throws {
     let sharedClock = clock
     let isolatedProviderClock = providerClock
     let providerMediaClock = MediaClock(
@@ -497,6 +499,9 @@ private final class LyricsFixture {
         clock: clock.mediaClock,
         makeWindowHooks: hooksFactory
       )
+    }
+    if enabled {
+      hub.plugins.setEnabled(true, for: LyricsPlugin.manifest.id)
     }
   }
 

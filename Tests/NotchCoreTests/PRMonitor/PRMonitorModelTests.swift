@@ -87,6 +87,7 @@ private final class PRModelFixture {
         keychain: keychain, makeProvider: probe.factory, clock: pollClock,
         opener: { opened.record($0) })
     }
+    hub.plugins.setEnabled(true, for: GitPRMonitorPlugin.manifest.id)
     self.store = store
     self.hub = hub
     self.keychain = keychain

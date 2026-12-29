@@ -36,6 +36,7 @@ struct VoiceAgentIntegrationTests {
           CustomAgentRunner(command: command, tools: tools, processes: processes)
         })
     }
+    hub.plugins.setEnabled(true, for: AIAgentsPlugin.manifest.id)
     let plugin = try #require(
       hub.plugins.activePlugin(AIAgentsPlugin.manifest.id) as? AIAgentsPlugin)
     let model = try #require(plugin.model)

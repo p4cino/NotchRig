@@ -62,6 +62,7 @@
           )
         })
       }
+      hub.plugins.setEnabled(true, for: NotchTerminalPlugin.manifest.id)
 
       let plugin = try #require(
         hub.plugins.activePlugin(NotchTerminalPlugin.manifest.id) as? NotchTerminalPlugin)
@@ -124,6 +125,7 @@
           )
         )
       }
+      hub.plugins.setEnabled(true, for: FileConverterPlugin.manifest.id)
 
       let plugin = try #require(
         hub.plugins.activePlugin(FileConverterPlugin.manifest.id) as? FileConverterPlugin)

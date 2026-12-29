@@ -292,6 +292,7 @@ final class PerAppAudioFixture {
     try hub.plugins.register(PerAppAudioPlugin.self) { [self] in
       PerAppAudioPlugin(services: services, clock: testClock)
     }
+    hub.plugins.setEnabled(true, for: PerAppAudioPlugin.manifest.id)
   }
 
   var plugin: PerAppAudioPlugin? {

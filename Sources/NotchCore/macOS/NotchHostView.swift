@@ -330,19 +330,21 @@
         FileDropChooserView(hub: hub, choices: hub.host.fileDropChoices)
       } else if let tab = activeTab {
         let entry = tab.members.first(where: { $0.id == hub.expandedPlugin }) ?? tab.members[0]
-        if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
-          view.id(tab.id)
-        } else if let card = hub.externalPlugins.expandedCard(for: entry.id) {
-          ExternalPluginExpandedCardView(
-            card: card,
-            performAction: { key in
-              _ = hub.externalPlugins.performCommand(key: key, for: entry.id)
+        if tab.members.count > 1 && tab.showsMemberPicker {
+          VStack(spacing: 8) {
+            TabMemberPicker(
+              members: tab.members,
+              selection: entry.id
+            ) { member in
+              hub.host.selectedPlugin = member.id
             }
-          )
+            memberView(for: entry)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .id(entry.id)
+          }
           .id(tab.id)
         } else {
-          Text(entry.manifest.summary)
-            .foregroundStyle(.secondary)
+          memberView(for: entry)
             .id(tab.id)
         }
       } else if hub.plugins.entries.contains(where: { $0.state == .active })
@@ -361,6 +363,91 @@
           description: Text(NotchStrings.string("Turn plugins on in Settings › Plugins."))
         )
       }
+    }
+
+    @ViewBuilder private func memberView(for entry: PluginRegistry.Entry) -> some View {
+      if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
+        view
+      } else if let card = hub.externalPlugins.expandedCard(for: entry.id) {
+        ExternalPluginExpandedCardView(
+          card: card,
+          performAction: { key in
+            _ = hub.externalPlugins.performCommand(key: key, for: entry.id)
+          }
+        )
+      } else {
+        Text(entry.manifest.summary)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private struct TabMemberPicker: View {
+    let members: [PluginRegistry.Entry]
+    let selection: PluginID
+    let select: (PluginRegistry.Entry) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var namespace
+
+    var body: some View {
+      FadingScrollRow {
+        HStack(spacing: 2) {
+          ForEach(members) { member in
+            TabMemberPill(
+              member: member,
+              isSelected: member.id == selection,
+              namespace: namespace
+            ) {
+              select(member)
+            }
+          }
+        }
+        .animation(reduceMotion ? nil : .notchTab, value: selection)
+      }
+      .frame(height: 22)
+    }
+  }
+
+  private struct TabMemberPill: View {
+    let member: PluginRegistry.Entry
+    let isSelected: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+      Button(action: action) {
+        HStack(spacing: 4) {
+          Image(systemName: member.manifest.systemImage)
+            .imageScale(.small)
+          Text(member.manifest.shortName)
+        }
+        .font(.caption.weight(.medium))
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+        .foregroundStyle(isSelected ? .primary : .secondary)
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .background {
+          if isSelected {
+            Capsule()
+              .fill(.white.opacity(0.16))
+              .strokeBorder(.white.opacity(0.12))
+              .matchedGeometryEffect(id: "memberSelection", in: namespace)
+          } else {
+            Capsule()
+              .fill(.white.opacity(isHovered ? 0.07 : 0))
+          }
+        }
+        .contentShape(.capsule)
+      }
+      .buttonStyle(.plain)
+      .onHover { isHovered = $0 }
+      .help(member.manifest.name)
+      .accessibilityLabel(member.manifest.name)
+      .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
   }
 

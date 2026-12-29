@@ -78,14 +78,96 @@ public struct PluginTabGroup: Hashable, Codable, Sendable {
   public let shortName: String
   /// SF Symbol name representing the shared tab.
   public let systemImage: String
+  /// Whether the expanded notch shows a member-switcher pill strip when more than one member is
+  /// visible. Defaults to `true`; groups like ``music`` that supply their own switcher set `false`.
+  public let showsMemberPicker: Bool
 
   /// Creates a tab group descriptor.
-  public init(id: String, name: String, shortName: String? = nil, systemImage: String) {
+  public init(
+    id: String,
+    name: String,
+    shortName: String? = nil,
+    systemImage: String,
+    showsMemberPicker: Bool = true
+  ) {
     self.id = id
     self.name = name
     self.shortName = shortName ?? name
     self.systemImage = systemImage
+    self.showsMemberPicker = showsMemberPicker
   }
+
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case name
+    case shortName
+    case systemImage
+    case showsMemberPicker
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.id = try container.decode(String.self, forKey: .id)
+    self.name = try container.decode(String.self, forKey: .name)
+    let decodedShortName = try container.decode(String.self, forKey: .shortName)
+    self.shortName = decodedShortName
+    self.systemImage = try container.decode(String.self, forKey: .systemImage)
+    self.showsMemberPicker =
+      try container.decodeIfPresent(Bool.self, forKey: .showsMemberPicker) ?? true
+  }
+}
+
+extension PluginTabGroup {
+  /// Shared tab group uniting built-in music plugins under one expanded notch tab.
+  public static let music = PluginTabGroup(
+    id: "dev.notchhub.group.music",
+    name: "Music",
+    shortName: "Music",
+    systemImage: "music.note",
+    showsMemberPicker: false
+  )
+  /// Shared tab group uniting audio output and processing plugins.
+  public static let audio = PluginTabGroup(
+    id: "dev.notchhub.group.audio",
+    name: "Audio",
+    shortName: "Audio",
+    systemImage: "speaker.wave.2"
+  )
+  /// Shared tab group uniting call, meeting, and communication plugins.
+  public static let calls = PluginTabGroup(
+    id: "dev.notchhub.group.calls",
+    name: "Calls",
+    shortName: "Calls",
+    systemImage: "video"
+  )
+  /// Shared tab group uniting file shelf, downloads, conversion, and sharing plugins.
+  public static let files = PluginTabGroup(
+    id: "dev.notchhub.group.files",
+    name: "Files",
+    shortName: "Files",
+    systemImage: "tray.full"
+  )
+  /// Shared tab group uniting developer hub, git, AI, and terminal plugins.
+  public static let devHub = PluginTabGroup(
+    id: "dev.notchhub.group.dev-hub",
+    name: "Dev Hub",
+    shortName: "Dev",
+    systemImage: "hammer"
+  )
+  /// Shared tab group uniting everyday utility plugins.
+  public static let tools = PluginTabGroup(
+    id: "dev.notchhub.group.tools",
+    name: "Tools",
+    shortName: "Tools",
+    systemImage: "wrench.and.screwdriver"
+  )
+  /// Shared tab group uniting macOS system, power, hardware, and window plugins.
+  public static let system = PluginTabGroup(
+    id: "dev.notchhub.group.system",
+    name: "System",
+    shortName: "System",
+    systemImage: "macbook"
+  )
 }
 
 /// Static description of a plugin, readable without creating an instance of it.

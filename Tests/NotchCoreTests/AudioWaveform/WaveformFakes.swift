@@ -293,6 +293,7 @@ final class WaveformFixture {
     try hub.plugins.register(AudioWaveformPlugin.self) { [self] in
       AudioWaveformPlugin(media: media, services: services, clock: clock.mediaClock)
     }
+    hub.plugins.setEnabled(true, for: AudioWaveformPlugin.manifest.id)
   }
 
   var plugin: AudioWaveformPlugin? {

@@ -62,6 +62,7 @@ struct PRMonitorKeychainFailureTests {
         clock: PollClock(now: { clock.now }, sleep: { try await clock.sleep($0) }),
         opener: { _ in })
     }
+    hub.plugins.setEnabled(true, for: GitPRMonitorPlugin.manifest.id)
   }
 
   private func model() throws -> PRMonitorModel {

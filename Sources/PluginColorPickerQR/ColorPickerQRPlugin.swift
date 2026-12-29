@@ -14,8 +14,9 @@ public final class ColorPickerQRPlugin: NotchPlugin {
     summary: "Pick screen colors (HEX/RGB/HSL, WCAG contrast) and scan QR codes offline.",
     category: .productivity,
     systemImage: "eyedropper.halffull",
-    isEnabledByDefault: true,
-    permissions: [.screenRecording]
+    isEnabledByDefault: false,
+    permissions: [.screenRecording],
+    tabGroup: .tools
   )
 
   public enum CommandKey {

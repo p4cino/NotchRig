@@ -56,6 +56,7 @@ struct FileConverterModelTests {
     try hub.plugins.register(FileConverterPlugin.self) {
       FileConverterPlugin(services: services)
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   private func model() throws -> FileConverterModel {
@@ -65,11 +66,12 @@ struct FileConverterModelTests {
 
   private var activities: [LiveActivity] { hub.activities.ranked.map(\.activity) }
 
-  @Test func manifestIsOfflineZeroPermissionsAndEnabledByDefault() {
+  @Test func manifestIsOfflineZeroPermissionsAndDisabledByDefault() {
     let manifest = FileConverterPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.file-converter"))
     #expect(manifest.shortName == "Convert")
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .files)
     #expect(manifest.permissions.isEmpty)
   }
 

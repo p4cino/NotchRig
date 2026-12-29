@@ -30,6 +30,7 @@ struct ThermalStateTests {
     try hub.plugins.register(SystemMonitorPlugin.self) { [provider, time, thermal] in
       SystemMonitorPlugin(provider: provider, clock: time.clock, thermalMonitor: thermal)
     }
+    hub.plugins.setEnabled(true, for: id)
     await settle()
     let plugin = try #require(hub.plugins.activePlugin(id) as? SystemMonitorPlugin)
     return try #require(plugin.model)

@@ -83,7 +83,8 @@ struct HardwareAlertsLifecycleTests {
     let manifest = HardwareAlertsPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.hardware-alerts"))
     #expect(manifest.permissions.isEmpty)
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .system)
     #expect(manifest.category == .system)
   }
 
@@ -806,6 +807,7 @@ struct HardwareAlertsHostIntegrationTests {
     try hub.plugins.register(HardwareAlertsPlugin.self) {
       HardwareAlertsPlugin(source: source, clock: clock.alertClock)
     }
+    hub.plugins.setEnabled(true, for: HardwareAlertsPlugin.manifest.id)
     #expect(source.startCalls == [[.charger, .usb]])
 
     source.emit(.usbArrived(ssd(10, speed: .high)))

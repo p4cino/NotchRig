@@ -14,7 +14,8 @@ public final class AudioOutputPlugin: NotchPlugin {
     category: .media,
     systemImage: "speaker.wave.2",
     isEnabledByDefault: true,
-    permissions: []
+    permissions: [],
+    tabGroup: .audio
   )
 
   private(set) var model: AudioOutputModel?

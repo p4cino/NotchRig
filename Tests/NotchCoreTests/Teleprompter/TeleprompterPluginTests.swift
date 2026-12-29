@@ -18,6 +18,7 @@ struct TeleprompterPluginTests {
     try hub.plugins.register(TeleprompterPlugin.self) { [clock, scripts, panel] in
       TeleprompterPlugin(clock: clock.clock, store: { scripts }, panel: { panel })
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   private func activeModel() throws -> TeleprompterModel {
@@ -29,9 +30,10 @@ struct TeleprompterPluginTests {
     Set(hub.commands.search("").filter { $0.id.plugin == id }.map(\.id.key))
   }
 
-  @Test func manifestIsEnabledByDefaultNeedsNothingAndTakesNoFiles() throws {
+  @Test func manifestIsDisabledByDefaultNeedsNothingAndTakesNoFiles() throws {
     let manifest = TeleprompterPlugin.manifest
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .calls)
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.category == .communication)
     #expect(manifest.shortName.count <= 8)

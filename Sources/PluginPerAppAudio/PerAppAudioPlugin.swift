@@ -16,8 +16,9 @@ public final class PerAppAudioPlugin: NotchPlugin {
     summary: "Per-application volume sliders and mute buttons using Core Audio Process Taps.",
     category: .media,
     systemImage: "slider.vertical.3",
-    isEnabledByDefault: true,
-    permissions: [.audioCapture]
+    isEnabledByDefault: false,
+    permissions: [.audioCapture],
+    tabGroup: .audio
   )
 
   private(set) var model: PerAppAudioModel?

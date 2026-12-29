@@ -9,6 +9,23 @@ public struct NotchTab: Identifiable, Hashable, Sendable {
   public let shortName: String
   public let systemImage: String
   public let members: [PluginRegistry.Entry]
+  public let showsMemberPicker: Bool
+
+  public init(
+    id: String,
+    name: String,
+    shortName: String,
+    systemImage: String,
+    members: [PluginRegistry.Entry],
+    showsMemberPicker: Bool = false
+  ) {
+    self.id = id
+    self.name = name
+    self.shortName = shortName
+    self.systemImage = systemImage
+    self.members = members
+    self.showsMemberPicker = showsMemberPicker
+  }
 
   public var primaryPluginID: PluginID { members[0].id }
 
@@ -27,6 +44,7 @@ public struct NotchTab: Identifiable, Hashable, Sendable {
     hasher.combine(name)
     hasher.combine(shortName)
     hasher.combine(systemImage)
+    hasher.combine(showsMemberPicker)
     for member in members {
       hasher.combine(member.manifest)
       switch member.state {
@@ -239,7 +257,8 @@ public final class NotchHub {
             name: existing.name,
             shortName: existing.shortName,
             systemImage: existing.systemImage,
-            members: existing.members + [entry]
+            members: existing.members + [entry],
+            showsMemberPicker: existing.showsMemberPicker
           )
         } else {
           groupIndexByID[group.id] = tabs.count
@@ -249,7 +268,8 @@ public final class NotchHub {
               name: group.name,
               shortName: group.shortName,
               systemImage: group.systemImage,
-              members: [entry]
+              members: [entry],
+              showsMemberPicker: group.showsMemberPicker
             ))
         }
       } else {
@@ -259,7 +279,8 @@ public final class NotchHub {
             name: entry.manifest.name,
             shortName: entry.manifest.shortName,
             systemImage: entry.manifest.systemImage,
-            members: [entry]
+            members: [entry],
+            showsMemberPicker: false
           ))
       }
     }

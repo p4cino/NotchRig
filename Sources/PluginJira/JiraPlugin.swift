@@ -13,7 +13,9 @@ public final class JiraPlugin: NotchPlugin {
     summary: "Your assigned tickets, with a button that starts an AI agent on one.",
     category: .developer,
     systemImage: "checklist",
-    permissions: [.keychain]
+    isEnabledByDefault: false,
+    permissions: [.keychain],
+    tabGroup: .devHub
   )
 
   private(set) var model: JiraModel?

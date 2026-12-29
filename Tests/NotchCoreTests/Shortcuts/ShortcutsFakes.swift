@@ -113,6 +113,7 @@ final class ShortcutsFixture {
     try hub.plugins.register(ShortcutsPlugin.self) { [self] in
       ShortcutsPlugin(runner: { [self] in runner })
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   func model() throws -> ShortcutsModel {

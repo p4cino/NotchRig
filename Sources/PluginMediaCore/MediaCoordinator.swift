@@ -6,16 +6,6 @@ import Observation
   import SwiftUI
 #endif
 
-extension PluginTabGroup {
-  /// Shared tab group uniting built-in music plugins under one expanded notch tab.
-  public static let music = PluginTabGroup(
-    id: "dev.notchhub.group.music",
-    name: "Music",
-    shortName: "Music",
-    systemImage: "music.note"
-  )
-}
-
 /// What the interface shows about one attached player.
 public struct MediaSession: Identifiable, Hashable, Sendable {
   public let source: MediaSource

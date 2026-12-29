@@ -13,7 +13,9 @@ public final class FileShelfPlugin: NotchPlugin, FileDropReceiver {
     shortName: "Shelf",
     summary: "Holds dropped files for AirDrop, archiving and dragging into other apps.",
     category: .productivity,
-    systemImage: "tray.full"
+    systemImage: "tray.full",
+    isEnabledByDefault: true,
+    tabGroup: .files
   )
 
   private(set) var model: FileShelfModel?

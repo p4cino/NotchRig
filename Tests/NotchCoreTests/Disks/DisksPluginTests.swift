@@ -29,6 +29,7 @@ struct DisksPluginTests {
   private func start(volumes: [DiskVolume] = []) async throws -> DisksModel {
     source.volumes = volumes
     try hub.plugins.register(DisksPlugin.self) { makePlugin() }
+    hub.plugins.setEnabled(true, for: id)
     await settle()
     return try model()
   }
@@ -51,7 +52,8 @@ struct DisksPluginTests {
     #expect(manifest.id == PluginID("dev.notchhub.disks"))
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.category == .system)
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .system)
   }
 
   @Test func startOnlyObservesAndAdoptsMountedVolumesSilently() async throws {
@@ -72,6 +74,7 @@ struct DisksPluginTests {
   @Test func disabledPluginNeverTouchesTheSource() async throws {
     source.volumes = [.backup]
     try hub.plugins.register(DisksPlugin.self) { makePlugin() }
+    hub.plugins.setEnabled(true, for: id)
     hub.plugins.setEnabled(false, for: id)
     let secondHub = NotchHub(store: store)
     var created = 0
@@ -132,6 +135,7 @@ struct DisksPluginTests {
 
     let secondHub = NotchHub(store: store)
     try secondHub.plugins.register(DisksPlugin.self) { makePlugin() }
+    secondHub.plugins.setEnabled(true, for: id)
     await settle()
     let restored = try #require(
       (secondHub.plugins.activePlugin(id) as? DisksPlugin)?.model)

@@ -18,8 +18,9 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
     summary: "Upload a dropped file to Google Drive or Dropbox and get a validated share link.",
     category: .productivity,
     systemImage: "icloud.and.arrow.up",
-    isEnabledByDefault: true,
-    permissions: [.keychain]
+    isEnabledByDefault: false,
+    permissions: [.keychain],
+    tabGroup: .files
   )
 
   private(set) var model: CloudUploadModel?

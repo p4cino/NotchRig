@@ -19,8 +19,9 @@ public final class BluetoothBatteryPlugin: NotchPlugin {
     summary: "Connection alerts and battery levels for headphones, mice and keyboards.",
     category: .system,
     systemImage: "headphones",
-    isEnabledByDefault: true,
-    permissions: [.bluetooth]
+    isEnabledByDefault: false,
+    permissions: [.bluetooth],
+    tabGroup: .system
   )
 
   private(set) var model: BluetoothBatteryModel?

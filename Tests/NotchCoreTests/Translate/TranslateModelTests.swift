@@ -11,7 +11,8 @@ struct TranslateModelTests {
   @Test func manifestHasNoPermissionsAndNoClipboardPollingAtStart() async throws {
     let fixture = try TranslateFixture()
     #expect(TranslatePlugin.manifest.permissions.isEmpty)
-    #expect(TranslatePlugin.manifest.isEnabledByDefault)
+    #expect(!TranslatePlugin.manifest.isEnabledByDefault)
+    #expect(TranslatePlugin.manifest.tabGroup == .tools)
 
     fixture.hub.plugins.setEnabled(true, for: fixture.id)
     _ = try fixture.model()

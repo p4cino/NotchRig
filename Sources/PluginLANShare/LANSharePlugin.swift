@@ -21,7 +21,8 @@ public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
     category: .productivity,
     systemImage: "qrcode",
     isEnabledByDefault: false,
-    permissions: [.localNetwork]
+    permissions: [.localNetwork],
+    tabGroup: .files
   )
 
   private(set) var model: LANShareModel?

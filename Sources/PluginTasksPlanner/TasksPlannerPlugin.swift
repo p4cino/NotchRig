@@ -18,6 +18,7 @@ public final class TasksPlannerPlugin: NotchPlugin, TaskCapture {
     summary: "Local tasks and notes, and a weekly planner next to your calendar and reminders.",
     category: .productivity,
     systemImage: "checklist",
+    isEnabledByDefault: false,
     permissions: [.calendars, .reminders]
   )
 

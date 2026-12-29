@@ -18,8 +18,9 @@ public final class DisksPlugin: NotchPlugin {
     summary: "See external drives when they connect and eject them safely.",
     category: .system,
     systemImage: "externaldrive",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: DisksModel?

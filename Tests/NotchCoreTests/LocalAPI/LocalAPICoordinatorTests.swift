@@ -19,6 +19,7 @@ struct LocalAPICoordinatorTests {
         clock: clock.apiClock
       )
     }
+    hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
 
     let plugin = try #require(
       hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
@@ -82,6 +83,7 @@ struct LocalAPICoordinatorTests {
         clock: clock.apiClock
       )
     }
+    hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
     let plugin = try #require(
       hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
     )
@@ -133,6 +135,7 @@ struct LocalAPICoordinatorTests {
         clock: clock.apiClock
       )
     }
+    hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
     let plugin = try #require(
       hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
     )
@@ -183,6 +186,7 @@ struct LocalAPICoordinatorTests {
         serverFactory: { _ in fakeServer }
       )
     }
+    hub.plugins.setEnabled(true, for: LocalAPIPlugin.manifest.id)
     let plugin = try #require(
       hub.plugins.activePlugin(LocalAPIPlugin.manifest.id) as? LocalAPIPlugin
     )

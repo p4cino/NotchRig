@@ -308,6 +308,7 @@ final class SlackFixture {
         keychain: keychain, service: service, clock: slackClock,
         isInCall: { call?.read() ?? nil })
     }
+    hub.plugins.setEnabled(true, for: SlackPlugin.manifest.id)
     self.store = store
     self.hub = hub
     self.keychain = keychain

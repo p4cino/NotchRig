@@ -17,7 +17,9 @@ public final class GitPRMonitorPlugin: NotchPlugin {
     summary: "Your open GitHub or GitLab pull/merge requests, CI status and review requests.",
     category: .developer,
     systemImage: "arrow.triangle.pull",
-    permissions: [.keychain]
+    isEnabledByDefault: false,
+    permissions: [.keychain],
+    tabGroup: .devHub
   )
 
   private(set) var model: PRMonitorModel?

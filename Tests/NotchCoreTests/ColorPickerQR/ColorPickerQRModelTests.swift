@@ -11,7 +11,8 @@ struct ColorPickerQRModelTests {
   @Test func startNeverPromptsAndPickColorNeverRequestsScreenRecording() async throws {
     let fixture = try ColorPickerQRFixture()
     #expect(ColorPickerQRPlugin.manifest.permissions == [.screenRecording])
-    #expect(ColorPickerQRPlugin.manifest.isEnabledByDefault)
+    #expect(!ColorPickerQRPlugin.manifest.isEnabledByDefault)
+    #expect(ColorPickerQRPlugin.manifest.tabGroup == .tools)
 
     fixture.hub.plugins.setEnabled(true, for: fixture.id)
     let model = try fixture.model()

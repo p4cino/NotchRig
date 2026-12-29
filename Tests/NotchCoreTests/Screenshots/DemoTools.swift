@@ -57,6 +57,7 @@
 
     /// Launcher, Meeting Status and Slack, which follow the plugins of `DemoUtilities`.
     func registerEveryday() throws {
+      let first = hub.plugins.entries.count
       launcherSnippets.initialLoad = SnippetStoreLoad(library: Self.snippets())
       launcherApplications.apps = Self.applications
       let snippets = launcherSnippets
@@ -99,15 +100,22 @@
       try hub.plugins.register(SlackPlugin.self) {
         SlackPlugin(keychain: keychain, service: service, clock: clock, isInCall: { nil })
       }
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
+      }
     }
 
     /// Disks, the last plugin of the group.
     func registerSystem() throws {
+      let first = hub.plugins.entries.count
       disksSource.volumes = [.backup, .stick, .sdCard]
       let source = disksSource
       let ejector = disksEjector
       try hub.plugins.register(DisksPlugin.self) {
         DisksPlugin(source: source, ejector: ejector, clock: .system)
+      }
+      for entry in hub.plugins.entries[first...] where !hub.plugins.isEnabled(entry.id) {
+        hub.plugins.setEnabled(true, for: entry.id)
       }
     }
 

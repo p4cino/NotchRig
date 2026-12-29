@@ -16,8 +16,9 @@ public final class CleaningLockPlugin: NotchPlugin {
     summary: "Temporarily locks input for safe cleaning with a 5× Esc failsafe and auto-unlock.",
     category: .system,
     systemImage: "lock.shield",
-    isEnabledByDefault: true,
-    permissions: [.accessibility]
+    isEnabledByDefault: false,
+    permissions: [.accessibility],
+    tabGroup: .system
   )
 
   private(set) var model: CleaningLockModel?

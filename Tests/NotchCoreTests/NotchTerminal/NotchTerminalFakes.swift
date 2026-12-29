@@ -205,6 +205,7 @@ final class NotchTerminalFixture {
         )
       })
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   func makeID() -> UUID {

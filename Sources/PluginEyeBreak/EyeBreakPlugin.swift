@@ -15,8 +15,9 @@ public final class EyeBreakPlugin: NotchPlugin {
       "20-20-20 eye-break reminders, movement reminders and a lightweight daily active Screen Time summary.",
     category: .system,
     systemImage: "eye",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .system
   )
 
   private(set) var model: EyeBreakModel?

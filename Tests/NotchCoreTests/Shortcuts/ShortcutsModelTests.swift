@@ -40,7 +40,8 @@ struct ShortcutsModelTests {
   @Test func startNeverListsShortcutsAndOnViewAppearLoadsLazilyOnce() async throws {
     let fixture = try ShortcutsFixture()
     #expect(ShortcutsPlugin.manifest.permissions.isEmpty)
-    #expect(ShortcutsPlugin.manifest.isEnabledByDefault)
+    #expect(!ShortcutsPlugin.manifest.isEnabledByDefault)
+    #expect(ShortcutsPlugin.manifest.tabGroup == .tools)
 
     await fixture.runnerState.setListResult(.success(["Focus", "Backup"]))
     fixture.hub.plugins.setEnabled(true, for: fixture.id)

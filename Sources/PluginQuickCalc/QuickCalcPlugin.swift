@@ -13,8 +13,9 @@ public final class QuickCalcPlugin: NotchPlugin {
     summary: "Offline math evaluator, unit converter, and currency conversion with 1-click copy.",
     category: .productivity,
     systemImage: "function",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .tools
   )
 
   private(set) var model: QuickCalcModel?

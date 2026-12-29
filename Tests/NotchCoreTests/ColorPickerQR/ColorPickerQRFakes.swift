@@ -148,6 +148,9 @@ final class ColorPickerQRFixture {
         )
       })
     }
+    if isEnabledInitially {
+      hub.plugins.setEnabled(true, for: id)
+    }
   }
 
   func makeID() -> UUID {

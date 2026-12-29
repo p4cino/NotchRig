@@ -687,9 +687,10 @@ struct AIQuotaModelCredentialTests {
 
 @MainActor
 struct AIQuotaPluginTests {
-  @Test func theManifestIsEnabledByDefaultAndDeclaresOnlyTheKeychain() {
+  @Test func theManifestIsDisabledByDefaultAndDeclaresOnlyTheKeychain() {
     let manifest = AIQuotaPlugin.manifest
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .devHub)
     #expect(manifest.permissions == [.keychain])
     #expect(manifest.id == PluginID("dev.notchhub.aiquota"))
     #expect(manifest.category == .developer)
@@ -704,8 +705,8 @@ struct AIQuotaPluginTests {
     #expect(await fixture.memoryKeychain?.accessCount == 0)
     #expect(fixture.clock.sleeperCount == 0)
     #expect(fixture.hub.activities.ranked.isEmpty)
-    // Opening the plugin once must not persist anything or create work either.
-    #expect(fixture.store.storage.isEmpty)
+    // Opening the plugin once must not persist any plugin state or create work either.
+    #expect(fixture.store.storage.keys.filter { $0 != "core.settings" }.isEmpty)
   }
 
   @Test func configurationSurvivesARestart() async throws {

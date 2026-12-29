@@ -35,7 +35,8 @@ struct BookmarksPluginTests {
 
   @Test func startRunsAndPromptsNothing() throws {
     let fixture = try BookmarksFixture()
-    #expect(BookmarksPlugin.manifest.isEnabledByDefault)
+    #expect(!BookmarksPlugin.manifest.isEnabledByDefault)
+    #expect(BookmarksPlugin.manifest.tabGroup == .tools)
     #expect(fixture.automation.executed.isEmpty)
     #expect(fixture.automation.accessQueries.isEmpty)
     #expect(fixture.automation.promptCount == 0)

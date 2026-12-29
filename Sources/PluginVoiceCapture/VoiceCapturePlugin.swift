@@ -21,7 +21,7 @@ public final class VoiceCapturePlugin: NotchPlugin {
     summary: "Offline Polish & English voice commands with mandatory confirmation.",
     category: .productivity,
     systemImage: "mic",
-    isEnabledByDefault: true,
+    isEnabledByDefault: false,
     permissions: [.microphone, .speechRecognition, .reminders, .calendars, .accessibility]
   )
 

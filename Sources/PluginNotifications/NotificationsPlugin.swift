@@ -13,7 +13,8 @@ public final class NotificationsPlugin: NotchPlugin {
     category: .communication,
     systemImage: "bell.badge",
     isEnabledByDefault: false,
-    permissions: []
+    permissions: [],
+    tabGroup: .calls
   )
 
   private(set) var model: NotificationsModel?

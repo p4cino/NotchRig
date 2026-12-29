@@ -12,6 +12,7 @@ public final class CalendarPlugin: NotchPlugin {
     summary: "Countdown to the next meeting, one-click join and your week.",
     category: .productivity,
     systemImage: "calendar",
+    isEnabledByDefault: true,
     permissions: [.calendars]
   )
 

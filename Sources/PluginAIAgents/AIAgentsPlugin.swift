@@ -14,7 +14,9 @@ public final class AIAgentsPlugin: NotchPlugin {
     summary:
       "Claude Code, Cursor, Antigravity, Codex and your own CLIs with live progress, Approve and Deny.",
     category: .developer,
-    systemImage: "sparkles"
+    systemImage: "sparkles",
+    isEnabledByDefault: false,
+    tabGroup: .devHub
   )
 
   private(set) var model: AgentsModel?

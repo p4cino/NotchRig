@@ -17,8 +17,9 @@ public final class BookmarksPlugin: NotchPlugin {
     summary: "Save the active browser tab to the notch and find it again.",
     category: .productivity,
     systemImage: "bookmark",
-    isEnabledByDefault: true,
-    permissions: [.automation]
+    isEnabledByDefault: false,
+    permissions: [.automation],
+    tabGroup: .tools
   )
 
   /// The plugin's Command Palette actions. This is its whole outside contract: other features,

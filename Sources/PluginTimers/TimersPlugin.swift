@@ -12,6 +12,7 @@ public final class TimersPlugin: NotchPlugin {
     summary: "Focus timer, Pomodoro and stopwatch.",
     category: .productivity,
     systemImage: "timer",
+    isEnabledByDefault: true,
     permissions: [.notifications]
   )
 

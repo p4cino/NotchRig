@@ -12,7 +12,9 @@ public final class MicMutePlugin: NotchPlugin {
     shortName: "Mic",
     summary: "One-click global microphone mute with a status badge in the notch.",
     category: .communication,
-    systemImage: "mic"
+    systemImage: "mic",
+    isEnabledByDefault: true,
+    tabGroup: .calls
   )
 
   private(set) var model: MicMuteModel?

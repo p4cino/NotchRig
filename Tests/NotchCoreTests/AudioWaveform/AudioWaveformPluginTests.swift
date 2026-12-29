@@ -35,10 +35,11 @@ struct AudioWaveformPluginTests {
 
   // MARK: Manifest
 
-  @Test func manifestIsEnabledByDefaultAndDeclaresAudioCapture() {
+  @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = AudioWaveformPlugin.manifest
     #expect(manifest.id == PluginID("dev.notchhub.audio-waveform"))
-    #expect(manifest.isEnabledByDefault)
+    #expect(!manifest.isEnabledByDefault)
+    #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
     #expect(manifest.category == .media)
     #expect(manifest.shortName.count <= 6)

@@ -13,8 +13,9 @@ public final class KeepAwakePlugin: NotchPlugin {
     summary: "Prevents Mac sleep with timed presets and an active notch indicator.",
     category: .system,
     systemImage: "cup.and.saucer",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .system
   )
 
   /// The plugin's Command Palette actions. Voice Capture reaches Keep Awake through these keys, so

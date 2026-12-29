@@ -13,8 +13,9 @@ public final class ShortcutsPlugin: NotchPlugin {
     summary: "Run pinned Apple Shortcuts from the notch or Command Palette.",
     category: .productivity,
     systemImage: "command.square",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .tools
   )
 
   public enum CommandKey {

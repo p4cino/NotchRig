@@ -18,8 +18,9 @@ public final class AIQuotaPlugin: NotchPlugin {
     summary: "Usage and limits of your AI coding tools, with a warning before one runs out.",
     category: .developer,
     systemImage: "gauge.with.dots.needle.67percent",
-    isEnabledByDefault: true,
-    permissions: [.keychain]
+    isEnabledByDefault: false,
+    permissions: [.keychain],
+    tabGroup: .devHub
   )
 
   private(set) var model: AIQuotaModel?

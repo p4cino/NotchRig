@@ -13,8 +13,9 @@ public final class TranslatePlugin: NotchPlugin {
     summary: "Offline translation and dictionary lookup using Apple Translation.",
     category: .productivity,
     systemImage: "translate",
-    isEnabledByDefault: true,
-    permissions: []
+    isEnabledByDefault: false,
+    permissions: [],
+    tabGroup: .tools
   )
 
   public enum CommandKey {

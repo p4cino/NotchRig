@@ -14,8 +14,9 @@ public final class CameraMirrorPlugin: NotchPlugin {
     summary: "Check how you look on camera before you join a call.",
     category: .communication,
     systemImage: "camera",
-    isEnabledByDefault: true,
-    permissions: [.camera]
+    isEnabledByDefault: false,
+    permissions: [.camera],
+    tabGroup: .calls
   )
 
   private(set) var model: CameraMirrorModel?

@@ -145,6 +145,7 @@ final class BookmarksFixture {
         )
       })
     }
+    hub.plugins.setEnabled(true, for: id)
   }
 
   /// UUIDs 00000000-0000-0000-0000-000000000001, ...002, in order.
