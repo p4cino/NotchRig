@@ -14,9 +14,8 @@ struct LocalizationCatalogTests {
     let strings: [String: [String: Any]]
   }
 
-  /// Flip to `true` once all localization batches (Workers 4A–4C) are merged so empty stub
-  /// catalogs are no longer allowed anywhere in `Sources/`.
-  private static let requireNonEmptyForAll = false
+  /// Every module catalog in `Sources/` must be populated with EN and PL translations.
+  private static let requireNonEmptyForAll = true
 
   private static let requiredNonEmptyModules: Set<String> = [
     "NotchCore",
