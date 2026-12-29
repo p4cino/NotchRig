@@ -51,6 +51,9 @@ struct MonitorPreferences: Hashable, Codable, Sendable {
     didSet { cooldownSeconds = AlertRule.clamped(cooldownSeconds, to: Self.cooldownRange) }
   }
 
+  /// Whether serious or critical macOS thermal pressure raises a Live Activity (opt-in).
+  var thermalAlertEnabled = false
+
   init() {
     rules = Dictionary(
       uniqueKeysWithValues: MonitorMetric.alertable.map { ($0, AlertRule.standard(for: $0)) })
@@ -70,7 +73,7 @@ struct MonitorPreferences: Hashable, Codable, Sendable {
   // MARK: Codable
 
   private enum CodingKeys: String, CodingKey {
-    case rules, hysteresis, cooldownSeconds
+    case rules, hysteresis, cooldownSeconds, thermalAlertEnabled
   }
 
   /// A stored rule whose fields may each be missing or malformed.
@@ -111,6 +114,8 @@ struct MonitorPreferences: Hashable, Codable, Sendable {
     cooldownSeconds = AlertRule.clamped(
       (try? container.decodeIfPresent(Int.self, forKey: .cooldownSeconds)) ?? cooldownSeconds,
       to: Self.cooldownRange)
+    thermalAlertEnabled =
+      (try? container.decodeIfPresent(Bool.self, forKey: .thermalAlertEnabled)) ?? false
   }
 
   func encode(to encoder: any Encoder) throws {
@@ -120,5 +125,6 @@ struct MonitorPreferences: Hashable, Codable, Sendable {
       forKey: .rules)
     try container.encode(hysteresis, forKey: .hysteresis)
     try container.encode(cooldownSeconds, forKey: .cooldownSeconds)
+    try container.encode(thermalAlertEnabled, forKey: .thermalAlertEnabled)
   }
 }

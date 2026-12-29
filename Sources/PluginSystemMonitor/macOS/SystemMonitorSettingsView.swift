@@ -36,6 +36,15 @@
         in: MonitorPreferences.cooldownRange,
         step: 60
       )
+      Toggle(
+        "Alert on serious or critical thermal pressure",
+        isOn: $model.preferences.thermalAlertEnabled
+      )
+      Text(
+        "Event-driven macOS thermal state only (0% idle polling; does not read °C or fan RPM)."
+      )
+      .font(.caption)
+      .foregroundStyle(.secondary)
     }
 
     private func binding(for metric: MonitorMetric) -> Binding<AlertRule> {

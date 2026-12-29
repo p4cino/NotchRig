@@ -11,10 +11,11 @@
     @State private var viewID = UUID()
 
     var body: some View {
-      VStack(spacing: 4) {
+      VStack(spacing: 2) {
         ForEach(MonitorMetric.allCases, id: \.self) { metric in
           row(for: metric)
         }
+        thermalFooter
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .notchCard()
@@ -40,7 +41,7 @@
               .foregroundStyle(.secondary)
           }
         }
-        .frame(width: 148, height: 28, alignment: .leading)
+        .frame(width: 148, height: 26, alignment: .leading)
         Sparkline(
           values: reading.history.values,
           capacity: reading.history.capacity,
@@ -51,6 +52,35 @@
       }
       .lineLimit(1)
       .frame(maxHeight: .infinity)
+    }
+
+    private var thermalTint: Color {
+      switch model.thermalState {
+      case .nominal: .secondary
+      case .fair: .yellow
+      case .serious: .orange
+      case .critical: .red
+      }
+    }
+
+    private var thermalFooter: some View {
+      HStack(spacing: 8) {
+        Label("Thermal Pressure", systemImage: model.thermalState.systemImage)
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(thermalTint)
+        Text(model.thermalState.label)
+          .font(.caption2.weight(.semibold))
+          .foregroundStyle(thermalTint)
+          .padding(.horizontal, 6)
+          .padding(.vertical, 1)
+          .background(thermalTint.opacity(0.14), in: Capsule())
+        Spacer(minLength: 8)
+        Text("System pressure only (no °C or fan RPM)")
+          .font(.caption2)
+          .foregroundStyle(.tertiary)
+          .lineLimit(1)
+      }
+      .lineLimit(1)
     }
 
     private struct Reading {

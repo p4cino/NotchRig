@@ -11,7 +11,7 @@ public final class SystemMonitorPlugin: NotchPlugin {
     id: PluginID("dev.notchhub.system-monitor"),
     name: "System Monitor",
     shortName: "System",
-    summary: "CPU, memory, GPU, network and disk, with sparklines and overload alerts.",
+    summary: "CPU, memory, GPU, network, disk and thermal pressure, with sparklines and alerts.",
     category: .system,
     systemImage: "cpu",
     isEnabledByDefault: true,
@@ -21,21 +21,34 @@ public final class SystemMonitorPlugin: NotchPlugin {
   private(set) var model: SystemMonitorModel?
   private let provider: any SystemMetricsProvider
   private let clock: MonitorClock
+  private let thermalMonitor: any ThermalStateMonitoring
 
   #if os(macOS)
     public convenience init() {
-      self.init(provider: MachSystemMetricsProvider(), clock: .system)
+      self.init(
+        provider: MachSystemMetricsProvider(),
+        clock: .system,
+        thermalMonitor: ProcessInfoThermalStateMonitor())
     }
   #endif
 
-  init(provider: any SystemMetricsProvider, clock: MonitorClock) {
+  init(
+    provider: any SystemMetricsProvider,
+    clock: MonitorClock,
+    thermalMonitor: any ThermalStateMonitoring = StaticThermalStateMonitor()
+  ) {
     self.provider = provider
     self.clock = clock
+    self.thermalMonitor = thermalMonitor
   }
 
   public func start(context: PluginContext) {
     self.model?.stop()
-    let model = SystemMonitorModel(context: context, provider: provider, clock: clock)
+    let model = SystemMonitorModel(
+      context: context,
+      provider: provider,
+      clock: clock,
+      thermalMonitor: thermalMonitor)
     self.model = model
     model.begin()
   }

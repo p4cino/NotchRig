@@ -110,3 +110,43 @@ extension InterfaceCounters {
     Self(name: name, receivedBytes: received, sentBytes: sent, isRunning: isRunning)
   }
 }
+
+/// Manually driven thermal pressure monitor for unit tests.
+@MainActor
+final class FakeThermalStateMonitor: ThermalStateMonitoring {
+  var currentState: ThermalState
+  private(set) var startCount = 0
+  private(set) var stopCount = 0
+  private(set) var isObserving = false
+  private var onChange: (@MainActor @Sendable (ThermalState) -> Void)?
+  private var lastOnChange: (@MainActor @Sendable (ThermalState) -> Void)?
+
+  init(initialState: ThermalState = .nominal) {
+    currentState = initialState
+  }
+
+  func start(onChange: @escaping @MainActor @Sendable (ThermalState) -> Void) {
+    startCount += 1
+    isObserving = true
+    self.onChange = onChange
+    lastOnChange = onChange
+  }
+
+  func stop() {
+    stopCount += 1
+    isObserving = false
+    onChange = nil
+  }
+
+  func emit(_ state: ThermalState) {
+    currentState = state
+    guard isObserving else { return }
+    onChange?(state)
+  }
+
+  /// Invokes the last registered handler directly even after `stop()`, verifying model guards.
+  func emitLate(_ state: ThermalState) {
+    currentState = state
+    lastOnChange?(state)
+  }
+}
