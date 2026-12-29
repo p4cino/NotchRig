@@ -481,4 +481,66 @@ struct VoiceCaptureIntentParserTests {
     #expect(decoded.hotkeyEnabled == false)
     #expect(decoded.confirmationTimeoutSeconds == 120)
   }
+
+  // MARK: Timer duration parsing & validation
+
+  @Test(arguments: [
+    ("ustaw timer na 15 minut", VoiceTimerKind.focus, 15 as Int?),
+    ("minutnik 10 min", .focus, 10),
+    ("timer 1 godzina", .focus, 60),
+    ("timer na pół godziny", .focus, 30),
+    ("timer na 1,5 godziny", .focus, 90),
+    ("1.5 hours timer", .focus, 90),
+    ("timer 1h 30m", .focus, 90),
+    ("focus timer for 20 minutes", .focus, 20),
+    ("set a 45 minute timer", .focus, 45),
+    ("1 hour timer", .focus, 60),
+    ("half an hour timer", .focus, 30),
+    ("timer 250 minutes", .focus, 180),
+    ("start focus timer", .focus, nil),
+    ("włącz pomodoro", .pomodoro, nil),
+    ("pomodoro 25 min", .pomodoro, nil),
+  ])
+  func parsesSpokenTimerDurations(
+    phrase: String,
+    expectedKind: VoiceTimerKind,
+    expectedMinutes: Int?
+  ) throws {
+    let cal = makeCalendar()
+    let now = makeDate(calendar: cal)
+    let intent = try parser.parseSync(phrase, language: .auto, now: now, calendar: cal)
+    #expect(intent.kind == .timer)
+    #expect(intent.timerKind == expectedKind)
+    #expect(intent.timerDurationMinutes == expectedMinutes)
+  }
+
+  @Test func dtoValidatesAndClampsTimerDurationMinutes() throws {
+    let cal = makeCalendar(timeZoneID: "UTC")
+    let now = makeDate(year: 2026, month: 5, day: 10, calendar: cal)
+
+    let valid = try VoiceIntentDTOValidator.decodeAndValidate(
+      #"{"action":"timer","title":"Focus","timerKind":"focus","timerDurationMinutes":15}"#,
+      language: .english, rawTranscript: "timer 15 minutes", now: now, calendar: cal)
+    #expect(valid.timerDurationMinutes == 15)
+
+    let clampedHigh = try VoiceIntentDTOValidator.decodeAndValidate(
+      #"{"action":"timer","title":"Focus","timerKind":"focus","timerDurationMinutes":300}"#,
+      language: .english, rawTranscript: "timer 300 minutes", now: now, calendar: cal)
+    #expect(clampedHigh.timerDurationMinutes == 180)
+
+    let zeroDropped = try VoiceIntentDTOValidator.decodeAndValidate(
+      #"{"action":"timer","title":"Focus","timerKind":"focus","timerDurationMinutes":0}"#,
+      language: .english, rawTranscript: "timer 0 minutes", now: now, calendar: cal)
+    #expect(zeroDropped.timerDurationMinutes == nil)
+
+    let pomodoroDropped = try VoiceIntentDTOValidator.decodeAndValidate(
+      #"{"action":"timer","title":"Pomodoro","timerKind":"pomodoro","timerDurationMinutes":25}"#,
+      language: .english, rawTranscript: "pomodoro 25 min", now: now, calendar: cal)
+    #expect(pomodoroDropped.timerDurationMinutes == nil)
+
+    let nonTimerDropped = try VoiceIntentDTOValidator.decodeAndValidate(
+      #"{"action":"task","title":"Ship","timerDurationMinutes":15}"#,
+      language: .english, rawTranscript: "task ship", now: now, calendar: cal)
+    #expect(nonTimerDropped.timerDurationMinutes == nil)
+  }
 }

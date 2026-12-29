@@ -72,6 +72,7 @@
           - endDate: optional ISO-8601 timestamp with explicit timezone offset or null (MUST be null for "timer", "keepAwake", "bookmark", and "quickNote")
           - isAllDay: optional boolean
           - timerKind: optional "focus" or "pomodoro" (only when action is "timer")
+          - timerDurationMinutes: optional positive integer in 1...180 (only when action is "timer" and timerKind is "focus"; null otherwise)
           - keepAwakeAction: optional "toggle", "stop", "fifteenMinutes", "thirtyMinutes", "oneHour", or "indefinite" (only when action is "keepAwake")
           Do NOT include any other keys.
           """

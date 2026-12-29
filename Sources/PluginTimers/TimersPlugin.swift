@@ -51,6 +51,15 @@ public final class TimersPlugin: NotchPlugin {
     model = nil
   }
 
+  /// Starts a one-off focus countdown without changing the saved focus length.
+  /// Returns `false` when the plugin is not currently active.
+  @MainActor
+  public func startFocus(durationMinutes: Int) -> Bool {
+    guard let model else { return false }
+    model.startFocus(durationMinutes: durationMinutes)
+    return true
+  }
+
   #if os(macOS)
     public func makeExpandedView() -> AnyView? {
       model.map { AnyView(TimersView(model: $0)) }

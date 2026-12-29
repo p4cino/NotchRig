@@ -135,6 +135,7 @@ public struct VoiceIntent: Hashable, Codable, Sendable {
   public let endDate: Date?
   public let isAllDay: Bool
   public let timerKind: VoiceTimerKind?
+  public let timerDurationMinutes: Int?
   public let keepAwakeAction: VoiceKeepAwakeAction?
   public let language: VoiceLanguage
   public let rawTranscript: String
@@ -148,6 +149,7 @@ public struct VoiceIntent: Hashable, Codable, Sendable {
     endDate: Date? = nil,
     isAllDay: Bool = false,
     timerKind: VoiceTimerKind? = nil,
+    timerDurationMinutes: Int? = nil,
     keepAwakeAction: VoiceKeepAwakeAction? = nil,
     language: VoiceLanguage = .english,
     rawTranscript: String = "",
@@ -160,6 +162,7 @@ public struct VoiceIntent: Hashable, Codable, Sendable {
     self.endDate = endDate
     self.isAllDay = isAllDay
     self.timerKind = timerKind
+    self.timerDurationMinutes = timerDurationMinutes
     self.keepAwakeAction = keepAwakeAction
     self.language = language
     self.rawTranscript = rawTranscript

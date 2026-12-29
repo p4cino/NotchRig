@@ -121,14 +121,24 @@ struct VoiceCommandRoutesTests {
 
   @Test func theFocusIntentStartsAFocusTimer() throws {
     let dispatcher = VoiceDispatcherFactory.make(hub: hub)
-    #expect(dispatcher.startTimer(.focus) == .performed)
+    #expect(dispatcher.startTimer(.focus, nil) == .performed)
     #expect(try timersModel().session?.kind == .focus)
+    #expect(hub.activities.ranked.count == 1)
+  }
+
+  @Test func theFocusIntentWithDurationStartsExactCountdownWithoutChangingConfig() throws {
+    let dispatcher = VoiceDispatcherFactory.make(hub: hub)
+    let originalFocusMinutes = try timersModel().configuration.focusMinutes
+    #expect(dispatcher.startTimer(.focus, 15) == .performed)
+    #expect(try timersModel().session?.kind == .focus)
+    #expect(try timersModel().session?.countdown.duration == 900)
+    #expect(try timersModel().configuration.focusMinutes == originalFocusMinutes)
     #expect(hub.activities.ranked.count == 1)
   }
 
   @Test func thePomodoroIntentStartsAPomodoro() throws {
     let dispatcher = VoiceDispatcherFactory.make(hub: hub)
-    #expect(dispatcher.startTimer(.pomodoro) == .performed)
+    #expect(dispatcher.startTimer(.pomodoro, nil) == .performed)
     let kind = try #require(try timersModel().session?.kind)
     guard case .pomodoro = kind else {
       Issue.record("Expected a Pomodoro session, got \(kind)")
@@ -170,7 +180,8 @@ struct VoiceCommandRoutesTests {
     hub.plugins.setEnabled(false, for: BookmarksPlugin.manifest.id)
     hub.plugins.setEnabled(false, for: KeepAwakePlugin.manifest.id)
     let dispatcher = VoiceDispatcherFactory.make(hub: hub)
-    #expect(dispatcher.startTimer(.focus) == .unavailable(pluginName: "Timers"))
+    #expect(dispatcher.startTimer(.focus, nil) == .unavailable(pluginName: "Timers"))
+    #expect(dispatcher.startTimer(.focus, 15) == .unavailable(pluginName: "Timers"))
     #expect(dispatcher.saveBookmark() == .unavailable(pluginName: "Bookmarks"))
     #expect(dispatcher.keepAwake(.toggle) == .unavailable(pluginName: "Keep Awake"))
     #expect(driver.acquireCount == 0)

@@ -13,14 +13,15 @@ public struct VoicePluginDispatcher: Sendable {
   public var addTask:
     @MainActor @Sendable (_ title: String, _ scheduledOn: Date?) -> VoiceDispatchResult
   public var addNote: @MainActor @Sendable (_ text: String) -> VoiceDispatchResult
-  public var startTimer: @MainActor @Sendable (_ kind: VoiceTimerKind) -> VoiceDispatchResult
+  public var startTimer:
+    @MainActor @Sendable (_ kind: VoiceTimerKind, _ durationMinutes: Int?) -> VoiceDispatchResult
   public var saveBookmark: @MainActor @Sendable () -> VoiceDispatchResult
   public var keepAwake: @MainActor @Sendable (_ action: VoiceKeepAwakeAction) -> VoiceDispatchResult
 
   public init(
     addTask: @escaping @MainActor @Sendable (String, Date?) -> VoiceDispatchResult,
     addNote: @escaping @MainActor @Sendable (String) -> VoiceDispatchResult,
-    startTimer: @escaping @MainActor @Sendable (VoiceTimerKind) -> VoiceDispatchResult,
+    startTimer: @escaping @MainActor @Sendable (VoiceTimerKind, Int?) -> VoiceDispatchResult,
     saveBookmark: @escaping @MainActor @Sendable () -> VoiceDispatchResult,
     keepAwake: @escaping @MainActor @Sendable (VoiceKeepAwakeAction) -> VoiceDispatchResult
   ) {
@@ -35,7 +36,7 @@ public struct VoicePluginDispatcher: Sendable {
   public static let unavailable = Self(
     addTask: { _, _ in .unavailable(pluginName: "Tasks & Planner") },
     addNote: { _ in .unavailable(pluginName: "Tasks & Planner") },
-    startTimer: { _ in .unavailable(pluginName: "Timers") },
+    startTimer: { _, _ in .unavailable(pluginName: "Timers") },
     saveBookmark: { .unavailable(pluginName: "Bookmarks") },
     keepAwake: { _ in .unavailable(pluginName: "Keep Awake") }
   )

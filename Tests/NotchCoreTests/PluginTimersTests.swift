@@ -270,4 +270,32 @@ struct PluginTimersTests {
     model.configuration.focusMinutes = 25
     #expect(store.storage.isEmpty)
   }
+
+  @Test func startFocusWithDurationClampsAndPreservesConfiguredFocusMinutes() throws {
+    let model = try activeModel()
+    let originalFocusMinutes = model.configuration.focusMinutes
+
+    model.startFocus(durationMinutes: 15)
+    #expect(model.session?.kind == .focus)
+    #expect(model.session?.countdown.duration == 900)
+    #expect(model.configuration.focusMinutes == originalFocusMinutes)
+
+    model.startFocus(durationMinutes: 0)
+    #expect(model.session?.countdown.duration == 60)
+    #expect(model.configuration.focusMinutes == originalFocusMinutes)
+
+    model.startFocus(durationMinutes: 999)
+    #expect(model.session?.countdown.duration == TimeInterval(180 * 60))
+    #expect(model.configuration.focusMinutes == originalFocusMinutes)
+  }
+
+  @Test func pluginStartFocusReturnsFalseWhenStopped() throws {
+    let plugin = try #require(hub.plugins.activePlugin(id) as? TimersPlugin)
+    #expect(plugin.startFocus(durationMinutes: 10))
+    #expect(plugin.model?.session?.countdown.duration == 600)
+    #expect(plugin.model?.configuration.focusMinutes == 25)
+
+    hub.plugins.setEnabled(false, for: id)
+    #expect(!plugin.startFocus(durationMinutes: 10))
+  }
 }
