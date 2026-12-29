@@ -103,14 +103,15 @@ wrapped in `#if os(macOS)` and only translate between those decisions and AppKit
 example, `NotchPresentation` computes the window's frame, material and corner radius, and
 `NotchWindowController` applies them. The manifest omits `NotchHubApp` on other platforms.
 
-**Explicit plugin registration and split test targets (Item 9, Wave 5).** Landing alongside this
-documentation sync, `Package.swift` replaces the `FileManager` directory scan with an explicit
-`pluginNames` array listing all **48** built-in plugins (every `Sources/Plugin*` folder excluding the
-shared libraries `PluginKeychain` and `PluginMediaCore`), and splits the former monolithic
-`NotchCoreTests` target into `NotchTestSupport` plus six focused targets: `NotchCoreTests` (zero
-plugins linked), `MediaPluginTests`, `DevPluginTests`, `SystemPluginTests`, `UtilityPluginTests`,
-and `NotchIntegrationTests` (including `PackageManifestCoverageTests` to keep `pluginNames` and test
-coverage in sync with `Sources/`). Only a dependency beyond `NotchPluginSDK` is listed in
+**Explicit plugin registration and split test targets (Item 9, Wave 5).** `Package.swift` replaces the
+`FileManager` directory scan with an explicit `pluginNames` array listing all **48** built-in
+plugins (every `Sources/Plugin*` folder excluding the shared libraries `PluginKeychain` and
+`PluginMediaCore`), and splits the former monolithic `NotchCoreTests` target into
+`NotchTestSupport` and `DevHubTestSupport` plus six focused targets: `NotchCoreTests` (zero
+built-in plugins linked), `MediaPluginTests`, `DevPluginTests`, `SystemPluginTests`,
+`UtilityPluginTests`, and `NotchIntegrationTests` (including `PackageManifestCoverageTests` to keep
+`pluginNames` and `BuiltInPlugins.swift` registration in sync with `Sources/`). Only a dependency
+beyond `NotchPluginSDK` is listed in
 `pluginDependencies`. `BuiltInPlugins.swift` registers all **48** built-in plugins in four groups
 (everyday: 24, media: 8, developer: 6, system: 10), and non-plugin support modules (`NotchSHA256`,
 `NotchHTTP`, `CallActivityCore`, `CoreAudioTapCore`, `MacInputPanelCore`, `ProcessSpawn`,
