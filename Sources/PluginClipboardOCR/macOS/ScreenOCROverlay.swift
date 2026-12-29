@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
 
   /// Shows a transparent, dimmed overlay on every display and lets the user drag one rectangle.
   /// Escape or ``dismiss()`` closes it without a result; the first completed drag wins.
@@ -60,6 +61,9 @@
         panel.overlayView.onCancel = { [weak self] in
           self?.finish(with: nil)
         }
+        panel.onClose = { [weak self] in
+          self?.finish(with: nil)
+        }
         return panel
       }
     }
@@ -73,6 +77,7 @@
       let closing = panels
       panels = []
       for panel in closing {
+        panel.onClose = nil
         panel.overlayView.onSelect = { _ in }
         panel.overlayView.onCancel = {}
         panel.orderOut(nil)
@@ -88,36 +93,25 @@
     }
   }
 
-  private final class ScreenOCROverlayPanel: NSPanel {
+  private final class ScreenOCROverlayPanel: FloatingInputPanel {
     let overlayView: ScreenOCROverlayView
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
 
     init(screen: NSScreen, display: ScreenOCRDisplay, hidesFromScreenCapture: Bool) {
       overlayView = ScreenOCROverlayView(display: display)
       super.init(
         contentRect: screen.frame,
-        styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered,
-        defer: false
+        defer: false,
+        acceptsKey: true,
+        level: .screenSaver,
+        collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle],
+        hasShadow: false,
+        isHiddenFromScreenCapture: hidesFromScreenCapture,
+        closesOnResignKey: false,
+        closesOnEscape: true
       )
-      level = .screenSaver
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = false
-      hidesOnDeactivate = false
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-      sharingType = hidesFromScreenCapture ? .none : .readOnly
       contentView = overlayView
       setFrame(screen.frame, display: false)
       setAccessibilityLabel("Select an area of the screen to recognize text")
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-      overlayView.onCancel()
     }
   }
 

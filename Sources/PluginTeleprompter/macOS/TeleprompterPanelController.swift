@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
   import SwiftUI
 
   /// The window that shows the script just below the camera, outside the notch.
@@ -89,9 +90,7 @@
     }
 
     private static func activeScreen() -> NSScreen? {
-      let pointer = NSEvent.mouseLocation
-      return NSScreen.screens.first { $0.frame.contains(pointer) }
-        ?? NSScreen.main ?? NSScreen.screens.first
+      FloatingPanelPositioner.screenUnderPointer()
     }
 
     /// Centered, hanging from the bottom of the camera housing (or of the menu bar).
@@ -107,29 +106,18 @@
 
   /// Borderless, non-activating and never key, so it does not take focus from the app that is
   /// being presented.
-  final class TeleprompterPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
+  final class TeleprompterPanel: FloatingInputPanel {
     init() {
       super.init(
-        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-        defer: true)
-      level = .floating
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = false
-      hidesOnDeactivate = false
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-      appearance = NSAppearance(named: .darkAqua)
-      sharingType = TeleprompterPanelController.sharingType
-    }
-
-    /// Keeps AppKit from moving the panel below the menu bar on a screen without a notch.
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-      frameRect
+        acceptsKey: false,
+        collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle],
+        hasShadow: false,
+        isHiddenFromScreenCapture: TeleprompterPanelController.sharingType == .none,
+        closesOnResignKey: false,
+        closesOnEscape: false,
+        constrainsFrameToScreen: false,
+        appearance: NSAppearance(named: .darkAqua)
+      )
     }
   }
 

@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
   import SwiftUI
 
   /// Borderless, non-activating pop-out input panel for offline translation.
@@ -9,7 +10,7 @@
   @MainActor
   final class MacTranslateInputPanelPresenter: TranslateInputPanelPresenter {
     private static let width: CGFloat = 420
-    private var panel: TranslateFloatingPanel?
+    private let presenter = FloatingSwiftUIPanelPresenter()
     private weak var activeTextView: NSTextView?
 
     func present(
@@ -19,7 +20,6 @@
       onSubmit: @escaping @MainActor (String) -> Void
     ) {
       dismiss()
-      let panel = TranslateFloatingPanel()
       let form = TranslateInputForm(
         initialText: initialText,
         source: source,
@@ -40,17 +40,17 @@
       .frame(width: Self.width)
       .background(.regularMaterial, in: .rect(cornerRadius: 14))
 
-      let hosting = NSHostingView(rootView: form)
-      panel.contentView = hosting
-      panel.setContentSize(hosting.fittingSize)
-      panel.onClose = { [weak self] in self?.dismiss() }
-      position(panel)
-      self.panel = panel
-      panel.makeKeyAndOrderFront(nil)
+      // Avoid dismissing while an input method (CJK/IME) candidate panel is active.
+      presenter.present(
+        content: form,
+        isHiddenFromScreenCapture: true,
+        preservesKeyDuringMarkedText: true,
+        onClose: { [weak self] in self?.dismiss() }
+      )
     }
 
     func dismiss() {
-      if let panel {
+      if let panel = presenter.panel {
         if let textView = panel.firstResponder as? NSTextView {
           textView.string = ""
           textView.undoManager?.removeAllActions()
@@ -61,11 +61,7 @@
         }
       }
       clearTextViewAndUndo()
-      guard let panel else { return }
-      self.panel = nil
-      panel.onClose = {}
-      panel.contentView = nil
-      panel.orderOut(nil)
+      presenter.dismiss()
     }
 
     private func clearTextViewAndUndo() {
@@ -74,55 +70,6 @@
         textView.undoManager?.removeAllActions()
       }
       activeTextView = nil
-    }
-
-    private func position(_ panel: NSPanel) {
-      let pointer = NSEvent.mouseLocation
-      let screen =
-        NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
-        ?? NSScreen.screens.first
-      guard let frame = screen?.visibleFrame else { return }
-      let size = panel.frame.size
-      panel.setFrameOrigin(
-        CGPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 80))
-    }
-  }
-
-  private final class TranslateFloatingPanel: NSPanel {
-    var onClose: () -> Void = {}
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    init() {
-      super.init(
-        contentRect: .zero,
-        styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered,
-        defer: true
-      )
-      level = .floating
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = true
-      sharingType = .none
-      hidesOnDeactivate = false
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-      onClose()
-    }
-
-    override func resignKey() {
-      super.resignKey()
-      // Avoid dismissing while an input method (CJK/IME) candidate panel is active.
-      if let textView = firstResponder as? NSTextView, textView.hasMarkedText() {
-        return
-      }
-      onClose()
     }
   }
 

@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
   import SwiftUI
 
   /// Text field for a new task or note: the content of the popover in the notch and of the panel
@@ -126,79 +127,28 @@
   @MainActor
   final class QuickAddPanelPresenter: QuickAddPresenting {
     private static let width: CGFloat = 380
-
-    private var panel: QuickAddPanel?
+    private let presenter = FloatingSwiftUIPanelPresenter()
 
     func present(
       _ kind: QuickAddKind,
       submit: @escaping @MainActor (_ text: String, _ target: QuickAddTarget) -> QuickAddOutcome
     ) {
-      dismiss()
-      let panel = QuickAddPanel()
       let form = QuickAddForm(
         kind: kind, submit: submit, onAccepted: { [weak self] in self?.dismiss() }
       )
       .padding(14)
       .frame(width: Self.width)
       .background(.regularMaterial, in: .rect(cornerRadius: 14))
-      let hosting = NSHostingView(rootView: form)
-      panel.contentView = hosting
-      panel.setContentSize(hosting.fittingSize)
-      panel.onClose = { [weak self] in self?.dismiss() }
-      position(panel)
-      self.panel = panel
-      panel.makeKeyAndOrderFront(nil)
+      // What the user types here is private, so screen capture does not see it.
+      presenter.present(
+        content: form,
+        isHiddenFromScreenCapture: true,
+        onClose: { [weak self] in self?.dismiss() }
+      )
     }
 
     func dismiss() {
-      guard let panel else { return }
-      self.panel = nil
-      panel.onClose = {}
-      panel.orderOut(nil)
-    }
-
-    /// Centered near the top of the screen that the pointer is on.
-    private func position(_ panel: NSPanel) {
-      let pointer = NSEvent.mouseLocation
-      let screen =
-        NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
-        ?? NSScreen.screens.first
-      guard let frame = screen?.visibleFrame else { return }
-      let size = panel.frame.size
-      panel.setFrameOrigin(
-        CGPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 80))
-    }
-  }
-
-  private final class QuickAddPanel: NSPanel {
-    var onClose: () -> Void = {}
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    init() {
-      super.init(
-        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-        defer: true)
-      level = .floating
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = true
-      // What the user types here is private, so screen capture does not see it.
-      sharingType = .none
-      hidesOnDeactivate = false
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-      onClose()
-    }
-
-    override func resignKey() {
-      super.resignKey()
-      onClose()
+      presenter.dismiss()
     }
   }
 #endif

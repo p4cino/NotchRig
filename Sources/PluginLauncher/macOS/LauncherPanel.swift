@@ -1,18 +1,17 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
   import SwiftUI
 
-  /// Floating keyboard-focus search panel modeled on `QuickCalcInputPanel`.
+  /// Floating keyboard-focus search panel modeled on `FloatingSwiftUIPanelPresenter`.
   ///
   /// Closes on Escape, resigning key focus, successful launch/copy, or `stop()`.
   @MainActor
   final class LauncherPanelPresenter: LauncherPresenter {
     private static let width: CGFloat = 520
-    private var panel: LauncherPanel?
+    private let presenter = FloatingSwiftUIPanelPresenter()
 
     func present(model: LauncherModel, hideFromScreenCapture: Bool) {
-      dismiss()
-      let panel = LauncherPanel(hideFromScreenCapture: hideFromScreenCapture)
       let close: @MainActor () -> Void = { [weak self, weak model] in
         if let model {
           model.dismissLauncher()
@@ -27,34 +26,16 @@
       .frame(width: Self.width)
       .background(.regularMaterial, in: .rect(cornerRadius: 16))
 
-      let hosting = NSHostingView(rootView: content)
-      panel.contentView = hosting
-      panel.setContentSize(hosting.fittingSize)
-      panel.onClose = close
-      position(panel)
-      self.panel = panel
-      panel.makeKeyAndOrderFront(nil)
+      presenter.present(
+        content: content,
+        topOffset: 96,
+        isHiddenFromScreenCapture: hideFromScreenCapture,
+        onClose: close
+      )
     }
 
     func dismiss() {
-      guard let panel else { return }
-      self.panel = nil
-      panel.onClose = {}
-      panel.contentView = nil
-      panel.orderOut(nil)
-    }
-
-    private func position(_ panel: NSPanel) {
-      let pointer = NSEvent.mouseLocation
-      let screen =
-        NSScreen.screens.first { $0.frame.contains(pointer) }
-        ?? NSScreen.main
-        ?? NSScreen.screens.first
-      guard let frame = screen?.visibleFrame else { return }
-      let size = panel.frame.size
-      panel.setFrameOrigin(
-        CGPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 96)
-      )
+      presenter.dismiss()
     }
   }
 
@@ -280,40 +261,6 @@
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-    }
-  }
-
-  private final class LauncherPanel: NSPanel {
-    var onClose: () -> Void = {}
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    init(hideFromScreenCapture: Bool) {
-      super.init(
-        contentRect: .zero,
-        styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered,
-        defer: true
-      )
-      level = .floating
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = true
-      sharingType = hideFromScreenCapture ? .none : .readOnly
-      hidesOnDeactivate = false
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-      onClose()
-    }
-
-    override func resignKey() {
-      super.resignKey()
-      onClose()
     }
   }
 #endif

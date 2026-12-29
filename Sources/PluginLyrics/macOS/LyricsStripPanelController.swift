@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import MacInputPanelCore
   import SwiftUI
 
   /// Manages the floating click-through strip displaying the active lyric line beneath the notch.
@@ -10,7 +11,7 @@
     private static let topMargin: CGFloat = 6
 
     private let model: LyricsModel
-    private var panel: LyricsStripPanel?
+    private var panel: FloatingInputPanel?
     private var screenObserver: (any NSObjectProtocol)?
 
     init(model: LyricsModel) {
@@ -50,9 +51,20 @@
       panel.close()
     }
 
-    private func ensurePanel() -> LyricsStripPanel {
+    private func ensurePanel() -> FloatingInputPanel {
       if let panel { return panel }
-      let created = LyricsStripPanel()
+      let created = FloatingInputPanel(
+        acceptsKey: false,
+        collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle],
+        hasShadow: false,
+        ignoresMouseEvents: true,
+        // The plugin cannot read the host's capture preference, so stay private by default.
+        isHiddenFromScreenCapture: true,
+        closesOnResignKey: false,
+        closesOnEscape: false,
+        constrainsFrameToScreen: false,
+        appearance: NSAppearance(named: .darkAqua)
+      )
       let hostingView = NSHostingView(rootView: LyricsStripView(model: model))
       hostingView.sizingOptions = []
       hostingView.safeAreaRegions = []
@@ -81,11 +93,7 @@
     }
 
     private static func activeScreen() -> NSScreen? {
-      let pointer = NSEvent.mouseLocation
-      if let pointerScreen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) {
-        return pointerScreen
-      }
-      return NSScreen.main ?? NSScreen.screens.first
+      FloatingPanelPositioner.screenUnderPointer()
     }
 
     private static func stripFrame(on screen: NSScreen) -> NSRect {
@@ -94,38 +102,6 @@
       let x = screen.frame.midX - width / 2
       let y = screen.frame.maxY - (topInset + topMargin) - stripHeight
       return NSRect(x: x, y: y, width: width, height: stripHeight)
-    }
-  }
-
-  /// Borderless non-activating panel that floats below the notch without capturing mouse events.
-  private final class LyricsStripPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    init() {
-      super.init(
-        contentRect: .zero,
-        styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered,
-        defer: true
-      )
-      level = .floating
-      collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-      backgroundColor = .clear
-      isOpaque = false
-      hasShadow = false
-      ignoresMouseEvents = true
-      hidesOnDeactivate = false
-      // The plugin cannot read the host's capture preference, so stay private by default.
-      sharingType = .none
-      isReleasedWhenClosed = false
-      animationBehavior = .none
-      appearance = NSAppearance(named: .darkAqua)
-    }
-
-    /// Prevents AppKit from clamping the panel below the menu bar on screens without a notch.
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-      frameRect
     }
   }
 
