@@ -1,0 +1,1 @@
+../../UtilityPluginTests/ColorPickerQR/ColorPickerQRFakes.swift

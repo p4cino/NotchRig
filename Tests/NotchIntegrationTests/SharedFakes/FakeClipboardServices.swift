@@ -1,0 +1,1 @@
+../../UtilityPluginTests/Support/FakeClipboardServices.swift

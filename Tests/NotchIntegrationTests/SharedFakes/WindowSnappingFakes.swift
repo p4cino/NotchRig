@@ -1,0 +1,1 @@
+../../SystemPluginTests/WindowSnapping/WindowSnappingFakes.swift

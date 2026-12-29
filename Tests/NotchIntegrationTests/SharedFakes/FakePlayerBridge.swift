@@ -1,0 +1,1 @@
+../../MediaPluginTests/Support/FakePlayerBridge.swift

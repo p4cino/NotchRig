@@ -1,0 +1,1 @@
+../../UtilityPluginTests/LANShare/LANShareFakes.swift

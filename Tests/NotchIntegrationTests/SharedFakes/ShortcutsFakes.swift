@@ -1,0 +1,1 @@
+../../UtilityPluginTests/Shortcuts/ShortcutsFakes.swift

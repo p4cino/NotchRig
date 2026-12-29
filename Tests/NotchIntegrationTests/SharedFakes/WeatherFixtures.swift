@@ -1,0 +1,1 @@
+../../UtilityPluginTests/Weather/WeatherFixtures.swift

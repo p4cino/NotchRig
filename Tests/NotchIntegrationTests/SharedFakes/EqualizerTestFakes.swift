@@ -1,0 +1,1 @@
+../../MediaPluginTests/Equalizer/EqualizerTestFakes.swift

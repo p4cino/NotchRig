@@ -1,0 +1,1 @@
+../../SystemPluginTests/BluetoothBattery/BluetoothFakes.swift

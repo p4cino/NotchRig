@@ -1,0 +1,1 @@
+../../SystemPluginTests/HardwareAlerts/HardwareAlertsSupport.swift

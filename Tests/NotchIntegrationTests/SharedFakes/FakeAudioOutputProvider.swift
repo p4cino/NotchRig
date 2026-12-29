@@ -1,0 +1,1 @@
+../../MediaPluginTests/AudioOutput/FakeAudioOutputProvider.swift

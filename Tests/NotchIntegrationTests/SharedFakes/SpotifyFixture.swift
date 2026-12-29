@@ -1,0 +1,1 @@
+../../MediaPluginTests/Spotify/SpotifyFixture.swift

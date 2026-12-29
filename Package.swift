@@ -1,5 +1,4 @@
 // swift-tools-version: 6.2
-import Foundation
 import PackageDescription
 
 let swiftSettings: [SwiftSetting] = [
@@ -7,9 +6,6 @@ let swiftSettings: [SwiftSetting] = [
   .enableUpcomingFeature("ExistentialAny"),
   .treatAllWarnings(as: .error),
 ]
-
-/// Shared libraries whose names start with "Plugin" but that are not plugins.
-let pluginLibraries: Set<String> = ["PluginKeychain", "PluginMediaCore"]
 
 /// What a plugin needs beyond `NotchPluginSDK`. A plugin that needs nothing else is not listed.
 let pluginDependencies: [String: [Target.Dependency]] = [
@@ -43,21 +39,120 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginYouTubeMusic": ["PluginMediaCore", "ProcessSpawn", "MacInputPanelCore"],
 ]
 
-/// Built-in plugins: every folder `Sources/Plugin<Name>` that is not a shared library. Adding a
-/// plugin therefore needs no edit here, which keeps parallel branches from conflicting in this file.
-/// Each plugin is an independent module; shared libraries stay separate from the core.
-let pluginNames: [String] = {
-  let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .appending(path: "Sources", directoryHint: .isDirectory)
-  let names =
-    (try? FileManager.default.contentsOfDirectory(atPath: sources.path))?
-    .filter { $0.hasPrefix("Plugin") && !pluginLibraries.contains($0) }
-    .sorted() ?? []
-  precondition(!names.isEmpty, "No plugin folders found in \(sources.path)")
-  return names
-}()
+/// Explicit, alphabetically sorted list of all 48 built-in plugins (excluding shared libraries
+/// `PluginKeychain` and `PluginMediaCore`). Verified by `PackageManifestCoverageTests`.
+let pluginNames: [String] = [
+  "PluginAIAgents",
+  "PluginAIQuota",
+  "PluginAppleMusic",
+  "PluginAudioOutput",
+  "PluginAudioWaveform",
+  "PluginBattery",
+  "PluginBluetoothBattery",
+  "PluginBookmarks",
+  "PluginCalendar",
+  "PluginCameraMirror",
+  "PluginCleaningLock",
+  "PluginClipboardOCR",
+  "PluginCloudUpload",
+  "PluginColorPickerQR",
+  "PluginDisks",
+  "PluginDownloadsActivity",
+  "PluginEqualizer",
+  "PluginEyeBreak",
+  "PluginFileConverter",
+  "PluginFileShelf",
+  "PluginGitPRMonitor",
+  "PluginHardwareAlerts",
+  "PluginJira",
+  "PluginKeepAwake",
+  "PluginLANShare",
+  "PluginLauncher",
+  "PluginLocalAPI",
+  "PluginLyrics",
+  "PluginMeetingStatus",
+  "PluginMicMute",
+  "PluginNotchTerminal",
+  "PluginNotifications",
+  "PluginPerAppAudio",
+  "PluginQuickCalc",
+  "PluginShortcuts",
+  "PluginSlack",
+  "PluginSpotify",
+  "PluginSystemHUD",
+  "PluginSystemMonitor",
+  "PluginTasksPlanner",
+  "PluginTeleprompter",
+  "PluginTimers",
+  "PluginTranslate",
+  "PluginVoiceCapture",
+  "PluginWeather",
+  "PluginWindowSnapping",
+  "PluginWorktreeOpenSpec",
+  "PluginYouTubeMusic",
+]
 
 let plugins: [Target.Dependency] = pluginNames.map { .byName(name: $0) }
+
+let mediaPlugins: [Target.Dependency] = [
+  "PluginAppleMusic",
+  "PluginAudioOutput",
+  "PluginAudioWaveform",
+  "PluginEqualizer",
+  "PluginLyrics",
+  "PluginPerAppAudio",
+  "PluginSpotify",
+  "PluginYouTubeMusic",
+]
+
+let devPlugins: [Target.Dependency] = [
+  "PluginAIAgents",
+  "PluginAIQuota",
+  "PluginGitPRMonitor",
+  "PluginJira",
+  "PluginNotchTerminal",
+  "PluginWorktreeOpenSpec",
+]
+
+let systemPlugins: [Target.Dependency] = [
+  "PluginBattery",
+  "PluginBluetoothBattery",
+  "PluginCameraMirror",
+  "PluginCleaningLock",
+  "PluginDisks",
+  "PluginEyeBreak",
+  "PluginHardwareAlerts",
+  "PluginKeepAwake",
+  "PluginMeetingStatus",
+  "PluginMicMute",
+  "PluginNotifications",
+  "PluginSlack",
+  "PluginSystemHUD",
+  "PluginSystemMonitor",
+  "PluginTeleprompter",
+  "PluginWindowSnapping",
+]
+
+let utilityPlugins: [Target.Dependency] = [
+  "PluginBookmarks",
+  "PluginCalendar",
+  "PluginClipboardOCR",
+  "PluginCloudUpload",
+  "PluginColorPickerQR",
+  "PluginDownloadsActivity",
+  "PluginFileConverter",
+  "PluginFileShelf",
+  "PluginLANShare",
+  "PluginLauncher",
+  "PluginLocalAPI",
+  "PluginQuickCalc",
+  "PluginShortcuts",
+  "PluginTasksPlanner",
+  "PluginTimers",
+  "PluginTranslate",
+  "PluginVoiceCapture",
+  "PluginWeather",
+]
 
 /// String Catalogs need `xcstringstool`, which only ships with Xcode. Elsewhere modules fall
 /// back to the English text in code, so `Resources` is excluded rather than processed.
@@ -125,13 +220,73 @@ let package = Package(
       dependencies: ["PluginLocalAPI"],
       swiftSettings: swiftSettings
     ),
+    .target(
+      name: "NotchTestSupport",
+      dependencies: ["NotchCore", "NotchPluginSDK"],
+      path: "Tests/NotchTestSupport",
+      swiftSettings: swiftSettings
+    ),
+    .target(
+      name: "DevHubTestSupport",
+      dependencies: ["DevHubCore", "NotchTestSupport"],
+      path: "Tests/DevHubTestSupport",
+      swiftSettings: swiftSettings
+    ),
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
-        "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "MacInputPanelCore", "NotchCore",
-        "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
-        "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
+        "DevHubCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
+        "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
+      ],
+      path: "Tests/NotchCoreTests",
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
+      name: "MediaPluginTests",
+      dependencies: [
+        "CoreAudioTapCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
+        "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore",
+        "ProcessSpawn",
+      ] + mediaPlugins,
+      path: "Tests/MediaPluginTests",
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
+      name: "DevPluginTests",
+      dependencies: [
+        "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore", "NotchHTTP",
+        "NotchPluginSDK", "NotchTestSupport", "PluginKeychain", "ProcessSpawn",
+      ] + devPlugins,
+      path: "Tests/DevPluginTests",
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
+      name: "SystemPluginTests",
+      dependencies: [
+        "CallActivityCore", "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore",
+        "NotchHTTP", "NotchPluginSDK", "NotchTestSupport", "PluginKeychain",
+      ] + systemPlugins,
+      path: "Tests/SystemPluginTests",
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
+      name: "UtilityPluginTests",
+      dependencies: [
+        "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
+        "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
+      ] + utilityPlugins,
+      path: "Tests/UtilityPluginTests",
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
+      name: "NotchIntegrationTests",
+      dependencies: [
+        "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "DevHubTestSupport",
+        "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
+        "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn",
+        "VoiceCaptureWiring",
       ] + plugins,
+      path: "Tests/NotchIntegrationTests",
       swiftSettings: swiftSettings
     ),
   ]

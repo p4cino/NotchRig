@@ -1,0 +1,1 @@
+../../SystemPluginTests/CameraMirror/MockCamera.swift

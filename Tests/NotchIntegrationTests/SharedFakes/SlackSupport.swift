@@ -1,0 +1,1 @@
+../../SystemPluginTests/Slack/SlackSupport.swift

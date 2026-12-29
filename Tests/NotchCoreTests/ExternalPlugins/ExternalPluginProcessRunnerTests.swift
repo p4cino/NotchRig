@@ -3,6 +3,7 @@
   import Foundation
   import NotchCore
   import NotchPluginSDK
+  import NotchTestSupport
   import Testing
 
   @Suite("ExternalPluginProcessRunner (macOS)", .serialized)
