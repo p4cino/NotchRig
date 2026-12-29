@@ -10,9 +10,9 @@ public enum SystemHUDChannel: String, CaseIterable, Hashable, Codable, Sendable,
 
   public var title: String {
     switch self {
-    case .volume: "Volume"
-    case .displayBrightness: "Brightness"
-    case .keyboardBacklight: "Keyboard"
+    case .volume: L10n.string("Volume")
+    case .displayBrightness: L10n.string("Brightness")
+    case .keyboardBacklight: L10n.string("Keyboard")
     }
   }
 }

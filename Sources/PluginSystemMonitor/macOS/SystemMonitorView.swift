@@ -65,7 +65,7 @@
 
     private var thermalFooter: some View {
       HStack(spacing: 8) {
-        Label("Thermal Pressure", systemImage: model.thermalState.systemImage)
+        Label(L10n.string("Thermal Pressure"), systemImage: model.thermalState.systemImage)
           .font(.caption.weight(.semibold))
           .foregroundStyle(thermalTint)
         Text(model.thermalState.label)
@@ -75,7 +75,7 @@
           .padding(.vertical, 1)
           .background(thermalTint.opacity(0.14), in: Capsule())
         Spacer(minLength: 8)
-        Text("System pressure only (no °C or fan RPM)")
+        Text(L10n.string("System pressure only (no °C or fan RPM)"))
           .font(.caption2)
           .foregroundStyle(.tertiary)
           .lineLimit(1)
@@ -102,10 +102,12 @@
         switch sample.memory {
         case .value(let memory):
           reading.primary = MetricFormatting.percent(memory.usedPercent ?? 0)
-          reading.secondary =
-            "\(MetricFormatting.bytes(Double(memory.usedBytes))) of \(MetricFormatting.bytes(Double(memory.totalBytes)))"
+          reading.secondary = L10n.format(
+            "%1$@ of %2$@",
+            MetricFormatting.bytes(Double(memory.usedBytes)),
+            MetricFormatting.bytes(Double(memory.totalBytes)))
         case .unavailable:
-          reading.primary = "n/a"
+          reading.primary = L10n.string("n/a")
         case .seeding, .notSampled:
           break
         }
@@ -115,9 +117,10 @@
         switch sample.disk {
         case .value(let disk):
           reading.primary = MetricFormatting.percent(disk.usedPercent ?? 0)
-          reading.secondary = "\(MetricFormatting.bytes(Double(disk.availableBytes))) free"
+          reading.secondary = L10n.format(
+            "%@ free", MetricFormatting.bytes(Double(disk.availableBytes)))
         case .unavailable:
-          reading.primary = "n/a"
+          reading.primary = L10n.string("n/a")
         case .seeding, .notSampled:
           break
         }
@@ -131,7 +134,7 @@
           // Scaled to the busiest second shown, with a floor so idle noise stays flat.
           reading.scale = max(100_000, reading.history.values.max() ?? 0)
         case .unavailable:
-          reading.primary = "n/a"
+          reading.primary = L10n.string("n/a")
         case .seeding, .notSampled:
           break
         }
@@ -145,7 +148,7 @@
       var reading = Reading(history: history)
       switch measurement {
       case .value(let value): reading.primary = MetricFormatting.percent(value)
-      case .unavailable: reading.primary = "n/a"
+      case .unavailable: reading.primary = L10n.string("n/a")
       case .seeding, .notSampled: break
       }
       return reading

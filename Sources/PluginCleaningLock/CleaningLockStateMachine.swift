@@ -49,23 +49,25 @@ public enum CleaningLockUnlockReason: Hashable, Sendable {
   public var message: String {
     switch self {
     case .escapeFailsafe:
-      "Unlocked with 5× Esc failsafe."
+      L10n.string("Unlocked with 5× Esc failsafe.")
     case .timeout:
-      "Unlocked automatically when the safety timer expired."
+      L10n.string("Unlocked automatically when the safety timer expired.")
     case .userAction:
-      "Cleaning Lock unlocked."
+      L10n.string("Cleaning Lock unlocked.")
     case .tapDisabled:
-      "Unlocked automatically because macOS disabled input interception."
+      L10n.string("Unlocked automatically because macOS disabled input interception.")
     case .tapCreationFailed:
-      "Could not start Cleaning Lock because input interception failed."
+      L10n.string("Could not start Cleaning Lock because input interception failed.")
     case .secureEventInputActive:
-      "Cannot start Cleaning Lock while Secure Event Input is active (for example in a password field)."
+      L10n.string(
+        "Cannot start Cleaning Lock while Secure Event Input is active (for example in a password field)."
+      )
     case .systemSleep:
-      "Unlocked automatically because the screen or Mac went to sleep."
+      L10n.string("Unlocked automatically because the screen or Mac went to sleep.")
     case .displayConfigurationChanged:
-      "Unlocked automatically because displays changed."
+      L10n.string("Unlocked automatically because displays changed.")
     case .pluginStopped:
-      "Unlocked because Cleaning Lock was turned off."
+      L10n.string("Unlocked because Cleaning Lock was turned off.")
     }
   }
 

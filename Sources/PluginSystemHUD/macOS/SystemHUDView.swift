@@ -57,11 +57,11 @@
 
     private var statusText: String {
       if !state.isAvailable {
-        "Unavailable"
+        L10n.string("Unavailable")
       } else if state.isMuted {
-        "Muted"
+        L10n.string("Muted")
       } else if !state.isWritable {
-        "Read-only"
+        L10n.string("Read-only")
       } else {
         "\(state.percentage)%"
       }
@@ -72,20 +72,20 @@
         HStack(spacing: 4) {
           if channel == .volume {
             Button(
-              state.isMuted ? "Unmute" : "Mute",
+              state.isMuted ? L10n.string("Unmute") : L10n.string("Mute"),
               systemImage: state.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
               action: model.toggleMute
             )
-            .help(state.isMuted ? "Unmute Volume" : "Mute Volume")
+            .help(state.isMuted ? L10n.string("Unmute Volume") : L10n.string("Mute Volume"))
           }
-          Button("Decrease", systemImage: "minus") {
+          Button(L10n.string("Decrease"), systemImage: "minus") {
             model.step(-SystemHUDModel.stepSize, for: channel)
           }
-          .help("Decrease \(channel.title)")
-          Button("Increase", systemImage: "plus") {
+          .help(L10n.format("Decrease %@", channel.title))
+          Button(L10n.string("Increase"), systemImage: "plus") {
             model.step(SystemHUDModel.stepSize, for: channel)
           }
-          .help("Increase \(channel.title)")
+          .help(L10n.format("Increase %@", channel.title))
         }
       }
     }

@@ -8,9 +8,10 @@ import NotchPluginSDK
 public final class SystemHUDPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.system-hud"),
-    name: "System HUD",
-    shortName: "HUD",
-    summary: "Notch HUD overlays for volume, display brightness and keyboard backlight.",
+    name: L10n.string("System HUD"),
+    shortName: L10n.string("HUD"),
+    summary: L10n.string(
+      "Notch HUD overlays for volume, display brightness and keyboard backlight."),
     category: .system,
     systemImage: "slider.horizontal.3",
     isEnabledByDefault: true,

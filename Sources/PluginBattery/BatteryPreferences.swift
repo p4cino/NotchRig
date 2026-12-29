@@ -12,9 +12,9 @@ struct BatteryPreferences: Hashable, Codable, Sendable {
 
     var title: String {
       switch self {
-      case .always: "Always"
-      case .whenChargingOrLow: "Charging or Low"
-      case .never: "Never"
+      case .always: L10n.string("Always")
+      case .whenChargingOrLow: L10n.string("Charging or Low")
+      case .never: L10n.string("Never")
       }
     }
   }

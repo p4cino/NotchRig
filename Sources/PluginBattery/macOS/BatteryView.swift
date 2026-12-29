@@ -21,14 +21,14 @@
         Image(systemName: "powerplug.fill")
           .font(.system(size: 32, weight: .medium))
           .foregroundStyle(.secondary)
-        Text("Connected to AC Power")
+        Text(L10n.string("Connected to AC Power"))
           .font(.headline)
           .lineLimit(1)
-        Text("No internal battery detected.")
+        Text(L10n.string("No internal battery detected."))
           .font(.callout)
           .foregroundStyle(.secondary)
           .lineLimit(1)
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
           .padding(.top, 2)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -42,7 +42,7 @@
         HStack(spacing: 6) {
           Image(systemName: snapshot.systemImage)
             .foregroundStyle(accentColor)
-          Text("Battery")
+          Text(L10n.string("Battery"))
             .foregroundStyle(.secondary)
         }
         .font(.caption.weight(.semibold))
@@ -67,7 +67,7 @@
             .foregroundStyle(.secondary)
             .lineLimit(1)
           if snapshot.isLowPowerMode {
-            Text("Low Power Mode")
+            Text(L10n.string("Low Power Mode"))
               .font(.caption2.weight(.semibold))
               .foregroundStyle(.orange)
               .padding(.horizontal, 6)
@@ -84,19 +84,23 @@
     private var detailsCard: some View {
       let snapshot = model.snapshot
       return VStack(alignment: .leading, spacing: 6) {
-        detailRow("Power Source", value: snapshot.powerSource.displayTitle)
-        detailRow("Status", value: snapshot.statusTitle)
+        detailRow(L10n.string("Power Source"), value: snapshot.powerSource.displayTitle)
+        detailRow(L10n.string("Status"), value: snapshot.statusTitle)
         if let timeRemaining = snapshot.formattedTimeRemaining {
-          detailRow("Time Remaining", value: timeRemaining)
+          detailRow(L10n.string("Time Remaining"), value: timeRemaining)
         }
         if let watts = snapshot.watts {
           let label =
-            abs(watts) < 0.05 ? "Power" : (watts > 0 ? "Charge Rate" : "Power Draw")
+            abs(watts) < 0.05
+            ? L10n.string("Power")
+            : (watts > 0 ? L10n.string("Charge Rate") : L10n.string("Power Draw"))
           detailRow(label, value: String(format: "%.1f W", abs(watts)))
         }
-        detailRow("Low Power Mode", value: snapshot.isLowPowerMode ? "On" : "Off")
+        detailRow(
+          L10n.string("Low Power Mode"),
+          value: snapshot.isLowPowerMode ? L10n.string("On") : L10n.string("Off"))
         Spacer(minLength: 4)
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       .notchCard()

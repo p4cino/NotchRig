@@ -16,10 +16,10 @@
             Image(systemName: "externaldrive")
               .font(.system(size: 28, weight: .medium))
               .foregroundStyle(.secondary)
-            Text("No external drives")
+            Text(L10n.string("No external drives"))
               .font(.headline)
               .lineLimit(1)
-            Text("Drives and cards appear here when they connect.")
+            Text(L10n.string("Drives and cards appear here when they connect."))
               .font(.callout)
               .foregroundStyle(.secondary)
               .lineLimit(1)
@@ -61,7 +61,7 @@
           .lineLimit(1)
           .frame(minWidth: 0, alignment: .leading)
         Spacer(minLength: 0)
-        Button("Dismiss", systemImage: "xmark", action: dismiss)
+        Button(L10n.string("Dismiss"), systemImage: "xmark", action: dismiss)
           .labelStyle(.iconOnly)
           .buttonStyle(.notch)
       }
@@ -110,7 +110,7 @@
               .lineLimit(2)
               .frame(minWidth: 0, alignment: .leading)
             Spacer(minLength: 0)
-            Button("Dismiss", systemImage: "xmark", action: dismissFailure)
+            Button(L10n.string("Dismiss"), systemImage: "xmark", action: dismissFailure)
               .labelStyle(.iconOnly)
               .buttonStyle(.notch)
           }
@@ -125,12 +125,12 @@
       if state == .ejecting {
         HStack(spacing: 6) {
           ProgressView().controlSize(.small)
-          Text("Ejecting…").font(.caption)
+          Text(L10n.string("Ejecting…")).font(.caption)
         }
       } else {
-        Button("Eject", systemImage: "eject.fill", action: eject)
+        Button(L10n.string("Eject"), systemImage: "eject.fill", action: eject)
           .buttonStyle(.notch)
-          .accessibilityLabel("Eject \(volume.displayName)")
+          .accessibilityLabel(L10n.format("Eject %@", volume.displayName))
       }
     }
   }

@@ -8,9 +8,9 @@ import NotchPluginSDK
 public final class WindowSnappingPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.window-snapping"),
-    name: "Window Snapping",
-    shortName: "Snap",
-    summary: "Snap windows to halves, quarters, center, or maximize across displays.",
+    name: L10n.string("Window Snapping"),
+    shortName: L10n.string("Snap"),
+    summary: L10n.string("Snap windows to halves, quarters, center, or maximize across displays."),
     category: .system,
     systemImage: "uiwindow.split.2x1",
     isEnabledByDefault: false,

@@ -9,10 +9,10 @@ public enum MovementKind: String, Codable, CaseIterable, Hashable, Sendable {
 
   public var label: String {
     switch self {
-    case .stand: "Stand up"
-    case .stretch: "Stretch"
-    case .walk: "Walk"
-    case .water: "Drink water"
+    case .stand: L10n.string("Stand up")
+    case .stretch: L10n.string("Stretch")
+    case .walk: L10n.string("Walk")
+    case .water: L10n.string("Drink water")
     }
   }
 

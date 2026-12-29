@@ -26,7 +26,9 @@
     var body: some View {
       let selectedIndex = selection.flatMap { id in tabs.firstIndex { $0.id == id } }
       let initialOverflow = ScrollOverflow.estimatedTabBar(
-        tabWidths: tabs.map { ScrollOverflow.estimatedTabWidth(shortName: $0.shortName) },
+        tabWidths: tabs.map {
+          ScrollOverflow.estimatedTabWidth(shortName: NotchStrings.string($0.shortName))
+        },
         selectedIndex: selectedIndex,
         visibleWidth: 538
       )
@@ -116,7 +118,7 @@
         HStack(spacing: 4) {
           Image(systemName: tab.systemImage)
             .imageScale(.small)
-          Text(tab.shortName)
+          Text(NotchStrings.string(tab.shortName))
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
@@ -139,8 +141,8 @@
       }
       .buttonStyle(.plain)
       .onHover { isHovered = $0 }
-      .help(tab.name)
-      .accessibilityLabel(tab.name)
+      .help(NotchStrings.string(tab.name))
+      .accessibilityLabel(NotchStrings.string(tab.name))
       .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
   }

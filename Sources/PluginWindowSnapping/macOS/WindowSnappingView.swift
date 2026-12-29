@@ -24,7 +24,7 @@
               .padding(.vertical, 6)
             }
             .buttonStyle(.notch)
-            .help("Snap to \(zone.title)")
+            .help(L10n.format("Snap to %@", zone.title))
           }
         }
         .notchCard()
@@ -36,13 +36,13 @@
               .foregroundStyle(.secondary)
               .lineLimit(1)
           } else {
-            Text("Use Command Palette or click a zone to snap the active window.")
+            Text(L10n.string("Use Command Palette or click a zone to snap the active window."))
               .font(.caption)
               .foregroundStyle(.secondary)
           }
           Spacer()
           Toggle(
-            "Drag to top",
+            L10n.string("Drag to top"),
             isOn: Binding(
               get: { model.isDragToTopEnabled },
               set: { enabled in

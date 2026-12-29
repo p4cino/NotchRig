@@ -9,10 +9,10 @@ enum ThermalState: Int, CaseIterable, Comparable, Hashable, Sendable {
 
   var label: String {
     switch self {
-    case .nominal: "Nominal"
-    case .fair: "Fair"
-    case .serious: "Serious"
-    case .critical: "Critical"
+    case .nominal: L10n.string("Nominal")
+    case .fair: L10n.string("Fair")
+    case .serious: L10n.string("Serious")
+    case .critical: L10n.string("Critical")
     }
   }
 

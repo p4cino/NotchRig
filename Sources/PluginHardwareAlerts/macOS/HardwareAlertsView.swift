@@ -25,7 +25,7 @@
         Image(systemName: "checkmark.circle")
           .font(.system(size: 32, weight: .medium))
           .foregroundStyle(.secondary)
-        Text("No Hardware Alerts")
+        Text(L10n.string("No Hardware Alerts"))
           .font(.headline)
           .lineLimit(1)
         Text(watchSummary)
@@ -40,10 +40,10 @@
 
     private var watchSummary: String {
       switch (model.preferences.checksCharger, model.preferences.checksUSB) {
-      case (true, true): "Watching the charger and USB link speeds."
-      case (true, false): "Watching the charger."
-      case (false, true): "Watching USB link speeds."
-      case (false, false): "Both checks are off in Settings."
+      case (true, true): L10n.string("Watching the charger and USB link speeds.")
+      case (true, false): L10n.string("Watching the charger.")
+      case (false, true): L10n.string("Watching USB link speeds.")
+      case (false, false): L10n.string("Both checks are off in Settings.")
       }
     }
 
@@ -64,7 +64,7 @@
             .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        Button("Dismiss") { model.dismiss(alert) }
+        Button(L10n.string("Dismiss")) { model.dismiss(alert) }
           .buttonStyle(.notch)
           .controlSize(.small)
       }

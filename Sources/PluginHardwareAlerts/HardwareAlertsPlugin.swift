@@ -9,9 +9,10 @@ import NotchPluginSDK
 public final class HardwareAlertsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.hardware-alerts"),
-    name: "Hardware Alerts",
-    shortName: "Hardware",
-    summary: "Warns about an underpowered charger and USB devices that link slower than before.",
+    name: L10n.string("Hardware Alerts"),
+    shortName: L10n.string("Hardware"),
+    summary: L10n.string(
+      "Warns about an underpowered charger and USB devices that link slower than before."),
     category: .system,
     systemImage: "cable.connector",
     isEnabledByDefault: false,

@@ -5,12 +5,12 @@
     @Bindable var model: KeepAwakeModel
 
     var body: some View {
-      Picker("Default preset", selection: $model.preferences.defaultPreset) {
+      Picker(L10n.string("Default preset"), selection: $model.preferences.defaultPreset) {
         ForEach(KeepAwakePreset.allCases) { preset in
           Text(preset.title).tag(preset)
         }
       }
-      Picker("Sleep mode", selection: $model.preferences.mode) {
+      Picker(L10n.string("Sleep mode"), selection: $model.preferences.mode) {
         ForEach(KeepAwakeMode.allCases) { mode in
           Text(mode.title).tag(mode)
         }

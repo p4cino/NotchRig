@@ -271,7 +271,7 @@ final class SystemMonitorModel {
       commands.append(
         PluginCommand(
           key: Self.dismissCommandKey,
-          title: "Dismiss System Overload Alert",
+          title: L10n.string("Dismiss System Overload Alert"),
           keywords: ["cpu", "memory", "gpu", "disk", "alert", "monitor"],
           systemImage: "xmark.circle"
         ) { [weak self] in
@@ -283,7 +283,7 @@ final class SystemMonitorModel {
       commands.append(
         PluginCommand(
           key: Self.dismissThermalCommandKey,
-          title: "Dismiss Thermal Pressure Alert",
+          title: L10n.string("Dismiss Thermal Pressure Alert"),
           keywords: ["thermal", "heat", "temperature", "pressure", "alert", "monitor"],
           systemImage: "xmark.circle"
         ) { [weak self] in
@@ -314,11 +314,12 @@ final class SystemMonitorModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "System Monitor",
+        title: L10n.string("System Monitor"),
         systemImage: worst.systemImage,
         content: .text(text),
         priority: .standard,
-        action: LiveActivity.Action(title: "Dismiss", commandKey: Self.dismissCommandKey)
+        action: LiveActivity.Action(
+          title: L10n.string("Dismiss"), commandKey: Self.dismissCommandKey)
       ))
   }
 
@@ -334,11 +335,12 @@ final class SystemMonitorModel {
       context.publish(
         LiveActivity(
           key: Self.thermalActivityKey,
-          title: "Thermal Pressure",
+          title: L10n.string("Thermal Pressure"),
           systemImage: state.systemImage,
-          content: .text("Thermal: \(state.label)"),
+          content: .text(L10n.format("Thermal: %@", state.label)),
           priority: state == .critical ? .timeSensitive : .standard,
-          action: LiveActivity.Action(title: "Dismiss", commandKey: Self.dismissThermalCommandKey)
+          action: LiveActivity.Action(
+            title: L10n.string("Dismiss"), commandKey: Self.dismissThermalCommandKey)
         ))
     } else {
       context.endActivity(key: Self.thermalActivityKey)

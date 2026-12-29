@@ -28,14 +28,14 @@ enum DiskFormatting {
   }
 
   static func freeSpace(_ volume: DiskVolume) -> String? {
-    volume.availableBytes.map { "\(bytes($0)) free" }
+    volume.availableBytes.map { L10n.format("%@ free", bytes($0)) }
   }
 
   /// "ExFAT · 412 GB used · 588 GB free", leaving out what is unknown.
   static func detail(_ volume: DiskVolume) -> String {
     var parts: [String] = []
     if !volume.filesystem.isEmpty { parts.append(volume.filesystem) }
-    if let used = volume.usedBytes { parts.append("\(bytes(used)) used") }
+    if let used = volume.usedBytes { parts.append(L10n.format("%@ used", bytes(used))) }
     if let free = freeSpace(volume) { parts.append(free) }
     return parts.joined(separator: " · ")
   }
@@ -61,9 +61,9 @@ enum DiskActivities {
   static func connected(_ volume: DiskVolume) -> LiveActivity {
     LiveActivity(
       key: connectedKey(volume),
-      title: "\(volume.displayName) connected",
+      title: L10n.format("%@ connected", volume.displayName),
       systemImage: "externaldrive.fill",
-      content: .text(DiskFormatting.freeSpace(volume) ?? "Connected"),
+      content: .text(DiskFormatting.freeSpace(volume) ?? L10n.string("Connected")),
       priority: .standard
     )
   }
@@ -71,9 +71,9 @@ enum DiskActivities {
   static func safeToRemove(_ volume: DiskVolume) -> LiveActivity {
     LiveActivity(
       key: ejectedKey(volume),
-      title: "\(volume.displayName) ejected",
+      title: L10n.format("%@ ejected", volume.displayName),
       systemImage: "checkmark.circle.fill",
-      content: .text("Safe to remove"),
+      content: .text(L10n.string("Safe to remove")),
       priority: .standard
     )
   }

@@ -16,25 +16,29 @@
 
     var body: some View {
       Divider()
-      Text("Movement reminders")
+      Text(L10n.string("Movement reminders"))
         .font(.headline)
       Stepper(
         value: $model.configuration.intervalMinutes,
         in: MovementConfiguration.intervalRange,
         step: 5
       ) {
-        Text("Remind every \(model.configuration.intervalMinutes) min")
+        Text(L10n.format("Remind every %lld min", model.configuration.intervalMinutes))
       }
       ForEach(MovementKind.allCases, id: \.self) { kind in
         Toggle(kind.label, isOn: kindBinding(kind))
       }
 
-      Toggle("Only during working hours", isOn: $model.configuration.workingHours.isEnabled)
+      Toggle(
+        L10n.string("Only during working hours"),
+        isOn: $model.configuration.workingHours.isEnabled)
       if model.configuration.workingHours.isEnabled {
         DatePicker(
-          "From", selection: timeBinding(\.startMinute), displayedComponents: .hourAndMinute)
+          L10n.string("From"), selection: timeBinding(\.startMinute),
+          displayedComponents: .hourAndMinute)
         DatePicker(
-          "Until", selection: timeBinding(\.endMinute), displayedComponents: .hourAndMinute)
+          L10n.string("Until"), selection: timeBinding(\.endMinute),
+          displayedComponents: .hourAndMinute)
         HStack(spacing: 4) {
           ForEach(orderedWeekdays, id: \.number) { day in
             Toggle(day.symbol, isOn: weekdayBinding(day.number))
@@ -44,7 +48,9 @@
       }
 
       Text(
-        "Reminders start only when you press Start, pause on lock, sleep and calls, and nothing is recorded: the schedule lives in memory and only these settings are saved."
+        L10n.string(
+          "Reminders start only when you press Start, pause on lock, sleep and calls, and nothing is recorded: the schedule lives in memory and only these settings are saved."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

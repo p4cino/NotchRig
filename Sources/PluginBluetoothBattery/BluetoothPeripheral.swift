@@ -11,12 +11,12 @@ enum PeripheralKind: String, Hashable, Codable, Sendable {
 
   var title: String {
     switch self {
-    case .headphones: "Headphones"
-    case .speaker: "Speaker"
-    case .keyboard: "Keyboard"
-    case .mouse: "Mouse"
-    case .trackpad: "Trackpad"
-    case .gamepad: "Game Controller"
+    case .headphones: L10n.string("Headphones")
+    case .speaker: L10n.string("Speaker")
+    case .keyboard: L10n.string("Keyboard")
+    case .mouse: L10n.string("Mouse")
+    case .trackpad: L10n.string("Trackpad")
+    case .gamepad: L10n.string("Game Controller")
     }
   }
 

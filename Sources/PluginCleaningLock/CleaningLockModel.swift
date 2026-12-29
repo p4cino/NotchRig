@@ -74,7 +74,7 @@ public final class CleaningLockModel {
     } catch PluginContextError.inactive, is CancellationError {
       return
     } catch {
-      notice = "Could not verify Accessibility permission."
+      notice = L10n.string("Could not verify Accessibility permission.")
       return
     }
 
@@ -82,7 +82,8 @@ public final class CleaningLockModel {
       return
     }
     guard granted else {
-      notice = "Allow Accessibility in System Settings › Privacy & Security to use Cleaning Lock."
+      notice = L10n.string(
+        "Allow Accessibility in System Settings › Privacy & Security to use Cleaning Lock.")
       return
     }
 
@@ -233,15 +234,17 @@ public final class CleaningLockModel {
   private func publishActivity(startedAt: Date, autoUnlockAt: Date, escapeCount: Int) {
     let title =
       escapeCount > 0
-      ? "Cleaning Lock (\(escapeCount)/\(CleaningLockEscapeTracker.requiredPresses) Esc)"
-      : "Cleaning Lock"
+      ? L10n.format(
+        "Cleaning Lock (%lld/%lld Esc)", escapeCount, CleaningLockEscapeTracker.requiredPresses)
+      : L10n.string("Cleaning Lock")
     let activity = LiveActivity(
       key: Self.activityKey,
       title: title,
       systemImage: "lock.shield",
       content: .countdown(startedAt...autoUnlockAt),
       priority: .critical,
-      action: LiveActivity.Action(title: "Unlock", commandKey: "cleaning-lock.unlock")
+      action: LiveActivity.Action(
+        title: L10n.string("Unlock"), commandKey: "cleaning-lock.unlock")
     )
     context.publish(activity)
   }
@@ -250,7 +253,7 @@ public final class CleaningLockModel {
     var commands = [
       PluginCommand(
         key: "cleaning-lock.start",
-        title: "Start Cleaning Lock",
+        title: L10n.string("Start Cleaning Lock"),
         keywords: ["clean", "keyboard", "lock", "wipe", "screen"],
         systemImage: "lock.shield"
       ) { [weak self] in
@@ -264,7 +267,7 @@ public final class CleaningLockModel {
       commands.append(
         PluginCommand(
           key: "cleaning-lock.unlock",
-          title: "Unlock Cleaning Lock",
+          title: L10n.string("Unlock Cleaning Lock"),
           keywords: ["clean", "unlock", "keyboard", "escape"],
           systemImage: "lock.open"
         ) { [weak self] in

@@ -14,9 +14,10 @@ import NotchPluginSDK
 public final class BluetoothBatteryPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.bluetoothbattery"),
-    name: "Bluetooth Battery",
-    shortName: "Bluetooth",
-    summary: "Connection alerts and battery levels for headphones, mice and keyboards.",
+    name: L10n.string("Bluetooth Battery"),
+    shortName: L10n.string("Bluetooth"),
+    summary: L10n.string(
+      "Connection alerts and battery levels for headphones, mice and keyboards."),
     category: .system,
     systemImage: "headphones",
     isEnabledByDefault: false,

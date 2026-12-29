@@ -39,10 +39,10 @@
 
     private var statusTitle: String {
       switch model.state {
-      case .idle: "Movement Reminders"
-      case .waiting: "Next Reminder"
+      case .idle: L10n.string("Movement Reminders")
+      case .waiting: L10n.string("Next Reminder")
       case .paused(_, let reasons):
-        reasons.sorted { $0.rawValue < $1.rawValue }.first?.label ?? "Paused"
+        reasons.sorted { $0.rawValue < $1.rawValue }.first?.label ?? L10n.string("Paused")
       case .due(let prompt, _, _): prompt.text
       }
     }
@@ -50,13 +50,15 @@
     private var statusSubtitle: String {
       switch model.state {
       case .idle:
-        "Every \(model.configuration.intervalMinutes) min: stand, stretch, walk, drink water."
+        L10n.format(
+          "Every %lld min: stand, stretch, walk, drink water.",
+          model.configuration.intervalMinutes)
       case .waiting:
-        "Pauses on lock, sleep and calls."
+        L10n.string("Pauses on lock, sleep and calls.")
       case .paused(_, let reasons):
         reasons.map(\.label).sorted().joined(separator: " • ")
       case .due:
-        "Done, or snooze for 5 or 10 minutes."
+        L10n.string("Done, or snooze for 5 or 10 minutes.")
       }
     }
 
@@ -84,24 +86,24 @@
     private var controlButtons: some View {
       switch model.state {
       case .idle:
-        Button("Start") { model.startReminders() }
+        Button(L10n.string("Start")) { model.startReminders() }
           .buttonStyle(.notchProminent)
       case .waiting:
-        Button("Pause") { model.pauseReminders() }
+        Button(L10n.string("Pause")) { model.pauseReminders() }
           .buttonStyle(.notchProminent)
-        Button("Stop") { model.stopReminders() }
-        Button("Remind Now") { model.remindNow() }
+        Button(L10n.string("Stop")) { model.stopReminders() }
+        Button(L10n.string("Remind Now")) { model.remindNow() }
       case .paused:
         if model.isUserPaused {
-          Button("Resume") { model.resumeReminders() }
+          Button(L10n.string("Resume")) { model.resumeReminders() }
             .buttonStyle(.notchProminent)
         }
-        Button("Stop") { model.stopReminders() }
+        Button(L10n.string("Stop")) { model.stopReminders() }
       case .due:
-        Button("Done") { model.markDone() }
+        Button(L10n.string("Done")) { model.markDone() }
           .buttonStyle(.notchProminent)
         ForEach(MovementConfiguration.snoozeOptions, id: \.self) { minutes in
-          Button("Snooze \(minutes)m") { model.snooze(minutes: minutes) }
+          Button(L10n.format("Snooze %lldm", minutes)) { model.snooze(minutes: minutes) }
         }
       }
     }

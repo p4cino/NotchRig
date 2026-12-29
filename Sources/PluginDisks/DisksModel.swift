@@ -169,7 +169,8 @@ final class DisksModel {
       mounted[path] = nil
       endActivity(DiskActivities.connectedKey(path))
       setNotice(
-        DiskEjectNotice(volumeName: volume.displayName, text: "Safe to remove", isSuccess: true))
+        DiskEjectNotice(
+          volumeName: volume.displayName, text: L10n.string("Safe to remove"), isSuccess: true))
       show(
         DiskActivities.safeToRemove(volume), key: DiskActivities.ejectedKey(volume),
         duration: Self.ejectedActivityDuration)

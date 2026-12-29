@@ -5,11 +5,13 @@
     @Bindable var model: SystemHUDModel
 
     var body: some View {
-      Toggle("Show Volume HUD", isOn: $model.preferences.showVolumeHUD)
-      Toggle("Show Brightness HUD", isOn: $model.preferences.showBrightnessHUD)
-      Toggle("Show Keyboard Backlight HUD", isOn: $model.preferences.showKeyboardBacklightHUD)
+      Toggle(L10n.string("Show Volume HUD"), isOn: $model.preferences.showVolumeHUD)
+      Toggle(L10n.string("Show Brightness HUD"), isOn: $model.preferences.showBrightnessHUD)
+      Toggle(
+        L10n.string("Show Keyboard Backlight HUD"),
+        isOn: $model.preferences.showKeyboardBacklightHUD)
       Stepper(
-        "Auto-hide after: \(formattedSeconds) s",
+        L10n.format("Auto-hide after: %@ s", formattedSeconds),
         value: $model.preferences.autoHideSeconds,
         in: SystemHUDPreferences.autoHideRange,
         step: 0.5

@@ -9,10 +9,10 @@ enum PowerSourceKind: String, Hashable, Codable, Sendable {
 
   var displayTitle: String {
     switch self {
-    case .battery: "Battery"
-    case .acPower: "AC Power"
-    case .ups: "UPS"
-    case .unknown: "Unknown"
+    case .battery: L10n.string("Battery")
+    case .acPower: L10n.string("AC Power")
+    case .ups: L10n.string("UPS")
+    case .unknown: L10n.string("Unknown")
     }
   }
 }
@@ -103,11 +103,11 @@ struct BatterySnapshot: Hashable, Sendable {
 
   var statusTitle: String {
     switch chargeState {
-    case .charging: "Charging"
-    case .charged: "Charged"
-    case .onBattery: "On Battery"
-    case .pluggedInNotCharging: "Plugged In · On Hold"
-    case .noBattery: "AC Power"
+    case .charging: L10n.string("Charging")
+    case .charged: L10n.string("Charged")
+    case .onBattery: L10n.string("On Battery")
+    case .pluggedInNotCharging: L10n.string("Plugged In · On Hold")
+    case .noBattery: L10n.string("AC Power")
     }
   }
 

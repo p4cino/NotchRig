@@ -56,13 +56,14 @@ public final class WindowSnappingModel {
     } catch PluginContextError.inactive, is CancellationError {
       return false
     } catch {
-      notice = "Could not verify Accessibility permission."
+      notice = L10n.string("Could not verify Accessibility permission.")
       return false
     }
 
     guard !isStopped, context.isActive else { return false }
     guard granted else {
-      notice = "Allow Accessibility in System Settings › Privacy & Security to snap windows."
+      notice = L10n.string(
+        "Allow Accessibility in System Settings › Privacy & Security to snap windows.")
       return false
     }
 
@@ -78,7 +79,7 @@ public final class WindowSnappingModel {
       dragWatcher.stop()
       configuration.isDragToTopEnabled = false
       saveConfiguration()
-      notice = "Drag-to-top snapping disabled."
+      notice = L10n.string("Drag-to-top snapping disabled.")
       return
     }
 
@@ -91,7 +92,7 @@ public final class WindowSnappingModel {
     } catch PluginContextError.inactive, is CancellationError {
       return
     } catch {
-      notice = "Could not verify Accessibility permission."
+      notice = L10n.string("Could not verify Accessibility permission.")
       return
     }
 
@@ -100,14 +101,14 @@ public final class WindowSnappingModel {
       configuration.isDragToTopEnabled = false
       dragWatcher.stop()
       saveConfiguration()
-      notice = "Allow Accessibility to enable drag-to-top snapping."
+      notice = L10n.string("Allow Accessibility to enable drag-to-top snapping.")
       return
     }
 
     configuration.isDragToTopEnabled = true
     saveConfiguration()
     startDragWatcher()
-    notice = "Drag-to-top snapping enabled."
+    notice = L10n.string("Drag-to-top snapping enabled.")
   }
 
   public func stop() {
@@ -145,7 +146,7 @@ public final class WindowSnappingModel {
 
     switch snapper.setFocusedWindowFrame(targetAX) {
     case .success:
-      notice = "Snapped window to \(zone.title)."
+      notice = L10n.format("Snapped window to %@.", zone.title)
       return true
     case .failure(let error):
       notice = error.description
@@ -166,7 +167,7 @@ public final class WindowSnappingModel {
     let commands = SnapZone.allCases.map { zone in
       PluginCommand(
         key: "window-snap.\(zone.rawValue)",
-        title: "Snap Window: \(zone.title)",
+        title: L10n.format("Snap Window: %@", zone.title),
         keywords: ["window", "snap", "tile", "resize", zone.rawValue.lowercased()],
         systemImage: zone.systemImage
       ) { [weak self] in

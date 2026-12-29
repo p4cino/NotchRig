@@ -243,10 +243,10 @@ final class HardwareAlertsModel {
           connection: link.entryID,
           raisedAt: clock.now(),
           title: link.name,
-          pillText: "USB \(link.speed.label)",
-          message:
-            "\(link.name) is linked at \(link.speed.label), slower than the \(best.label) it "
-            + "reached before. Try another cable or port.",
+          pillText: L10n.format("USB %@", link.speed.label),
+          message: L10n.format(
+            "%1$@ is linked at %2$@, slower than the %3$@ it reached before. Try another cable or port.",
+            link.name, link.speed.label, best.label),
           systemImage: "cable.connector",
           usbSpeed: link.speed
         ))
@@ -332,11 +332,11 @@ final class HardwareAlertsModel {
         key: .charger,
         connection: connection,
         raisedAt: clock.now(),
-        title: "Charger",
-        pillText: "\(rated) W charger",
-        message:
-          "The load exceeds what your \(rated) W charger delivers: the battery is supplying "
-          + "about \(drain) W while plugged in.",
+        title: L10n.string("Charger"),
+        pillText: L10n.format("%lld W charger", rated),
+        message: L10n.format(
+          "The load exceeds what your %1$lld W charger delivers: the battery is supplying about %2$lld W while plugged in.",
+          rated, drain),
         systemImage: "bolt.trianglebadge.exclamationmark"
       ))
   }
@@ -402,14 +402,15 @@ final class HardwareAlertsModel {
       systemImage: lead.systemImage,
       content: .text(extra > 0 ? "\(lead.pillText) +\(extra)" : lead.pillText),
       priority: .standard,
-      action: LiveActivity.Action(title: "Dismiss", commandKey: Self.dismissCommandKey)
+      action: LiveActivity.Action(
+        title: L10n.string("Dismiss"), commandKey: Self.dismissCommandKey)
     )
     if !hasDismissCommand {
       hasDismissCommand = true
       context.setCommands([
         PluginCommand(
           key: Self.dismissCommandKey,
-          title: "Dismiss Hardware Alerts",
+          title: L10n.string("Dismiss Hardware Alerts"),
           keywords: ["usb", "charger", "alert", "warning"],
           systemImage: "xmark.circle"
         ) { [weak self] in

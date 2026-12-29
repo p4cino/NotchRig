@@ -11,12 +11,25 @@ public struct MovementPrompt: Hashable, Sendable {
 /// Round-robin rotation over the enabled kinds, and over the wording of each kind, so two
 /// consecutive reminders never look the same. Pure and deterministic: it keeps one counter.
 public struct MovementRotation: Hashable, Sendable {
-  public static let variants: [MovementKind: [String]] = [
-    .stand: ["Stand up", "Time to stand", "On your feet"],
-    .stretch: ["Stretch", "Roll your shoulders", "Stretch your neck"],
-    .walk: ["Take a short walk", "Walk around a bit", "Step away for a stroll"],
-    .water: ["Drink some water", "Time to hydrate", "Refill your glass"],
-  ]
+  public static var variants: [MovementKind: [String]] {
+    [
+      .stand: [
+        L10n.string("Stand up"), L10n.string("Time to stand"), L10n.string("On your feet"),
+      ],
+      .stretch: [
+        L10n.string("Stretch"), L10n.string("Roll your shoulders"),
+        L10n.string("Stretch your neck"),
+      ],
+      .walk: [
+        L10n.string("Take a short walk"), L10n.string("Walk around a bit"),
+        L10n.string("Step away for a stroll"),
+      ],
+      .water: [
+        L10n.string("Drink some water"), L10n.string("Time to hydrate"),
+        L10n.string("Refill your glass"),
+      ],
+    ]
+  }
 
   public private(set) var shownCount = 0
 

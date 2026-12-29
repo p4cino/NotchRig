@@ -9,23 +9,25 @@
         value: $model.configuration.workIntervalMinutes,
         in: EyeBreakConfiguration.workIntervalRange
       ) {
-        Text("Remind every \(model.configuration.workIntervalMinutes) min")
+        Text(L10n.format("Remind every %lld min", model.configuration.workIntervalMinutes))
       }
       Stepper(
         value: $model.configuration.breakDurationSeconds,
         in: EyeBreakConfiguration.breakDurationRange,
         step: 5
       ) {
-        Text("Break length: \(model.configuration.breakDurationSeconds) s")
+        Text(L10n.format("Break length: %lld s", model.configuration.breakDurationSeconds))
       }
       Stepper(
         value: $model.configuration.snoozeMinutes,
         in: EyeBreakConfiguration.snoozeMinutesRange
       ) {
-        Text("Snooze for \(model.configuration.snoozeMinutes) min")
+        Text(L10n.format("Snooze for %lld min", model.configuration.snoozeMinutes))
       }
       Text(
-        "Screen Time is kept in memory only, resets at midnight, and pauses on lock or sleep. Call detection reads only whether the default input device is running — no microphone access or audio recording is used."
+        L10n.string(
+          "Screen Time is kept in memory only, resets at midnight, and pauses on lock or sleep. Call detection reads only whether the default input device is running — no microphone access or audio recording is used."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

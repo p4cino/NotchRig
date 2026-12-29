@@ -10,10 +10,12 @@
         in: CleaningLockConfiguration.autoUnlockRange,
         step: 15
       ) {
-        Text("Auto-unlock after \(model.configuration.autoUnlockSeconds) seconds")
+        Text(L10n.format("Auto-unlock after %lld seconds", model.configuration.autoUnlockSeconds))
       }
       Text(
-        "Always unlocks automatically after 30–300 seconds, on 5× Esc within 5 seconds, or if macOS disables input interception, sleeps, or changes displays."
+        L10n.string(
+          "Always unlocks automatically after 30–300 seconds, on 5× Esc within 5 seconds, or if macOS disables input interception, sleeps, or changes displays."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

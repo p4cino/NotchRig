@@ -380,11 +380,11 @@ final class BluetoothBatteryModel {
       if let level = levels[peripheral.address] {
         .text("\(level)%")
       } else {
-        .text("Connected")
+        .text(L10n.string("Connected"))
       }
     return LiveActivity(
       key: Self.connectKey(peripheral.address),
-      title: "\(peripheral.name) connected",
+      title: L10n.format("%@ connected", peripheral.name),
       systemImage: peripheral.kind.systemImage,
       content: content,
       priority: .standard
@@ -397,7 +397,7 @@ final class BluetoothBatteryModel {
     show(
       LiveActivity(
         key: Self.lowKey(peripheral.address),
-        title: "\(peripheral.name) battery low",
+        title: L10n.format("%@ battery low", peripheral.name),
         systemImage: Self.lowBatterySymbol(percent),
         content: .text("\(percent)%"),
         priority: .timeSensitive
@@ -455,7 +455,8 @@ final class BluetoothBatteryModel {
       commands.append(
         PluginCommand(
           key: Self.connectCommandKey,
-          title: access == .denied ? "Open Bluetooth Privacy Settings" : "Connect Bluetooth",
+          title: access == .denied
+            ? L10n.string("Open Bluetooth Privacy Settings") : L10n.string("Connect Bluetooth"),
           keywords: ["accessories", "airpods", "permission", "headphones"],
           systemImage: "headphones"
         ) { [weak self] in
@@ -466,7 +467,7 @@ final class BluetoothBatteryModel {
       commands.append(
         PluginCommand(
           key: Self.refreshCommandKey,
-          title: "Refresh Bluetooth Battery",
+          title: L10n.string("Refresh Bluetooth Battery"),
           keywords: ["accessories", "airpods", "mouse", "keyboard", "headphones"],
           systemImage: "arrow.clockwise"
         ) { [weak self] in

@@ -9,10 +9,11 @@ import NotchPluginSDK
 public final class EyeBreakPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.eye-break"),
-    name: "Breaks",
-    shortName: "Breaks",
-    summary:
-      "20-20-20 eye-break reminders, movement reminders and a lightweight daily active Screen Time summary.",
+    name: L10n.string("Breaks"),
+    shortName: L10n.string("Breaks"),
+    summary: L10n.string(
+      "20-20-20 eye-break reminders, movement reminders and a lightweight daily active Screen Time summary."
+    ),
     category: .system,
     systemImage: "eye",
     isEnabledByDefault: false,

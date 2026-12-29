@@ -26,7 +26,7 @@
         HStack(spacing: 8) {
           controlButtons
           Spacer()
-          Button("Take Break Now") { model.takeBreakNow() }
+          Button(L10n.string("Take Break Now")) { model.takeBreakNow() }
             .disabled(model.state.isBreakDue)
         }
 
@@ -35,8 +35,12 @@
             ScreenTimeSummary.formattedDuration(model.activeScreenTimeToday()),
             systemImage: "display"
           )
-          Label("\(model.completedBreaksToday()) breaks", systemImage: "checkmark.circle")
-          Label("\(model.skippedBreaksToday()) skipped", systemImage: "forward.end")
+          Label(
+            L10n.format("%lld breaks", model.completedBreaksToday()),
+            systemImage: "checkmark.circle")
+          Label(
+            L10n.format("%lld skipped", model.skippedBreaksToday()),
+            systemImage: "forward.end")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -46,24 +50,26 @@
 
     private var statusTitle: String {
       switch model.state {
-      case .idle: "Eye Break Ready"
-      case .working: "Looking at Screen"
+      case .idle: L10n.string("Eye Break Ready")
+      case .working: L10n.string("Looking at Screen")
       case .paused(_, let reasons):
-        reasons.sorted { $0.rawValue < $1.rawValue }.first?.label ?? "Paused"
-      case .breakDue: "Look 20 ft Away"
+        reasons.sorted { $0.rawValue < $1.rawValue }.first?.label ?? L10n.string("Paused")
+      case .breakDue: L10n.string("Look 20 ft Away")
       }
     }
 
     private var statusSubtitle: String {
       switch model.state {
       case .idle:
-        "Every \(model.configuration.workIntervalMinutes) min, rest for \(model.configuration.breakDurationSeconds)s."
+        L10n.format(
+          "Every %lld min, rest for %llds.", model.configuration.workIntervalMinutes,
+          model.configuration.breakDurationSeconds)
       case .working:
-        "Auto-pauses on lock, sleep, or active calls."
+        L10n.string("Auto-pauses on lock, sleep, or active calls.")
       case .paused(_, let reasons):
         reasons.map(\.label).sorted().joined(separator: " • ")
       case .breakDue:
-        "Relax your eyes until the countdown finishes."
+        L10n.string("Relax your eyes until the countdown finishes.")
       }
     }
 
@@ -90,22 +96,24 @@
     private var controlButtons: some View {
       switch model.state {
       case .idle:
-        Button("Start") { model.startTimer() }
+        Button(L10n.string("Start")) { model.startTimer() }
           .buttonStyle(.notchProminent)
       case .working:
-        Button("Pause") { model.pauseTimer() }
+        Button(L10n.string("Pause")) { model.pauseTimer() }
           .buttonStyle(.notchProminent)
-        Button("Stop") { model.resetTimer() }
+        Button(L10n.string("Stop")) { model.resetTimer() }
       case .paused(_, let reasons):
         if reasons.contains(.user) {
-          Button("Resume") { model.resumeTimer() }
+          Button(L10n.string("Resume")) { model.resumeTimer() }
             .buttonStyle(.notchProminent)
         }
-        Button("Stop") { model.resetTimer() }
+        Button(L10n.string("Stop")) { model.resetTimer() }
       case .breakDue:
-        Button("Snooze \(model.configuration.snoozeMinutes)m") { model.snoozeBreak() }
-          .buttonStyle(.notchProminent)
-        Button("Skip") { model.skipBreak() }
+        Button(L10n.format("Snooze %lldm", model.configuration.snoozeMinutes)) {
+          model.snoozeBreak()
+        }
+        .buttonStyle(.notchProminent)
+        Button(L10n.string("Skip")) { model.skipBreak() }
       }
     }
 

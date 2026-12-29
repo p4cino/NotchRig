@@ -16,12 +16,12 @@
       VStack(alignment: .leading, spacing: 0) {
         HStack {
           Label(
-            "Keep Awake",
+            L10n.string("Keep Awake"),
             systemImage: model.isActive ? "cup.and.saucer.fill" : "cup.and.saucer"
           )
           .font(.caption.weight(.semibold))
           Spacer(minLength: 8)
-          Text(model.session?.mode.title ?? "Off")
+          Text(model.session?.mode.title ?? L10n.string("Off"))
             .font(.caption)
         }
         .foregroundStyle(.secondary)
@@ -46,7 +46,7 @@
 
         HStack(spacing: 8) {
           Button(
-            model.isActive ? "Turn Off" : "Keep Awake",
+            model.isActive ? L10n.string("Turn Off") : L10n.string("Keep Awake"),
             systemImage: model.isActive ? "power" : "cup.and.saucer.fill",
             action: model.toggle
           )
@@ -69,10 +69,10 @@
         if let endsAt = session.endsAt {
           Text(timerInterval: min(session.startedAt, endsAt)...endsAt, countsDown: true)
         } else {
-          Text("Awake")
+          Text(L10n.string("Awake"))
         }
       } else {
-        Text("Idle")
+        Text(L10n.string("Idle"))
           .foregroundStyle(.secondary)
       }
     }
@@ -80,7 +80,7 @@
     private var presetsCard: some View {
       VStack(alignment: .leading, spacing: 0) {
         HStack {
-          Label("Presets", systemImage: "clock")
+          Label(L10n.string("Presets"), systemImage: "clock")
             .font(.caption.weight(.semibold))
           Spacer(minLength: 8)
         }
@@ -102,7 +102,7 @@
 
         Spacer(minLength: 8)
 
-        Picker("Mode", selection: $model.preferences.mode) {
+        Picker(L10n.string("Mode"), selection: $model.preferences.mode) {
           ForEach(KeepAwakeMode.allCases) { mode in
             Text(mode.title)
               .lineLimit(1)

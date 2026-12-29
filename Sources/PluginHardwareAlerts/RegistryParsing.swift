@@ -105,7 +105,7 @@ extension USBLink {
       entryID: entryID,
       vendorID: vendorID,
       productID: productID,
-      name: name ?? "USB Device",
+      name: name ?? L10n.string("USB Device"),
       speed: speed,
       isHub: RegistryValue.integer(registry["bDeviceClass"]) == 9
     )

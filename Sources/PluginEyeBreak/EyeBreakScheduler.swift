@@ -9,10 +9,10 @@ public enum EyeBreakPauseReason: String, Hashable, Sendable, CaseIterable {
 
   public var label: String {
     switch self {
-    case .user: "Paused"
-    case .screenLocked: "Screen locked"
-    case .systemSleep: "Mac sleeping"
-    case .activeCall: "On a call"
+    case .user: L10n.string("Paused")
+    case .screenLocked: L10n.string("Screen locked")
+    case .systemSleep: L10n.string("Mac sleeping")
+    case .activeCall: L10n.string("On a call")
     }
   }
 }

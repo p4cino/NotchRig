@@ -8,9 +8,10 @@ import NotchPluginSDK
 public final class BatteryPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.battery"),
-    name: "Battery",
-    shortName: "Battery",
-    summary: "Live battery percentage, charging status, low-power mode and time remaining.",
+    name: L10n.string("Battery"),
+    shortName: L10n.string("Battery"),
+    summary: L10n.string(
+      "Live battery percentage, charging status, low-power mode and time remaining."),
     category: .system,
     systemImage: "battery.100percent",
     isEnabledByDefault: true,

@@ -35,7 +35,7 @@ final class BatteryModel {
     context.setCommands([
       PluginCommand(
         key: Self.refreshCommandKey,
-        title: "Refresh Battery Status",
+        title: L10n.string("Refresh Battery Status"),
         keywords: ["power", "charge", "percent"],
         systemImage: "battery.100percent"
       ) { [weak self] in
@@ -81,11 +81,12 @@ final class BatteryModel {
         .ambient
       }
     let label =
-      snapshot.isLowPowerMode && !snapshot.isCharging ? "\(percentage)% LPM" : "\(percentage)%"
+      snapshot.isLowPowerMode && !snapshot.isCharging
+      ? L10n.format("%lld%% LPM", percentage) : "\(percentage)%"
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Battery",
+        title: L10n.string("Battery"),
         systemImage: snapshot.systemImage,
         content: .text(label),
         priority: priority,

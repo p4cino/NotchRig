@@ -12,11 +12,16 @@
             .font(.title2)
             .foregroundStyle(model.isLocked ? .orange : .primary)
           VStack(alignment: .leading, spacing: 2) {
-            Text(model.isLocked ? "Cleaning Lock Active" : "Cleaning Lock")
-              .font(.headline)
-            Text("Blocks keyboard and mouse input safely. Press Esc 5× within 5s to unlock.")
-              .font(.caption)
-              .foregroundStyle(.secondary)
+            Text(
+              model.isLocked ? L10n.string("Cleaning Lock Active") : L10n.string("Cleaning Lock")
+            )
+            .font(.headline)
+            Text(
+              L10n.string(
+                "Blocks keyboard and mouse input safely. Press Esc 5× within 5s to unlock.")
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
           }
           Spacer()
         }
@@ -32,26 +37,29 @@
             VStack(alignment: .leading, spacing: 2) {
               TimelineView(.periodic(from: .now, by: 0.5)) { context in
                 let remaining = max(0, Int(ceil(autoUnlockAt.timeIntervalSince(context.date))))
-                Text("Auto-unlocks in \(remaining)s")
+                Text(L10n.format("Auto-unlocks in %llds", remaining))
                   .font(.callout.monospacedDigit())
               }
               if escapeCount > 0 {
-                Text("\(escapeCount)/\(CleaningLockEscapeTracker.requiredPresses) Esc presses")
-                  .font(.caption.monospacedDigit())
-                  .foregroundStyle(.orange)
+                Text(
+                  L10n.format(
+                    "%lld/%lld Esc presses", escapeCount, CleaningLockEscapeTracker.requiredPresses)
+                )
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.orange)
               }
             }
             Spacer()
-            Button("Unlock") {
+            Button(L10n.string("Unlock")) {
               model.unlock(reason: .userAction)
             }
             .buttonStyle(.notchProminent)
           } else {
-            Text("Safety timeout: \(model.configuration.autoUnlockSeconds)s")
+            Text(L10n.format("Safety timeout: %llds", model.configuration.autoUnlockSeconds))
               .font(.caption.monospacedDigit())
               .foregroundStyle(.secondary)
             Spacer()
-            Button("Start Cleaning Lock") {
+            Button(L10n.string("Start Cleaning Lock")) {
               Task { await model.startLock() }
             }
             .buttonStyle(.notchProminent)

@@ -20,9 +20,9 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 4) {
-        Picker("Section", selection: $section) {
-          Text("Eyes").tag(Section.eyes)
-          Text("Movement").tag(Section.movement)
+        Picker(L10n.string("Section"), selection: $section) {
+          Text(L10n.string("Eyes")).tag(Section.eyes)
+          Text(L10n.string("Movement")).tag(Section.movement)
         }
         .pickerStyle(.segmented)
         .labelsHidden()

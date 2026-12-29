@@ -177,7 +177,7 @@ final class SystemHUDModel {
           key: Self.activityKey,
           title: channel.title,
           systemImage: state.systemImage(for: channel),
-          content: state.isMuted ? .text("Muted") : .progress(state.effectiveLevel),
+          content: state.isMuted ? .text(L10n.string("Muted")) : .progress(state.effectiveLevel),
           priority: .timeSensitive,
           relevantContexts: [.media, .focus, .development]
         )
@@ -238,37 +238,51 @@ final class SystemHUDModel {
   private func refreshCommands() {
     let volumeMuted = state(for: .volume).isMuted
     var commands = [
-      command("hud.volume.up", "Volume Up", ["audio", "louder", "sound"], "speaker.wave.3") {
+      command(
+        "hud.volume.up", L10n.string("Volume Up"), ["audio", "louder", "sound"], "speaker.wave.3"
+      ) {
         $0.step(Self.stepSize, for: .volume)
       },
-      command("hud.volume.down", "Volume Down", ["audio", "quieter", "sound"], "speaker.wave.1") {
+      command(
+        "hud.volume.down", L10n.string("Volume Down"), ["audio", "quieter", "sound"],
+        "speaker.wave.1"
+      ) {
         $0.step(-Self.stepSize, for: .volume)
       },
       command(
         "hud.volume.mute",
-        volumeMuted ? "Unmute Volume" : "Mute Volume",
+        volumeMuted ? L10n.string("Unmute Volume") : L10n.string("Mute Volume"),
         ["audio", "silence", "sound"],
         volumeMuted ? "speaker.wave.2" : "speaker.slash"
       ) { $0.toggleMute() },
     ]
     if state(for: .displayBrightness).isWritable {
       commands.append(
-        command("hud.brightness.up", "Brightness Up", ["display", "screen"], "sun.max") {
+        command(
+          "hud.brightness.up", L10n.string("Brightness Up"), ["display", "screen"], "sun.max"
+        ) {
           $0.step(Self.stepSize, for: .displayBrightness)
         })
       commands.append(
-        command("hud.brightness.down", "Brightness Down", ["display", "screen"], "sun.min") {
+        command(
+          "hud.brightness.down", L10n.string("Brightness Down"), ["display", "screen"], "sun.min"
+        ) {
           $0.step(-Self.stepSize, for: .displayBrightness)
         })
     }
     if state(for: .keyboardBacklight).isWritable {
       commands.append(
-        command("hud.keyboard.up", "Keyboard Backlight Up", ["keyboard", "light"], "light.max") {
+        command(
+          "hud.keyboard.up", L10n.string("Keyboard Backlight Up"), ["keyboard", "light"],
+          "light.max"
+        ) {
           $0.step(Self.stepSize, for: .keyboardBacklight)
         })
       commands.append(
-        command("hud.keyboard.down", "Keyboard Backlight Down", ["keyboard", "light"], "light.min")
-        {
+        command(
+          "hud.keyboard.down", L10n.string("Keyboard Backlight Down"), ["keyboard", "light"],
+          "light.min"
+        ) {
           $0.step(-Self.stepSize, for: .keyboardBacklight)
         })
     }

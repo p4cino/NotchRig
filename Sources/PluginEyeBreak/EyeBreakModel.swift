@@ -184,13 +184,13 @@ public final class EyeBreakModel {
       context.publish(
         LiveActivity(
           key: Self.activityKey,
-          title: "Eye Break",
+          title: L10n.string("Eye Break"),
           systemImage: "eye",
           content: .countdown(startedAt...endsAt),
           priority: .timeSensitive,
           // LiveActivity supports a single action; Skip is the pill action, and both Snooze and
           // Skip appear in the expanded view and Command Palette.
-          action: LiveActivity.Action(title: "Skip", commandKey: "eye-break.skip")
+          action: LiveActivity.Action(title: L10n.string("Skip"), commandKey: "eye-break.skip")
         )
       )
     } else {
@@ -238,48 +238,58 @@ public final class EyeBreakModel {
     switch state {
     case .idle:
       commands.append(
-        command("eye-break.start", "Start Eye Break Timer", ["20-20-20", "eye", "break"], "eye") {
+        command(
+          "eye-break.start", L10n.string("Start Eye Break Timer"), ["20-20-20", "eye", "break"],
+          "eye"
+        ) {
           $0.startTimer()
         })
       commands.append(
-        command("eye-break.now", "Take Eye Break Now", ["eye", "rest"], "eyes") {
+        command("eye-break.now", L10n.string("Take Eye Break Now"), ["eye", "rest"], "eyes") {
           $0.takeBreakNow()
         })
     case .working:
       commands.append(
-        command("eye-break.pause", "Pause Eye Break Timer", ["eye", "pause"], "pause") {
+        command("eye-break.pause", L10n.string("Pause Eye Break Timer"), ["eye", "pause"], "pause")
+        {
           $0.pauseTimer()
         })
       commands.append(
-        command("eye-break.now", "Take Eye Break Now", ["eye", "rest"], "eyes") {
+        command("eye-break.now", L10n.string("Take Eye Break Now"), ["eye", "rest"], "eyes") {
           $0.takeBreakNow()
         })
       commands.append(
-        command("eye-break.reset", "Stop Eye Break Timer", ["eye", "stop"], "xmark") {
+        command("eye-break.reset", L10n.string("Stop Eye Break Timer"), ["eye", "stop"], "xmark") {
           $0.resetTimer()
         })
     case .paused(_, let reasons):
       if reasons.contains(.user) {
         commands.append(
-          command("eye-break.resume", "Resume Eye Break Timer", ["eye", "play"], "play") {
+          command(
+            "eye-break.resume", L10n.string("Resume Eye Break Timer"), ["eye", "play"], "play"
+          ) {
             $0.resumeTimer()
           })
       }
       commands.append(
-        command("eye-break.now", "Take Eye Break Now", ["eye", "rest"], "eyes") {
+        command("eye-break.now", L10n.string("Take Eye Break Now"), ["eye", "rest"], "eyes") {
           $0.takeBreakNow()
         })
       commands.append(
-        command("eye-break.reset", "Stop Eye Break Timer", ["eye", "stop"], "xmark") {
+        command("eye-break.reset", L10n.string("Stop Eye Break Timer"), ["eye", "stop"], "xmark") {
           $0.resetTimer()
         })
     case .breakDue:
       commands.append(
-        command("eye-break.snooze", "Snooze Eye Break", ["eye", "later", "snooze"], "clock") {
+        command(
+          "eye-break.snooze", L10n.string("Snooze Eye Break"), ["eye", "later", "snooze"], "clock"
+        ) {
           $0.snoozeBreak()
         })
       commands.append(
-        command("eye-break.skip", "Skip Eye Break", ["eye", "skip", "dismiss"], "forward.end") {
+        command(
+          "eye-break.skip", L10n.string("Skip Eye Break"), ["eye", "skip", "dismiss"], "forward.end"
+        ) {
           $0.skipBreak()
         })
     }

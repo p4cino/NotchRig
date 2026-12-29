@@ -16,18 +16,18 @@ extension MonitorMetric {
 
   var title: String {
     switch self {
-    case .cpu: "CPU"
-    case .memory: "Memory"
-    case .gpu: "GPU"
-    case .network: "Network"
-    case .disk: "Disk"
+    case .cpu: L10n.string("CPU")
+    case .memory: L10n.string("Memory")
+    case .gpu: L10n.string("GPU")
+    case .network: L10n.string("Network")
+    case .disk: L10n.string("Disk")
     }
   }
 
   /// Short label for the Live Activity.
   var shortTitle: String {
     switch self {
-    case .memory: "RAM"
+    case .memory: L10n.string("RAM")
     default: title
     }
   }

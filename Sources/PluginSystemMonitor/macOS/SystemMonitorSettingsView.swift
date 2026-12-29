@@ -9,16 +9,18 @@
     var body: some View {
       ForEach(MonitorMetric.alertable, id: \.self) { metric in
         let rule = binding(for: metric)
-        Toggle("Alert when \(metric.title) is overloaded", isOn: rule.isEnabled)
+        Toggle(L10n.format("Alert when %@ is overloaded", metric.title), isOn: rule.isEnabled)
         if rule.wrappedValue.isEnabled {
           Stepper(
-            "Threshold: \(rule.wrappedValue.threshold)%",
+            L10n.format("Threshold: %lld%%", rule.wrappedValue.threshold),
             value: rule.threshold,
             in: AlertRule.thresholdRange,
             step: 5
           )
           Stepper(
-            "Sustained for: \(MetricFormatting.duration(seconds: rule.wrappedValue.sustainedSeconds))",
+            L10n.format(
+              "Sustained for: %@",
+              MetricFormatting.duration(seconds: rule.wrappedValue.sustainedSeconds)),
             value: rule.sustainedSeconds,
             in: AlertRule.sustainedRange,
             step: 10
@@ -26,22 +28,26 @@
         }
       }
       Stepper(
-        "Clear \(model.preferences.hysteresis) points below the threshold",
+        L10n.format("Clear %lld points below the threshold", model.preferences.hysteresis),
         value: $model.preferences.hysteresis,
         in: MonitorPreferences.hysteresisRange
       )
       Stepper(
-        "Alert again after: \(MetricFormatting.duration(seconds: model.preferences.cooldownSeconds))",
+        L10n.format(
+          "Alert again after: %@",
+          MetricFormatting.duration(seconds: model.preferences.cooldownSeconds)),
         value: $model.preferences.cooldownSeconds,
         in: MonitorPreferences.cooldownRange,
         step: 60
       )
       Toggle(
-        "Alert on serious or critical thermal pressure",
+        L10n.string("Alert on serious or critical thermal pressure"),
         isOn: $model.preferences.thermalAlertEnabled
       )
       Text(
-        "Event-driven macOS thermal state only (0% idle polling; does not read °C or fan RPM)."
+        L10n.string(
+          "Event-driven macOS thermal state only (0% idle polling; does not read °C or fan RPM)."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

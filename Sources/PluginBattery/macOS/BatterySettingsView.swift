@@ -5,13 +5,13 @@
     @Bindable var model: BatteryModel
 
     var body: some View {
-      Picker("Show Live Activity", selection: $model.preferences.visibility) {
+      Picker(L10n.string("Show Live Activity"), selection: $model.preferences.visibility) {
         ForEach(BatteryPreferences.ActivityVisibility.allCases) { option in
           Text(option.title).tag(option)
         }
       }
       Stepper(
-        "Low battery alert: \(model.preferences.lowBatteryThreshold)%",
+        L10n.format("Low battery alert: %lld%%", model.preferences.lowBatteryThreshold),
         value: $model.preferences.lowBatteryThreshold,
         in: BatteryPreferences.thresholdRange,
         step: 5

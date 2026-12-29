@@ -7,7 +7,7 @@ enum DiskEjectOutcome: Hashable, Sendable {
   /// macOS refused. The text is what macOS said, never a guess.
   case failed(String)
 
-  static let fallbackFailure = "macOS could not eject this volume."
+  static let fallbackFailure = L10n.string("macOS could not eject this volume.")
   static let maxMessageLength = 200
 
   /// Maps what the ejector threw to text for the user.

@@ -308,6 +308,30 @@ for resource_bundle in NotchHub_NotchCore NotchHub_NotchHubApp; do
     fi
   done
 done
+# Verify every module whose source Localizable.xcstrings contains at least one entry ships
+# compiled en/pl Localizable.strings inside Contents/Resources/NotchHub_<Module>.bundle.
+# (xcstringstool omits .lproj folders for empty stub catalogs.)
+NON_EMPTY_MODULES="$(
+  python3 - "$REPO_ROOT/Sources" <<'PYEOF'
+import json, pathlib, sys
+sources = pathlib.Path(sys.argv[1])
+for catalog in sorted(sources.glob("*/Resources/Localizable.xcstrings")):
+    data = json.loads(catalog.read_text(encoding="utf-8"))
+    if data.get("strings"):
+        print(catalog.parent.parent.name)
+PYEOF
+)"
+while IFS= read -r module; do
+  [[ -z "$module" ]] && continue
+  resource_bundle="NotchHub_${module}"
+  for language in en pl; do
+    strings_file="$STAGE_APP/Contents/Resources/$resource_bundle.bundle/Contents/Resources/$language.lproj/Localizable.strings"
+    if [[ ! -f "$strings_file" ]]; then
+      echo "error: compiled $language localization missing for non-empty catalog ($module): $strings_file" >&2
+      exit 1
+    fi
+  done
+done <<< "$NON_EMPTY_MODULES"
 codesign --verify --deep --strict "$STAGE_APP"
 ENTITLEMENTS_DUMP="$(codesign -d --entitlements - "$STAGE_APP" 2>&1)"
 if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendars"* ]]; then

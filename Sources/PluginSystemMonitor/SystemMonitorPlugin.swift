@@ -9,9 +9,10 @@ import NotchPluginSDK
 public final class SystemMonitorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.system-monitor"),
-    name: "System Monitor",
-    shortName: "System",
-    summary: "CPU, memory, GPU, network, disk and thermal pressure, with sparklines and alerts.",
+    name: L10n.string("System Monitor"),
+    shortName: L10n.string("System"),
+    summary: L10n.string(
+      "CPU, memory, GPU, network, disk and thermal pressure, with sparklines and alerts."),
     category: .system,
     systemImage: "cpu",
     isEnabledByDefault: false,

@@ -1,5 +1,465 @@
 {
   "sourceLanguage" : "en",
-  "strings" : {},
+  "strings" : {
+    "%lld / %lld Esc presses detected" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld Esc presses detected"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykryto naciśnięcia Esc: %lld / %lld"
+          }
+        }
+      }
+    },
+    "%lld/%lld Esc presses" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld/%lld Esc presses"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naciśnięcia Esc: %lld/%lld"
+          }
+        }
+      }
+    },
+    "Allow Accessibility in System Settings › Privacy & Security to use Cleaning Lock." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Accessibility in System Settings › Privacy & Security to use Cleaning Lock."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwól na dostępność w Ustawieniach systemowych › Prywatność i ochrona, aby używać Blokady do czyszczenia."
+          }
+        }
+      }
+    },
+    "Always unlocks automatically after 30–300 seconds, on 5× Esc within 5 seconds, or if macOS disables input interception, sleeps, or changes displays." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always unlocks automatically after 30–300 seconds, on 5× Esc within 5 seconds, or if macOS disables input interception, sleeps, or changes displays."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze odblokowuje się automatycznie po 30–300 sekundach, po 5× Esc w ciągu 5 sekund lub gdy macOS wyłączy przechwytywanie, uśpi komputer albo zmieni ekrany."
+          }
+        }
+      }
+    },
+    "Auto-unlock after %lld seconds" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-unlock after %lld seconds"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczne odblokowanie po %lld s"
+          }
+        }
+      }
+    },
+    "Auto-unlocks in %llds" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-unlocks in %llds"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-odblokowanie za %lld s"
+          }
+        }
+      }
+    },
+    "Blocks keyboard and mouse input safely. Press Esc 5× within 5s to unlock." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocks keyboard and mouse input safely. Press Esc 5× within 5s to unlock."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezpiecznie blokuje klawiaturę i mysz. Naciśnij Esc 5× w ciągu 5 s, aby odblokować."
+          }
+        }
+      }
+    },
+    "Cannot start Cleaning Lock while Secure Event Input is active (for example in a password field)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot start Cleaning Lock while Secure Event Input is active (for example in a password field)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można uruchomić Blokady do czyszczenia, gdy aktywne jest bezpieczne wprowadzanie (np. pole hasła)."
+          }
+        }
+      }
+    },
+    "Clean Lock" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Lock"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokada"
+          }
+        }
+      }
+    },
+    "Cleaning Lock" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning Lock"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokada do czyszczenia"
+          }
+        }
+      }
+    },
+    "Cleaning Lock (%lld/%lld Esc)" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning Lock (%lld/%lld Esc)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokada do czyszczenia (%lld/%lld Esc)"
+          }
+        }
+      }
+    },
+    "Cleaning Lock Active" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning Lock Active"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokada do czyszczenia aktywna"
+          }
+        }
+      }
+    },
+    "Cleaning Lock unlocked." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning Lock unlocked."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano Blokadę do czyszczenia."
+          }
+        }
+      }
+    },
+    "Could not start Cleaning Lock because input interception failed." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not start Cleaning Lock because input interception failed."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się uruchomić Blokady do czyszczenia, ponieważ przechwytywanie danych wejściowych nie powiodło się."
+          }
+        }
+      }
+    },
+    "Could not verify Accessibility permission." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not verify Accessibility permission."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zweryfikować uprawnienia Dostępność."
+          }
+        }
+      }
+    },
+    "Press Esc %lld times within 5 seconds to unlock." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Esc %lld times within 5 seconds to unlock."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naciśnij Esc %lld razy w ciągu 5 sekund, aby odblokować."
+          }
+        }
+      }
+    },
+    "Safety timeout: %llds" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety timeout: %llds"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit bezpieczeństwa: %lld s"
+          }
+        }
+      }
+    },
+    "Start Cleaning Lock" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Cleaning Lock"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uruchom Blokadę do czyszczenia"
+          }
+        }
+      }
+    },
+    "Temporarily locks input for safe cleaning with a 5× Esc failsafe and auto-unlock." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporarily locks input for safe cleaning with a 5× Esc failsafe and auto-unlock."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tymczasowo blokuje klawiaturę i mysz do bezpiecznego czyszczenia z awaryjnym odblokowaniem 5× Esc i auto-odblokowaniem."
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokuj"
+          }
+        }
+      }
+    },
+    "Unlock Cleaning Lock" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock Cleaning Lock"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokuj Blokadę do czyszczenia"
+          }
+        }
+      }
+    },
+    "Unlocked automatically because displays changed." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked automatically because displays changed."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano automatycznie z powodu zmiany ekranów."
+          }
+        }
+      }
+    },
+    "Unlocked automatically because macOS disabled input interception." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked automatically because macOS disabled input interception."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano automatycznie, ponieważ macOS wyłączył przechwytywanie danych wejściowych."
+          }
+        }
+      }
+    },
+    "Unlocked automatically because the screen or Mac went to sleep." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked automatically because the screen or Mac went to sleep."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano automatycznie, ponieważ ekran lub Mac przeszedł w stan uśpienia."
+          }
+        }
+      }
+    },
+    "Unlocked automatically when the safety timer expired." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked automatically when the safety timer expired."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano automatycznie po upływie limitu bezpieczeństwa."
+          }
+        }
+      }
+    },
+    "Unlocked because Cleaning Lock was turned off." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked because Cleaning Lock was turned off."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano, ponieważ Blokada do czyszczenia została wyłączona."
+          }
+        }
+      }
+    },
+    "Unlocked with 5× Esc failsafe." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked with 5× Esc failsafe."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokowano awaryjnie kombinacją 5× Esc."
+          }
+        }
+      }
+    }
+  },
   "version" : "1.0"
 }

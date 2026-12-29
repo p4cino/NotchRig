@@ -31,7 +31,8 @@
           .foregroundStyle(.secondary)
         if model.access.isActionable {
           Button(
-            model.access == .denied ? "Open System Settings" : "Connect Bluetooth",
+            model.access == .denied
+              ? L10n.string("Open System Settings") : L10n.string("Connect Bluetooth"),
             systemImage: "headphones",
             action: model.connect
           )
@@ -46,13 +47,14 @@
     private var message: String {
       switch model.access {
       case .undetermined:
-        "See when headphones, mice and keyboards connect, and how much battery they have left."
+        L10n.string(
+          "See when headphones, mice and keyboards connect, and how much battery they have left.")
       case .denied:
-        "Bluetooth access is turned off for Notch Hub."
+        L10n.string("Bluetooth access is turned off for Notch Hub.")
       case .restricted:
-        "Bluetooth access is restricted on this Mac."
+        L10n.string("Bluetooth access is restricted on this Mac.")
       case .unavailable:
-        "Bluetooth is not available in this build of Notch Hub."
+        L10n.string("Bluetooth is not available in this build of Notch Hub.")
       case .granted:
         ""
       }
@@ -70,10 +72,10 @@
             Image(systemName: "headphones")
               .font(.system(size: 28, weight: .medium))
               .foregroundStyle(.secondary)
-            Text("No Bluetooth accessories connected")
+            Text(L10n.string("No Bluetooth accessories connected"))
               .font(.headline)
               .lineLimit(1)
-            Text("Headphones, mice and keyboards appear here when they connect.")
+            Text(L10n.string("Headphones, mice and keyboards appear here when they connect."))
               .font(.callout)
               .foregroundStyle(.secondary)
               .lineLimit(1)
@@ -122,7 +124,7 @@
       case .level(let percent):
         HStack(spacing: 8) {
           if device.isLow {
-            Text("Low")
+            Text(L10n.string("Low"))
               .font(.caption2.weight(.semibold))
               .foregroundStyle(.orange)
               .padding(.horizontal, 6)
@@ -135,14 +137,15 @@
             .frame(minWidth: 40, alignment: .trailing)
         }
       case .pending:
-        Text("Reading battery…")
+        Text(L10n.string("Reading battery…"))
           .font(.caption)
           .foregroundStyle(.secondary)
       case .unavailable:
-        Text("Battery unavailable")
+        Text(L10n.string("Battery unavailable"))
           .font(.caption)
           .foregroundStyle(.secondary)
-          .help("This accessory does not report its battery through a public macOS API.")
+          .help(
+            L10n.string("This accessory does not report its battery through a public macOS API."))
       }
     }
 

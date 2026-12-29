@@ -11,9 +11,10 @@ import NotchPluginSDK
 public final class CleaningLockPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.cleaning-lock"),
-    name: "Cleaning Lock",
-    shortName: "Clean Lock",
-    summary: "Temporarily locks input for safe cleaning with a 5× Esc failsafe and auto-unlock.",
+    name: L10n.string("Cleaning Lock"),
+    shortName: L10n.string("Clean Lock"),
+    summary: L10n.string(
+      "Temporarily locks input for safe cleaning with a 5× Esc failsafe and auto-unlock."),
     category: .system,
     systemImage: "lock.shield",
     isEnabledByDefault: false,

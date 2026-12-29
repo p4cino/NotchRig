@@ -21,10 +21,10 @@ enum KeepAwakePreset: String, CaseIterable, Hashable, Codable, Sendable, Identif
 
   var shortLabel: String {
     switch self {
-    case .fifteenMinutes: "15m"
-    case .thirtyMinutes: "30m"
-    case .oneHour: "1h"
-    case .indefinite: "Indefinite"
+    case .fifteenMinutes: L10n.string("15m")
+    case .thirtyMinutes: L10n.string("30m")
+    case .oneHour: L10n.string("1h")
+    case .indefinite: L10n.string("Indefinite")
     }
   }
 
@@ -41,10 +41,10 @@ enum KeepAwakePreset: String, CaseIterable, Hashable, Codable, Sendable, Identif
 
   var title: String {
     switch self {
-    case .fifteenMinutes: "15 Minutes"
-    case .thirtyMinutes: "30 Minutes"
-    case .oneHour: "1 Hour"
-    case .indefinite: "Indefinite"
+    case .fifteenMinutes: L10n.string("15 Minutes")
+    case .thirtyMinutes: L10n.string("30 Minutes")
+    case .oneHour: L10n.string("1 Hour")
+    case .indefinite: L10n.string("Indefinite")
     }
   }
 }
@@ -58,8 +58,8 @@ enum KeepAwakeMode: String, CaseIterable, Hashable, Codable, Sendable, Identifia
 
   var title: String {
     switch self {
-    case .preventDisplaySleep: "Display & System"
-    case .preventSystemSleep: "System Only"
+    case .preventDisplaySleep: L10n.string("Display & System")
+    case .preventSystemSleep: L10n.string("System Only")
     }
   }
 }

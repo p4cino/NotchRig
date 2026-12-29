@@ -5,10 +5,14 @@
     @Bindable var model: HardwareAlertsModel
 
     var body: some View {
-      Toggle("Warn when the load exceeds the charger", isOn: $model.preferences.checksCharger)
-      Toggle("Warn about slower USB links than before", isOn: $model.preferences.checksUSB)
+      Toggle(
+        L10n.string("Warn when the load exceeds the charger"),
+        isOn: $model.preferences.checksCharger)
+      Toggle(
+        L10n.string("Warn about slower USB links than before"),
+        isOn: $model.preferences.checksUSB)
       Stepper(
-        "Alert again after \(cooldownMinutes) min",
+        L10n.format("Alert again after %lld min", cooldownMinutes),
         value: cooldownBinding,
         in: 1...1_440,
         step: 5

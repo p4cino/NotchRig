@@ -184,7 +184,7 @@ public final class MovementModel {
           priority: .standard,
           // A Live Activity carries one action: Done is the pill button. Snooze 5 and 10 minutes
           // are in the expanded view and the Command Palette.
-          action: LiveActivity.Action(title: "Done", commandKey: "movement.done")
+          action: LiveActivity.Action(title: L10n.string("Done"), commandKey: "movement.done")
         )
       )
     } else {
@@ -229,44 +229,56 @@ public final class MovementModel {
     case .idle:
       commands.append(
         command(
-          "movement.start", "Start Movement Reminders", ["move", "stand", "water"], "figure.walk"
+          "movement.start", L10n.string("Start Movement Reminders"), ["move", "stand", "water"],
+          "figure.walk"
         ) {
           $0.startReminders()
         })
     case .waiting:
       commands.append(
-        command("movement.now", "Remind Me to Move Now", ["move", "stretch", "now"], "figure.walk")
-        {
+        command(
+          "movement.now", L10n.string("Remind Me to Move Now"), ["move", "stretch", "now"],
+          "figure.walk"
+        ) {
           $0.remindNow()
         })
       commands.append(
-        command("movement.pause", "Pause Movement Reminders", ["move", "pause"], "pause") {
+        command(
+          "movement.pause", L10n.string("Pause Movement Reminders"), ["move", "pause"], "pause"
+        ) {
           $0.pauseReminders()
         })
       commands.append(
-        command("movement.stop", "Stop Movement Reminders", ["move", "stop"], "xmark") {
+        command("movement.stop", L10n.string("Stop Movement Reminders"), ["move", "stop"], "xmark")
+        {
           $0.stopReminders()
         })
     case .paused:
       if isUserPaused {
         commands.append(
-          command("movement.resume", "Resume Movement Reminders", ["move", "play"], "play") {
+          command(
+            "movement.resume", L10n.string("Resume Movement Reminders"), ["move", "play"], "play"
+          ) {
             $0.resumeReminders()
           })
       }
       commands.append(
-        command("movement.stop", "Stop Movement Reminders", ["move", "stop"], "xmark") {
+        command("movement.stop", L10n.string("Stop Movement Reminders"), ["move", "stop"], "xmark")
+        {
           $0.stopReminders()
         })
     case .due:
       commands.append(
-        command("movement.done", "Movement Done", ["move", "done", "dismiss"], "checkmark") {
+        command(
+          "movement.done", L10n.string("Movement Done"), ["move", "done", "dismiss"], "checkmark"
+        ) {
           $0.markDone()
         })
       for minutes in MovementConfiguration.snoozeOptions {
         commands.append(
           command(
-            "movement.snooze.\(minutes)", "Snooze Movement Reminder \(minutes) min",
+            "movement.snooze.\(minutes)",
+            L10n.format("Snooze Movement Reminder %lld min", minutes),
             ["move", "later", "snooze"], "clock"
           ) { $0.snooze(minutes: minutes) })
       }

@@ -8,9 +8,9 @@ import NotchPluginSDK
 public final class KeepAwakePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.keep-awake"),
-    name: "Keep Awake",
-    shortName: "Awake",
-    summary: "Prevents Mac sleep with timed presets and an active notch indicator.",
+    name: L10n.string("Keep Awake"),
+    shortName: L10n.string("Awake"),
+    summary: L10n.string("Prevents Mac sleep with timed presets and an active notch indicator."),
     category: .system,
     systemImage: "cup.and.saucer",
     isEnabledByDefault: false,

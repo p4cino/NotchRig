@@ -239,6 +239,23 @@
         }
       }
     },
+    "Audio" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
     "Automation" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -354,6 +371,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalendarze"
+          }
+        }
+      }
+    },
+    "Calls" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połączenia"
           }
         }
       }
@@ -851,6 +885,40 @@
         }
       }
     },
+    "Dev" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev"
+          }
+        }
+      }
+    },
+    "Dev Hub" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev Hub"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrum Dev"
+          }
+        }
+      }
+    },
     "Developer" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1187,6 +1255,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pobiera plik Catalog/plugins.json z GitHub przez HTTPS wyłącznie po kliknięciu Odśwież katalog. Nigdy nie instaluje ani nie ufa plikom binarnym automatycznie."
+          }
+        }
+      }
+    },
+    "Files" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pliki"
           }
         }
       }
@@ -1765,6 +1850,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przesuń w górę"
+          }
+        }
+      }
+    },
+    "Music" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muzyka"
           }
         }
       }
@@ -3006,6 +3108,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wtyczki włączone w świeżej instalacji."
+          }
+        }
+      }
+    },
+    "Tools" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tools"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narzędzia"
           }
         }
       }

@@ -13,9 +13,9 @@ import NotchPluginSDK
 public final class DisksPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.disks"),
-    name: "Disks",
-    shortName: "Disks",
-    summary: "See external drives when they connect and eject them safely.",
+    name: L10n.string("Disks"),
+    shortName: L10n.string("Disks"),
+    summary: L10n.string("See external drives when they connect and eject them safely."),
     category: .system,
     systemImage: "externaldrive",
     isEnabledByDefault: false,

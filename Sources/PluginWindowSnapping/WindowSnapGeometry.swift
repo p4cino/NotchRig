@@ -62,31 +62,31 @@ public enum SnapZone: String, CaseIterable, Codable, Sendable, Identifiable {
 
   public var title: String {
     switch self {
-    case .leftHalf: "Left Half"
-    case .rightHalf: "Right Half"
-    case .topHalf: "Top Half"
-    case .bottomHalf: "Bottom Half"
-    case .maximize: "Maximize"
-    case .topLeftQuarter: "Top Left"
-    case .topRightQuarter: "Top Right"
-    case .bottomLeftQuarter: "Bottom Left"
-    case .bottomRightQuarter: "Bottom Right"
-    case .center: "Center"
+    case .leftHalf: L10n.string("Left Half")
+    case .rightHalf: L10n.string("Right Half")
+    case .topHalf: L10n.string("Top Half")
+    case .bottomHalf: L10n.string("Bottom Half")
+    case .maximize: L10n.string("Maximize")
+    case .topLeftQuarter: L10n.string("Top Left")
+    case .topRightQuarter: L10n.string("Top Right")
+    case .bottomLeftQuarter: L10n.string("Bottom Left")
+    case .bottomRightQuarter: L10n.string("Bottom Right")
+    case .center: L10n.string("Center")
     }
   }
 
   public var shortTitle: String {
     switch self {
-    case .leftHalf: "Left"
-    case .rightHalf: "Right"
-    case .topHalf: "Top"
-    case .bottomHalf: "Bottom"
-    case .maximize: "Max"
-    case .topLeftQuarter: "TL"
-    case .topRightQuarter: "TR"
-    case .bottomLeftQuarter: "BL"
-    case .bottomRightQuarter: "BR"
-    case .center: "Center"
+    case .leftHalf: L10n.string("Left")
+    case .rightHalf: L10n.string("Right")
+    case .topHalf: L10n.string("Top")
+    case .bottomHalf: L10n.string("Bottom")
+    case .maximize: L10n.string("Max")
+    case .topLeftQuarter: L10n.string("TL")
+    case .topRightQuarter: L10n.string("TR")
+    case .bottomLeftQuarter: L10n.string("BL")
+    case .bottomRightQuarter: L10n.string("BR")
+    case .center: L10n.string("Center")
     }
   }
 

@@ -152,22 +152,25 @@
           Image(systemName: "lock.shield.fill")
             .font(.system(size: 44, weight: .semibold))
             .foregroundStyle(.white)
-          Text("Cleaning Lock Active")
+          Text(L10n.string("Cleaning Lock Active"))
             .font(.largeTitle.weight(.semibold))
             .foregroundStyle(.white)
           Text(
-            "Press Esc \(state.requiredEscapes) times within 5 seconds to unlock."
+            L10n.format("Press Esc %lld times within 5 seconds to unlock.", state.requiredEscapes)
           )
           .font(.title3)
           .foregroundStyle(.white.opacity(0.88))
           if state.escapeCount > 0 {
-            Text("\(state.escapeCount) / \(state.requiredEscapes) Esc presses detected")
-              .font(.headline.monospacedDigit())
-              .foregroundStyle(.orange)
+            Text(
+              L10n.format(
+                "%lld / %lld Esc presses detected", state.escapeCount, state.requiredEscapes)
+            )
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(.orange)
           }
           TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let remaining = max(0, Int(ceil(state.autoUnlockAt.timeIntervalSince(context.date))))
-            Text("Auto-unlocks in \(remaining)s")
+            Text(L10n.format("Auto-unlocks in %llds", remaining))
               .font(.callout.monospacedDigit())
               .foregroundStyle(.white.opacity(0.7))
           }

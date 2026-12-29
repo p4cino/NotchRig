@@ -179,17 +179,18 @@ final class KeepAwakeModel {
       if let endsAt = session.endsAt {
         .countdown(min(session.startedAt, endsAt)...endsAt)
       } else {
-        .text("Awake")
+        .text(L10n.string("Awake"))
       }
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Keep Awake",
+        title: L10n.string("Keep Awake"),
         systemImage: "cup.and.saucer.fill",
         content: content,
         priority: .standard,
         relevantContexts: [.focus, .development],
-        action: LiveActivity.Action(title: "Off", commandKey: KeepAwakePlugin.CommandKey.stop)
+        action: LiveActivity.Action(
+          title: L10n.string("Off"), commandKey: KeepAwakePlugin.CommandKey.stop)
       )
     )
   }
@@ -210,9 +211,9 @@ final class KeepAwakeModel {
 
   private static func errorMessage(for error: any Error) -> String {
     if case SleepAssertionError.creationFailed(let code) = error {
-      return "Could not prevent sleep (error \(code))."
+      return L10n.format("Could not prevent sleep (error %lld).", code)
     }
-    return "Could not prevent sleep: \(error.localizedDescription)"
+    return L10n.format("Could not prevent sleep: %@", error.localizedDescription)
   }
 
   // MARK: Commands
@@ -221,7 +222,7 @@ final class KeepAwakeModel {
     var commands: [PluginCommand] = [
       command(
         KeepAwakePlugin.CommandKey.toggle,
-        isActive ? "Turn Off Keep Awake" : "Turn On Keep Awake",
+        isActive ? L10n.string("Turn Off Keep Awake") : L10n.string("Turn On Keep Awake"),
         ["caffeinate", "sleep", "awake"],
         isActive ? "cup.and.saucer.fill" : "cup.and.saucer"
       ) { $0.toggle() }
@@ -230,8 +231,8 @@ final class KeepAwakeModel {
     for preset in KeepAwakePreset.allCases {
       let title =
         preset == .indefinite
-        ? "Keep Awake Indefinitely"
-        : "Keep Awake for \(preset.title)"
+        ? L10n.string("Keep Awake Indefinitely")
+        : L10n.format("Keep Awake for %@", preset.title)
       commands.append(
         command(
           preset.startCommandKey,
@@ -246,7 +247,7 @@ final class KeepAwakeModel {
       commands.append(
         command(
           KeepAwakePlugin.CommandKey.stop,
-          "Stop Keep Awake",
+          L10n.string("Stop Keep Awake"),
           ["off", "sleep", "cancel"],
           "xmark"
         ) { $0.deactivate() }
@@ -255,7 +256,7 @@ final class KeepAwakeModel {
         commands.append(
           command(
             KeepAwakePlugin.CommandKey.extend15Minutes,
-            "Extend Keep Awake (+15m)",
+            L10n.string("Extend Keep Awake (+15m)"),
             ["more", "time", "awake"],
             "plus.circle"
           ) { $0.extend() }

@@ -49,7 +49,7 @@ struct DiskVolume: Hashable, Identifiable, Sendable {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
     if !trimmed.isEmpty { return trimmed }
     let last = mountPath.split(separator: "/").last.map(String.init) ?? ""
-    return last.isEmpty ? "Untitled" : last
+    return last.isEmpty ? L10n.string("Untitled") : last
   }
 
   /// Bytes in use, when both capacities are known and consistent.
