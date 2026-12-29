@@ -493,23 +493,101 @@
     let plugins: PluginRegistry
     let externalPlugins: ExternalPluginSupervisor
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter = ""
+    @State private var expansion = PluginSettingsExpansionState()
     @State private var pendingTrust: PendingTrustApproval?
 
     var body: some View {
+      let query = trimmedFilter
+      let isSearching = !query.isEmpty
+      let visibleCategories = PluginCategory.allCases.filter {
+        !entries(in: $0, query: query).isEmpty
+      }
+      let filteredExternal = filteredExternalPlugins(query: query)
+      let hasExternalContent =
+        !externalPlugins.managedPlugins.isEmpty || !externalPlugins.discoveryErrors.isEmpty
+      let toggleAnimation: Animation? = reduceMotion ? nil : .snappy(duration: 0.22)
+      let showExternalSection =
+        !isSearching || !filteredExternal.isEmpty || !externalPlugins.discoveryErrors.isEmpty
+
       Form {
-        TextField(
-          NotchStrings.string("Search"), text: $filter,
-          prompt: Text(NotchStrings.string("Plugin name or description")))
-        ForEach(PluginCategory.allCases, id: \.self) { category in
-          let entries = entries(in: category)
-          if !entries.isEmpty {
-            Section(category.displayName) {
-              ForEach(entries) { row(for: $0) }
+        Section {
+          HStack(spacing: 8) {
+            TextField(
+              NotchStrings.string("Search"), text: $filter,
+              prompt: Text(NotchStrings.string("Plugin name or description")))
+            if !isSearching {
+              let hasAnyExpanded = expansion.hasAnyExpanded(
+                categories: visibleCategories, hasExternalContent: hasExternalContent)
+              Button(
+                hasAnyExpanded
+                  ? NotchStrings.string("Collapse All")
+                  : NotchStrings.string("Expand All")
+              ) {
+                withAnimation(toggleAnimation) {
+                  if hasAnyExpanded {
+                    expansion.collapseAll()
+                  } else {
+                    expansion.expandAll(categories: visibleCategories)
+                  }
+                }
+              }
+              .buttonStyle(.link)
+              .controlSize(.small)
+              .fixedSize()
+              .accessibilityIdentifier("settings.plugins.toggleAll")
             }
           }
         }
-        externalPluginsSection
+
+        if isSearching && visibleCategories.isEmpty && filteredExternal.isEmpty
+          && externalPlugins.discoveryErrors.isEmpty
+        {
+          Section {
+            Text(NotchStrings.string("No matching plugins."))
+              .foregroundStyle(.secondary)
+          }
+        }
+
+        ForEach(visibleCategories, id: \.self) { category in
+          let categoryEntries = entries(in: category, query: query)
+          let isExpanded = expansion.isCategoryExpanded(category, isSearching: isSearching)
+          let enabledCount = categoryEntries.count { plugins.isEnabled($0.id) }
+          Section {
+            Button {
+              withAnimation(toggleAnimation) {
+                expansion.toggleCategory(category)
+              }
+            } label: {
+              sectionHeader(
+                title: category.displayName,
+                systemImage: category.systemImage,
+                countText: "\(enabledCount)/\(categoryEntries.count)",
+                isExpanded: isExpanded
+              )
+            }
+            .buttonStyle(.plain)
+            .contentShape(.rect)
+            .disabled(isSearching)
+            .accessibilityIdentifier("settings.plugins.category.\(category.rawValue)")
+
+            if isExpanded {
+              ForEach(categoryEntries) { entry in
+                pluginRow(for: entry, toggleAnimation: toggleAnimation)
+              }
+            }
+          }
+        }
+
+        if showExternalSection {
+          externalPluginsSection(
+            filtered: filteredExternal,
+            isSearching: isSearching,
+            hasExternalContent: hasExternalContent,
+            toggleAnimation: toggleAnimation
+          )
+        }
       }
       .formStyle(.grouped)
       .confirmationDialog(
@@ -563,61 +641,122 @@
       return result.count > 160 ? "…" + String(result.suffix(159)) : result
     }
 
-    private var externalPluginsSection: some View {
-      Section(NotchStrings.string("External Plugins")) {
-        HStack {
-          Button(NotchStrings.string("Open Plugins Folder")) {
-            openPluginsFolder()
-          }
-          .accessibilityIdentifier("settings.externalPlugins.openFolder")
-          Button(NotchStrings.string("Rescan")) {
-            externalPlugins.rescan()
-          }
-          .accessibilityIdentifier("settings.externalPlugins.rescan")
-          Spacer()
-        }
-        Text(
-          NotchStrings.string(
-            "External .notchplugin bundles run out-of-process and stay disabled until you "
-              + "explicitly trust their executable SHA-256 digest.")
-        )
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+    private func sectionHeader(
+      title: String,
+      systemImage: String,
+      countText: String,
+      isExpanded: Bool
+    ) -> some View {
+      HStack(spacing: 8) {
+        Image(systemName: "chevron.right")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.secondary)
+          .rotationEffect(.degrees(isExpanded ? 90 : 0))
+          .accessibilityHidden(true)
+        Image(systemName: systemImage)
+          .foregroundStyle(.secondary)
+          .frame(width: 18)
+          .accessibilityHidden(true)
+        Text(title)
+          .font(.headline)
+        Spacer()
+        Text(countText)
+          .font(.caption.monospacedDigit())
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 6)
+          .padding(.vertical, 2)
+          .background(.quaternary, in: .capsule)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(.rect)
+    }
 
-        if let trustError = externalPlugins.lastTrustError {
-          Label(trustError, systemImage: "exclamationmark.octagon.fill")
-            .font(.footnote)
-            .foregroundStyle(.red)
-        }
-
-        let filtered = filteredExternalPlugins
-        if filtered.isEmpty && externalPlugins.discoveryErrors.isEmpty {
-          Text(NotchStrings.string("No external plugins found."))
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        } else {
-          ForEach(filtered) { item in
-            externalRow(for: item)
+    private func externalPluginsSection(
+      filtered: [ExternalPluginSupervisor.ManagedPlugin],
+      isSearching: Bool,
+      hasExternalContent: Bool,
+      toggleAnimation: Animation?
+    ) -> some View {
+      let isExpanded = expansion.isExternalSectionExpanded(
+        isSearching: isSearching, hasExternalContent: hasExternalContent)
+      return Section {
+        Button {
+          withAnimation(toggleAnimation) {
+            expansion.toggleExternal(hasExternalContent: hasExternalContent)
           }
-          ForEach(externalPlugins.discoveryErrors) { error in
-            VStack(alignment: .leading, spacing: 2) {
-              Label(error.bundleName, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-              Text(error.message)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        } label: {
+          sectionHeader(
+            title: NotchStrings.string("External Plugins"),
+            systemImage: "puzzlepiece.extension",
+            countText: "\(externalPlugins.managedPlugins.count)",
+            isExpanded: isExpanded
+          )
+        }
+        .buttonStyle(.plain)
+        .contentShape(.rect)
+        .disabled(isSearching)
+        .accessibilityIdentifier("settings.plugins.external")
+
+        if isExpanded {
+          HStack {
+            Button(NotchStrings.string("Open Plugins Folder")) {
+              openPluginsFolder()
+            }
+            .accessibilityIdentifier("settings.externalPlugins.openFolder")
+            Button(NotchStrings.string("Rescan")) {
+              externalPlugins.rescan()
+            }
+            .accessibilityIdentifier("settings.externalPlugins.rescan")
+            Spacer()
+          }
+          Text(
+            NotchStrings.string(
+              "External .notchplugin bundles run out-of-process and stay disabled until you "
+                + "explicitly trust their executable SHA-256 digest.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+
+          if let trustError = externalPlugins.lastTrustError {
+            Label(trustError, systemImage: "exclamationmark.octagon.fill")
+              .font(.footnote)
+              .foregroundStyle(.red)
+          }
+
+          if filtered.isEmpty && externalPlugins.discoveryErrors.isEmpty {
+            Text(NotchStrings.string("No external plugins found."))
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          } else {
+            ForEach(filtered) { item in
+              externalRow(for: item)
+            }
+            ForEach(externalPlugins.discoveryErrors) { error in
+              VStack(alignment: .leading, spacing: 2) {
+                Label(error.bundleName, systemImage: "exclamationmark.triangle.fill")
+                  .foregroundStyle(.orange)
+                Text(error.message)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
             }
           }
         }
       }
     }
 
-    private var filteredExternalPlugins: [ExternalPluginSupervisor.ManagedPlugin] {
+    private var trimmedFilter: String {
+      filter.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func filteredExternalPlugins(query: String)
+      -> [ExternalPluginSupervisor.ManagedPlugin]
+    {
       externalPlugins.managedPlugins.filter { item in
-        filter.isEmpty
-          || item.manifest.name.localizedStandardContains(filter)
-          || item.manifest.summary.localizedStandardContains(filter)
-          || item.id.rawValue.localizedStandardContains(filter)
+        query.isEmpty
+          || item.manifest.name.localizedStandardContains(query)
+          || item.manifest.summary.localizedStandardContains(query)
+          || item.id.rawValue.localizedStandardContains(query)
       }
     }
 
@@ -744,32 +883,97 @@
       NSWorkspace.shared.open(url)
     }
 
-    private func entries(in category: PluginCategory) -> [PluginRegistry.Entry] {
+    private func entries(in category: PluginCategory, query: String) -> [PluginRegistry.Entry] {
       plugins.entries.filter { entry in
         let manifest = entry.manifest
         guard manifest.category == category else { return false }
-        return filter.isEmpty
-          || manifest.name.localizedStandardContains(filter)
-          || manifest.summary.localizedStandardContains(filter)
+        return query.isEmpty
+          || manifest.name.localizedStandardContains(query)
+          || manifest.summary.localizedStandardContains(query)
       }
     }
 
-    @ViewBuilder private func row(for entry: PluginRegistry.Entry) -> some View {
-      Toggle(isOn: isEnabled(entry.id)) {
-        Label(entry.manifest.name, systemImage: entry.manifest.systemImage)
-        Text(entry.manifest.summary)
-      }
-      if !entry.manifest.permissions.isEmpty {
-        LabeledContent(NotchStrings.string("May ask for"), value: permissionList(entry.manifest))
-      }
-      if case .failed(let reason) = entry.state {
-        LabeledContent(NotchStrings.format("Could not start: %@", reason)) {
-          Button(NotchStrings.string("Try Again")) { plugins.setEnabled(true, for: entry.id) }
+    @ViewBuilder
+    private func pluginRow(
+      for entry: PluginRegistry.Entry,
+      toggleAnimation: Animation?
+    ) -> some View {
+      let settingsView = plugins.activePlugin(entry.id)?.makeSettingsView()
+      let hasError: Bool =
+        if case .failed = entry.state {
+          true
+        } else {
+          false
         }
+      let hasDetails = settingsView != nil || !entry.manifest.permissions.isEmpty || hasError
+
+      if hasDetails {
+        DisclosureGroup(
+          isExpanded: pluginDisclosureBinding(
+            for: entry.id, hasError: hasError, toggleAnimation: toggleAnimation)
+        ) {
+          if !entry.manifest.permissions.isEmpty {
+            LabeledContent(
+              NotchStrings.string("May ask for"), value: permissionList(entry.manifest))
+          }
+          if case .failed(let reason) = entry.state {
+            LabeledContent(NotchStrings.format("Could not start: %@", reason)) {
+              Button(NotchStrings.string("Try Again")) { plugins.setEnabled(true, for: entry.id) }
+            }
+          }
+          if let settingsView {
+            settingsView
+          }
+        } label: {
+          pluginHeader(for: entry, hasError: hasError)
+        }
+      } else {
+        pluginHeader(for: entry, hasError: false)
       }
-      if let settings = plugins.activePlugin(entry.id)?.makeSettingsView() {
-        settings
+    }
+
+    private func pluginHeader(for entry: PluginRegistry.Entry, hasError: Bool) -> some View {
+      HStack(spacing: 10) {
+        Image(systemName: entry.manifest.systemImage)
+          .frame(width: 18)
+          .foregroundStyle(plugins.isEnabled(entry.id) ? .primary : .secondary)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 6) {
+            Text(entry.manifest.name)
+              .font(.body.weight(.medium))
+            if hasError {
+              Image(systemName: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            }
+          }
+          Text(entry.manifest.summary)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+        }
+        Spacer(minLength: 8)
+        Toggle(entry.manifest.name, isOn: isEnabled(entry.id))
+          .labelsHidden()
+          .toggleStyle(.switch)
       }
+    }
+
+    private func pluginDisclosureBinding(
+      for id: PluginID,
+      hasError: Bool,
+      toggleAnimation: Animation?
+    ) -> Binding<Bool> {
+      Binding(
+        get: { expansion.isPluginExpanded(id, hasError: hasError) },
+        set: { expanded in
+          withAnimation(toggleAnimation) {
+            expansion.setPluginExpanded(expanded, for: id)
+          }
+        }
+      )
     }
 
     private func isEnabled(_ plugin: PluginID) -> Binding<Bool> {
@@ -793,6 +997,16 @@
       case .media: NotchStrings.string("Media")
       case .productivity: NotchStrings.string("Productivity")
       case .system: NotchStrings.string("System")
+      }
+    }
+
+    fileprivate var systemImage: String {
+      switch self {
+      case .communication: "bubble.left.and.bubble.right"
+      case .developer: "hammer"
+      case .media: "music.note"
+      case .productivity: "checklist"
+      case .system: "cpu"
       }
     }
   }

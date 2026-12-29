@@ -528,6 +528,23 @@
         }
       }
     },
+    "Collapse All" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse All"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwiń wszystkie"
+          }
+        }
+      }
+    },
     "Command Palette" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1017,6 +1034,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plik wykonywalny zmieniony — wymagane ponowne zatwierdzenie"
+          }
+        }
+      }
+    },
+    "Expand All" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand All"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozwiń wszystkie"
           }
         }
       }
@@ -1629,6 +1663,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brak pasujących poleceń"
+          }
+        }
+      }
+    },
+    "No matching plugins." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching plugins."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak pasujących wtyczek."
           }
         }
       }
