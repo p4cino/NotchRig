@@ -146,6 +146,30 @@ enum LyricsContent: Hashable, Codable, Sendable {
   case notFound
 }
 
+/// Opacities of the Liquid Glass layers of the lyrics overlays, mirrored from the host's "Glass
+/// darkness" setting without importing `NotchCore`. The defaults are the look the overlays had
+/// before the setting existed.
+public struct LyricsHostGlass: Equatable, Sendable {
+  public var tintOpacity: Double
+  public var scrimTopOpacity: Double
+  public var scrimBottomOpacity: Double
+  public var edgeOpacity: Double
+
+  /// Nearly opaque black, for Reduce Transparency and Increase Contrast.
+  public static let accessible = LyricsHostGlass(
+    tintOpacity: 0.36, scrimTopOpacity: 0.92, scrimBottomOpacity: 0.92, edgeOpacity: 0.13)
+
+  public init(
+    tintOpacity: Double = 0.36, scrimTopOpacity: Double = 0.5, scrimBottomOpacity: Double = 0.3,
+    edgeOpacity: Double = 0.13
+  ) {
+    self.tintOpacity = tintOpacity
+    self.scrimTopOpacity = scrimTopOpacity
+    self.scrimBottomOpacity = scrimBottomOpacity
+    self.edgeOpacity = edgeOpacity
+  }
+}
+
 /// Visual surface style for plugin-owned lyrics overlays.
 enum LyricsSurfaceStyle: String, CaseIterable, Codable, Sendable {
   case liquidGlass

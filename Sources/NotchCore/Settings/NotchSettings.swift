@@ -20,6 +20,11 @@ public enum NotchTriggerMode: String, CaseIterable, Codable, Sendable {
 public final class NotchSettings {
   public struct Values: Equatable, Codable, Sendable {
     public var theme = NotchTheme.liquidGlass
+    /// How dark the Liquid Glass theme is, `0` (clear, like a macOS widget) to `1` (nearly black).
+    /// Settings stored before this existed decode to the default, so they get the widget look too.
+    public var glassDarkness = NotchGlassStyle.defaultDarkness {
+      didSet { glassDarkness = NotchGlassStyle.clamped(glassDarkness) }
+    }
     public var displayPolicy = DisplayPolicy.followActiveDisplay
     public var triggerMode = NotchTriggerMode.hoverAndClick
     public var hoverOpenDelay: TimeInterval = HoverStateMachine.Timing.enterDwell {
@@ -77,6 +82,7 @@ public final class NotchSettings {
         (try? container.decodeIfPresent(Value.self, forKey: key)) ?? fallback
       }
       theme = read(.theme, or: defaults.theme)
+      glassDarkness = NotchGlassStyle.clamped(read(.glassDarkness, or: defaults.glassDarkness))
       displayPolicy = read(.displayPolicy, or: defaults.displayPolicy)
       triggerMode = read(.triggerMode, or: defaults.triggerMode)
       hoverOpenDelay = Self.clampedDelay(

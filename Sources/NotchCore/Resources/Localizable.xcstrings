@@ -86,6 +86,23 @@
         }
       }
     },
+    "%lld%%" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        }
+      }
+    },
     "A display without its own settings uses the global ones. Settings are remembered when a display is unplugged." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -477,6 +494,23 @@
         }
       }
     },
+    "Clear glass" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear glass"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przezroczyste szkło"
+          }
+        }
+      }
+    },
     "Clear search" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -711,6 +745,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Własne"
+          }
+        }
+      }
+    },
+    "Dark glass" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark glass"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciemne szkło"
           }
         }
       }
@@ -1170,6 +1221,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ogólne"
+          }
+        }
+      }
+    },
+    "Glass darkness" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glass darkness"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przyciemnienie szkła"
           }
         }
       }

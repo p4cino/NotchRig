@@ -261,7 +261,7 @@
   /// The notch window as the app builds it, on a display that is told to have a camera housing and
   /// in front of a plain backdrop.
   @MainActor
-  private final class NotchStage {
+  final class NotchStage {
     private static let housing = CGSize(width: 184, height: 32)
     /// Long enough for every animation, and for artwork and tickets to load.
     private static let settlingTime = Duration.seconds(2)
@@ -271,7 +271,9 @@
     private let backdrop: NSWindow
     private let panel = NotchPanel()
 
-    init(hub: NotchHub) async throws {
+    init(
+      hub: NotchHub, wallpaper: GlassDarknessWallpaper = .dusk, content: NSView? = nil
+    ) async throws {
       self.hub = hub
       // Without a trackpad, as on most build machines, scroll bars would be wide and permanent.
       UserDefaults.standard.setVolatileDomain(
@@ -287,7 +289,7 @@
         contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
       backdrop.isReleasedWhenClosed = false
       backdrop.level = NSWindow.Level(level + 1)
-      backdrop.contentView = NSHostingView(rootView: Backdrop())
+      backdrop.contentView = NSHostingView(rootView: GlassDarknessBackdrop(wallpaper: wallpaper))
       backdrop.setFrame(screen.frame, display: true)
       backdrop.orderFrontRegardless()
 
@@ -298,9 +300,13 @@
           auxiliaryRightWidth: side, menuBarHeight: Self.housing.height, isBuiltIn: true)
       ]
       panel.level = NSWindow.Level(level + 2)
-      panel.contentView = NotchSurfaceView(content: NotchHostingView(hub: hub))
+      panel.contentView = NotchSurfaceView(content: content ?? NotchHostingView(hub: hub))
       panel.setFrame(try #require(hub.presentation).canvas, display: true)
       panel.orderFrontRegardless()
+    }
+
+    func setWallpaper(_ wallpaper: GlassDarknessWallpaper) {
+      backdrop.contentView = NSHostingView(rootView: GlassDarknessBackdrop(wallpaper: wallpaper))
     }
 
     func close() {
@@ -469,21 +475,55 @@
     }
   }
 
-  /// Dark and colorful enough to show that glass is translucent.
-  private struct Backdrop: View {
-    var body: some View {
-      MeshGradient(
-        width: 3, height: 3,
-        points: [
-          [0, 0], [0.5, 0], [1, 0], [0, 0.35], [0.5, 0.3], [1, 0.4], [0, 1], [0.5, 1], [1, 1],
-        ],
-        colors: [
+  /// Backdrops that show how translucent the notch glass is: the dark and colorful one of the README
+  /// screenshots, and light ones for judging whether white text stays readable.
+  enum GlassDarknessWallpaper: String, CaseIterable {
+    case dusk
+    /// Like a bright macOS wallpaper: pale blues, cream and a warm band.
+    case light
+    /// The worst case for white text: almost white, with one bright warm area under the notch.
+    case bright
+
+    fileprivate var colors: [Color] {
+      switch self {
+      case .dusk:
+        [
           Color(red: 0.10, green: 0.12, blue: 0.30), Color(red: 0.14, green: 0.13, blue: 0.36),
           Color(red: 0.08, green: 0.18, blue: 0.34), Color(red: 0.24, green: 0.14, blue: 0.42),
           Color(red: 0.12, green: 0.28, blue: 0.50), Color(red: 0.10, green: 0.34, blue: 0.44),
           Color(red: 0.05, green: 0.06, blue: 0.14), Color(red: 0.16, green: 0.08, blue: 0.24),
           Color(red: 0.04, green: 0.08, blue: 0.16),
         ]
+      case .light:
+        [
+          Color(red: 0.70, green: 0.84, blue: 0.98), Color(red: 0.82, green: 0.90, blue: 0.99),
+          Color(red: 0.93, green: 0.88, blue: 0.97), Color(red: 0.62, green: 0.78, blue: 0.96),
+          Color(red: 0.96, green: 0.93, blue: 0.90), Color(red: 0.99, green: 0.82, blue: 0.72),
+          Color(red: 0.55, green: 0.70, blue: 0.92), Color(red: 0.88, green: 0.80, blue: 0.95),
+          Color(red: 0.98, green: 0.74, blue: 0.62),
+        ]
+      case .bright:
+        [
+          Color(red: 0.97, green: 0.96, blue: 0.92), Color(red: 1.0, green: 0.97, blue: 0.80),
+          Color(red: 0.96, green: 0.97, blue: 0.99), Color(red: 0.99, green: 0.98, blue: 0.95),
+          Color(red: 1.0, green: 0.93, blue: 0.55), Color(red: 0.98, green: 0.98, blue: 0.96),
+          Color(red: 0.95, green: 0.97, blue: 1.0), Color(red: 1.0, green: 0.99, blue: 0.97),
+          Color(red: 0.96, green: 0.96, blue: 0.96),
+        ]
+      }
+    }
+  }
+
+  struct GlassDarknessBackdrop: View {
+    let wallpaper: GlassDarknessWallpaper
+
+    var body: some View {
+      MeshGradient(
+        width: 3, height: 3,
+        points: [
+          [0, 0], [0.5, 0], [1, 0], [0, 0.35], [0.5, 0.3], [1, 0.4], [0, 1], [0.5, 1], [1, 1],
+        ],
+        colors: wallpaper.colors
       )
       .ignoresSafeArea()
     }

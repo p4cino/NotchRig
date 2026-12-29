@@ -134,13 +134,24 @@ struct BuiltInPlugins {
     try hub.plugins.register(AppleMusicPlugin.self) { [media] in AppleMusicPlugin(media: media) }
     try hub.plugins.register(YouTubeMusicPlugin.self) { [hub, media] in
       YouTubeMusicPlugin(media: media) {
-        MiniPlayerHostAppearance(
+        let glass = NotchGlassStyle(darkness: hub.settings.values.glassDarkness)
+        return MiniPlayerHostAppearance(
           surface: hub.settings.values.theme == .liquidGlass ? .liquidGlass : .classicBlack,
+          glass: MiniPlayerHostAppearance.Glass(
+            tintOpacity: glass.tintOpacity, scrimTopOpacity: glass.scrimTopOpacity,
+            scrimBottomOpacity: glass.scrimBottomOpacity, edgeOpacity: glass.edgeTopOpacity),
           isHiddenFromScreenCapture: hub.settings.values.isHiddenFromScreenCapture
         )
       }
     }
-    try hub.plugins.register(LyricsPlugin.self) { [media] in LyricsPlugin(media: media) }
+    try hub.plugins.register(LyricsPlugin.self) { [hub, media] in
+      LyricsPlugin(media: media) {
+        let glass = NotchGlassStyle(darkness: hub.settings.values.glassDarkness)
+        return LyricsHostGlass(
+          tintOpacity: glass.tintOpacity, scrimTopOpacity: glass.scrimTopOpacity,
+          scrimBottomOpacity: glass.scrimBottomOpacity, edgeOpacity: glass.edgeTopOpacity)
+      }
+    }
     try hub.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin() }
     try hub.plugins.register(AudioWaveformPlugin.self) { [media] in
       AudioWaveformPlugin(media: media)

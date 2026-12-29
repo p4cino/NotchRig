@@ -156,12 +156,44 @@
           Text(NotchStrings.string("Classic Black")).tag(NotchTheme.classicBlack)
         }
         .accessibilityIdentifier("settings.theme")
+        if usesLiquidGlass {
+          glassDarknessSlider
+        }
         Text(
           NotchStrings.string(
             "The compact notch stays black in both styles so the camera housing blends in.")
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
+      }
+    }
+
+    /// Whether the global theme or the override of any display is Liquid Glass.
+    private var usesLiquidGlass: Bool {
+      settings.values.theme == .liquidGlass
+        || settings.values.displayConfigurations.values.contains { $0.theme == .liquidGlass }
+    }
+
+    /// Clear is the look of a macOS widget, Dark the near-black look the theme used to have.
+    private var glassDarknessSlider: some View {
+      let title = NotchStrings.string("Glass darkness")
+      let percent = Int((settings.values.glassDarkness * 100).rounded())
+      return LabeledContent(title) {
+        HStack(spacing: 8) {
+          Text(NotchStrings.string("Clear glass"))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+          Slider(value: $settings.values.glassDarkness, in: NotchGlassStyle.darknessRange)
+            .frame(maxWidth: 180)
+            .accessibilityLabel(title)
+            .accessibilityValue(NotchStrings.format("%lld%%", percent))
+            .accessibilityIdentifier("settings.glassDarkness")
+          Text(NotchStrings.string("Dark glass"))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
       }
     }
 

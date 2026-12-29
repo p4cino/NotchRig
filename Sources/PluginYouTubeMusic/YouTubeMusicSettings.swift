@@ -104,11 +104,38 @@ public struct MiniPlayerHostAppearance: Equatable, Sendable {
     case classicBlack
   }
 
+  /// Opacities of the Liquid Glass layers, mirrored from the host's "Glass darkness" setting. The
+  /// defaults are the look the mini player had before the setting existed.
+  public struct Glass: Equatable, Sendable {
+    public var tintOpacity: Double
+    public var scrimTopOpacity: Double
+    public var scrimBottomOpacity: Double
+    public var edgeOpacity: Double
+
+    /// Nearly opaque black, for Reduce Transparency and Increase Contrast.
+    public static let accessible = Glass(
+      tintOpacity: 0.35, scrimTopOpacity: 0.92, scrimBottomOpacity: 0.92, edgeOpacity: 0.12)
+
+    public init(
+      tintOpacity: Double = 0.35, scrimTopOpacity: Double = 0.42,
+      scrimBottomOpacity: Double = 0.24, edgeOpacity: Double = 0.12
+    ) {
+      self.tintOpacity = tintOpacity
+      self.scrimTopOpacity = scrimTopOpacity
+      self.scrimBottomOpacity = scrimBottomOpacity
+      self.edgeOpacity = edgeOpacity
+    }
+  }
+
   public var surface: Surface
+  public var glass: Glass
   public var isHiddenFromScreenCapture: Bool
 
-  public init(surface: Surface = .liquidGlass, isHiddenFromScreenCapture: Bool = false) {
+  public init(
+    surface: Surface = .liquidGlass, glass: Glass = Glass(), isHiddenFromScreenCapture: Bool = false
+  ) {
     self.surface = surface
+    self.glass = glass
     self.isHiddenFromScreenCapture = isHiddenFromScreenCapture
   }
 }

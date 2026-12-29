@@ -11,6 +11,15 @@
     let media: MediaCoordinator
     let sourceID: MediaSource.ID
     let surface: MiniPlayerHostAppearance.Surface
+    var glass = MiniPlayerHostAppearance.Glass()
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Reduce Transparency and Increase Contrast turn the glass into nearly opaque black.
+    private var effectiveGlass: MiniPlayerHostAppearance.Glass {
+      reduceTransparency || contrast == .increased ? .accessible : glass
+    }
 
     var body: some View {
       Group {
@@ -44,11 +53,14 @@
         switch surface {
         case .liquidGlass:
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(0.35)), in: shape)
+            .glassEffect(.regular.tint(.black.opacity(effectiveGlass.tintOpacity)), in: shape)
           shape
             .fill(
               LinearGradient(
-                colors: [.black.opacity(0.42), .black.opacity(0.24)],
+                colors: [
+                  .black.opacity(effectiveGlass.scrimTopOpacity),
+                  .black.opacity(effectiveGlass.scrimBottomOpacity),
+                ],
                 startPoint: .top,
                 endPoint: .bottom
               )
@@ -58,7 +70,9 @@
             .fill(.black)
         }
         shape
-          .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+          .strokeBorder(
+            .white.opacity(surface == .liquidGlass ? effectiveGlass.edgeOpacity : 0.12),
+            lineWidth: 1)
       }
     }
 
