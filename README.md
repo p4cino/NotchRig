@@ -141,8 +141,8 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   plays, its cover also appears as a small rounded thumbnail (16 × 16 pt) in place of the player's
   icon in the compact notch and in the activity strip of the expanded notch; the icon stays until the
   cover has loaded and when there is none. Controls need
-  the Automation permission, which macOS asks for when you press *Connect*. Spotify covers are
-  downloaded from Spotify.
+  the Automation permission, which macOS asks for when you press *Connect*. Spotify and YouTube Music covers are
+  downloaded over HTTPS from the address the player gives.
   Spotify can also show a read-only **Playing Next** list. It needs your own Client ID from the
   [Spotify developer dashboard](https://developer.spotify.com/dashboard) (redirect URI
   `http://127.0.0.1/callback`) and signing in with the *Sign in to Spotify* button; the tokens are kept
@@ -366,7 +366,7 @@ leave (your voice, your text, your files) with what actually happens:
 | Updates | A check for a new version, about once a day; Sparkle's system profile is off, so nothing about your Mac is sent. Packaged app only | the appcast on GitHub |
 | Lyrics | The title, artist, album and length of the track that is playing, while the plugin is on | `lrclib.net` |
 | Weather | Your coordinates rounded to two decimals, or the city you typed, only while the Weather tab is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
-| Spotify and Apple Music | Nothing about you; the cover is downloaded from the address the player gives (Spotify only), once per playing track, also while the Music tab is closed, because the compact notch shows it | Spotify's image servers |
+| Spotify, Apple Music and YouTube Music | Nothing about you; a cover is downloaded over HTTPS (no cookies, no cache, redirects only to HTTPS) from the address the player or the YouTube Music page gives, once per playing track, also while the Music tab is closed, because the compact notch shows it. Apple Music reads its cover locally and downloads nothing | the image servers Spotify or YouTube Music name (Spotify's CDN, Google/YouTube image hosts) |
 | Spotify (Playing Next) | Only after you press *Sign in to Spotify*. Your browser opens the consent page; Notch Hub then sends the authorization code and its PKCE verifier, later the refresh token, with your own Client ID (there is no client secret anywhere), and reads your playback queue with a Bearer token while the *Playing Next* list is on screen (once when it appears, then about every 20 s while a track plays). Nothing is sent before sign-in. Scopes: `user-read-playback-state`, `user-read-currently-playing`. During sign-in a listener on `127.0.0.1` (random port, one accepted request, closed after at most 180 s) receives the redirect; it is not reachable from outside the Mac | `accounts.spotify.com`, `api.spotify.com` |
 | Pull Requests (GitHub) | Your GitHub token and the repositories you list, to read pull requests and checks, only after you save a token | `api.github.com` |
 | Pull Requests (GitLab) | Your GitLab PAT (`PRIVATE-TOKEN` header) and the projects you list, via REST API v4 (`/api/v4/user`, `/api/v4/merge_requests`, `/api/v4/projects/:id/merge_requests`), redirects refused, only after you save a token | `gitlab.com` (default) or your configured HTTPS GitLab host |
