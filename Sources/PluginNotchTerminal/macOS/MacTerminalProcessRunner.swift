@@ -1,6 +1,7 @@
 #if os(macOS)
   import Darwin
   import Foundation
+  import ProcessSpawn
   import Synchronization
 
   /// macOS process runner backed by `posix_spawn`.
@@ -76,124 +77,68 @@
       spec: TerminalProcessSpec,
       gracePeriod: DispatchTimeInterval
     ) throws -> MacTerminalProcessHandle {
-      var outputPipe: [Int32] = [-1, -1]
-      guard pipe(&outputPipe) == 0 else {
-        throw TerminalLaunchError.pipeFailed(errnoCode: errno)
-      }
-      var readFD = outputPipe[0]
-      var writeFD = outputPipe[1]
-
-      var wakePipe: [Int32] = [-1, -1]
-      guard pipe(&wakePipe) == 0 else {
-        let code = errno
-        close(readFD)
-        close(writeFD)
+      let outputPipe: PipePair
+      do {
+        outputPipe = try ProcessGroupSpawn.makePipe()
+      } catch ProcessSpawnError.pipeFailed(let code) {
         throw TerminalLaunchError.pipeFailed(errnoCode: code)
       }
-      var wakeReadFD = wakePipe[0]
-      var wakeWriteFD = wakePipe[1]
+      var readFD = outputPipe.readFD
+      var writeFD = outputPipe.writeFD
 
-      // Ensure parent descriptors never leak into unrelated child processes.
-      setCloseOnExec(readFD)
-      setCloseOnExec(writeFD)
-      setCloseOnExec(wakeReadFD)
-      setCloseOnExec(wakeWriteFD)
+      let wakePipe: PipePair
+      do {
+        wakePipe = try ProcessGroupSpawn.makePipe()
+      } catch ProcessSpawnError.pipeFailed(let code) {
+        outputPipe.closeBoth()
+        throw TerminalLaunchError.pipeFailed(errnoCode: code)
+      }
+      var wakeReadFD = wakePipe.readFD
+      var wakeWriteFD = wakePipe.writeFD
 
       // Move all descriptors above STDERR_FILENO in case fds 0..2 were closed by LaunchServices.
-      readFD = moveAboveStdStreams(readFD)
-      writeFD = moveAboveStdStreams(writeFD)
-      wakeReadFD = moveAboveStdStreams(wakeReadFD)
-      wakeWriteFD = moveAboveStdStreams(wakeWriteFD)
+      readFD = ProcessGroupSpawn.moveAboveStdStreams(readFD)
+      writeFD = ProcessGroupSpawn.moveAboveStdStreams(writeFD)
+      wakeReadFD = ProcessGroupSpawn.moveAboveStdStreams(wakeReadFD)
+      wakeWriteFD = ProcessGroupSpawn.moveAboveStdStreams(wakeWriteFD)
 
       // Non-blocking reads guarantee wake/drain paths can never hang the reader thread.
-      setNonBlocking(readFD)
-      setNonBlocking(wakeReadFD)
+      ProcessGroupSpawn.setNonBlocking(readFD)
+      ProcessGroupSpawn.setNonBlocking(wakeReadFD)
       // Never kill the host process with SIGPIPE if the reader closes wakeReadFD before wakeReader().
-      _ = fcntl(wakeWriteFD, F_SETNOSIGPIPE, 1)
+      ProcessGroupSpawn.setNoSigPipe(wakeWriteFD)
 
-      var fileActions: posix_spawn_file_actions_t?
-      posix_spawn_file_actions_init(&fileActions)
-      defer { posix_spawn_file_actions_destroy(&fileActions) }
+      let envStrings = spec.environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
 
-      posix_spawn_file_actions_addopen(&fileActions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-      posix_spawn_file_actions_adddup2(&fileActions, writeFD, STDOUT_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, writeFD, STDERR_FILENO)
-      posix_spawn_file_actions_addclose(&fileActions, readFD)
-      posix_spawn_file_actions_addclose(&fileActions, writeFD)
-      posix_spawn_file_actions_addclose(&fileActions, wakeReadFD)
-      posix_spawn_file_actions_addclose(&fileActions, wakeWriteFD)
-      let chdirStatus = spec.workingDirectory.withCString { cwd in
-        posix_spawn_file_actions_addchdir(&fileActions, cwd)
-      }
-      guard chdirStatus == 0 else {
+      let childPID: pid_t
+      do {
+        childPID = try ProcessGroupSpawn.spawn(
+          executablePath: spec.executable,
+          arguments: spec.arguments,
+          environment: envStrings,
+          workingDirectory: spec.workingDirectory,
+          stdoutFD: writeFD,
+          stderrFD: writeFD,
+          stdinDevNull: true,
+          closeFDs: [readFD, writeFD, wakeReadFD, wakeWriteFD],
+          resetSignals: .all
+        )
+      } catch ProcessSpawnError.chdirFailed(let code) {
         close(readFD)
         close(writeFD)
         close(wakeReadFD)
         close(wakeWriteFD)
-        throw TerminalLaunchError.spawnFailed(errnoCode: chdirStatus)
-      }
-
-      var attrs: posix_spawnattr_t?
-      posix_spawnattr_init(&attrs)
-      defer { posix_spawnattr_destroy(&attrs) }
-
-      let flags = Int16(
-        POSIX_SPAWN_SETPGROUP
-          | POSIX_SPAWN_SETSIGMASK
-          | POSIX_SPAWN_SETSIGDEF
-          | POSIX_SPAWN_CLOEXEC_DEFAULT
-      )
-      posix_spawnattr_setflags(&attrs, flags)
-      posix_spawnattr_setpgroup(&attrs, 0)
-
-      var emptyMask = sigset_t()
-      sigemptyset(&emptyMask)
-      posix_spawnattr_setsigmask(&attrs, &emptyMask)
-
-      var defaultSignals = sigset_t()
-      sigfillset(&defaultSignals)
-      posix_spawnattr_setsigdefault(&attrs, &defaultSignals)
-
-      // Duplicate argv and envp C strings safely for the duration of posix_spawn.
-      let argvStrings = [spec.executable] + spec.arguments
-      var argv: [UnsafeMutablePointer<CChar>?] = argvStrings.map { strdup($0) }
-      argv.append(nil)
-      defer {
-        for ptr in argv { free(ptr) }
-      }
-
-      let envStrings = spec.environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
-      var envp: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) }
-      envp.append(nil)
-      defer {
-        for ptr in envp { free(ptr) }
-      }
-
-      var childPID: pid_t = 0
-      let spawnStatus = spec.executable.withCString { exePath in
-        argv.withUnsafeMutableBufferPointer { argvBuf in
-          envp.withUnsafeMutableBufferPointer { envpBuf in
-            posix_spawn(
-              &childPID,
-              exePath,
-              &fileActions,
-              &attrs,
-              argvBuf.baseAddress,
-              envpBuf.baseAddress
-            )
-          }
-        }
+        throw TerminalLaunchError.spawnFailed(errnoCode: code)
+      } catch ProcessSpawnError.spawnFailed(let code) {
+        close(readFD)
+        close(writeFD)
+        close(wakeReadFD)
+        close(wakeWriteFD)
+        throw TerminalLaunchError.spawnFailed(errnoCode: code)
       }
 
       // Parent no longer needs the child's write end.
       close(writeFD)
-
-      guard spawnStatus == 0 else {
-        close(readFD)
-        close(wakeReadFD)
-        close(wakeWriteFD)
-        throw TerminalLaunchError.spawnFailed(errnoCode: spawnStatus)
-      }
 
       let (snapshots, snapshotContinuation) = AsyncStream<TerminalOutputSnapshot>.makeStream(
         bufferingPolicy: .bufferingNewest(1))
@@ -284,33 +229,7 @@
     }
 
     private nonisolated static func signalGroup(_ sig: Int32, pid: pid_t) {
-      guard pid > 1 else { return }
-      // Child was spawned with POSIX_SPAWN_SETPGROUP (pgroup = 0), so -pid targets its group.
-      if kill(-pid, sig) != 0, errno == ESRCH {
-        return
-      }
-    }
-
-    private nonisolated static func setCloseOnExec(_ fd: Int32) {
-      let current = fcntl(fd, F_GETFD)
-      if current >= 0 {
-        _ = fcntl(fd, F_SETFD, current | FD_CLOEXEC)
-      }
-    }
-
-    private nonisolated static func setNonBlocking(_ fd: Int32) {
-      let current = fcntl(fd, F_GETFL)
-      if current >= 0 {
-        _ = fcntl(fd, F_SETFL, current | O_NONBLOCK)
-      }
-    }
-
-    private nonisolated static func moveAboveStdStreams(_ fd: Int32) -> Int32 {
-      guard fd <= STDERR_FILENO else { return fd }
-      let moved = fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1)
-      guard moved >= 0 else { return fd }
-      close(fd)
-      return moved
+      ProcessGroupSpawn.signalGroup(pid, signal: sig)
     }
 
     // MARK: Reader & Wait threads
@@ -463,24 +382,17 @@
 
     private nonisolated static func waitLoop(pid: pid_t, handle: MacTerminalProcessHandle?) {
       // Wait WITHOUT reaping first (WNOWAIT) so our Mutex prevents PID-reuse races.
-      var siginfo = siginfo_t()
-      var waitIDStatus: Int32 = -1
-      while true {
-        waitIDStatus = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-        if waitIDStatus == 0 { break }
-        if errno == EINTR { continue }
-        break
-      }
+      let peek = ProcessGroupSpawn.waitForExitWithoutReaping(pid: pid)
 
       guard let handle else {
-        if waitIDStatus == 0 {
+        if peek == .exited {
           // The handle is gone, but the zombie must still be reaped; a signal must not leave it.
           _ = TerminalChildReaper.reap(pid: pid)
         }
         return
       }
 
-      if waitIDStatus != 0 {
+      if peek != .exited {
         // Leader could not be waited with WNOWAIT (e.g. ECHILD): never signal pid again.
         handle.state.withLock { s in
           s.lifecycle = .exited(exitCode: -1)
@@ -503,7 +415,8 @@
 
       let reaped = TerminalChildReaper.reap(pid: pid)
       // A failed `waitpid` (for example `ECHILD`) leaves `status` at 0, which must not read as success.
-      let exitCode = reaped.reaped == pid ? decodeExitCode(reaped.status) : -1
+      let exitCode =
+        reaped.reaped == pid ? ProcessGroupSpawn.decodeExitCode(reaped.status) : -1
 
       handle.state.withLock { s in
         s.lifecycle = .exited(exitCode: exitCode)
@@ -511,15 +424,6 @@
       }
       handle.wakeReader()
       handle.finishIfReady()
-    }
-
-    private nonisolated static func decodeExitCode(_ status: Int32) -> Int32 {
-      // Standard POSIX wait status decoding.
-      let signal = status & 0x7F
-      if signal == 0 {
-        return (status >> 8) & 0xFF
-      }
-      return 128 + signal
     }
 
     private func wakeReader() {

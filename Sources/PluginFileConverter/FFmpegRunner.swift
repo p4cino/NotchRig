@@ -1,4 +1,5 @@
 import Foundation
+import ProcessSpawn
 import Synchronization
 
 #if canImport(Darwin)
@@ -217,84 +218,55 @@ public final class FFmpegRunner: Sendable {
       active.withLock { $0[token] = nil }
     }
 
-    var stderrPipe: [Int32] = [-1, -1]
-    guard pipe(&stderrPipe) == 0 else {
+    let stderrPipe: PipePair
+    do {
+      stderrPipe = try ProcessGroupSpawn.makePipe()
+    } catch {
       throw ConversionError.conversionFailed("Could not create stderr pipe.")
     }
-    let readFD = stderrPipe[0]
-    let writeFD = stderrPipe[1]
-    // `pipe2(O_CLOEXEC)` does not exist on Darwin, so this cannot be atomic: for a moment another
-    // thread that forks could inherit the pipe. On Darwin, `POSIX_SPAWN_CLOEXEC_DEFAULT` below
-    // closes that gap for every child this runner starts (it gets only the descriptors the file
-    // actions name), and a macOS test proves that an inheritable descriptor of this process does
-    // not leak. The Glibc branch does not set that flag, so there the narrowed window remains.
-    for descriptor in [readFD, writeFD] {
-      _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
-    }
-
-    var fileActions: posix_spawn_file_actions_t? = Self.makeFileActions()
-    posix_spawn_file_actions_init(&fileActions)
-    defer { posix_spawn_file_actions_destroy(&fileActions) }
-
-    posix_spawn_file_actions_addopen(&fileActions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-    posix_spawn_file_actions_addopen(&fileActions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
-    posix_spawn_file_actions_adddup2(&fileActions, writeFD, STDERR_FILENO)
-    posix_spawn_file_actions_addclose(&fileActions, readFD)
-    posix_spawn_file_actions_addclose(&fileActions, writeFD)
-
-    var attr: posix_spawnattr_t? = Self.makeSpawnAttr()
-    posix_spawnattr_init(&attr)
-    defer { posix_spawnattr_destroy(&attr) }
-
-    #if canImport(Darwin)
-      var flags: Int16 = Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT)
-    #else
-      var flags: Int16 = Int16(POSIX_SPAWN_SETPGROUP)
-    #endif
-    posix_spawnattr_setflags(&attr, flags)
-    posix_spawnattr_setpgroup(&attr, 0)
-
-    let argvStrings = [executable] + arguments
-    let envStrings = ["LC_ALL=C.UTF-8"]
-
-    let argvPointers: [UnsafeMutablePointer<CChar>?] = argvStrings.map { strdup($0) } + [nil]
-    let envPointers: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) } + [nil]
-    defer {
-      for ptr in argvPointers { free(ptr) }
-      for ptr in envPointers { free(ptr) }
-    }
+    let readFD = stderrPipe.readFD
+    let writeFD = stderrPipe.writeFD
 
     // Check cancellation right before spawning and store PID under lock to eliminate races.
     let spawnResult: Result<pid_t, any Error> = active.withLock { table in
       if table[token]?.isCancelled == true {
-        close(readFD)
-        close(writeFD)
+        stderrPipe.closeBoth()
         return .failure(CancellationError())
       }
 
-      var pid: pid_t = 0
-      let rc = posix_spawn(&pid, executable, &fileActions, &attr, argvPointers, envPointers)
-      if rc != 0 {
-        close(readFD)
-        close(writeFD)
+      do {
+        let pid = try ProcessGroupSpawn.spawn(
+          executablePath: executable,
+          arguments: arguments,
+          environment: ["LC_ALL=C.UTF-8"],
+          stderrFD: writeFD,
+          stdinDevNull: true,
+          stdoutDevNull: true,
+          closeFDs: [readFD, writeFD]
+        )
+        table[token]?.pid = pid
+        if table[token]?.isCancelled == true {
+          ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
+        }
+        return .success(pid)
+      } catch ProcessSpawnError.spawnFailed(let rc) {
+        stderrPipe.closeBoth()
         return .failure(
           ConversionError.conversionFailed("Failed to launch process (errno \(rc))."))
+      } catch {
+        stderrPipe.closeBoth()
+        return .failure(
+          ConversionError.conversionFailed("Failed to launch process."))
       }
-
-      table[token]?.pid = pid
-      if table[token]?.isCancelled == true {
-        kill(-pid, SIGKILL)
-      }
-      return .success(pid)
     }
 
     let pid = try spawnResult.get()
     // Parent closes write end immediately so read() receives EOF when child exits.
-    close(writeFD)
+    stderrPipe.closeWrite()
 
     // Drain stderr completely while capping retained bytes to avoid deadlocking on a full pipe.
     let capturedStderr = Self.drainPipe(fd: readFD, maxBytes: Self.maxCapturedStderrBytes)
-    close(readFD)
+    stderrPipe.closeRead()
 
     // Wait without reaping first so cancelAll() cannot signal a reused PID/PGID.
     // Only EINTR is retried; every other failure is handled explicitly below.
@@ -314,7 +286,9 @@ public final class FFmpegRunner: Sendable {
       // wait returns, and report the failure.
       waitErrno = errnoValue
       active.withLock { table in
-        if table[token]?.hasExited == false { kill(-pid, SIGKILL) }
+        if table[token]?.hasExited == false {
+          ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
+        }
       }
     }
 
@@ -323,14 +297,8 @@ public final class FFmpegRunner: Sendable {
       return table[token]?.isCancelled == true
     }
 
-    var rawStatus: Int32 = 0
-    var reapedPID: pid_t = -1
-    if waitErrno != ECHILD {
-      while true {
-        reapedPID = waitpid(pid, &rawStatus, 0)
-        if reapedPID >= 0 || errno != EINTR { break }
-      }
-    }
+    let reaped =
+      waitErrno == ECHILD ? (reaped: pid_t(-1), status: Int32(0)) : ProcessGroupSpawn.reap(pid: pid)
 
     if wasCancelled {
       throw CancellationError()
@@ -339,11 +307,11 @@ public final class FFmpegRunner: Sendable {
       throw ConversionError.conversionFailed(
         "Could not wait for ffmpeg to finish (errno \(waitErrno)).")
     }
-    if reapedPID != pid {
+    if reaped.reaped != pid {
       throw ConversionError.conversionFailed("Could not collect the ffmpeg exit status.")
     }
 
-    let exitCode = Self.decodeExitCode(rawStatus)
+    let exitCode = ProcessGroupSpawn.decodeExitCode(reaped.status)
     return (exitCode, capturedStderr.trimmingCharacters(in: .whitespacesAndNewlines))
   }
 
@@ -366,30 +334,6 @@ public final class FFmpegRunner: Sendable {
       }
     }
     return String(decoding: retained, as: UTF8.self)
-  }
-
-  private static func decodeExitCode(_ status: Int32) -> Int32 {
-    let signal = status & 0x7F
-    if signal == 0 {
-      return (status >> 8) & 0xFF
-    }
-    return 128 + signal
-  }
-
-  private static func makeFileActions() -> posix_spawn_file_actions_t? {
-    #if canImport(Darwin)
-      return nil
-    #else
-      return posix_spawn_file_actions_t()
-    #endif
-  }
-
-  private static func makeSpawnAttr() -> posix_spawnattr_t? {
-    #if canImport(Darwin)
-      return nil
-    #else
-      return posix_spawnattr_t()
-    #endif
   }
 }
 

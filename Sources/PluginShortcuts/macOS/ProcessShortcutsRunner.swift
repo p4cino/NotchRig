@@ -1,6 +1,7 @@
 #if os(macOS)
   import Darwin
   import Foundation
+  import ProcessSpawn
   import Synchronization
 
   /// Runs `/usr/bin/shortcuts` directly via `posix_spawn` with `POSIX_SPAWN_SETPGROUP`
@@ -93,11 +94,7 @@
       }
 
       private static func killProcessGroup(_ pid: pid_t) {
-        guard pid > 0 else { return }
-        // Ignore ESRCH if the process group has already exited.
-        if kill(-pid, SIGKILL) != 0 && errno != ESRCH {
-          _ = kill(pid, SIGKILL)
-        }
+        ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
       }
     }
 
@@ -206,60 +203,20 @@
           exitCode: -1, stdout: Data(), stderr: Data(), wasCancelled: false, binaryMissing: true)
       }
 
-      var stdoutPipe: [Int32] = [-1, -1]
-      var stderrPipe: [Int32] = [-1, -1]
-      guard pipe(&stdoutPipe) == 0 else {
+      let stdoutPipe: PipePair
+      let stderrPipe: PipePair
+      do {
+        stdoutPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
         return SpawnOutcome(
           exitCode: -1, stdout: Data(), stderr: Data(), wasCancelled: false, binaryMissing: false)
       }
-      guard pipe(&stderrPipe) == 0 else {
-        close(stdoutPipe[0])
-        close(stdoutPipe[1])
+      do {
+        stderrPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
+        stdoutPipe.closeBoth()
         return SpawnOutcome(
           exitCode: -1, stdout: Data(), stderr: Data(), wasCancelled: false, binaryMissing: false)
-      }
-
-      // `pipe2(O_CLOEXEC)` does not exist on Darwin, so `pipe()` + `fcntl(FD_CLOEXEC)` cannot be
-      // made atomic: for a few instructions another thread that forks could inherit these ends.
-      // `POSIX_SPAWN_CLOEXEC_DEFAULT` below closes that gap for every child this runner starts
-      // (the child gets only the descriptors the file actions name), and a test proves that an
-      // inheritable descriptor of this process does not reach the child.
-      let devNull = open("/dev/null", O_RDONLY | O_CLOEXEC)
-      _ = fcntl(stdoutPipe[0], F_SETFD, FD_CLOEXEC)
-      _ = fcntl(stdoutPipe[1], F_SETFD, FD_CLOEXEC)
-      _ = fcntl(stderrPipe[0], F_SETFD, FD_CLOEXEC)
-      _ = fcntl(stderrPipe[1], F_SETFD, FD_CLOEXEC)
-
-      var fileActions: posix_spawn_file_actions_t?
-      posix_spawn_file_actions_init(&fileActions)
-      defer { posix_spawn_file_actions_destroy(&fileActions) }
-
-      if devNull >= 0 {
-        posix_spawn_file_actions_adddup2(&fileActions, devNull, STDIN_FILENO)
-        posix_spawn_file_actions_addclose(&fileActions, devNull)
-      }
-      posix_spawn_file_actions_adddup2(&fileActions, stdoutPipe[1], STDOUT_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, stderrPipe[1], STDERR_FILENO)
-      posix_spawn_file_actions_addclose(&fileActions, stdoutPipe[0])
-      posix_spawn_file_actions_addclose(&fileActions, stdoutPipe[1])
-      posix_spawn_file_actions_addclose(&fileActions, stderrPipe[0])
-      posix_spawn_file_actions_addclose(&fileActions, stderrPipe[1])
-
-      var spawnAttr: posix_spawnattr_t?
-      posix_spawnattr_init(&spawnAttr)
-      defer { posix_spawnattr_destroy(&spawnAttr) }
-      // Put the child in its own process group (pgroup = 0 -> pgid == child pid) and avoid
-      // inheriting unrelated parent descriptors from concurrent spawns.
-      posix_spawnattr_setflags(
-        &spawnAttr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
-      posix_spawnattr_setpgroup(&spawnAttr, 0)
-
-      let argvStrings = [executablePath] + arguments
-      let cArgs: [UnsafeMutablePointer<CChar>?] = argvStrings.map { strdup($0) } + [nil]
-      defer {
-        for ptr in cArgs {
-          if let ptr { free(ptr) }
-        }
       }
 
       var envStrings: [String] = ["LC_ALL=C.UTF-8"]
@@ -269,40 +226,50 @@
           envStrings.append("\(key)=\(value)")
         }
       }
-      let cEnv: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) } + [nil]
-      defer {
-        for ptr in cEnv {
-          if let ptr { free(ptr) }
-        }
-      }
 
-      var pid: pid_t = 0
-      let spawnStatus = executablePath.withCString { pathPtr in
-        posix_spawn(&pid, pathPtr, &fileActions, &spawnAttr, cArgs, cEnv)
-      }
-
-      // Close parent's copies of child pipe ends and /dev/null.
-      if devNull >= 0 { close(devNull) }
-      close(stdoutPipe[1])
-      close(stderrPipe[1])
-
-      guard spawnStatus == 0, pid > 0 else {
-        close(stdoutPipe[0])
-        close(stderrPipe[0])
+      let pid: pid_t
+      do {
+        pid = try ProcessGroupSpawn.spawn(
+          executablePath: executablePath,
+          arguments: arguments,
+          environment: envStrings,
+          stdoutFD: stdoutPipe.writeFD,
+          stderrFD: stderrPipe.writeFD,
+          stdinDevNull: true,
+          closeFDs: [stdoutPipe.readFD, stdoutPipe.writeFD, stderrPipe.readFD, stderrPipe.writeFD]
+        )
+      } catch ProcessSpawnError.spawnFailed(let errnoCode) {
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
         handle.markReaped()
         return SpawnOutcome(
           exitCode: -1,
           stdout: Data(),
           stderr: Data(),
           wasCancelled: handle.wasCancelled,
-          binaryMissing: spawnStatus == ENOENT
+          binaryMissing: errnoCode == ENOENT
+        )
+      } catch {
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
+        handle.markReaped()
+        return SpawnOutcome(
+          exitCode: -1,
+          stdout: Data(),
+          stderr: Data(),
+          wasCancelled: handle.wasCancelled,
+          binaryMissing: false
         )
       }
 
+      // Close parent's copies of child pipe ends.
+      stdoutPipe.closeWrite()
+      stderrPipe.closeWrite()
+
       handle.didSpawn(pid: pid)
 
-      let stdoutReadFD = stdoutPipe[0]
-      let stderrReadFD = stderrPipe[0]
+      let stdoutReadFD = stdoutPipe.readFD
+      let stderrReadFD = stderrPipe.readFD
       let stdoutBox = DataCollector()
       let stderrBox = DataCollector()
       let group = DispatchGroup()
@@ -342,24 +309,15 @@
       }
       handle.markReaped()
 
-      var waitStatus: Int32 = 0
-      var waitResult: pid_t = -1
-      if waitErrno != ECHILD {
-        repeat {
-          waitResult = waitpid(pid, &waitStatus, 0)
-        } while waitResult == -1 && errno == EINTR
-      }
+      let reaped =
+        waitErrno == ECHILD
+        ? (reaped: pid_t(-1), status: Int32(0)) : ProcessGroupSpawn.reap(pid: pid)
 
       group.wait()
 
       let exitCode: Int32
-      if waitResult == pid && waitErrno == nil {
-        let exited = (waitStatus & 0x7F) == 0
-        if exited {
-          exitCode = (waitStatus >> 8) & 0xFF
-        } else {
-          exitCode = 128 + (waitStatus & 0x7F)
-        }
+      if reaped.reaped == pid && waitErrno == nil {
+        exitCode = ProcessGroupSpawn.decodeExitCode(reaped.status)
       } else {
         exitCode = -1
       }
