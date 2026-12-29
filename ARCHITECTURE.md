@@ -236,8 +236,9 @@ decode so that it is not repeated. `body` only reads the cache; a `.task(id:)` d
 and touches entries. While the thumbnail is missing, still decoding, or undecodable, the view shows
 the SF Symbol, so nothing waits on a cover. `MediaCoordinator.loadActiveArtworkIfNeeded()` fetches
 the cover of the active, playing source once per track (`Attachment.attemptedArtwork` is cleared on
-a track change and by `refresh(_:)`, so there is no retry loop) and `loadArtwork` asks the provider
-without prompting (`automationAccess(askingUser: false)`).
+a track change and by `refresh(_:)`, so there is no retry loop). A cover that only the player can
+hand over (Apple Music) is requested with `automationAccess(askingUser: false)`, so it never
+prompts; Spotify's comes from its URL.
 
 **Compact audio visualizer (`PLG-MEDIA-09`, PR #135).** `LiveActivity.Content.audioVisualizer(AudioVisualizerSpec)`
 (`barCount` clamped to `3...8`, default `5`) supports `.live(channelKey:)` (backed by lock-free
@@ -325,8 +326,8 @@ results `ScrollView` so animations stay strictly inside the notch (PRs #132–#1
 `ScrollOverflow.estimatedTabBar` (about `34 + 7.2 × characters` points per tab, a `538 pt` visible
 width and the selected tab centred) and passed as `initialOverflow`, so the edges that hide
 content are faded from the first frame instead of after the first scroll measurement. Later changes come from
-`onScrollGeometryChange` and animate over `0.15 s` only after that first measurement (not at all
-under Reduce Motion); the earlier `.animation(..., value: overflow)` modifier, which delayed the fade,
+`onScrollGeometryChange` and animate over `0.15 s` only once the bar has settled (after the first
+measurement and one main-actor turn; never under Reduce Motion); the earlier `.animation(..., value: overflow)` modifier, which delayed the fade,
 is gone. Until the first geometry has arrived (and one more main-actor turn has passed) the bar
 snaps without animation to the selected tab with `scrollTo(_, anchor: .center)`, so the active tab is
 already centred when the notch opens. After that, a selection change scrolls the new tab to the centre

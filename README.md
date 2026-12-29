@@ -205,7 +205,7 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   look at it and uses public APIs only. A **Thermal Pressure** footer shows the macOS thermal state
   (Nominal, Fair, Serious or Critical), which the system announces itself, so nothing is polled. It is
   pressure only, never a temperature or a fan speed. An optional alert (off by default) puts Serious
-  or Critical in the notch for as long as it lasts, with a *Dismiss* button.
+  or Critical in the notch, with a *Dismiss* button.
 - **Hardware Alerts plugin**: tells you when the charger cannot keep up with what the Mac draws, or
   when a USB device connects at a lower speed than the same model did before. It cannot judge a
   device it has never seen at full speed.
