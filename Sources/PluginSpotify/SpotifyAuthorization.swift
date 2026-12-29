@@ -1,4 +1,5 @@
 import Foundation
+import OAuthLoopback
 
 /// One attempt to sign in with the Authorization Code flow with PKCE (RFC 7636).
 ///
@@ -63,7 +64,7 @@ struct SpotifyAuthorization: Sendable {
     guard !state.isEmpty,
       let receivedState = Self.uniqueValue("state", in: Self.items(of: callback)).value
     else { return false }
-    return Self.constantTimeEquals(receivedState, state)
+    return OAuthEncoding.constantTimeEquals(receivedState, state)
   }
 
   /// Extracts the authorization code from the redirect.
@@ -109,18 +110,7 @@ struct SpotifyAuthorization: Sendable {
   }
 
   func codeChallenge(sha256: (Data) -> Data) -> String {
-    Self.base64URL(sha256(Data(verifier.utf8)))
-  }
-
-  private static func constantTimeEquals(_ lhs: String, _ rhs: String) -> Bool {
-    let left = Array(lhs.utf8)
-    let right = Array(rhs.utf8)
-    guard left.count == right.count else { return false }
-    var diff: UInt8 = 0
-    for (a, b) in zip(left, right) {
-      diff |= a ^ b
-    }
-    return diff == 0
+    OAuthEncoding.base64URL(sha256(Data(verifier.utf8)))
   }
 
   /// Unpadded base64url of `byteCount` random bytes: only unreserved characters (RFC 7636), and
@@ -132,14 +122,11 @@ struct SpotifyAuthorization: Sendable {
     guard bytes.count == byteCount, bytes.contains(where: { $0 != 0 }) else {
       throw SpotifyError.randomUnavailable
     }
-    return base64URL(Data(bytes))
+    return OAuthEncoding.base64URL(bytes)
   }
 
   static func base64URL(_ data: Data) -> String {
-    data.base64EncodedString()
-      .replacingOccurrences(of: "+", with: "-")
-      .replacingOccurrences(of: "/", with: "_")
-      .replacingOccurrences(of: "=", with: "")
+    OAuthEncoding.base64URL(data)
   }
 }
 
@@ -151,15 +138,11 @@ extension SpotifyAuthorization: CustomStringConvertible, CustomDebugStringConver
   var debugDescription: String { description }
 }
 
-#if canImport(CryptoKit)
-  import CryptoKit
-
-  extension SpotifyAuthorization {
-    func authorizationURL() -> URL? {
-      authorizationURL { Data(SHA256.hash(data: $0)) }
-    }
+extension SpotifyAuthorization {
+  func authorizationURL() -> URL? {
+    authorizationURL(sha256: OAuthSHA256.hash)
   }
-#endif
+}
 
 /// Cryptographically secure random bytes for the PKCE verifier and the `state`.
 ///
