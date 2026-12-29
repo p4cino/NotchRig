@@ -332,7 +332,8 @@ final class PerAppAudioModel {
     // A duplex or composite output can never host a tap. Each attempt still creates a real process
     // tap before failing, so retrying on every process-list change and every slider tick churned
     // taps on AirPods and USB headsets. Wait for a route change before trying again.
-    unsupportedRetryAfter = unsupportedSeen ? clock.now().addingTimeInterval(Self.unsupportedRetryDelay) : nil
+    unsupportedRetryAfter =
+      unsupportedSeen ? clock.now().addingTimeInterval(Self.unsupportedRetryDelay) : nil
     publishExclusionsIfChanged()
   }
 

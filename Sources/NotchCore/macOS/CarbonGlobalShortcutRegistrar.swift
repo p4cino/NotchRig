@@ -2,7 +2,7 @@
   import Carbon.HIToolbox
   import Foundation
   import Synchronization
-import NotchPluginSDK
+  import NotchPluginSDK
 
   /// Global shortcut registrar backed by Carbon `RegisterEventHotKey`.
   ///

@@ -525,11 +525,12 @@ final class VoiceCaptureModel {
       request: { [permissions] in await permissions.requestReminders() },
       denied: .remindersDenied,
       success: "Added reminder: \(intent.title)",
-      generation: expected
-    ) {
-      try await self.eventKit.createReminder(
-        title: intent.title, notes: intent.notes, dueDate: intent.date)
-    }
+      generation: expected,
+      write: {
+        try await self.eventKit.createReminder(
+          title: intent.title, notes: intent.notes, dueDate: intent.date)
+      }
+    )
   }
 
   private func executeCalendarEvent(_ intent: VoiceIntent, generation expected: Int) async {
@@ -543,16 +544,17 @@ final class VoiceCaptureModel {
       request: { [permissions] in await permissions.requestCalendars() },
       denied: .calendarsDenied,
       success: "Added event: \(intent.title)",
-      generation: expected
-    ) {
-      try await self.eventKit.createCalendarEvent(
-        title: intent.title,
-        notes: intent.notes,
-        startDate: start,
-        endDate: end,
-        isAllDay: intent.isAllDay
-      )
-    }
+      generation: expected,
+      write: {
+        try await self.eventKit.createCalendarEvent(
+          title: intent.title,
+          notes: intent.notes,
+          startDate: start,
+          endDate: end,
+          isAllDay: intent.isAllDay
+        )
+      }
+    )
   }
 
   /// Requests access, runs one EventKit write and reports the outcome.

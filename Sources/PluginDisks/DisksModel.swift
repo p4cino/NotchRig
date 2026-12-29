@@ -54,7 +54,6 @@ final class DisksModel {
     let expiry: Task<Void, Never>
   }
 
-
   init(
     context: PluginContext,
     source: any DiskSource,
