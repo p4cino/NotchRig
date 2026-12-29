@@ -24,7 +24,8 @@ public final class YouTubeMusicPlugin: NotchPlugin {
     category: .media,
     systemImage: "play.circle",
     isEnabledByDefault: true,
-    permissions: [.automation]
+    permissions: [.automation],
+    tabGroup: .music
   )
 
   private static let spotifySourceID = MediaSource.ID("spotify")

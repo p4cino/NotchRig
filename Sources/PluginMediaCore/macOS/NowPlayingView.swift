@@ -10,10 +10,20 @@
 
     private let media: MediaCoordinator
     private let home: MediaSource.ID
+    private let usesCoordinatorStatusView: Bool
     private let queueStatus: QueueStatus
 
-    /// Source picked in the switcher. It may disappear, because its plugin can be disabled.
-    @State private var selection: MediaSource.ID?
+    private init(
+      media: MediaCoordinator,
+      home: MediaSource.ID,
+      usesCoordinatorStatusView: Bool,
+      queueStatus: QueueStatus
+    ) {
+      self.media = media
+      self.home = home
+      self.usesCoordinatorStatusView = usesCoordinatorStatusView
+      self.queueStatus = queueStatus
+    }
 
     /// - Parameters:
     ///   - home: The source of the plugin whose tab this is.
@@ -24,13 +34,19 @@
       home: MediaSource.ID,
       @ViewBuilder queueStatus: () -> QueueStatus
     ) {
-      self.media = media
-      self.home = home
-      self.queueStatus = queueStatus()
+      self.init(
+        media: media,
+        home: home,
+        usesCoordinatorStatusView: false,
+        queueStatus: queueStatus()
+      )
     }
 
     public var body: some View {
-      if let session = selection.flatMap(media.session) ?? media.session(home) {
+      if let session = media.activeSource.flatMap(media.session)
+        ?? media.session(home)
+        ?? media.sessions.first
+      {
         VStack(alignment: .leading, spacing: 6) {
           HStack(spacing: 16) {
             ArtworkView(data: session.artwork, size: Self.artworkSize)
@@ -45,8 +61,10 @@
           if !session.upNext.isEmpty {
             UpNextList(tracks: session.upNext)
           }
-          if session.id == home {
+          if !usesCoordinatorStatusView && session.id == home {
             queueStatus
+          } else if usesCoordinatorStatusView, let statusView = media.statusView(for: session.id) {
+            statusView
           }
         }
         .task(id: session.id) { media.refresh(session.id) }
@@ -66,7 +84,6 @@
         selection: Binding {
           selected
         } set: {
-          selection = $0
           media.select($0)
         }
       ) {
@@ -156,7 +173,12 @@
   extension NowPlayingView where QueueStatus == EmptyView {
     /// - Parameter home: The source of the plugin whose tab this is.
     public init(media: MediaCoordinator, home: MediaSource.ID) {
-      self.init(media: media, home: home) { EmptyView() }
+      self.init(
+        media: media,
+        home: home,
+        usesCoordinatorStatusView: true,
+        queueStatus: EmptyView()
+      )
     }
   }
 

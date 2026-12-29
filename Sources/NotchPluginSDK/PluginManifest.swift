@@ -68,6 +68,26 @@ public enum PluginCategory: String, CaseIterable, Codable, Sendable {
   case system
 }
 
+/// Describes a shared expanded-notch tab that groups related plugins together.
+public struct PluginTabGroup: Hashable, Codable, Sendable {
+  /// Stable reverse-DNS identifier for the tab group.
+  public let id: String
+  /// Full display name of the shared tab.
+  public let name: String
+  /// Compact tab label where space is tight. Same as ``name`` unless set explicitly.
+  public let shortName: String
+  /// SF Symbol name representing the shared tab.
+  public let systemImage: String
+
+  /// Creates a tab group descriptor.
+  public init(id: String, name: String, shortName: String? = nil, systemImage: String) {
+    self.id = id
+    self.name = name
+    self.shortName = shortName ?? name
+    self.systemImage = systemImage
+  }
+}
+
 /// Static description of a plugin, readable without creating an instance of it.
 public struct PluginManifest: Identifiable, Hashable, Sendable {
   /// Stable reverse-DNS identifier for the plugin.
@@ -87,6 +107,8 @@ public struct PluginManifest: Identifiable, Hashable, Sendable {
   public let isEnabledByDefault: Bool
   /// Every permission the plugin may ever ask for. Undeclared permissions are refused.
   public let permissions: Set<PluginPermission>
+  /// Optional tab group merging this plugin with peers sharing the same ``PluginTabGroup/id``.
+  public let tabGroup: PluginTabGroup?
 
   /// Creates a plugin manifest.
   public init(
@@ -97,7 +119,8 @@ public struct PluginManifest: Identifiable, Hashable, Sendable {
     category: PluginCategory,
     systemImage: String,
     isEnabledByDefault: Bool = true,
-    permissions: Set<PluginPermission> = []
+    permissions: Set<PluginPermission> = [],
+    tabGroup: PluginTabGroup? = nil
   ) {
     self.id = id
     self.name = name
@@ -107,5 +130,6 @@ public struct PluginManifest: Identifiable, Hashable, Sendable {
     self.systemImage = systemImage
     self.isEnabledByDefault = isEnabledByDefault
     self.permissions = permissions
+    self.tabGroup = tabGroup
   }
 }
