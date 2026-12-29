@@ -54,6 +54,7 @@ final class LyricsModel {
   @ObservationIgnored private let client: LRCLIBClient
   @ObservationIgnored private let cache: LyricsCache
   @ObservationIgnored private let clock: MediaClock
+  @ObservationIgnored private let hostGlass: @MainActor () -> LyricsHostGlass
   @ObservationIgnored private var windowHooks: (any LyricsWindowHooks)?
   @ObservationIgnored private var observation: MediaObservation?
   @ObservationIgnored private var fetchTask: Task<Void, Never>?
@@ -67,7 +68,8 @@ final class LyricsModel {
     client: LRCLIBClient,
     cache: LyricsCache,
     clock: MediaClock,
-    windowHooks: (any LyricsWindowHooks)? = nil
+    windowHooks: (any LyricsWindowHooks)? = nil,
+    hostGlass: @escaping @MainActor () -> LyricsHostGlass = { LyricsHostGlass() }
   ) {
     self.media = media
     self.context = context
@@ -75,12 +77,16 @@ final class LyricsModel {
     self.cache = cache
     self.clock = clock
     self.windowHooks = windowHooks
+    self.hostGlass = hostGlass
     preferences = context.preference(forKey: Self.preferencesKey) ?? LyricsPreferences()
     refreshCommands()
     observation = MediaObservation(media: media) { [weak self] playback in
       self?.handlePlaybackChange(playback)
     }
   }
+
+  /// Read while a view is drawn, so a change of the host's setting redraws the overlays.
+  var glass: LyricsHostGlass { hostGlass() }
 
   var syncedLyrics: SyncedLyrics? {
     guard case .loaded(.synced(let synced)) = loadState else { return nil }

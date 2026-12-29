@@ -160,17 +160,20 @@
       case .liquidGlass:
         ZStack {
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+            .glassEffect(.regular.tint(.black.opacity(model.glass.tintOpacity)), in: .capsule)
           Capsule()
             .fill(
               LinearGradient(
-                colors: [.black.opacity(0.45), .black.opacity(0.25)],
+                colors: [
+                  .black.opacity(model.glass.scrimTopOpacity),
+                  .black.opacity(model.glass.scrimBottomOpacity),
+                ],
                 startPoint: .top,
                 endPoint: .bottom
               )
             )
           Capsule()
-            .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+            .strokeBorder(.white.opacity(model.glass.edgeOpacity), lineWidth: 1)
         }
       case .classicBlack:
         ZStack {

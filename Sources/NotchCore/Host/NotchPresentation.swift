@@ -21,6 +21,8 @@ public struct NotchPresentation: Hashable, Sendable {
   /// Frame of the visible notch inside `canvas`, in global coordinates.
   public let frame: CGRect
   public let surface: NotchSurface
+  /// How dark the glass surface is, `0...1`. Meaningless while `surface` is `.black`.
+  public let glassDarkness: Double
   public let cornerRadius: CGFloat
   /// `false` when the window continues the top edge of the display.
   public let roundsTopCorners: Bool
@@ -53,6 +55,7 @@ public struct NotchPresentation: Hashable, Sendable {
     // A compact notch is always black, since any other material would reveal the outline of the
     // camera housing.
     surface = settings.theme == .liquidGlass && !(isNotch && isCompact) ? .glass : .black
+    glassDarkness = NotchGlassStyle.clamped(settings.glassDarkness)
     cornerRadius =
       switch (isCompact, isNotch) {
       case (true, true): Self.compactNotchCornerRadius

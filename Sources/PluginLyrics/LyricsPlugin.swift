@@ -24,19 +24,22 @@ public final class LyricsPlugin: NotchPlugin {
   private let cacheDirectory: URL?
   private let clock: MediaClock
   private let makeWindowHooks: (@MainActor (LyricsModel) -> any LyricsWindowHooks)?
+  private let hostGlass: @MainActor () -> LyricsHostGlass
 
   init(
     media: MediaCoordinator,
     transport: any LyricsHTTPTransport,
     cacheDirectory: URL?,
     clock: MediaClock,
-    makeWindowHooks: (@MainActor (LyricsModel) -> any LyricsWindowHooks)? = nil
+    makeWindowHooks: (@MainActor (LyricsModel) -> any LyricsWindowHooks)? = nil,
+    hostGlass: @escaping @MainActor () -> LyricsHostGlass = { LyricsHostGlass() }
   ) {
     self.media = media
     self.transport = transport
     self.cacheDirectory = cacheDirectory
     self.clock = clock
     self.makeWindowHooks = makeWindowHooks
+    self.hostGlass = hostGlass
   }
 
   public func start(context: PluginContext) {
@@ -47,7 +50,8 @@ public final class LyricsPlugin: NotchPlugin {
       context: context,
       client: client,
       cache: cache,
-      clock: clock
+      clock: clock,
+      hostGlass: hostGlass
     )
     self.model = model
     if let makeWindowHooks {
@@ -61,8 +65,14 @@ public final class LyricsPlugin: NotchPlugin {
   }
 
   #if os(macOS)
-    /// - Parameter media: Shared by all media plugins.
-    public convenience init(media: MediaCoordinator) {
+    /// - Parameters:
+    ///   - media: Shared by all media plugins.
+    ///   - hostGlass: Mirrors the host's "Glass darkness" setting for the Liquid Glass overlays,
+    ///     without importing `NotchCore`.
+    public convenience init(
+      media: MediaCoordinator,
+      hostGlass: @escaping @MainActor () -> LyricsHostGlass = { LyricsHostGlass() }
+    ) {
       let cacheRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
         .appending(path: "NotchHub/PluginLyrics", directoryHint: .isDirectory)
       self.init(
@@ -70,7 +80,8 @@ public final class LyricsPlugin: NotchPlugin {
         transport: URLSessionLyricsTransport(),
         cacheDirectory: cacheRoot,
         clock: .system,
-        makeWindowHooks: { LyricsWindowCoordinator(model: $0) }
+        makeWindowHooks: { LyricsWindowCoordinator(model: $0) },
+        hostGlass: hostGlass
       )
     }
 

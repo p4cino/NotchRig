@@ -142,9 +142,12 @@
       case .liquidGlass:
         ZStack {
           Color.clear
-            .glassEffect(.regular.tint(.black.opacity(0.38)), in: Rectangle())
+            .glassEffect(.regular.tint(.black.opacity(model.glass.tintOpacity)), in: Rectangle())
           LinearGradient(
-            colors: [.black.opacity(0.55), .black.opacity(0.35)],
+            colors: [
+              .black.opacity(model.glass.scrimTopOpacity),
+              .black.opacity(model.glass.scrimBottomOpacity),
+            ],
             startPoint: .top,
             endPoint: .bottom
           )

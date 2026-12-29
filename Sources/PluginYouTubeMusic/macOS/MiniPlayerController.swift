@@ -102,11 +102,14 @@
       let panel: MiniPlayerPanel
       if let existingPanel = self.panel, let existingHosting = self.hostingView {
         panel = existingPanel
-        if existingHosting.rootView.surface != state.appearance.surface {
+        if existingHosting.rootView.surface != state.appearance.surface
+          || existingHosting.rootView.glass != state.appearance.glass
+        {
           existingHosting.rootView = MiniPlayerView(
             media: media,
             sourceID: sourceID,
-            surface: state.appearance.surface
+            surface: state.appearance.surface,
+            glass: state.appearance.glass
           )
         }
       } else {
@@ -115,7 +118,8 @@
           rootView: MiniPlayerView(
             media: media,
             sourceID: sourceID,
-            surface: state.appearance.surface
+            surface: state.appearance.surface,
+            glass: state.appearance.glass
           )
         )
         createdPanel.contentView = createdHosting
