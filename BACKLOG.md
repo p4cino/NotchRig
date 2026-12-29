@@ -42,7 +42,7 @@ Tylko okno, rejestr wtyczek, koordynacja aktywności, paleta komend, ustawienia 
 | CORE-06 | Własna kolejność priorytetów ustawiana przez użytkownika (PR [#107](https://github.com/p4cino/cmw-ai-apple/pull/107)): `NotchSettings.activityPriorityOrder`, `LiveActivityCoordinator` (tie-break po priorytecie krytycznym, Smart Context i poziomie priorytetu), UI w *Settings › General › Live Activities › Priority Order*; zweryfikowane lokalnie testami jednostkowymi (`CustomPriorityOrderTests`) | P1 | ✅ |
 | CORE-07 | Konfigurowalny globalny skrót palety, bez uprawnienia Accessibility | P1 | 🟡 |
 | CORE-08 | Uruchamianie przy logowaniu (`SMAppService`, [#24](https://github.com/p4cino/cmw-ai-apple/issues/24)) | P1 | 🟡 |
-| CORE-09 | Lokalizacja PL i EN (String Catalogs, PR [#110](https://github.com/p4cino/cmw-ai-apple/pull/110)): `Localizable.xcstrings` w `NotchCore` (143 klucze w tym PR, dziś 171) i `NotchHubApp` (11 kluczy), `defaultLocalization: "en"`, zasoby w `#if os(macOS)`, helpery `NotchStrings` / `AppStrings`; zweryfikowane przez `xcstringstool compile --dry-run`, `LocalizationCatalogTests` i sondę `Bundle(url:)` w `.app`. Nieuruchomione lokalnie: CI Linux `swift:6.2`. `Packaging/Info.plist.template` deklaruje już `CFBundleLocalizations` (`en`, `pl`; PR [#126](https://github.com/p4cino/cmw-ai-apple/pull/126), z testem zgodności z katalogiem tłumaczeń); nie uruchomiono podpisanego `.app` z systemem przełączonym na polski | P1 | 🟡 |
+| CORE-09 | Lokalizacja PL i EN (String Catalogs, PR [#110](https://github.com/p4cino/cmw-ai-apple/pull/110)): `Localizable.xcstrings` w `NotchCore` (143 klucze w tym PR, dziś 187) i `NotchHubApp` (11 kluczy), `defaultLocalization: "en"`, zasoby w `#if os(macOS)`, helpery `NotchStrings` / `AppStrings`; zweryfikowane przez `xcstringstool compile --dry-run`, `LocalizationCatalogTests` i sondę `Bundle(url:)` w `.app`. Nieuruchomione lokalnie: CI Linux `swift:6.2`. `Packaging/Info.plist.template` deklaruje już `CFBundleLocalizations` (`en`, `pl`; PR [#126](https://github.com/p4cino/cmw-ai-apple/pull/126), z testem zgodności z katalogiem tłumaczeń); nie uruchomiono podpisanego `.app` z systemem przełączonym na polski | P1 | 🟡 |
 | CORE-10 | Ukrywanie wybranych wtyczek w filtrze skupienia (PR [#112](https://github.com/p4cino/cmw-ai-apple/pull/112)). 🟡 Kod i testy gotowe: ukryta wtyczka traci zakładkę, komendy palety i niekrytyczne aktywności, aktywność krytyczna nadal się pokazuje; nic nie jest wyłączane ani zapisywane (tylko `NotchHub.focusPolicy` w pamięci), wybór obejmuje też wykryte wtyczki zewnętrzne. Metadane `Metadata.appintents` wyodrębniono i sprawdzono; nie próbowano w *System Settings › Focus* na Macu z włączonym Focusem | P2 | 🟡 |
 | CORE-11 | Onboarding: pierwsze uruchomienie i wybór wtyczek, bez próśb o uprawnienia (PR [#113](https://github.com/p4cino/cmw-ai-apple/pull/113)). 🟡 Kod i testy gotowe: okno z grupami wtyczek, presetami Default / Essentials / Minimal / Everything, `PluginRegistry.deferActivation()` (żadna wtyczka nie startuje przed *Done* lub *Skip*), wynik w `NotchSettings.onboardingStatus`, ponowne otwarcie w *Settings › General › Welcome*. Okno wyrenderowano tylko raz, na wtyczkach demo, w narzędziu do zrzutów (`docs/screenshots/onboarding.png`); nie widziano go przy prawdziwym pierwszym uruchomieniu (fokus okna aplikacji z paska menu, dłuższe wiersze wtyczek), a użytkownik po aktualizacji, który nigdy nie zmienił żadnego ustawienia ani przełącznika wtyczki, nie ma zapisu `core.settings` i zobaczy okno jeden raz | P2 | 🟡 |
 | CORE-12 | ⚠️ Spike: ekran z „kamerą-wyspą” Apple (MacBook Pro z PROLED, według źródła konkurenta od listopada 2026). Wstępny spike [`docs/spikes/camera-island-geometry.md`](docs/spikes/camera-island-geometry.md): **Wait for hardware / Defer** — na dostępnym Macu (`Mac17,8`, `MacBook Pro (16-inch, M5 Pro)`, zwykły notch Liquid Retina XDR) i w `MacOSX.sdk 27.3` brak sprzętu z kamerą-wyspą i brak nowych publicznych API poza `safeAreaInsets` / `auxiliaryTop*Area`; issue [#66](https://github.com/p4cino/cmw-ai-apple/issues/66) zostaje otwarte do pomiaru na prawdziwym sprzęcie (z przeglądu konkurencji) | P2 | ⬜ |
@@ -207,7 +207,7 @@ domyślnego. Może powstać najwyżej jako osobna, wyraźnie oznaczona wtyczka.
 | ID | Zadanie | Prio | Uprawnienia |
 | --- | --- | --- | --- |
 | PLG-SYS-01 | Monitor CPU, GPU, RAM, sieci i dysku. ✅ Kod i testy gotowe jako `PluginSystemMonitor` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): próbkowanie co 1 s tylko przy widocznym widoku, w tle co 5 s i tylko gdy włączona jest reguła alertu (domyślnie CPU 90% przez 60 s) | P2 | – |
-| PLG-SYS-02 | ⚠️ Spike: temperatury i wentylatory. ✅ Zakończony (PR [#134](https://github.com/p4cino/cmw-ai-apple/pull/134), [`docs/spikes/apple-silicon-thermals-fans.md`](docs/spikes/apple-silicon-thermals-fans.md)): **NO-GO** dla nieudokumentowanych temperatur rdzenia i RPM wentylatorów (`AppleSMC`, `IOHIDEventSystemClient`, `sudo powermetrics`) w domyślnych wbudowanych wtyczkach; **Scoped GO** dla sterowanego zdarzeniami `ProcessInfo.thermalState` (`0.0%` CPU w spoczynku); ewentualna ścieżka wyjścia przez zewnętrzny `.notchplugin`. Sonda na `Mac17,8` (`Apple M5 Pro`, `macOS 27.3.1` / `26C91`): `AppleSmartBattery` nie udostępnia `Temperature`, `VirtualTemperature` ani `kIOPSTemperatureKey`, a `IOPMCopyCPUPowerStatus` i `IOPMGetThermalWarningLevel` zwróciły `-536870160` (`kIOReturnNotFound`) | P3 | – |
+| PLG-SYS-02 | ⚠️ Spike: temperatury i wentylatory. ✅ Zakończony (PR [#134](https://github.com/p4cino/cmw-ai-apple/pull/134), [`docs/spikes/apple-silicon-thermals-fans.md`](docs/spikes/apple-silicon-thermals-fans.md)): **NO-GO** dla nieudokumentowanych temperatur rdzenia i RPM wentylatorów (`AppleSMC`, `IOHIDEventSystemClient`, `sudo powermetrics`) w domyślnych wbudowanych wtyczkach; **Scoped GO** zaimplementowany w PR [#138](https://github.com/p4cino/cmw-ai-apple/pull/138) (`b5c70c8`): sterowany zdarzeniami `ProcessInfo.processInfo.thermalState` w `PluginSystemMonitor` (`0%` odpytywania w spoczynku, `thermalAlertEnabled` domyślnie `false`, `SamplingPolicy` bez zmian, `syncCommands()`, kompaktowa stopka termiczna z jawną informacją `"no °C or fan RPM"`). Sonda na `Mac17,8` (`Apple M5 Pro`, `macOS 27.3.1` / `26C91`): `AppleSmartBattery` nie udostępnia `Temperature`, `VirtualTemperature` ani `kIOPSTemperatureKey`, a `IOPMCopyCPUPowerStatus` i `IOPMGetThermalWarningLevel` zwróciły `-536870160` (`kIOReturnNotFound`) | P3 | – |
 | PLG-SYS-03 | Bateria i połączenie urządzeń Bluetooth. ✅ Kod i testy gotowe jako `PluginBluetoothBattery` ([#37](https://github.com/p4cino/cmw-ai-apple/issues/37)): powiadomienie o połączeniu, poziomy baterii i jednorazowy alert niskiego poziomu. Poziom baterii tylko dla akcesoriów z publicznym wpisem HID, AirPods pokazują „Battery unavailable”. 🟡 Nie sprawdzono z prawdziwymi akcesoriami | P2 | Bluetooth |
 | PLG-SYS-04 | Podłączenie dysków i bezpieczne wysuwanie (PR [#115](https://github.com/p4cino/cmw-ai-apple/pull/115)). 🟡 Kod i testy gotowe jako `PluginDisks`: powiadomienie o podłączeniu, lista wolumenów, *Eject* bez wymuszania, bez uprawnień i bez odpytywania. Nie zamontowano ani nie wysunięto żadnego prawdziwego dysku, karty, obrazu ani udziału sieciowego | P2 | – |
 | PLG-SYS-05 | Ostrzeżenia sprzętowe. ✅ Kod i testy gotowe jako `PluginHardwareAlerts` ([#44](https://github.com/p4cino/cmw-ai-apple/issues/44)): ładowarka za słaba na obciążenie oraz łącze USB wolniejsze niż dotychczas najlepsze dla tego samego modelu. Nie wykrywa pierwszego wolnego połączenia ani degradacji Thunderbolt (brak wiarygodnego źródła w publicznym API). 🟡 Nie sprawdzono z prawdziwą ładowarką i USB | P2 | – |
@@ -276,21 +276,19 @@ konta, urządzenia ani ekranu (lista prób:
 
 ### Do decyzji (P2)
 
-- **Wspólny moduł procesów.** Pięć kopii `posix_spawn` + `waitid(WNOWAIT)` (konwerter, Skróty, Terminal,
-  whisper, `ExternalPluginProcessRunner`) obok `ProcessRunner` z `DevHubCore`. Hardening 1 naprawił wady
-  w każdej kopii; wyodrębnienie to osobna decyzja.
+- **Wspólny moduł procesów.** ✅ Rozwiązane w PR [#145](https://github.com/p4cino/cmw-ai-apple/pull/145) (`0a8660c`): wspólny moduł `Sources/ProcessSpawn/ProcessGroupSpawn.swift` zmigrowany na wszystkie 5 runnerów `posix_spawn` (`ExternalPluginProcessRunner`, `FFmpegRunner`, `MacTerminalProcessRunner`, `ProcessShortcutsRunner`, `WhisperProcessRunner`).
 - **Wspólny moduł Process Tap.** Trzy własne backendy (Waveform, Per-App Audio, Equalizer); żaden nie
-  uruchomił prawdziwego tapu, więc wspólny moduł warto robić dopiero po próbie na Macu.
+  uruchomił prawdziwego tapu, więc **odłożone do czasu weryfikacji na prawdziwym sprzęcie**.
 - **Wspólny detektor rozmowy.** `PluginEyeBreak`, `PluginEqualizer` i `PluginMeetingStatus` mają różnie
   działające detektory (flaga urządzenia na wejściu domyślnym; flaga zakresu wejścia ze strażnikiem
-  duplex; flagi per proces z debounce).
+  duplex; flagi per proces z debounce) — **odłożone do czasu weryfikacji na prawdziwym sprzęcie**.
 - **Spotify bez portu.** Czy panel Spotify przyjmie `http://127.0.0.1/callback`; jeśli nie, ustawienie
   stałego portu.
 - **Sekret klienta Google „Desktop app”.** Czy PKCE kończy się bez pola sekretu.
 - **Dropbox `sharing.read`.** Dodać zakres dla rzadkiego fallbacku `list_shared_links`, czy zostawić
   `forbidden`.
-- **Zbieżność PKCE.** Spotify i Cloud Upload mają osobne prymitywy (CryptoKit + `SecRandomCopyBytes`
-  kontra czysty Swift); wspólny jest tylko nasłuch przekierowania (`OAuthLoopback`).
+- **Zbieżność PKCE.** ✅ Rozwiązane w PR [#142](https://github.com/p4cino/cmw-ai-apple/pull/142) (`1ba2dae`): wspólne `OAuthPKCE`, FIPS 180-4 `OAuthSHA256` i `OAuthEncoding` w `Sources/OAuthLoopback/OAuthPKCE.swift`, używane przez `PluginCloudUpload` i `PluginSpotify`.
+- **Czas trwania timera głosowego.** ✅ Rozwiązane w PR [#144](https://github.com/p4cino/cmw-ai-apple/pull/144) (`df933c8`): `PluginVoiceCapture` → `VoiceCaptureWiring` → `PluginTimers` (PL + EN, ograniczenie `1...180`, bez zmiany zapisanego `focusMinutes`).
 
 ---
 
@@ -306,6 +304,19 @@ konta, urządzenia ani ekranu (lista prób:
 
 ---
 
+## Wave 2 (`#138`–`#145`)
+
+- **PR [#138](https://github.com/p4cino/cmw-ai-apple/pull/138) (`b5c70c8`, `PLG-SYS-02` Scoped GO):** sterowany zdarzeniami `ProcessInfo.processInfo.thermalState` w `PluginSystemMonitor` (`0%` odpytywania w spoczynku, `thermalAlertEnabled` domyślnie `false`, `SamplingPolicy` bez zmian, `syncCommands()`, kompaktowa stopka termiczna z jawną informacją `"no °C or fan RPM"`).
+- **PR [#139](https://github.com/p4cino/cmw-ai-apple/pull/139) (`210ff6c`):** miniatury okładek utworów (`LiveActivity.thumbnailData`, `LiveActivityIcon` `16 × 16 pt` dekoder poza głównym aktorem + cache LRU, `MediaCoordinator.loadActiveArtworkIfNeeded()` bez pętli ponowień i bez monitów Automation).
+- **PR [#140](https://github.com/p4cino/cmw-ai-apple/pull/140) (`2ed6aec`):** zanikanie krawędzi paska zakładek w klatce 0 (`ScrollOverflow.estimatedTabBar`, usunięto `.animation(..., value: overflow)`) oraz przeskok `ScrollViewReader` do aktywnej zakładki przy otwarciu.
+- **PR [#141](https://github.com/p4cino/cmw-ai-apple/pull/141) (`7dd948f`):** zwijane *Settings › Plugins* (`PluginSettingsExpansionState`, zwijane karty `Section` dla kategorii, jednopoziomowe `DisclosureGroup` per wtyczka, *Expand All / Collapse All*, `"No matching plugins."`, ciągi EN/PL).
+- **PR [#142](https://github.com/p4cino/cmw-ai-apple/pull/142) (`1ba2dae`):** wspólne `OAuthPKCE`, FIPS 180-4 `OAuthSHA256` i `OAuthEncoding` w `Sources/OAuthLoopback/OAuthPKCE.swift`, używane przez `PluginCloudUpload` i `PluginSpotify`.
+- **PR [#143](https://github.com/p4cino/cmw-ai-apple/pull/143) (`45df4fa`, `SDK-03`):** bezserwerowy katalog wtyczek społeczności w Git (`Catalog/plugins.json`, [`docs/COMMUNITY_CATALOG.md`](docs/COMMUNITY_CATALOG.md), `ExternalPluginCatalogLoader`, ręczny `ExternalPluginCatalogStore` + `URLSessionExternalPluginCatalogFetcher`, domyślnie zwinięty *Community Catalog* w *Settings › Plugins › External Plugins*).
+- **PR [#144](https://github.com/p4cino/cmw-ai-apple/pull/144) (`df933c8`):** wypowiadany czas trwania timera skupienia (`PluginVoiceCapture` → `VoiceCaptureWiring` → `PluginTimers`, PL + EN, ograniczenie `1...180`, nigdy nie zmienia zapisanego `focusMinutes`).
+- **PR [#145](https://github.com/p4cino/cmw-ai-apple/pull/145) (`0a8660c`):** wspólny moduł `Sources/ProcessSpawn/ProcessGroupSpawn.swift` zmigrowany na wszystkie 5 runnerów `posix_spawn` (`ExternalPluginProcessRunner`, `FFmpegRunner`, `MacTerminalProcessRunner`, `ProcessShortcutsRunner`, `WhisperProcessRunner`).
+
+---
+
 ## E8. Zewnętrzne wtyczki i dystrybucja
 
 | ID | Zadanie | Prio |
@@ -317,7 +328,7 @@ konta, urządzenia ani ekranu (lista prób:
 | DIST-05 | Aktualizacje przez Sparkle 2 z podpisem EdDSA, kanały Stable i Beta, bez profilowania systemu. 🟡 Zakładka *Updates* w ustawieniach; przed pierwszym wydaniem potrzebny sekret `SPARKLE_EDDSA_PRIVATE_KEY` | P1 |
 | SDK-01 | Stabilne, wersjonowane API `NotchPluginSDK 1.0.0` (od PR [#135](https://github.com/p4cino/cmw-ai-apple/pull/135): `1.1.0`, wstecznie zgodne z `1.0.0`) z dokumentacją DocC, `NotchPluginSDKVersion` i szablonem `Examples/SampleExternalPlugin/` ([#41](https://github.com/p4cino/cmw-ai-apple/issues/41), PR [#94](https://github.com/p4cino/cmw-ai-apple/pull/94)). ✅ Gotowe (`docs/EXTERNAL_PLUGINS.md`) | P1 |
 | SDK-02 | Ładowanie zewnętrznych wtyczek `.notchplugin` w osobnym procesie ([#41](https://github.com/p4cino/cmw-ai-apple/issues/41), PR [#94](https://github.com/p4cino/cmw-ai-apple/pull/94)). 🟡 Gotowe (`ExternalPluginDiscovery`, `TrustStore` z SHA-256, `WireProtocol`, `Supervisor`, `ExternalPluginProcessRunner` i UI *Trust & Enable…* w *Settings › Plugins*); zostaje ręczna próba GUI | P2 |
-| SDK-03 | Katalog wtyczek społeczności jako repozytorium Git, bez serwera | P3 |
+| SDK-03 | Katalog wtyczek społeczności jako repozytorium Git, bez serwera (PR [#143](https://github.com/p4cino/cmw-ai-apple/pull/143), `45df4fa`). 🟡 Kod i testy gotowe (`Catalog/plugins.json`, [`docs/COMMUNITY_CATALOG.md`](docs/COMMUNITY_CATALOG.md), `ExternalPluginCatalogLoader`, ręczny `ExternalPluginCatalogStore` + `URLSessionExternalPluginCatalogFetcher`, zwinięty domyślnie *Community Catalog* w *Settings › Plugins › External Plugins*); pobieranie HTTPS z GitHuba niezweryfikowane na żywo | P3 |
 
 Pipeline wydania (tag `v*`) jest gotowy, ale nie ma jeszcze żadnego wydania ani tagu, więc `brew
 install --cask` i pobranie `.dmg` nie działają. Bez 6 sekretów Developer ID buildy są podpisane ad-hoc

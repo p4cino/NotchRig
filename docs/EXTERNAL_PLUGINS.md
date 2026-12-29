@@ -26,7 +26,7 @@ Core types:
 - **`FileDropReceiver` / `FileDropOffer`**: Optional drag-and-drop capability for in-process
   plugins (including `requiresChooser` for irreversible or network-egress actions).
 - **`KeyValueStore`**: Minimal persistence protocol for small non-secret preferences.
-- **`NotchPluginSDKVersion`**: Semantic versioning value (`current == 1.0.0`), strict parser, and
+- **`NotchPluginSDKVersion`**: Semantic versioning value (`current == 1.1.0`), strict parser, and
   compatibility check.
 
 ---
@@ -230,3 +230,11 @@ Finally:
 3. Click **Trust & Enable…** on *Sample External Plugin* and confirm the SHA-256 digest.
 4. Expand the notch to view the *Sample* tab, or open the Command Palette and run
    *Sample Plugin: Increment Counter*.
+
+---
+
+## 7. Community Catalog
+
+The opt-in, serverless Git-based community plugin catalog (`Catalog/plugins.json`, manual-only
+refresh in *Settings › Plugins › External Plugins › Community Catalog*) is documented in
+[`docs/COMMUNITY_CATALOG.md`](COMMUNITY_CATALOG.md).

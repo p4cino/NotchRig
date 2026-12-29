@@ -4,7 +4,7 @@ Paste this block, then the task of the issue (for example from [`wave-3.md`](wav
 fresh thread per issue. One issue is one worktree from `origin/main`; never retarget a thread to
 another issue.
 
-It is rewritten after each wave with what the wave taught. Last updated after Wave 1 (PRs #128–#136).
+It is rewritten after each wave with what the wave taught. Last updated after Wave 2 (PRs #138–#145).
 
 ```text
 You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
@@ -82,8 +82,11 @@ RULES OF THE CODEBASE
 - A child process (a converter, a shortcut, a shell, a speech model) is started with `posix_spawn` in
   its own process group, never through a shell, and reaped in this order: `waitid(P_PID, ..., WEXITED |
   WNOWAIT)`, then the signal to the group under the lock, then `waitpid`. Three first reviews of
-  Waves 4 and 5 found a defect in this code (PID reuse, a pipe drain, a surviving grandchild), so start from
-  `PluginShortcuts`' `ProcessShortcutsRunner` instead of writing a new one.
+  Waves 4 and 5 found a defect in this code (PID reuse, a pipe drain, a surviving grandchild), so reuse
+  the shared `Sources/ProcessSpawn/ProcessGroupSpawn.swift` module (PR `#145`) instead of writing a new one.
+- For OAuth PKCE, FIPS 180-4 SHA-256, and URL-safe encoding, reuse
+  `Sources/OAuthLoopback/OAuthPKCE.swift` (`OAuthPKCE`, `OAuthSHA256`, `OAuthEncoding`; PR `#142`)
+  instead of re-implementing cryptographic helpers per plugin.
 - The expanded notch content area is fixed (`608 × 192 pt` on the built-in 16" notch display) and does
   not scroll your view automatically. Keep headers/action rows pinned at top and footers pinned at
   bottom, wrap scrollable content in `ScrollView(.vertical)`, constrain long text/URL rows with
