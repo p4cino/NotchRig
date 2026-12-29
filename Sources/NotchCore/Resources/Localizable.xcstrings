@@ -579,6 +579,23 @@
         }
       }
     },
+    "Community Catalog" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community Catalog"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katalog społeczności"
+          }
+        }
+      }
+    },
     "Configure" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1106,6 +1123,23 @@
         }
       }
     },
+    "Fetches Catalog/plugins.json from GitHub over HTTPS only when you click Refresh Catalog. Never auto-installs or auto-trusts binaries." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetches Catalog/plugins.json from GitHub over HTTPS only when you click Refresh Catalog. Never auto-installs or auto-trusts binaries."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobiera plik Catalog/plugins.json z GitHub przez HTTPS wyłącznie po kliknięciu Odśwież katalog. Nigdy nie instaluje ani nie ufa plikom binarnym automatycznie."
+          }
+        }
+      }
+    },
     "Focus Filters" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1310,6 +1344,57 @@
         }
       }
     },
+    "Installed · Re-approval Required" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · Re-approval Required"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstalowano · Wymagane ponowne zatwierdzenie"
+          }
+        }
+      }
+    },
+    "Installed · Trusted" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · Trusted"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstalowano · Zaufana"
+          }
+        }
+      }
+    },
+    "Installed · Untrusted" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · Untrusted"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstalowano · Niezaufana"
+          }
+        }
+      }
+    },
     "Keychain" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1408,6 +1493,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poziomy dźwięku na żywo"
+          }
+        }
+      }
+    },
+    "Loading catalog…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading catalog…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ładowanie katalogu…"
           }
         }
       }
@@ -1684,6 +1786,23 @@
         }
       }
     },
+    "No plugins listed in this catalog." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plugins listed in this catalog."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak wtyczek w tym katalogu."
+          }
+        }
+      }
+    },
     "No shortcut set" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1714,6 +1833,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brak"
+          }
+        }
+      }
+    },
+    "Not Installed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Installed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niezainstalowana"
           }
         }
       }
@@ -1850,6 +1986,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwórz folder wtyczek"
+          }
+        }
+      }
+    },
+    "Open Repository" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Repository"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz repozytorium"
           }
         }
       }
@@ -2211,6 +2364,23 @@
         }
       }
     },
+    "Refresh Catalog" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Catalog"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież katalog"
+          }
+        }
+      }
+    },
     "Reminders" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2258,6 +2428,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń %@ z kolejności priorytetów"
+          }
+        }
+      }
+    },
+    "Requires SDK %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requires SDK %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wymaga SDK %@"
           }
         }
       }
@@ -2360,6 +2547,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Działa w izolowanym procesie"
+          }
+        }
+      }
+    },
+    "SDK %@ compatible" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDK %@ compatible"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zgodna z SDK %@"
           }
         }
       }
@@ -2836,6 +3040,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niezaufana"
+          }
+        }
+      }
+    },
+    "Update %@ → %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update %@ → %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizacja %@ → %@"
           }
         }
       }
