@@ -36,7 +36,7 @@
     let provider: QuotaProviderID
 
     var body: some View {
-      if case .supported(let source, _, let caveat) = QuotaProviderCatalog.support(for: provider) {
+      if case .supported(let source, let caveat) = QuotaProviderCatalog.support(for: provider) {
         Text("Source: \(source). \(caveat)")
           .font(.caption)
           .foregroundStyle(.secondary)

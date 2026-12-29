@@ -1,6 +1,7 @@
 import Foundation
 
-/// Pure-Swift macOS ANSI virtual key codes for global shortcuts, matching `HIToolbox/Events.h`.
+/// Pure-Swift macOS ANSI virtual key codes for global shortcuts, matching
+/// `HIToolbox/Events.h`.
 public enum GlobalShortcutKey {
   public static let a: UInt32 = 0
   public static let s: UInt32 = 1
@@ -185,7 +186,7 @@ public enum GlobalShortcutValidationError: Error, Equatable, Sendable {
   case reservedSystemShortcut
 }
 
-/// User-configurable key combination for a global shortcut.
+/// User-configurable key combination for an optional global shortcut.
 public struct GlobalShortcut: Hashable, Codable, Sendable {
   /// Modifier flags stored as a compact 4-bit mask matching macOS shortcut ordering.
   public struct Modifiers: OptionSet, Hashable, Codable, Sendable {
@@ -222,6 +223,12 @@ public struct GlobalShortcut: Hashable, Codable, Sendable {
   /// Recommended Command Palette shortcut (`⌥⇧Space`), avoiding Spotlight and Voice Capture.
   public static let recommendedCommandPalette = Self(
     keyCode: GlobalShortcutKey.space,
+    modifiers: [.option, .shift]
+  )
+
+  /// Recommended Microphone Mute shortcut (`⌥⇧M`), distinct from `⌥⇧Space`, `⌥⇧L`, and `⌥Space`.
+  public static let recommended = Self(
+    keyCode: GlobalShortcutKey.m,
     modifiers: [.option, .shift]
   )
 
@@ -274,4 +281,43 @@ public struct GlobalShortcut: Hashable, Codable, Sendable {
     parts.append(GlobalShortcutKey.labels[keyCode]?.spoken ?? "Key \(keyCode)")
     return parts.joined(separator: " ")
   }
+}
+
+/// Failure returned by a `GlobalHotkeyRegistrar` when registering a shortcut.
+public enum GlobalHotkeyError: Error, Equatable, Sendable {
+  /// The shortcut failed validation and was not sent to the OS.
+  case invalidShortcut
+  /// The OS rejected the shortcut (commonly because another app or system feature owns it).
+  case conflict(osStatus: Int32)
+  /// Global shortcut registration is unavailable in the current environment.
+  case unavailable
+}
+
+/// Platform abstraction for registering an optional global shortcut without Accessibility
+/// permission.
+@MainActor
+public protocol GlobalHotkeyRegistrar: AnyObject {
+  var isAvailable: Bool { get }
+  func register(
+    _ shortcut: GlobalShortcut,
+    onTrigger: @escaping @MainActor @Sendable () -> Void
+  ) -> Result<Void, GlobalHotkeyError>
+  func unregister()
+}
+
+/// Default no-op registrar used on Linux and standalone tests.
+@MainActor
+public final class UnavailableGlobalHotkeyRegistrar: GlobalHotkeyRegistrar {
+  public init() {}
+
+  public var isAvailable: Bool { false }
+
+  public func register(
+    _ shortcut: GlobalShortcut,
+    onTrigger: @escaping @MainActor @Sendable () -> Void
+  ) -> Result<Void, GlobalHotkeyError> {
+    .failure(.unavailable)
+  }
+
+  public func unregister() {}
 }

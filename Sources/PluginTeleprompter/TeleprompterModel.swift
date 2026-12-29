@@ -50,6 +50,8 @@ final class TeleprompterModel {
   @ObservationIgnored private var contentHeight = 0.0
   @ObservationIgnored private var viewportHeight = 0.0
   @ObservationIgnored private var endTask: Task<Void, Never>?
+  /// The end of the script when `endTask` was armed, so an event that cannot move it keeps the task.
+  @ObservationIgnored private var endTaskDeadline: TimeInterval?
   @ObservationIgnored private var generation = 0
 
   init(
@@ -232,6 +234,7 @@ final class TeleprompterModel {
     generation += 1
     endTask?.cancel()
     endTask = nil
+    endTaskDeadline = nil
     isPanelOpen = false
     panel.hide()
     // Views that are still on screen for a moment must stop asking for frames.
@@ -269,12 +272,27 @@ final class TeleprompterModel {
     updateHold()
   }
 
+  /// Arms the end-of-script task, or keeps the one already armed.
+  ///
+  /// `waitForEnd` recomputes its deadline after every wake, so a change that only pauses or holds
+  /// the script does not need a new task. Hovering used to cancel and rebuild it on every pointer
+  /// event; now only a shorter deadline replaces it.
   private func armEndTask() {
+    guard !isStopped, context.isActive, playback.isRunning else {
+      generation += 1
+      endTask?.cancel()
+      endTask = nil
+      endTaskDeadline = nil
+      return
+    }
+    let deadline = playback.timeUntilEnd(at: clock.uptime()).map { clock.uptime() + $0 }
+    // A deadline that did not move leaves the armed task alone: `waitForEnd` recomputes it after
+    // every wake. Hovering the script used to cancel and rebuild the task on every pointer event.
+    if let endTask, !endTask.isCancelled, endTaskDeadline == deadline { return }
     generation += 1
     endTask?.cancel()
-    endTask = nil
-    guard !isStopped, context.isActive, playback.isRunning else { return }
     let current = generation
+    endTaskDeadline = deadline
     endTask = context.run { [weak self] in
       await self?.waitForEnd(generation: current)
     }
@@ -295,6 +313,7 @@ final class TeleprompterModel {
       if wasPlaying != playback.isPlaying { publishCommands() }
       if !playback.isRunning {
         endTask = nil
+        endTaskDeadline = nil
         return
       }
     }

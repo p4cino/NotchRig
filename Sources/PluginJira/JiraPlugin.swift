@@ -38,6 +38,7 @@ public final class JiraPlugin: NotchPlugin {
   }
 
   public func stop() {
+    model?.stop()
     model = nil
   }
 

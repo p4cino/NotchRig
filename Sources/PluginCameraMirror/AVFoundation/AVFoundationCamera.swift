@@ -107,7 +107,37 @@
   /// - the session is created here, and only this actor's methods start, configure or stop it;
   /// - the main actor only passes it to an `AVCaptureVideoPreviewLayer`, which is how AVFoundation
   ///   displays a session, and it never calls a method that mutates the session.
+  /// Runs an actor's jobs on one serial queue, so a blocking call cannot hold a cooperative thread.
+  private final class DispatchQueueExecutor: SerialExecutor, @unchecked Sendable {
+    let queue: DispatchQueue
+
+    init(queue: DispatchQueue) {
+      self.queue = queue
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+      let unowned = UnownedJob(job)
+      let executor = asUnownedSerialExecutor()
+      queue.async {
+        unowned.runSynchronously(on: executor)
+      }
+    }
+
+    func asUnownedSerialExecutor() -> UnownedSerialExecutor {
+      UnownedSerialExecutor(ordinary: self)
+    }
+  }
+
   private actor CaptureDriver {
+    /// `session.startRunning()` blocks for hundreds of milliseconds, seconds on some USB cameras.
+    /// A plain actor would occupy a thread of the shared cooperative pool for that whole time and
+    /// could starve unrelated tasks, so the driver runs on a queue of its own.
+    private nonisolated let executorQueue = DispatchQueue(
+      label: "dev.notchhub.camera-mirror.capture-driver", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+      DispatchQueueExecutor(queue: executorQueue).asUnownedSerialExecutor()
+    }
+
     nonisolated(unsafe) let session = AVCaptureSession()
     /// Set from the main actor, before the stop task runs. A start that begins after a stop
     /// request must not turn the camera on.

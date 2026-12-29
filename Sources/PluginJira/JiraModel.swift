@@ -73,6 +73,18 @@ final class JiraModel {
     }
   }
 
+  /// Releases what the host cannot see. `context.run` cancels the tasks, but the cached API token
+  /// is this model's own and would otherwise stay in memory after the plugin is disabled.
+  func stop() {
+    refreshTask?.cancel()
+    refreshTask = nil
+    keychainTask?.cancel()
+    keychainTask = nil
+    cachedToken = nil
+    tickets = []
+    state = .idle
+  }
+
   func refresh() {
     refreshTask?.cancel()
     state = .loading

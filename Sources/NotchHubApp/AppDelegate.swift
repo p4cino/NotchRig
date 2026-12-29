@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     hub = NotchHub(
       store: store,
       launchAtLogin: SystemLaunchAtLoginService(),
-      globalShortcutRegistrar: CarbonGlobalShortcutRegistrar(),
+      globalShortcutRegistrar: CarbonGlobalHotkeyRegistrar(),
       externalPluginsDirectory: externalPluginsURL,
       externalPluginProcessHost: ExternalPluginProcessRunner()
     )

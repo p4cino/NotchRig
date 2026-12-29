@@ -1,13 +1,14 @@
 #if canImport(CoreAudio)
   import CoreAudio
   import Foundation
+  import NotchPluginSDK
 
   extension MicMutePlugin {
     public convenience init() {
       #if os(macOS)
         self.init(
           control: CoreAudioMicrophone(),
-          makeHotkeyRegistrar: { CarbonMicMuteHotkeyRegistrar() }
+          makeHotkeyRegistrar: { CarbonGlobalHotkeyRegistrar() }
         )
       #else
         self.init(control: CoreAudioMicrophone())
@@ -25,8 +26,10 @@
     /// Interfaces with more channels are muted on these first ones only.
     static let channelElements: ClosedRange<AudioObjectPropertyElement> = 1...8
 
-    /// Volumes replaced by zero on devices that have no mute switch.
-    private var volumes = VolumeMuteMemory<AudioDeviceID>()
+    /// Volumes replaced by zero on devices that have no mute switch, keyed by device UID.
+    /// `AudioDeviceID` is recycled after a device disappears, so an ID-keyed memory restored a
+    /// different device's level onto whatever device next received that ID.
+    private var volumes = VolumeMuteMemory<String>()
 
     var state: MicrophoneState {
       guard let device = Self.defaultInputDevice(), let control = Self.control(of: device) else {
@@ -55,7 +58,8 @@
           let volume: Float32 = try Self.get(device, kAudioDevicePropertyVolumeScalar, element)
           current = max(current, volume)
         }
-        guard let volume = volumes.volume(for: device, muting: isMuted, current: current) else {
+        let key = Self.uid(of: device) ?? String(device)
+        guard let volume = volumes.volume(for: key, muting: isMuted, current: current) else {
           return
         }
         for element in control.elements {
@@ -69,6 +73,21 @@
     }
 
     // MARK: Device discovery
+
+    /// The device's persistent UID, which survives unplugging and reconnecting.
+    static func uid(of device: AudioDeviceID) -> String? {
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceUID,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var uid: Unmanaged<CFString>?
+      var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+      guard
+        AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr,
+        let uid
+      else { return nil }
+      return uid.takeRetainedValue() as String
+    }
 
     static func defaultInputDevice() -> AudioDeviceID? {
       var address = propertyAddress(

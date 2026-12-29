@@ -27,25 +27,23 @@
       }
     }
 
-    func notifyCompletion(title: String, body: String, playSound: Bool) {
+    func notifyCompletion(title: String, body: String, playSound: Bool) async {
       if playSound {
         playSoundOnly()
       }
       guard isAppBundle else { return }
-      Task { @MainActor in
-        let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        guard Self.canDeliverNotifications(settings.authorizationStatus) else { return }
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        let request = UNNotificationRequest(
-          identifier: "dev.notchhub.timers.\(UUID().uuidString)",
-          content: content,
-          trigger: nil
-        )
-        try? await center.add(request)
-      }
+      let center = UNUserNotificationCenter.current()
+      let settings = await center.notificationSettings()
+      guard Self.canDeliverNotifications(settings.authorizationStatus) else { return }
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      let request = UNNotificationRequest(
+        identifier: "dev.notchhub.timers.\(UUID().uuidString)",
+        content: content,
+        trigger: nil
+      )
+      try? await center.add(request)
     }
 
     func playSoundOnly() {

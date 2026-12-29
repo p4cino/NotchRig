@@ -444,6 +444,12 @@ final class TasksPlannerModel {
   func showThisWeek() { showWeek(offset: 0) }
 
   func select(_ day: PlannerDay) {
+    // A day outside the shown week would silently fall back to `today` when read back, so a
+    // selection that cannot be shown is dropped instead of stored.
+    guard week.contains(day) else {
+      selection = nil
+      return
+    }
     selection = day
   }
 
@@ -677,6 +683,9 @@ final class TasksPlannerModel {
     reminderLoader?.cancel()
     reminderLoader = nil
     reminderLoadGeneration += 1
+    // `stopObserving()` leaves an in-flight `fetchReminders` running, which keeps its
+    // `EKEventStore` fetch alive after the plugin is disabled.
+    reminderSource.stop()
   }
 
   private func loadReminders(after delay: TimeInterval = 0) {

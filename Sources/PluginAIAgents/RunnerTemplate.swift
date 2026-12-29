@@ -60,6 +60,37 @@ struct RunnerTemplate: Identifiable, Hashable, Codable, Sendable {
     return arguments.filter { !$0.isEmpty }.map { Self.fill($0, prompt: prompt, directory: path) }
   }
 
+  /// Whether a free-text placeholder can begin an option in `arguments`.
+  ///
+  /// `ARCHITECTURE.md` §28.5 makes option injection impossible by construction for custom agents:
+  /// a free-text placeholder may start an argument only after a lone `--`, and before that an
+  /// option must attach its value with `=`. Runner templates are edited freely in Settings, so the
+  /// same rule is checked here. The prompt is the only free-text value a runner receives; the
+  /// directory is absolute, so it cannot look like an option.
+  var hasOptionInjectionRisk: Bool {
+    guard promptDelivery == .argument else { return false }
+    var afterSeparator = false
+    for argument in arguments where !argument.isEmpty {
+      if argument == "--" {
+        afterSeparator = true
+        continue
+      }
+      guard let range = argument.range(of: Self.promptPlaceholder) else { continue }
+      if afterSeparator { continue }
+      let prefix = String(argument[argument.startIndex..<range.lowerBound])
+      // The prompt starting an argument is the injection: a title or transcript that begins with a
+      // dash becomes an option for the CLI.
+      if prefix.isEmpty { return true }
+      if prefix.unicodeScalars.first == "-" {
+        // An option must carry the value attached, as in `--prompt={prompt}` or `-p{prompt}`. A bare
+        // `-p` or `--prompt` followed by the prompt in the same argument would also be safe, but the
+        // CLI decides that; requiring `=` keeps the rule decidable from the template alone.
+        if !prefix.unicodeScalars.contains("=") { return true }
+      }
+    }
+    return false
+  }
+
   private static func containsPrompt(_ argument: String) -> Bool {
     argument.contains(promptPlaceholder)
   }

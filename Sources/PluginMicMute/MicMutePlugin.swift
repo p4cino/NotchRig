@@ -17,12 +17,12 @@ public final class MicMutePlugin: NotchPlugin {
 
   private(set) var model: MicMuteModel?
   private let control: any MicrophoneControl
-  private let makeHotkeyRegistrar: @MainActor () -> any MicMuteHotkeyRegistrar
+  private let makeHotkeyRegistrar: @MainActor () -> any GlobalHotkeyRegistrar
 
   init(
     control: any MicrophoneControl,
-    makeHotkeyRegistrar: @escaping @MainActor () -> any MicMuteHotkeyRegistrar = {
-      UnavailableMicMuteHotkeyRegistrar()
+    makeHotkeyRegistrar: @escaping @MainActor () -> any GlobalHotkeyRegistrar = {
+      UnavailableGlobalHotkeyRegistrar()
     }
   ) {
     self.control = control

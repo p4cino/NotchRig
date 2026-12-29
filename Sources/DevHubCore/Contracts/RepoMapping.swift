@@ -97,6 +97,13 @@ public struct RepoMapping: Identifiable, Hashable, Codable, Sendable {
     guard let root = Self.directory(worktreesRoot), root != repository else {
       throw .invalidWorktreesRoot
     }
+    // A worktrees folder inside the checkout makes `git worktree add` succeed and then leaves the
+    // main worktree permanently dirty: `git status` reports the folder, and an agent running there
+    // can commit it.
+    let repositoryPath = repository.standardizedFileURL.path
+    let rootPath = root.standardizedFileURL.path
+    guard !rootPath.hasPrefix(repositoryPath.hasSuffix("/") ? repositoryPath : repositoryPath + "/")
+    else { throw .invalidWorktreesRoot }
     // A blank line in Settings produces an empty element.
     let copiedFiles = copiedFiles.filter { !$0.isEmpty }
     for file in copiedFiles where !Self.isSafeRelativePath(file) {

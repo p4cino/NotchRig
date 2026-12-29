@@ -295,7 +295,8 @@ final class SlackModel {
     let wanted = SlackPollPlanner.interval(
       hasToken: true, isHalted: false, isTabVisible: isTabVisible,
       alertsEnabled: configuration.mentionAlertsEnabled)
-    lastPoll = nil
+    // `lastPoll` is kept so the planner's minimum spacing still applies: clearing it made every
+    // click of Refresh issue another pair of `search.messages` calls, burning Slack's search quota.
     startPolling(interval: wanted ?? SlackPollPlanner.visibleInterval, repeats: wanted != nil)
   }
 

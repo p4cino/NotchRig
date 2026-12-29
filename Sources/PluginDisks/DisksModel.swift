@@ -28,7 +28,7 @@ final class DisksModel {
     didSet {
       guard preferences != oldValue else { return }
       savePreferences()
-      if !preferences.showsConnectActivity { endActivities(prefix: Self.connectedPrefix) }
+      if !preferences.showsConnectActivity { endActivities(prefix: DiskActivities.connectedPrefix) }
       // Capacities of network shares are not read until they are listed.
       if preferences.includesNetworkVolumes && !oldValue.includesNetworkVolumes {
         reconcile(announcesNew: false)
@@ -54,7 +54,6 @@ final class DisksModel {
     let expiry: Task<Void, Never>
   }
 
-  private static let connectedPrefix = "connected."
 
   init(
     context: PluginContext,
@@ -91,7 +90,7 @@ final class DisksModel {
       guard isNew else { return }
       announceConnection(of: volume)
     case .willUnmount(let path):
-      endActivity(Self.connectedPrefix + path)
+      endActivity(DiskActivities.connectedKey(path))
     case .unmounted(let path):
       removeVolume(at: path)
     case .rescan:
@@ -132,7 +131,7 @@ final class DisksModel {
   private func removeVolume(at path: String) {
     mounted[path] = nil
     if ejectTasks[path] == nil { ejectStates[path] = nil }
-    endActivity(Self.connectedPrefix + path)
+    endActivity(DiskActivities.connectedKey(path))
   }
 
   // MARK: Eject
@@ -169,7 +168,7 @@ final class DisksModel {
     switch outcome {
     case .safeToRemove:
       mounted[path] = nil
-      endActivity(Self.connectedPrefix + path)
+      endActivity(DiskActivities.connectedKey(path))
       setNotice(
         DiskEjectNotice(volumeName: volume.displayName, text: "Safe to remove", isSuccess: true))
       show(
@@ -225,7 +224,7 @@ final class DisksModel {
   private func announceConnection(of volume: DiskVolume) {
     guard preferences.showsConnectActivity,
       DiskFilter.shouldList(volume, preferences: preferences),
-      visibleCount(prefix: Self.connectedPrefix) < Self.maxVisibleAnnouncements
+      visibleCount(prefix: DiskActivities.connectedPrefix) < Self.maxVisibleAnnouncements
     else { return }
     show(
       DiskActivities.connected(volume), key: DiskActivities.connectedKey(volume),
@@ -249,7 +248,7 @@ final class DisksModel {
       } catch {
         return
       }
-      guard let self, showing[key]?.generation == generation else { return }
+      guard let self, !self.isStopped, showing[key]?.generation == generation else { return }
       endActivity(key)
     }
     showing[key] = ShownActivity(generation: generation, expiry: expiry)

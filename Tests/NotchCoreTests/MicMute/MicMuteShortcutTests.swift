@@ -5,13 +5,13 @@ import Testing
 
 @testable import PluginMicMute
 
-/// Test double for `MicMuteHotkeyRegistrar` recording calls and retaining triggers to replay late
+/// Test double for `GlobalHotkeyRegistrar` recording calls and retaining triggers to replay late
 /// callbacks after `unregister()` or `stop()`.
 @MainActor
-final class MockMicMuteHotkeyRegistrar: MicMuteHotkeyRegistrar {
+final class MockGlobalHotkeyRegistrar: GlobalHotkeyRegistrar {
   var isAvailable: Bool
-  var registerResult: Result<Void, MicMuteHotkeyError> = .success(())
-  private(set) var registerCalls: [MicMuteShortcut] = []
+  var registerResult: Result<Void, GlobalHotkeyError> = .success(())
+  private(set) var registerCalls: [GlobalShortcut] = []
   private(set) var unregisterCalls = 0
   private(set) var lastTrigger: (@MainActor @Sendable () -> Void)?
   private(set) var isRegistered = false
@@ -21,9 +21,9 @@ final class MockMicMuteHotkeyRegistrar: MicMuteHotkeyRegistrar {
   }
 
   func register(
-    _ shortcut: MicMuteShortcut,
+    _ shortcut: GlobalShortcut,
     onTrigger: @escaping @MainActor @Sendable () -> Void
-  ) -> Result<Void, MicMuteHotkeyError> {
+  ) -> Result<Void, GlobalHotkeyError> {
     registerCalls.append(shortcut)
     lastTrigger = onTrigger
     switch registerResult {
@@ -45,13 +45,13 @@ final class MockMicMuteHotkeyRegistrar: MicMuteHotkeyRegistrar {
   }
 }
 
-struct MicMuteShortcutTests {
+struct MicMuteGlobalShortcutTests {
   // MARK: Validation and formatting
 
   @Test func recommendedShortcutIsOptionShiftMAndValid() {
-    let shortcut = MicMuteShortcut.recommended
+    let shortcut = GlobalShortcut.recommended
     #expect(shortcut.keyCode == 46)
-    #expect(shortcut.keyCode == MicMuteShortcutKey.m)
+    #expect(shortcut.keyCode == GlobalShortcutKey.m)
     #expect(shortcut.modifiers == [.option, .shift])
     #expect(shortcut.isValid)
     #expect(shortcut.validationError == nil)
@@ -60,15 +60,15 @@ struct MicMuteShortcutTests {
   }
 
   @Test func displayStringAndAccessibilityOrderModifiersCanonically() {
-    let all = MicMuteShortcut(
-      keyCode: MicMuteShortcutKey.space,
+    let all = GlobalShortcut(
+      keyCode: GlobalShortcutKey.space,
       modifiers: [.command, .shift, .option, .control]
     )
     #expect(all.displayString == "⌃⌥⇧⌘Space")
     #expect(all.accessibilityDescription == "Control Option Shift Command Space")
 
-    let arrows = MicMuteShortcut(
-      keyCode: MicMuteShortcutKey.leftArrow,
+    let arrows = GlobalShortcut(
+      keyCode: GlobalShortcutKey.leftArrow,
       modifiers: [.control, .command]
     )
     #expect(arrows.displayString == "⌃⌘←")
@@ -77,31 +77,31 @@ struct MicMuteShortcutTests {
 
   @Test func bareKeysShiftOnlyAndUnknownBitsAreRejected() {
     #expect(
-      MicMuteShortcut(keyCode: MicMuteShortcutKey.m, modifiers: []).validationError
+      GlobalShortcut(keyCode: GlobalShortcutKey.m, modifiers: []).validationError
         == .missingPrimaryModifier
     )
     #expect(
-      MicMuteShortcut(keyCode: MicMuteShortcutKey.m, modifiers: [.shift]).validationError
+      GlobalShortcut(keyCode: GlobalShortcutKey.m, modifiers: [.shift]).validationError
         == .missingPrimaryModifier
     )
     #expect(
-      MicMuteShortcut(
-        keyCode: MicMuteShortcutKey.m,
-        modifiers: MicMuteShortcut.Modifiers(rawValue: 0xF0)
+      GlobalShortcut(
+        keyCode: GlobalShortcutKey.m,
+        modifiers: GlobalShortcut.Modifiers(rawValue: 0xF0)
       ).validationError == .missingPrimaryModifier
     )
   }
 
   @Test func modifierOutOfRangeAndUnmappedKeyCodesAreRejected() {
     for modifierKey: UInt32 in 54...63 {
-      let shortcut = MicMuteShortcut(keyCode: modifierKey, modifiers: [.option])
+      let shortcut = GlobalShortcut(keyCode: modifierKey, modifiers: [.option])
       #expect(shortcut.validationError == .unsupportedKeyCode)
       #expect(!shortcut.isValid)
     }
 
     let unsupported: [UInt32] = [10, 52, 65, 127, 999, UInt32.max]
     for keyCode in unsupported {
-      let shortcut = MicMuteShortcut(keyCode: keyCode, modifiers: [.command])
+      let shortcut = GlobalShortcut(keyCode: keyCode, modifiers: [.command])
       #expect(shortcut.validationError == .unsupportedKeyCode)
       #expect(!shortcut.isValid)
     }
@@ -109,26 +109,26 @@ struct MicMuteShortcutTests {
 
   @Test func reservedSingleCommandChordsAreRejectedUnlessPairedWithAnotherModifier() {
     let reserved: [UInt32] = [
-      MicMuteShortcutKey.q,
-      MicMuteShortcutKey.w,
-      MicMuteShortcutKey.h,
-      MicMuteShortcutKey.m,
+      GlobalShortcutKey.q,
+      GlobalShortcutKey.w,
+      GlobalShortcutKey.h,
+      GlobalShortcutKey.m,
     ]
     for keyCode in reserved {
       #expect(
-        MicMuteShortcut(keyCode: keyCode, modifiers: [.command]).validationError
+        GlobalShortcut(keyCode: keyCode, modifiers: [.command]).validationError
           == .reservedSystemShortcut
       )
       // Unknown upper bits must not bypass the reserved single-Command check.
       #expect(
-        MicMuteShortcut(
+        GlobalShortcut(
           keyCode: keyCode,
-          modifiers: MicMuteShortcut.Modifiers(rawValue: 0x11)
+          modifiers: GlobalShortcut.Modifiers(rawValue: 0x11)
         ).validationError == .reservedSystemShortcut
       )
-      #expect(MicMuteShortcut(keyCode: keyCode, modifiers: [.command, .shift]).isValid)
-      #expect(MicMuteShortcut(keyCode: keyCode, modifiers: [.command, .option]).isValid)
-      #expect(MicMuteShortcut(keyCode: keyCode, modifiers: [.command, .control]).isValid)
+      #expect(GlobalShortcut(keyCode: keyCode, modifiers: [.command, .shift]).isValid)
+      #expect(GlobalShortcut(keyCode: keyCode, modifiers: [.command, .option]).isValid)
+      #expect(GlobalShortcut(keyCode: keyCode, modifiers: [.command, .control]).isValid)
     }
   }
 
@@ -136,32 +136,32 @@ struct MicMuteShortcutTests {
     let encoder = JSONEncoder()
     let decoder = JSONDecoder()
 
-    let dirty = MicMuteShortcut(
-      keyCode: MicMuteShortcutKey.m,
-      modifiers: MicMuteShortcut.Modifiers(rawValue: 0xFF)
+    let dirty = GlobalShortcut(
+      keyCode: GlobalShortcutKey.m,
+      modifiers: GlobalShortcut.Modifiers(rawValue: 0xFF)
     )
     let encoded = try encoder.encode(dirty)
     let json = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
-    #expect(json?["keyCode"] as? Int == Int(MicMuteShortcutKey.m))
+    #expect(json?["keyCode"] as? Int == Int(GlobalShortcutKey.m))
     #expect(json?["modifiers"] as? Int == 0x0F)
 
     let decodedDirty = try decoder.decode(
-      MicMuteShortcut.self,
+      GlobalShortcut.self,
       from: Data(#"{"keyCode":46,"modifiers":255}"#.utf8)
     )
     #expect(decodedDirty.modifiers.rawValue == 0x0F)
     #expect(decodedDirty.displayString == "⌃⌥⇧⌘M")
 
     let roundTripped = try decoder.decode(
-      MicMuteShortcut.self,
-      from: encoder.encode(MicMuteShortcut.recommended)
+      GlobalShortcut.self,
+      from: encoder.encode(GlobalShortcut.recommended)
     )
     #expect(roundTripped == .recommended)
   }
 
   @MainActor
   @Test func unavailableDefaultRegistrarReportsUnavailable() {
-    let registrar = UnavailableMicMuteHotkeyRegistrar()
+    let registrar = UnavailableGlobalHotkeyRegistrar()
     #expect(!registrar.isAvailable)
     let result = registrar.register(.recommended, onTrigger: {})
     if case .failure(.unavailable) = result {
@@ -174,16 +174,16 @@ struct MicMuteShortcutTests {
 }
 
 @MainActor
-struct MicMuteHotkeyLifecycleTests {
+struct MicMuteGlobalHotkeyLifecycleTests {
   private let id = MicMutePlugin.manifest.id
   private let preferenceKey =
     "plugin.\(MicMutePlugin.manifest.id).\(MicMuteModel.shortcutPreferenceKey)"
 
   private func makeHub(
     state: MicrophoneState = .live,
-    registrar: MockMicMuteHotkeyRegistrar = MockMicMuteHotkeyRegistrar(),
+    registrar: MockGlobalHotkeyRegistrar = MockGlobalHotkeyRegistrar(),
     store: InMemoryStore = InMemoryStore()
-  ) throws -> (NotchHub, MockMicrophone, MockMicMuteHotkeyRegistrar, InMemoryStore) {
+  ) throws -> (NotchHub, MockMicrophone, MockGlobalHotkeyRegistrar, InMemoryStore) {
     let mic = MockMicrophone(state: state)
     let hub = NotchHub(store: store)
     try hub.plugins.register(MicMutePlugin.self) {
@@ -252,13 +252,13 @@ struct MicMuteHotkeyLifecycleTests {
       #expect(model.shortcut == nil)
       #expect(model.status == .disabled)
       #expect(registrar.registerCalls.isEmpty)
-      #expect(store.value(MicMuteShortcut.self, forKey: preferenceKey) == nil)
+      #expect(store.value(GlobalShortcut.self, forKey: preferenceKey) == nil)
     }
   }
 
   @Test func validPersistedShortcutRegistersAtStartAndReEnabling() throws {
     let store = InMemoryStore()
-    try store.setValue(MicMuteShortcut.recommended, forKey: preferenceKey)
+    try store.setValue(GlobalShortcut.recommended, forKey: preferenceKey)
     let (hub, mic, registrar, _) = try makeHub(store: store)
 
     let model = try activeModel(in: hub)
@@ -289,23 +289,23 @@ struct MicMuteHotkeyLifecycleTests {
     #expect(model.shortcut == .recommended)
     #expect(model.status == .registered(.recommended))
     #expect(registrar.registerCalls == [.recommended])
-    #expect(store.value(MicMuteShortcut.self, forKey: preferenceKey) == .recommended)
+    #expect(store.value(GlobalShortcut.self, forKey: preferenceKey) == .recommended)
 
     // Invalid shortcuts must be ignored without altering persistence or active registration.
-    model.setShortcut(MicMuteShortcut(keyCode: MicMuteShortcutKey.q, modifiers: [.command]))
-    model.setShortcut(MicMuteShortcut(keyCode: MicMuteShortcutKey.m, modifiers: [.shift]))
+    model.setShortcut(GlobalShortcut(keyCode: GlobalShortcutKey.q, modifiers: [.command]))
+    model.setShortcut(GlobalShortcut(keyCode: GlobalShortcutKey.m, modifiers: [.shift]))
     #expect(model.shortcut == .recommended)
     #expect(model.status == .registered(.recommended))
     #expect(registrar.registerCalls == [.recommended])
     #expect(registrar.unregisterCalls == 0)
-    #expect(store.value(MicMuteShortcut.self, forKey: preferenceKey) == .recommended)
+    #expect(store.value(GlobalShortcut.self, forKey: preferenceKey) == .recommended)
 
     model.setShortcut(nil)
     #expect(model.shortcut == nil)
     #expect(model.status == .disabled)
     #expect(!registrar.isRegistered)
     #expect(registrar.unregisterCalls == 1)
-    #expect(store.value(MicMuteShortcut.self, forKey: preferenceKey) == nil)
+    #expect(store.value(GlobalShortcut.self, forKey: preferenceKey) == nil)
   }
 
   @Test func reconcileIsIdempotentWhenRegisteredAndRetriesAfterConflict() throws {
@@ -318,7 +318,7 @@ struct MicMuteHotkeyLifecycleTests {
     #expect(registrar.registerCalls == [.recommended])
     #expect(registrar.unregisterCalls == 0)
 
-    let alternate = MicMuteShortcut(keyCode: MicMuteShortcutKey.k, modifiers: [.control, .option])
+    let alternate = GlobalShortcut(keyCode: GlobalShortcutKey.k, modifiers: [.control, .option])
     registrar.registerResult = .failure(.conflict(osStatus: -9868))
     model.setShortcut(alternate)
 
@@ -415,7 +415,7 @@ struct MicMuteHotkeyLifecycleTests {
     // Late callbacks and post-stop calls must all be ignored.
     capturedTrigger()
     registrar.simulateTrigger()
-    model.toggleMute()
+    model.toggle()
     model.setShortcut(.recommended)
     model.setRecording(true)
     model.reconcile()

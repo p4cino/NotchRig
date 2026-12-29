@@ -1,6 +1,7 @@
 #if os(macOS)
   import Carbon.HIToolbox
   import Foundation
+  import NotchPluginSDK
   import Synchronization
 
   /// Opt-in global shortcut registrar backed by Carbon `RegisterEventHotKey`.
@@ -10,7 +11,7 @@
   /// `UnregisterEventHotKey` and `RemoveEventHandler` always execute synchronously before releasing
   /// the retained callback box.
   @MainActor
-  final class CarbonMicMuteHotkeyRegistrar: MicMuteHotkeyRegistrar {
+  final class CarbonGlobalHotkeyRegistrar: GlobalHotkeyRegistrar {
     private nonisolated static let hotKeySignature: OSType = 0x4E48_4D4D  // "NHMM"
     private nonisolated static let hotKeyIDValue: UInt32 = 1
 
@@ -30,9 +31,9 @@
     var isAvailable: Bool { true }
 
     func register(
-      _ shortcut: MicMuteShortcut,
+      _ shortcut: GlobalShortcut,
       onTrigger: @escaping @MainActor @Sendable () -> Void
-    ) -> Result<Void, MicMuteHotkeyError> {
+    ) -> Result<Void, GlobalHotkeyError> {
       guard shortcut.isValid else { return .failure(.invalidShortcut) }
       unregister()
 
@@ -102,7 +103,7 @@
       unregister()
     }
 
-    private static func carbonModifiers(for modifiers: MicMuteShortcut.Modifiers) -> UInt32 {
+    private static func carbonModifiers(for modifiers: GlobalShortcut.Modifiers) -> UInt32 {
       var flags: UInt32 = 0
       if modifiers.contains(.command) { flags |= UInt32(cmdKey) }
       if modifiers.contains(.option) { flags |= UInt32(optionKey) }
@@ -131,8 +132,8 @@
             &hotKeyID
           )
           guard status == noErr,
-            hotKeyID.signature == CarbonMicMuteHotkeyRegistrar.hotKeySignature,
-            hotKeyID.id == CarbonMicMuteHotkeyRegistrar.hotKeyIDValue
+            hotKeyID.signature == CarbonGlobalHotkeyRegistrar.hotKeySignature,
+            hotKeyID.id == CarbonGlobalHotkeyRegistrar.hotKeyIDValue
           else {
             return OSStatus(eventNotHandledErr)
           }

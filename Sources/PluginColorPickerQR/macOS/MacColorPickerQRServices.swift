@@ -103,8 +103,12 @@
         config.showsCursor = false
         config.displayIntent = .local
         config.dynamicRange = .sdr
-        let width = max(1, Int(display.width))
-        let height = max(1, Int(display.height))
+        // `display.width` and `display.height` are points, while `config.width` and `config.height`
+        // are pixels. Using points captured a Retina display at half its native resolution, which
+        // is exactly where a small on-screen QR code drops below Vision's detection threshold.
+        let scale = Self.backingScale(for: display)
+        let width = max(1, Int((CGFloat(display.width) * scale).rounded()))
+        let height = max(1, Int((CGFloat(display.height) * scale).rounded()))
         if width > Self.maxCaptureWidth {
           let scale = Double(Self.maxCaptureWidth) / Double(width)
           config.width = Self.maxCaptureWidth
@@ -123,6 +127,15 @@
       }
 
       return discovered
+    }
+
+    /// Pixels per point for a display. `SCDisplay` reports its frame in points; the screenshot
+    /// configuration expects pixels.
+    private static func backingScale(for display: SCDisplay) -> CGFloat {
+      let key = NSDeviceDescriptionKey("NSScreenNumber")
+      return NSScreen.screens
+        .first { ($0.deviceDescription[key] as? NSNumber)?.uint32Value == display.displayID }?
+        .backingScaleFactor ?? 2
     }
 
     private nonisolated static func captureImage(

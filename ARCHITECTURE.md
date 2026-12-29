@@ -170,6 +170,8 @@ nothing in that window requests a permission. See §28.4.
   one sleeping task each, only while the item they time exists). Event-driven exceptions with zero
   idle polling include `PluginLocalAPI` (`DispatchSource` Unix socket IO, zero network) and
   `PluginTasksPlanner` (coalesced EventKit store-change notifications for Calendar and Reminders).
+  The clipboard poll (§15) belongs to this list too: it is adaptive, and off while capture is paused
+  or the plugin is disabled, but it is a poll and used to be missing here.
   Voice Capture model downloads (`PLG-VOICE-04`) touch the network only when the user presses
   *Download*. The P2 batch added more, each with one armed task at most and nothing at rest: the
   Spotify queue (every 20 s while the *Playing Next* list is visible and the user is signed in, at
@@ -1547,6 +1549,26 @@ one to copy for any other string-keyed contract between plugins.
   Meeting Status), and PKCE exists twice (Spotify and Cloud Upload; only the loopback listener was
   shared, §28.1). A shared process-runner module, a shared Process Tap module and one shared call
   detector are open decisions, not planned work.
+- The thermo-nuclear review of every plugin module (`thermos`, 50 plugins) found the same shape in
+  more places, all still open. Each item below is a copy that should be deleted rather than fixed:
+  - a hardened HTTP transport with `RedirectRefuser`, an ephemeral session, a byte cap and pinned
+    hosts, written once per plugin (Jira, Pull Requests, Slack, Weather, AI Quota, QuickCalc,
+    Spotify, Cloud Upload, Lyrics);
+  - FIPS 180-4 SHA-256 implemented five times (`OAuthLoopback`'s is public; Clipboard, Lyrics,
+    Voice Capture and the external-plugin verifier each carry another copy);
+  - a `{ now, sleep }` clock struct declared in about twenty modules, each with its own test fake;
+  - the Carbon `RegisterEventHotKey` trampoline, once in `NotchCore` and once per plugin that has a
+    shortcut (Mic Mute, Launcher, Voice Capture). The shortcut value type and its registrar protocol
+    now live in `NotchPluginSDK`; the registrar bodies are still separate;
+  - `FileDragSource` (Downloads, File Shelf, File Converter), the borderless `NSPanel` subclass (six
+    plugins) and `ValidatedQRURL` against `BookmarkURL`, two independent validators of the same
+    untrusted-URL rules;
+  - the "publish a Live Activity, end it after N seconds, restart the timer when republished"
+    registry (Local API, Notifications, LAN Share, Disks) and the EventKit change coalescer
+    (Calendar, Tasks Planner, which has already drifted);
+  - `PluginMediaCore`'s `ScriptRunner`, `ScrubBar` and `ArtworkView` are `internal`, which is why
+    YouTube Music rebuilt a 786-line subprocess runner and copied both views; making them public
+    would delete more code than any refactor in that plugin.
 - On Darwin, `ExternalPluginProcessRunner` re-verifies the executable on an open `O_NOFOLLOW`
   descriptor immediately before calling `posix_spawn` by path, leaving the residual OS-level
   path-vs-FD swap window documented in `docs/EXTERNAL_PLUGINS.md`.

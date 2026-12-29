@@ -2,6 +2,7 @@
   import AppKit
   import Observation
   import SwiftUI
+import NotchPluginSDK
 
   /// Compact recorder control for the Command Palette global shortcut in Settings.
   ///

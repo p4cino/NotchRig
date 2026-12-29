@@ -141,6 +141,15 @@ protocol PlannerReminderSource: AnyObject {
 
   /// Synchronously removes store change observers and drops pending callbacks.
   func stopObserving()
+
+  /// Releases everything `stopObserving()` cannot see: an in-flight EventKit fetch keeps its
+  /// `EKEventStore` alive until it is cancelled, which the host cannot do for the plugin.
+  func stop()
+}
+
+extension PlannerReminderSource {
+  /// Sources without an in-flight fetch have nothing more to release.
+  func stop() {}
 }
 
 /// Default reminders source for Linux and callers that do not wire EventKit.

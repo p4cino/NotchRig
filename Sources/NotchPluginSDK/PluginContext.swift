@@ -174,6 +174,16 @@ public final class PluginContext {
     try store.setValue(value, forKey: namespaced(key))
   }
 
+  /// Removes a preference from the plugin's own namespace.
+  ///
+  /// Without this a plugin that clears an optional value has to write a JSON `null` and teach every
+  /// reader to treat it as absent. `KeyValueStore.setData(_:forKey:)` already accepts `nil` to
+  /// remove, so the gap was only here.
+  public func removePreference(forKey key: String) throws {
+    guard isActive else { throw PluginContextError.inactive }
+    store.setData(nil, forKey: namespaced(key))
+  }
+
   private func namespaced(_ key: String) -> String {
     "plugin.\(manifest.id).\(key)"
   }

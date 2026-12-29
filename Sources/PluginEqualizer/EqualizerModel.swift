@@ -51,6 +51,10 @@ final class EqualizerModel {
   @ObservationIgnored private var callObservation: (any EqualizerObservation)?
   @ObservationIgnored private var routeObservation: (any EqualizerObservation)?
   @ObservationIgnored private var exclusionObservation: (any EqualizerObservation)?
+  @ObservationIgnored private var outputActivityObservation: (any EqualizerObservation)?
+  /// Whether the default output device is playing anything. `nil` until the first report, which is
+  /// treated as "playing" so a tap that is already wanted is not delayed by one run loop.
+  @ObservationIgnored private var isOutputActive = true
   @ObservationIgnored private var session: EqualizerTapSession?
 
   @ObservationIgnored private var connectTask: Task<Void, Never>?
@@ -286,6 +290,12 @@ final class EqualizerModel {
     }
   }
 
+  private func outputActivityChanged(_ isActive: Bool) {
+    guard !isStopped, isActive != isOutputActive else { return }
+    isOutputActive = isActive
+    reconcile()
+  }
+
   private func reconcile() {
     guard !isStopped else { return }
 
@@ -307,12 +317,21 @@ final class EqualizerModel {
           self?.externallyExcludedChanged(ids)
         }
       }
+      if outputActivityObservation == nil {
+        outputActivityObservation = services.outputActivity.observe { [weak self] isActive in
+          self?.outputActivityChanged(isActive)
+        }
+      }
     } else {
       stopSystemObservers()
       isCallActive = false
     }
 
-    let shouldRunTap = shouldObserveSystem && !(preferences.autoBypassCalls && isCallActive)
+    // The tap is only worth running while the output device plays something. Otherwise the private
+    // aggregate device and its IO proc keep waking the CPU on an idle, locked or silent Mac.
+    let shouldRunTap =
+      shouldObserveSystem && isOutputActive
+      && !(preferences.autoBypassCalls && isCallActive)
     if shouldRunTap {
       if session == nil {
         openSession()
@@ -352,6 +371,8 @@ final class EqualizerModel {
     routeObservation = nil
     exclusionObservation?.cancel()
     exclusionObservation = nil
+    outputActivityObservation?.cancel()
+    outputActivityObservation = nil
     externallyExcludedProcessIDs.removeAll()
     externallyExcludedProcessCount = 0
   }

@@ -234,6 +234,33 @@ final class EqualizerFakeRouteObserver: EqualizerRouteObserver {
 }
 
 @MainActor
+final class EqualizerFakeOutputActivityObserver: EqualizerOutputActivityObserver {
+  private var handlers: [(EqualizerFakeObservation, @MainActor (Bool) -> Void)] = []
+  private let recorder: EqualizerTapRecorder
+
+  init(recorder: EqualizerTapRecorder) {
+    self.recorder = recorder
+  }
+
+  var activeObservations: Int {
+    handlers.filter { !$0.0.isCancelled }.count
+  }
+
+  func observe(_ onChange: @escaping @MainActor (Bool) -> Void) -> any EqualizerObservation {
+    let observation = EqualizerFakeObservation {}
+    handlers.append((observation, onChange))
+    return observation
+  }
+
+  /// Reports that the output device started or stopped playing.
+  func report(isPlaying: Bool) {
+    for (observation, handler) in handlers where !observation.isCancelled {
+      handler(isPlaying)
+    }
+  }
+}
+
+@MainActor
 final class EqualizerStubPlayer: MediaProvider {
   let source: MediaSource
   private var onChange: (@MainActor (MediaProviderState) -> Void)?
@@ -319,6 +346,7 @@ final class EqualizerFixture {
   let calls: EqualizerFakeCallDetector
   let routes: EqualizerFakeRouteObserver
   let excludedProcesses: EqualizerFakeExcludedProcessObserver
+  let outputActivity: EqualizerFakeOutputActivityObserver
   let spotify = EqualizerStubPlayer(id: "spotify", name: "Spotify")
   let appleMusic = EqualizerStubPlayer(id: "apple-music", name: "Apple Music")
   var openedURLs: [URL] = []
@@ -332,6 +360,7 @@ final class EqualizerFixture {
     calls = EqualizerFakeCallDetector(recorder: recorder)
     routes = EqualizerFakeRouteObserver(recorder: recorder)
     excludedProcesses = EqualizerFakeExcludedProcessObserver(recorder: recorder)
+    outputActivity = EqualizerFakeOutputActivityObserver(recorder: recorder)
   }
 
   var services: EqualizerServices {
@@ -341,6 +370,7 @@ final class EqualizerFixture {
       calls: calls,
       routes: routes,
       excludedProcesses: excludedProcesses,
+      outputActivity: outputActivity,
       open: { [weak self] url in self?.openedURLs.append(url) },
       buildIdentity: buildIdentity
     )

@@ -29,6 +29,8 @@ final class PerAppAudioModel {
   private(set) var preferences = PerAppAudioPreferences()
   private(set) var tapErrors: [String: PerAppAudioError] = [:]
   private(set) var isOutputUnsupported = false
+  /// When a known-unsupported route may be retried. See `reconcileTaps`.
+  @ObservationIgnored private var unsupportedRetryAfter: Date?
 
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let services: PerAppAudioServices
@@ -269,8 +271,13 @@ final class PerAppAudioModel {
     }
   }
 
+  /// How long a route that reported `.unsupportedOutputDevice` is left alone.
+  static let unsupportedRetryDelay: TimeInterval = 30
+
   private func reconcileTaps() {
     guard !isStopped, isConnected else { return }
+    // See `unsupportedRetryAfter`: a known-unsupported route is not retried until it may have gone.
+    if let retryAfter = unsupportedRetryAfter, clock.now() < retryAfter { return }
     let byBundle = Dictionary(uniqueKeysWithValues: processes.map { ($0.bundleID, $0) })
 
     // Stop taps for apps that quit, stopped needing attenuation, or changed PID list.
@@ -322,6 +329,10 @@ final class PerAppAudioModel {
     }
 
     isOutputUnsupported = unsupportedSeen
+    // A duplex or composite output can never host a tap. Each attempt still creates a real process
+    // tap before failing, so retrying on every process-list change and every slider tick churned
+    // taps on AirPods and USB headsets. Wait for a route change before trying again.
+    unsupportedRetryAfter = unsupportedSeen ? clock.now().addingTimeInterval(Self.unsupportedRetryDelay) : nil
     publishExclusionsIfChanged()
   }
 

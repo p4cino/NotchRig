@@ -1,41 +1,6 @@
 import Foundation
+import NotchPluginSDK
 import Observation
-
-/// Failure returned by a `GlobalShortcutRegistrar` when registering a shortcut.
-public enum GlobalShortcutRegistrationError: Error, Equatable, Sendable {
-  /// The OS rejected the shortcut (commonly because another app or system feature owns it).
-  case conflict(osStatus: Int32)
-  /// Global shortcut registration is unavailable in the current environment.
-  case unavailable
-}
-
-/// Platform abstraction for registering one global shortcut without Accessibility permission.
-@MainActor
-public protocol GlobalShortcutRegistrar: AnyObject {
-  var isAvailable: Bool { get }
-  func register(
-    _ shortcut: GlobalShortcut,
-    onTrigger: @escaping @MainActor @Sendable () -> Void
-  ) -> Result<Void, GlobalShortcutRegistrationError>
-  func unregister()
-}
-
-/// Fallback registrar used on platforms or tests without global hotkey support.
-@MainActor
-public final class UnavailableGlobalShortcutRegistrar: GlobalShortcutRegistrar {
-  public init() {}
-
-  public var isAvailable: Bool { false }
-
-  public func register(
-    _ shortcut: GlobalShortcut,
-    onTrigger: @escaping @MainActor @Sendable () -> Void
-  ) -> Result<Void, GlobalShortcutRegistrationError> {
-    .failure(.unavailable)
-  }
-
-  public func unregister() {}
-}
 
 /// Observable controller managing the Command Palette global shortcut lifecycle.
 ///
@@ -55,13 +20,13 @@ public final class GlobalShortcutController {
   public private(set) var status: Status
 
   @ObservationIgnored private let settings: NotchSettings
-  @ObservationIgnored private let registrar: any GlobalShortcutRegistrar
+  @ObservationIgnored private let registrar: any GlobalHotkeyRegistrar
   @ObservationIgnored private var triggerHandler: (@MainActor @Sendable () -> Void)?
   @ObservationIgnored private var activeShortcut: GlobalShortcut?
   @ObservationIgnored private var isRecording = false
   @ObservationIgnored private var isShutDown = false
 
-  public init(settings: NotchSettings, registrar: any GlobalShortcutRegistrar) {
+  public init(settings: NotchSettings, registrar: any GlobalHotkeyRegistrar) {
     self.settings = settings
     self.registrar = registrar
     status = registrar.isAvailable ? .disabled : .unavailable
@@ -131,6 +96,9 @@ public final class GlobalShortcutController {
     case .failure(.conflict(let osStatus)):
       activeShortcut = nil
       status = .conflict(desired, osStatus: osStatus)
+    case .failure(.invalidShortcut):
+      activeShortcut = nil
+      status = .unavailable
     case .failure(.unavailable):
       activeShortcut = nil
       status = .unavailable

@@ -6,14 +6,10 @@ import Foundation
 /// or local CLI logs the user points at, read-only, never reading credentials. Web sessions and
 /// cookies, other apps' Keychain items and tokens, and private endpoints are not sources.
 enum ProviderSupport: Hashable, Sendable {
-  enum Kind: Hashable, Sendable {
-    /// An official, documented API and a key the user supplies.
-    case officialAPI
-    /// Files the user points at, read-only.
-    case localLogs
-  }
-
-  case supported(source: String, kind: Kind, caveat: String)
+  /// `source` names where the numbers come from, including whether that is an official API or a
+  /// folder of local CLI logs. It used to carry that distinction in a separate `kind` that nothing
+  /// read.
+  case supported(source: String, caveat: String)
   case unsupported(reason: String)
 
   var isSupported: Bool {
@@ -28,7 +24,6 @@ enum QuotaProviderCatalog {
     case .claude:
       .supported(
         source: "Anthropic Admin API cost report (api.anthropic.com)",
-        kind: .officialAPI,
         caveat:
           "Needs an Admin API key of an Anthropic Console organization and shows spend against a "
           + "monthly budget you set. Claude subscription limits (Pro and Max) have no official API."
@@ -36,7 +31,6 @@ enum QuotaProviderCatalog {
     case .copilot:
       .supported(
         source: "GitHub billing REST API, usage of a personal Copilot plan (api.github.com)",
-        kind: .officialAPI,
         caveat:
           "Needs a GitHub token that may read your billing plan. The report does not include your "
           + "allowance, so you enter it."
@@ -44,7 +38,6 @@ enum QuotaProviderCatalog {
     case .codex:
       .supported(
         source: "Codex session logs in a folder you choose, read-only",
-        kind: .localLogs,
         caveat:
           "Shows the rate limits the Codex CLI recorded in its last session. Usage from other "
           + "devices or the web app does not appear until the CLI runs here."
@@ -54,7 +47,6 @@ enum QuotaProviderCatalog {
         source:
           "Local Cursor / Grok Build SDK run stores (runs table, read-only), with optional "
           + "cached enterprise usage snapshot from state.vscdb",
-        kind: .localLogs,
         caveat:
           "Local token counts cover @cursor/sdk sessions (such as T3 Code), not Grok Build "
           + "Desktop GUI turns, and carry no dollar limit unless you set a monthly token budget. "

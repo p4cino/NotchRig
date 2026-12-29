@@ -596,6 +596,8 @@ struct SlackModelReviewRegressionTests {
 
     fixture.clock.setBack(by: 86_400)
     model.refresh()
+    // A manual refresh still respects the planner's minimum spacing, so let it elapse.
+    await fixture.clock.advance(by: SlackPollPlanner.minimumSpacing)
     try await waitUntil { fake.mentionCalls == 2 }
   }
 

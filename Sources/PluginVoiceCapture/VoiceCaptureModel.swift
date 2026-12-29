@@ -52,6 +52,8 @@ final class VoiceCaptureModel {
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var lastCaptureMode = VoiceCaptureMode.command
   @ObservationIgnored private var generation = 0
+  /// Text currently shown by the listening activity, so an unchanged partial is not republished.
+  @ObservationIgnored private var publishedListeningText: String?
   @ObservationIgnored private var captureTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
   @ObservationIgnored private var clearTask: Task<Void, Never>?
@@ -261,7 +263,7 @@ final class VoiceCaptureModel {
     transcriber.stop()
     insertion.discard()
     phase = .idle
-    context.endActivity(key: Self.activityKey)
+    endListeningActivity()
     refreshCommands()
   }
 
@@ -279,7 +281,7 @@ final class VoiceCaptureModel {
     hotkey.unregister()
     isHotkeyRegistered = false
     phase = .idle
-    context.endActivity(key: Self.activityKey)
+    endListeningActivity()
     context.setCommands([])
   }
 
@@ -456,7 +458,7 @@ final class VoiceCaptureModel {
       guard case .awaitingConfirmation = self.phase else { return }
       self.phase = .idle
       self.confirmationTimeoutTask = nil
-      self.context.endActivity(key: Self.activityKey)
+      self.endListeningActivity()
       self.refreshCommands()
     }
   }
@@ -518,54 +520,64 @@ final class VoiceCaptureModel {
   }
 
   private func executeReminder(_ intent: VoiceIntent, generation expected: Int) async {
-    do {
-      let granted = try await context.requestAccess(to: .reminders) { [permissions] in
-        await permissions.requestReminders()
-      }
-      guard isCurrent(expected) else { return }
-      guard granted else {
-        fail(.remindersDenied)
-        return
-      }
-      try await eventKit.createReminder(
+    await performEventKit(
+      access: .reminders,
+      request: { [permissions] in await permissions.requestReminders() },
+      denied: .remindersDenied,
+      success: "Added reminder: \(intent.title)",
+      generation: expected
+    ) {
+      try await self.eventKit.createReminder(
         title: intent.title, notes: intent.notes, dueDate: intent.date)
-      guard isCurrent(expected) else { return }
-      complete(message: "Added reminder: \(intent.title)", generation: expected)
-    } catch PluginContextError.inactive, is CancellationError {
-      return
-    } catch let error as VoiceCaptureError {
-      guard isCurrent(expected) else { return }
-      fail(error)
-    } catch {
-      guard isCurrent(expected) else { return }
-      fail(.eventKitFailed(error.localizedDescription))
     }
   }
 
   private func executeCalendarEvent(_ intent: VoiceIntent, generation expected: Int) async {
-    do {
-      let granted = try await context.requestAccess(to: .calendars) { [permissions] in
-        await permissions.requestCalendars()
-      }
-      guard isCurrent(expected) else { return }
-      guard granted else {
-        fail(.calendarsDenied)
-        return
-      }
-      let start = intent.date ?? time.now()
-      let end =
-        intent.endDate
-        ?? time.calendar().date(byAdding: .minute, value: 30, to: start)
-        ?? start.addingTimeInterval(1800)
-      try await eventKit.createCalendarEvent(
+    let start = intent.date ?? time.now()
+    let end =
+      intent.endDate
+      ?? time.calendar().date(byAdding: .minute, value: 30, to: start)
+      ?? start.addingTimeInterval(1800)
+    await performEventKit(
+      access: .calendars,
+      request: { [permissions] in await permissions.requestCalendars() },
+      denied: .calendarsDenied,
+      success: "Added event: \(intent.title)",
+      generation: expected
+    ) {
+      try await self.eventKit.createCalendarEvent(
         title: intent.title,
         notes: intent.notes,
         startDate: start,
         endDate: end,
         isAllDay: intent.isAllDay
       )
+    }
+  }
+
+  /// Requests access, runs one EventKit write and reports the outcome.
+  ///
+  /// The reminder and calendar paths were the same function twice: request, guard currency, guard
+  /// the grant, write, complete, then the identical four-branch `catch` ladder. Keeping it in one
+  /// place means a new EventKit action cannot get a different error story.
+  private func performEventKit(
+    access: PluginPermission,
+    request: @escaping @MainActor () async -> Bool,
+    denied: VoiceCaptureError,
+    success: String,
+    generation expected: Int,
+    write: @escaping @MainActor () async throws -> Void
+  ) async {
+    do {
+      let granted = try await context.requestAccess(to: access, using: request)
       guard isCurrent(expected) else { return }
-      complete(message: "Added event: \(intent.title)", generation: expected)
+      guard granted else {
+        fail(denied)
+        return
+      }
+      try await write()
+      guard isCurrent(expected) else { return }
+      complete(message: success, generation: expected)
     } catch PluginContextError.inactive, is CancellationError {
       return
     } catch let error as VoiceCaptureError {
@@ -618,7 +630,7 @@ final class VoiceCaptureModel {
       guard case .completed = self.phase else { return }
       self.phase = .idle
       self.clearTask = nil
-      self.context.endActivity(key: Self.activityKey)
+      self.endListeningActivity()
       self.refreshCommands()
     }
   }
@@ -687,18 +699,30 @@ final class VoiceCaptureModel {
     }
     workspace.open(transcript: transcript)
     phase = .idle
-    context.endActivity(key: Self.activityKey)
+    endListeningActivity()
     refreshCommands()
   }
 
+  /// Ends the listening activity and forgets the text it showed, so the next session publishes
+  /// its first partial even when it reads the same as the last one.
+  private func endListeningActivity() {
+    publishedListeningText = nil
+    context.endActivity(key: Self.activityKey)
+  }
+
   private func publishListeningActivity(partial: String, isRecording: Bool = false) {
+    // Partials arrive about ten times a second. Publishing on each one would write to the
+    // coordinator and re-render the compact notch at that rate, which the host contract forbids,
+    // and in dictation mode every write would carry the same empty text.
+    let text = isRecording ? "Recording…" : (partial.isEmpty ? "Speak command…" : partial)
+    guard text != publishedListeningText else { return }
+    publishedListeningText = text
     context.publish(
       LiveActivity(
         key: Self.activityKey,
         title: "Listening",
         systemImage: "mic.fill",
-        content: .text(
-          isRecording ? "Recording…" : (partial.isEmpty ? "Speak command…" : partial)),
+        content: .text(text),
         priority: .timeSensitive,
         action: LiveActivity.Action(title: "Stop", commandKey: "voice.stop")
       )
@@ -754,7 +778,7 @@ final class VoiceCaptureModel {
     } else if let notice = insertion.clipboardNotice {
       context.publish(clipboardNoticeActivity(notice))
     } else if case .idle = phase {
-      context.endActivity(key: Self.activityKey)
+      endListeningActivity()
     }
   }
 

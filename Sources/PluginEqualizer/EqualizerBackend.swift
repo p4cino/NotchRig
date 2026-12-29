@@ -23,6 +23,17 @@ protocol EqualizerRouteObserver: AnyObject {
   func observe(_ onChange: @escaping @MainActor () -> Void) -> any EqualizerObservation
 }
 
+/// Observes whether anything is playing on the default output device.
+///
+/// Without this the tap, its private aggregate device and its IO proc stay running after the user
+/// connects and enables the EQ, even when the Mac is idle, locked or silent: an aggregate device
+/// wakes the CPU every buffer period. It reports the output device's
+/// `kAudioDevicePropertyDeviceIsRunningSomewhere`, which covers browser, game and player audio.
+@MainActor
+protocol EqualizerOutputActivityObserver: AnyObject {
+  func observe(_ onChange: @escaping @MainActor (Bool) -> Void) -> any EqualizerObservation
+}
+
 /// Observes process object IDs currently tapped and re-routed by `PluginPerAppAudio` inside the
 /// same app process so the global EQ tap excludes them and prevents doubled audio.
 @MainActor
@@ -124,6 +135,7 @@ struct EqualizerServices {
   var calls: any CallActivityDetector
   var routes: any EqualizerRouteObserver
   var excludedProcesses: any EqualizerExcludedProcessObserver
+  var outputActivity: any EqualizerOutputActivityObserver
   var open: @MainActor @Sendable (URL) -> Void
   var buildIdentity: String
 }

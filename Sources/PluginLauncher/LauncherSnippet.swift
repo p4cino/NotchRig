@@ -162,15 +162,20 @@ public struct SnippetStoreLoad: Equatable, Sendable {
   public var library: LauncherSnippetLibrary
   public var recoveredFromDamage: Bool
   public var refusedSymbolicLink: Bool
+  /// The file exists but was written by a newer version, or is too large to read. It is left
+  /// untouched and saving stays blocked, so an older build cannot overwrite data it cannot parse.
+  public var isReadOnly: Bool
 
   public init(
     library: LauncherSnippetLibrary,
     recoveredFromDamage: Bool = false,
-    refusedSymbolicLink: Bool = false
+    refusedSymbolicLink: Bool = false,
+    isReadOnly: Bool = false
   ) {
     self.library = library
     self.recoveredFromDamage = recoveredFromDamage
     self.refusedSymbolicLink = refusedSymbolicLink
+    self.isReadOnly = isReadOnly
   }
 }
 
@@ -250,6 +255,11 @@ public final class FileSnippetStore: SnippetStore {
         throw StorageError.newerVersion
       }
       return SnippetStoreLoad(library: LauncherSnippetLibrary(sanitizing: envelope.snippets))
+    } catch StorageError.newerVersion, StorageError.fileTooLarge {
+      // Not damage: a newer build wrote this file, or it is simply too big to read. Renaming it
+      // would hide it from that build, and the empty library that follows would then overwrite it
+      // on the next save. Leave the file alone and refuse to write over it.
+      return SnippetStoreLoad(library: LauncherSnippetLibrary(), isReadOnly: true)
     } catch {
       setAsideDamagedFile()
       return SnippetStoreLoad(library: LauncherSnippetLibrary(), recoveredFromDamage: true)

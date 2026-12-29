@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 import Testing
 
 @testable import NotchCore
@@ -208,7 +209,7 @@ struct GlobalShortcutTests {
 
   @Test func unavailableRegistrarReportsUnavailableAndNeverRegisters() {
     let settings = NotchSettings(store: InMemoryStore())
-    let unavailable = UnavailableGlobalShortcutRegistrar()
+    let unavailable = UnavailableGlobalHotkeyRegistrar()
     let controller = GlobalShortcutController(settings: settings, registrar: unavailable)
 
     #expect(!controller.isAvailable)
@@ -218,7 +219,7 @@ struct GlobalShortcutTests {
     #expect(controller.shortcut == .recommendedCommandPalette)
 
     // Also test a fake unavailable registrar to assert zero register calls.
-    let fake = FakeGlobalShortcutRegistrar(isAvailable: false)
+    let fake = FakeGlobalHotkeyRegistrar(isAvailable: false)
     let fakeController = GlobalShortcutController(
       settings: NotchSettings(store: InMemoryStore()), registrar: fake
     )
@@ -231,7 +232,7 @@ struct GlobalShortcutTests {
   @Test func controllerLifecyclePersistenceIdempotencyAndInvalidRejection() {
     let store = InMemoryStore()
     let settings = NotchSettings(store: store)
-    let registrar = FakeGlobalShortcutRegistrar()
+    let registrar = FakeGlobalHotkeyRegistrar()
     let controller = GlobalShortcutController(settings: settings, registrar: registrar)
 
     var triggers = 0
@@ -329,7 +330,7 @@ struct GlobalShortcutTests {
 
   @Test func controllerHandlesConflictAndRetry() {
     let settings = NotchSettings(store: InMemoryStore())
-    let registrar = FakeGlobalShortcutRegistrar()
+    let registrar = FakeGlobalHotkeyRegistrar()
     let controller = GlobalShortcutController(settings: settings, registrar: registrar)
 
     let first = GlobalShortcut.recommendedCommandPalette
@@ -353,7 +354,7 @@ struct GlobalShortcutTests {
 
   @Test func shutDownUnregistersSynchronouslyAndDropsLateTriggers() {
     let settings = NotchSettings(store: InMemoryStore())
-    let registrar = FakeGlobalShortcutRegistrar()
+    let registrar = FakeGlobalHotkeyRegistrar()
     let controller = GlobalShortcutController(settings: settings, registrar: registrar)
 
     var triggers = 0
@@ -407,9 +408,9 @@ struct GlobalShortcutTests {
 }
 
 @MainActor
-private final class FakeGlobalShortcutRegistrar: GlobalShortcutRegistrar {
+private final class FakeGlobalHotkeyRegistrar: GlobalHotkeyRegistrar {
   let isAvailable: Bool
-  var nextResult: Result<Void, GlobalShortcutRegistrationError> = .success(())
+  var nextResult: Result<Void, GlobalHotkeyError> = .success(())
   var registerCalls: [GlobalShortcut] = []
   var unregisterCount = 0
   var lastCallback: (@MainActor @Sendable () -> Void)?
@@ -421,7 +422,7 @@ private final class FakeGlobalShortcutRegistrar: GlobalShortcutRegistrar {
   func register(
     _ shortcut: GlobalShortcut,
     onTrigger: @escaping @MainActor @Sendable () -> Void
-  ) -> Result<Void, GlobalShortcutRegistrationError> {
+  ) -> Result<Void, GlobalHotkeyError> {
     registerCalls.append(shortcut)
     switch nextResult {
     case .success:

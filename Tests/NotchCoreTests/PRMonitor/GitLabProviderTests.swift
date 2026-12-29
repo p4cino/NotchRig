@@ -175,7 +175,9 @@ struct GitLabProviderTests {
 
     let snapshot = try await provider.fetchSnapshot(now: glNow)
     let requests = await stub.requests
-    #expect(requests.count == 2)
+    // Authored and review-requested are two server-filtered queries per project: filtering the
+    // twenty most recently updated merge requests on the client hid the user's own ones.
+    #expect(requests.count == 3)
     let projectURL = try #require(requests[1].url)
     let components = try #require(URLComponents(url: projectURL, resolvingAgainstBaseURL: false))
     #expect(
@@ -183,6 +185,9 @@ struct GitLabProviderTests {
     #expect(!components.percentEncodedPath.contains("%252F"))
     #expect(glQuery(requests[1])["state"] == "opened")
     #expect(glQuery(requests[1])["per_page"] == "5")
+    #expect(glQuery(requests[1])["author_id"] == "42")
+    #expect(glQuery(requests[1])["scope"] == "all")
+    #expect(glQuery(requests[2])["reviewer_id"] == "42")
     #expect(snapshot.authored.map(\.ref.id) == ["group/subgroup/service#10"])
     #expect(snapshot.reviewRequests.map(\.ref.id) == ["group/subgroup/service#11"])
   }

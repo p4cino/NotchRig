@@ -28,6 +28,9 @@ final class SystemHUDModel {
   @ObservationIgnored private let time: SystemHUDTimeSource
   @ObservationIgnored private var dismissTask: Task<Void, Never>?
   @ObservationIgnored private var overlayExpiresAt: Date?
+  /// The value the overlay last published, so a continuous slider drag does not republish.
+  @ObservationIgnored private var publishedOverlayState: ChannelState?
+  @ObservationIgnored private var activeOverlayChannel: SystemHUDChannel?
   @ObservationIgnored private var isStopped = false
 
   init(
@@ -160,16 +163,26 @@ final class SystemHUDModel {
       updatedAt: now
     )
     overlayExpiresAt = expiresAt
-    context.publish(
-      LiveActivity(
-        key: Self.activityKey,
-        title: channel.title,
-        systemImage: state.systemImage(for: channel),
-        content: state.isMuted ? .text("Muted") : .progress(state.effectiveLevel),
-        priority: .timeSensitive,
-        relevantContexts: [.media, .focus, .development]
+    // Dragging a slider moves the level continuously, so this runs dozens of times per second.
+    // Publish only when the value the overlay shows actually changes; the host contract forbids
+    // publishing once per frame, and a repeated identical activity is a wasted notch re-render.
+    let shown = ChannelState(
+      level: state.level, isMuted: state.isMuted, isAvailable: state.isAvailable,
+      isWritable: state.isWritable)
+    if shown != publishedOverlayState || activeOverlayChannel != channel {
+      publishedOverlayState = shown
+      activeOverlayChannel = channel
+      context.publish(
+        LiveActivity(
+          key: Self.activityKey,
+          title: channel.title,
+          systemImage: state.systemImage(for: channel),
+          content: state.isMuted ? .text("Muted") : .progress(state.effectiveLevel),
+          priority: .timeSensitive,
+          relevantContexts: [.media, .focus, .development]
+        )
       )
-    )
+    }
 
     dismissTask?.cancel()
     dismissTask = context.run { [weak self, time] in
@@ -191,6 +204,8 @@ final class SystemHUDModel {
     dismissTask = nil
     overlayExpiresAt = nil
     activeOverlay = nil
+    publishedOverlayState = nil
+    activeOverlayChannel = nil
     context.endActivity(key: Self.activityKey)
   }
 

@@ -124,6 +124,24 @@ struct HardwareAlertsLifecycleTests {
     #expect(harness.clock.sleeperCount == 0)
   }
 
+  @Test func wakeDropsArrivalsUntilTheBusSettles() async throws {
+    let harness = try ModelHarness(
+      preferences: ModelHarness.knowing(.superSpeed), charger: Fixture.healthy)
+    harness.start()
+
+    // Every USB device re-enumerates after sleep, often at a lower speed first. Judging those
+    // arrivals would raise a false "slower than before" alert and burn the cooldown.
+    harness.source.emit(.woke)
+    harness.source.emit(.usbArrived(ssd(1, speed: .high)))
+    await harness.clock.advance(by: HardwareAlertsModel.usbSettleDelay)
+    #expect(harness.host.published.isEmpty)
+
+    // Once the quiet window passes, a real arrival is judged again.
+    await harness.clock.advance(by: HardwareAlertsModel.wakeQuietWindow)
+    await harness.arrive(ssd(1, speed: .high))
+    #expect(harness.host.published.count == 1)
+  }
+
   @Test func stopUnregistersAndNothingIsDeliveredAfterwards() async throws {
     let harness = try ModelHarness(
       preferences: ModelHarness.knowing(.superSpeed), charger: Fixture.underpowered)

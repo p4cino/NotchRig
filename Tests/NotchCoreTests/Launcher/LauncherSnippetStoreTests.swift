@@ -106,20 +106,24 @@ struct LauncherSnippetStoreTests {
     }
   }
 
-  @Test func corruptAndNewerFilesAreSetAsideWithoutOverwritingEarlierCopies() throws {
+  @Test func corruptFilesAreSetAsideButANewerFileIsLeftAlone() throws {
     let store = makeStore()
     try folder.file("Launcher/snippets.json", "{ broken json")
     let first = store.load()
     #expect(first.recoveredFromDamage)
+    #expect(!first.isReadOnly)
     #expect(first.library.snippets.isEmpty)
     #expect(try folder.text("Launcher/snippets.damaged.json") == "{ broken json")
 
+    // A file written by a newer build is not damage. Renaming it would hide it from that build,
+    // and the empty library that follows would overwrite it on the next save, so it stays in place
+    // and saving is refused instead.
     try folder.file("Launcher/snippets.json", #"{"version": 99, "snippets": []}"#)
     let second = store.load()
-    #expect(second.recoveredFromDamage)
-    #expect(try folder.text("Launcher/snippets.damaged.json") == "{ broken json")
-    #expect(
-      try folder.text("Launcher/snippets.damaged.2.json") == #"{"version": 99, "snippets": []}"#)
+    #expect(!second.recoveredFromDamage)
+    #expect(second.isReadOnly)
+    #expect(second.library.snippets.isEmpty)
+    #expect(try folder.text("Launcher/snippets.json") == #"{"version": 99, "snippets": []}"#)
   }
 
   @Test func refusesSymbolicLinkDirectoryAndFile() throws {

@@ -60,6 +60,9 @@ enum HardwareEvent: Hashable, Sendable {
   case usbPresent(USBLink)
   case usbArrived(USBLink)
   case usbRemoved(entryID: UInt64)
+  /// The Mac woke from sleep. Every `IOUSBHostDevice` re-enumerates, so arrivals are judged only
+  /// after a quiet window instead of at their first, lower link speed.
+  case woke
 }
 
 /// Which observations the user left on.

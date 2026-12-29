@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import NotchPluginSDK
   import Observation
   import SwiftUI
 
@@ -8,10 +9,10 @@
   /// Uses a local `.keyDown` event monitor strictly while recording and suspends the active global
   /// shortcut so pressing it captures the combo instead of toggling mute.
   struct MicMuteSettingsView: View {
-    @State private var recorder: MicMuteShortcutRecorderModel
+    @State private var recorder: GlobalShortcutRecorderModel
 
     init(model: MicMuteModel) {
-      _recorder = State(initialValue: MicMuteShortcutRecorderModel(model: model))
+      _recorder = State(initialValue: GlobalShortcutRecorderModel(model: model))
     }
 
     var body: some View {
@@ -34,12 +35,12 @@
             .accessibilityIdentifier("settings.micMuteShortcut.record")
 
             if recorder.model.shortcut != .recommended {
-              Button("Default (\(MicMuteShortcut.recommended.displayString))") {
+              Button("Default (\(GlobalShortcut.recommended.displayString))") {
                 recorder.applyShortcut(.recommended)
               }
               .disabled(!recorder.model.isHotkeyAvailable)
               .accessibilityLabel(
-                "Use default shortcut \(MicMuteShortcut.recommended.accessibilityDescription)"
+                "Use default shortcut \(GlobalShortcut.recommended.accessibilityDescription)"
               )
               .accessibilityIdentifier("settings.micMuteShortcut.default")
             }
@@ -164,7 +165,7 @@
   /// Owns recording state and the local `NSEvent` monitor without retaining the SwiftUI view.
   @Observable
   @MainActor
-  private final class MicMuteShortcutRecorderModel {
+  private final class GlobalShortcutRecorderModel {
     let model: MicMuteModel
     private(set) var isRecording = false
     private(set) var validationMessage: String?
@@ -202,7 +203,7 @@
       model.setRecording(false)
     }
 
-    func applyShortcut(_ shortcut: MicMuteShortcut?) {
+    func applyShortcut(_ shortcut: GlobalShortcut?) {
       validationMessage = nil
       model.setShortcut(shortcut)
       stopRecording()
@@ -221,19 +222,19 @@
       let keyCode = UInt32(event.keyCode)
       let modifiers = Self.shortcutModifiers(from: event.modifierFlags)
 
-      if keyCode == MicMuteShortcutKey.escape && modifiers.isEmpty {
+      if keyCode == GlobalShortcutKey.escape && modifiers.isEmpty {
         stopRecording()
         return nil
       }
 
-      if (keyCode == MicMuteShortcutKey.delete || keyCode == MicMuteShortcutKey.forwardDelete)
+      if (keyCode == GlobalShortcutKey.delete || keyCode == GlobalShortcutKey.forwardDelete)
         && modifiers.isEmpty
       {
         applyShortcut(nil)
         return nil
       }
 
-      let candidate = MicMuteShortcut(keyCode: keyCode, modifiers: modifiers)
+      let candidate = GlobalShortcut(keyCode: keyCode, modifiers: modifiers)
       if let error = candidate.validationError {
         switch error {
         case .missingPrimaryModifier:
@@ -253,9 +254,9 @@
 
     private static func shortcutModifiers(
       from flags: NSEvent.ModifierFlags
-    ) -> MicMuteShortcut.Modifiers {
+    ) -> GlobalShortcut.Modifiers {
       let normalized = flags.intersection(.deviceIndependentFlagsMask)
-      var result: MicMuteShortcut.Modifiers = []
+      var result: GlobalShortcut.Modifiers = []
       if normalized.contains(.command) { result.insert(.command) }
       if normalized.contains(.option) { result.insert(.option) }
       if normalized.contains(.control) { result.insert(.control) }

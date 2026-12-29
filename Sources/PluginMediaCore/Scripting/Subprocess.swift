@@ -17,6 +17,10 @@ final class Subprocess {
     let errorOutput: String
   }
 
+  enum SubprocessError: Error, Equatable {
+    case timedOut
+  }
+
   private let process = Process()
 
   private init(executable: URL, arguments: [String]) {
@@ -26,8 +30,24 @@ final class Subprocess {
   }
 
   /// Waits for the process to finish. Cancelling the task kills the process.
-  static func run(executable: URL, arguments: [String]) async throws -> Result {
+  ///
+  /// `timeout` is a hard deadline. Without one, a single `osascript` that never exits — an
+  /// unanswered Automation consent dialog, or a player blocked on a modal sheet, which the generated
+  /// `with timeout` does not cover once the process waits on the Apple Event reply — kept the
+  /// process alive and, because the coordinator serializes playback commands, blocked every later
+  /// play, pause and skip for that source until the plugin was disabled.
+  static func run(
+    executable: URL, arguments: [String], timeout: Duration = .seconds(10)
+  ) async throws -> Result {
     let subprocess = Subprocess(executable: executable, arguments: arguments)
+    // A watchdog rather than a task group: the child is killed on timeout or cancellation, so a
+    // hung `osascript` cannot outlive the deadline.
+    let watchdog = Task { @MainActor in
+      try? await Task.sleep(for: timeout)
+      guard !Task.isCancelled else { return }
+      subprocess.cancel()
+    }
+    defer { watchdog.cancel() }
     return try await withTaskCancellationHandler {
       try await subprocess.run()
     } onCancel: {

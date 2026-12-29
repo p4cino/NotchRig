@@ -18,9 +18,9 @@
         content
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
-      // Leaving the tab counts as having looked: marking on appearance would end the notch's
-      // warning the moment hovering expands it.
-      .onDisappear(perform: model.acknowledgeAlerts)
+      // Acknowledging is explicit. It used to run on `onDisappear`, which the notch triggers just by
+      // hovering the menu bar, so a glance dismissed every warning unread and the alert could not
+      // come back until usage fell below the threshold and crossed it again.
     }
 
     private var header: some View {
@@ -99,7 +99,9 @@
               QuotaBar(
                 window: window,
                 isWarning: model.isRaised(provider, window: window.id),
-                observedAt: reading.observedAt, fetchedAt: reading.fetchedAt)
+                observedAt: reading.observedAt,
+                fetchedAt: reading.fetchedAt,
+                acknowledge: { model.acknowledgeAlerts() })
             }
           } else if state.status == .loading {
             ProgressView().controlSize(.small)
@@ -114,6 +116,7 @@
     let isWarning: Bool
     let observedAt: Date
     let fetchedAt: Date
+    let acknowledge: () -> Void
 
     var body: some View {
       VStack(alignment: .leading, spacing: 3) {
@@ -129,6 +132,13 @@
               .lineLimit(1)
               .fixedSize()
               .accessibilityLabel("Usage is high")
+            Button("Dismiss", action: acknowledge)
+              .labelStyle(.iconOnly)
+              .buttonStyle(.plain)
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+              .help("Stop showing this warning")
+              .accessibilityLabel("Dismiss warning")
           }
           Spacer(minLength: 0)
           Text("\(window.percent)%")

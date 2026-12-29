@@ -161,7 +161,7 @@ struct QuotaProviderCatalogTests {
     #expect(QuotaProviderID.allCases.count == 5)
     for provider in QuotaProviderID.allCases {
       switch QuotaProviderCatalog.support(for: provider) {
-      case .supported(let source, _, let caveat):
+      case .supported(let source, let caveat):
         #expect(!source.isEmpty && !caveat.isEmpty, "\(provider)")
       case .unsupported(let reason):
         #expect(reason.count > 40, "\(provider)")
@@ -174,19 +174,20 @@ struct QuotaProviderCatalogTests {
     #expect(Set(QuotaProviderCatalog.unsupported) == [.gemini])
   }
 
-  @Test func sourcesAreEitherDocumentedAPIsOrLocalLogs() {
-    guard case .supported(_, let claude, _) = QuotaProviderCatalog.support(for: .claude),
-      case .supported(_, let copilot, _) = QuotaProviderCatalog.support(for: .copilot),
-      case .supported(_, let codex, _) = QuotaProviderCatalog.support(for: .codex),
-      case .supported(_, let cursor, _) = QuotaProviderCatalog.support(for: .cursor)
+  @Test func sourcesSayWhetherTheyAreDocumentedAPIsOrLocalLogs() {
+    // The distinction lives in the source text now: it used to be a `kind` payload nothing read.
+    guard case .supported(let claude, _) = QuotaProviderCatalog.support(for: .claude),
+      case .supported(let copilot, _) = QuotaProviderCatalog.support(for: .copilot),
+      case .supported(let codex, _) = QuotaProviderCatalog.support(for: .codex),
+      case .supported(let cursor, _) = QuotaProviderCatalog.support(for: .cursor)
     else {
       Issue.record("a shipped provider is not supported")
       return
     }
-    #expect(claude == .officialAPI)
-    #expect(copilot == .officialAPI)
-    #expect(codex == .localLogs)
-    #expect(cursor == .localLogs)
+    #expect(claude.contains("API"))
+    #expect(copilot.contains("API"))
+    #expect(codex.contains("logs"))
+    #expect(cursor.contains("read-only"))
   }
 
   @Test func unsupportedReasonsNameWhatWasRuledOut() {

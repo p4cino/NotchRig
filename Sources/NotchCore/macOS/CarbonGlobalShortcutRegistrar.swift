@@ -2,6 +2,7 @@
   import Carbon.HIToolbox
   import Foundation
   import Synchronization
+import NotchPluginSDK
 
   /// Global shortcut registrar backed by Carbon `RegisterEventHotKey`.
   ///
@@ -9,7 +10,7 @@
   /// `EventHotKeyID` signature and id, and `UnregisterEventHotKey` + `RemoveEventHandler` always
   /// execute synchronously before releasing the retained callback box.
   @MainActor
-  public final class CarbonGlobalShortcutRegistrar: GlobalShortcutRegistrar {
+  public final class CarbonGlobalHotkeyRegistrar: GlobalHotkeyRegistrar {
     private nonisolated static let hotKeySignature: OSType = 0x4E48_4350  // "NHCP"
     private nonisolated static let hotKeyIDValue: UInt32 = 1
 
@@ -33,7 +34,7 @@
     public func register(
       _ shortcut: GlobalShortcut,
       onTrigger: @escaping @MainActor @Sendable () -> Void
-    ) -> Result<Void, GlobalShortcutRegistrationError> {
+    ) -> Result<Void, GlobalHotkeyError> {
       guard shortcut.isValid else { return .failure(.unavailable) }
       unregister()
 
@@ -132,8 +133,8 @@
             &hotKeyID
           )
           guard status == noErr,
-            hotKeyID.signature == CarbonGlobalShortcutRegistrar.hotKeySignature,
-            hotKeyID.id == CarbonGlobalShortcutRegistrar.hotKeyIDValue
+            hotKeyID.signature == CarbonGlobalHotkeyRegistrar.hotKeySignature,
+            hotKeyID.id == CarbonGlobalHotkeyRegistrar.hotKeyIDValue
           else {
             return OSStatus(eventNotHandledErr)
           }

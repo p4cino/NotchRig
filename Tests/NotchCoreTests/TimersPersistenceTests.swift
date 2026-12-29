@@ -27,7 +27,7 @@ private final class SpyTimerNotifier: TimerNotifier {
     return authorizationResult
   }
 
-  func notifyCompletion(title: String, body: String, playSound: Bool) {
+  func notifyCompletion(title: String, body: String, playSound: Bool) async {
     notifications.append(NotificationCall(title: title, body: body, playSound: playSound))
   }
 
@@ -599,7 +599,7 @@ struct TimersPersistenceTests {
       let notifier = MacTimerNotifier(bundleURL: URL(fileURLWithPath: "/tmp/NotchCoreTests.xctest"))
       let granted = await notifier.requestAuthorization()
       #expect(granted == false)
-      notifier.notifyCompletion(title: "Focus Complete", body: "Done.", playSound: false)
+      await notifier.notifyCompletion(title: "Focus Complete", body: "Done.", playSound: false)
     }
   #endif
 }

@@ -26,14 +26,18 @@ struct ZipArchiveService: ArchiveService {
   }
 
   @concurrent func unzip(_ archive: URL) async throws -> URL {
-    let entries = try ZipListing(contentsOf: archive).entries
-    guard !entries.isEmpty else { throw ArchiveError.empty }
-    try ExtractionPolicy.validate(entries)
     let folder = archive.deletingLastPathComponent()
     return try await withWorkspace(near: folder) { workspace in
+      // Copy the archive into the workspace and validate and extract that one file. Listing the
+      // original and then extracting it through a symlink let the bytes that were checked differ
+      // from the bytes that were extracted: a Downloads folder is exactly where an archive can be
+      // swapped between the two reads.
+      let staged = workspace.appending(component: "archive.zip")
+      try FileManager.default.copyItem(at: archive, to: staged)
+      let entries = try ZipListing(contentsOf: staged).entries
+      guard !entries.isEmpty else { throw ArchiveError.empty }
+      try ExtractionPolicy.validate(entries)
       // `unzip` expands wildcards in the archive's name, so give it a name without any.
-      try FileManager.default.createSymbolicLink(
-        at: workspace.appending(component: "archive.zip"), withDestinationURL: archive)
       // Status 1 means that everything was extracted, but with warnings. Archives from Windows
       // that separate folders with backslashes cause one.
       try await run(

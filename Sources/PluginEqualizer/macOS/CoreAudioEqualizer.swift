@@ -29,6 +29,7 @@
         calls: CoreAudioCallActivityDetector(),
         routes: CoreAudioEqualizerRouteObserver(),
         excludedProcesses: NotificationExcludedProcessObserver(),
+        outputActivity: CoreAudioEqualizerOutputActivityObserver(),
         open: { NSWorkspace.shared.open($0) },
         buildIdentity: Self.liveBuildIdentity
       )
@@ -328,6 +329,36 @@
       return device
     }
 
+    fileprivate static func defaultOutputDeviceID() -> AudioObjectID? {
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var device = AudioObjectID(kAudioObjectUnknown)
+      var size = UInt32(MemoryLayout<AudioObjectID>.size)
+      guard
+        AudioObjectGetPropertyData(
+          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+        device != kAudioObjectUnknown
+      else { return nil }
+      return device
+    }
+
+    /// Whether the device is playing anything, across all of its output streams.
+    fileprivate static func isOutputRunning(device: AudioObjectID) -> Bool {
+      guard device != kAudioObjectUnknown else { return false }
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var running: UInt32 = 0
+      var size = UInt32(MemoryLayout<UInt32>.size)
+      guard
+        AudioObjectGetPropertyData(device, &address, 0, nil, &size, &running) == noErr
+      else { return false }
+      return running != 0
+    }
+
     fileprivate static func inputStreams(of device: AudioObjectID) -> [AudioObjectID] {
       var address = AudioObjectPropertyAddress(
         mSelector: kAudioDevicePropertyStreams,
@@ -581,6 +612,107 @@
     private func received() {
       guard !isCancelled else { return }
       onChange?()
+    }
+  }
+
+  // MARK: Output Activity Observer
+
+  /// Watches whether the default output device is running anything, so the tap is torn down while
+  /// the Mac is silent. Follows the default device and re-reads after every route change.
+  @MainActor
+  final class CoreAudioEqualizerOutputActivityObserver: EqualizerOutputActivityObserver {
+    func observe(_ onChange: @escaping @MainActor (Bool) -> Void) -> any EqualizerObservation {
+      OutputActivityObservation(onChange: onChange)
+    }
+  }
+
+  @MainActor
+  private final class OutputActivityObservation: EqualizerObservation {
+    private var onChange: (@MainActor (Bool) -> Void)?
+    private var defaultAddress = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+    private var defaultBlock: AudioObjectPropertyListenerBlock?
+    private var device: AudioObjectID = kAudioObjectUnknown
+    private var deviceAddress = AudioObjectPropertyAddress(
+      mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+    private var deviceBlock: AudioObjectPropertyListenerBlock?
+    private var lastReported: Bool?
+    private var isCancelled = false
+
+    init(onChange: @escaping @MainActor (Bool) -> Void) {
+      self.onChange = onChange
+      let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        MainActor.assumeIsolated {
+          self?.defaultDeviceChanged()
+        }
+      }
+      if AudioObjectAddPropertyListenerBlock(
+        AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, block) == noErr
+      {
+        defaultBlock = block
+      }
+      attach(CoreAudioCallActivityDetector.defaultOutputDeviceID())
+      report()
+    }
+
+    isolated deinit {
+      cancel()
+    }
+
+    func cancel() {
+      guard !isCancelled else { return }
+      isCancelled = true
+      if let defaultBlock {
+        _ = AudioObjectRemovePropertyListenerBlock(
+          AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, defaultBlock)
+      }
+      defaultBlock = nil
+      detachDevice()
+      onChange = nil
+    }
+
+    private func defaultDeviceChanged() {
+      guard !isCancelled else { return }
+      let next = CoreAudioCallActivityDetector.defaultOutputDeviceID()
+      if next != device {
+        attach(next)
+      }
+      report()
+    }
+
+    private func attach(_ next: AudioObjectID?) {
+      detachDevice()
+      guard let next, next != kAudioObjectUnknown else { return }
+      device = next
+      let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        MainActor.assumeIsolated {
+          self?.report()
+        }
+      }
+      if AudioObjectAddPropertyListenerBlock(next, &deviceAddress, DispatchQueue.main, block) == noErr {
+        deviceBlock = block
+      }
+    }
+
+    private func detachDevice() {
+      if let deviceBlock, device != kAudioObjectUnknown {
+        _ = AudioObjectRemovePropertyListenerBlock(
+          device, &deviceAddress, DispatchQueue.main, deviceBlock)
+      }
+      deviceBlock = nil
+      device = kAudioObjectUnknown
+    }
+
+    private func report() {
+      guard !isCancelled else { return }
+      let isRunning = CoreAudioCallActivityDetector.isOutputRunning(device: device)
+      guard isRunning != lastReported else { return }
+      lastReported = isRunning
+      onChange?(isRunning)
     }
   }
 

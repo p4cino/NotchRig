@@ -101,6 +101,8 @@ struct AgentResult: Hashable, Sendable {
 enum AgentError: UserFacingError, Hashable, Sendable {
   case unknownRunner(String)
   case missingPromptPlaceholder
+  /// A runner template lets a free-text placeholder begin an option (see `ARCHITECTURE.md` §28.5).
+  case invalidRunnerArguments(String)
   /// The agent reported a failure.
   case failed(String)
   /// The process ended without reporting a result.
@@ -117,6 +119,9 @@ enum AgentError: UserFacingError, Hashable, Sendable {
     case .unknownRunner(let id): "The runner “\(id)” no longer exists."
     case .missingPromptPlaceholder:
       "The runner's arguments must contain \(RunnerTemplate.promptPlaceholder)."
+    case .invalidRunnerArguments(let name):
+      "The runner “\(name)” lets the prompt begin an option. Put \(RunnerTemplate.promptPlaceholder) "
+        + "after a lone “--”, or attach it with “=” as in “--prompt=\(RunnerTemplate.promptPlaceholder)”."
     case .failed(let reason): reason.isEmpty ? "The agent reported a failure." : reason
     case .endedEarly(let status, let message):
       message.isEmpty ? "The agent stopped with status \(status)." : message

@@ -81,6 +81,7 @@
     private let equalizerCalls: EqualizerFakeCallDetector
     private let equalizerRoutes: EqualizerFakeRouteObserver
     private let equalizerExclusions: EqualizerFakeExcludedProcessObserver
+    private let equalizerOutputActivity: EqualizerFakeOutputActivityObserver
 
     // System
     private let cleaningGuard = CleaningLockFakeGuard()
@@ -101,6 +102,7 @@
       equalizerCalls = EqualizerFakeCallDetector(recorder: equalizerRecorder)
       equalizerRoutes = EqualizerFakeRouteObserver(recorder: equalizerRecorder)
       equalizerExclusions = EqualizerFakeExcludedProcessObserver(recorder: equalizerRecorder)
+      equalizerOutputActivity = EqualizerFakeOutputActivityObserver(recorder: equalizerRecorder)
       // The break timer is anchored so that its clock reads the real time once the demo has
       // advanced it by 11 minutes.
       eyeClock = EyeBreakFakeClock(now: Date().addingTimeInterval(-11 * 60))
@@ -225,12 +227,14 @@
       let calls = equalizerCalls
       let equalizerRoutes = equalizerRoutes
       let exclusions = equalizerExclusions
+      let outputActivity = equalizerOutputActivity
       try hub.plugins.register(EqualizerPlugin.self) {
         EqualizerPlugin(
           media: media,
           services: EqualizerServices(
             makeBackend: { equalizerRecorder.makeBackend() }, access: equalizerAccess,
-            calls: calls, routes: equalizerRoutes, excludedProcesses: exclusions, open: { _ in },
+            calls: calls, routes: equalizerRoutes, excludedProcesses: exclusions,
+            outputActivity: outputActivity, open: { _ in },
             buildIdentity: "demo"))
       }
     }

@@ -429,8 +429,12 @@ final class PRMonitorModel {
       clearData()
       state = .idle
       consecutiveFailures = 0
+      // Only a host that validates counts as a change. The field is edited one keystroke at a time,
+      // and every intermediate value (`https://g`, or the field emptied before a paste) used to
+      // disconnect the account and clear the persisted provider, so the user had to save the token
+      // again.
       if old.isConnected, let oldURL = old.validatedGitLabBaseURL,
-        oldURL != configuration.validatedGitLabBaseURL
+        let newURL = configuration.validatedGitLabBaseURL, oldURL != newURL
       {
         // Set notice after flipping `isConnected` so the connection branch leaves it intact.
         configuration.isConnected = false

@@ -20,7 +20,7 @@
           panel.canChooseDirectories = false
           panel.allowsMultipleSelection = false
           panel.treatsFilePackagesAsDirectories = false
-          guard panel.runModal() == .OK else { return nil }
+          guard await panel.begin() == .OK else { return nil }
           return panel.url?.path
         }
       )

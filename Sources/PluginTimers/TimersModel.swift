@@ -358,11 +358,15 @@ final class TimersModel {
 
   private func deliverCompletionAlert(title: String, body: String) {
     if configuration.notifyOnCompletion {
-      notifier.notifyCompletion(
-        title: title,
-        body: body,
-        playSound: configuration.playSoundOnCompletion
-      )
+      // Through `context.run`, so the host can cancel it: the notifier used to spawn an untracked
+      // task that could still post a completion alert after the plugin was disabled.
+      context.run { [notifier, configuration] in
+        await notifier.notifyCompletion(
+          title: title,
+          body: body,
+          playSound: configuration.playSoundOnCompletion
+        )
+      }
     } else if configuration.playSoundOnCompletion {
       notifier.playSoundOnly()
     }
@@ -406,13 +410,28 @@ final class TimersModel {
     savePreference(configuration, forKey: Self.configurationKey)
   }
 
-  // `PluginContext` does not expose key deletion, so cleared slots store JSON `null` (read back as `nil`).
+  // A cleared slot removes the key instead of storing a JSON `null` that every reader has to treat
+  // as absent.
   private func saveSession(_ value: Session?) {
-    savePreference(value, forKey: Self.sessionKey)
+    saveOptionalPreference(value, forKey: Self.sessionKey)
   }
 
   private func saveStopwatch(_ value: Stopwatch?) {
-    savePreference(value, forKey: Self.stopwatchKey)
+    saveOptionalPreference(value, forKey: Self.stopwatchKey)
+  }
+
+  private func saveOptionalPreference(_ value: (some Encodable)?, forKey key: String) {
+    do {
+      if let value {
+        try context.setPreference(value, forKey: key)
+      } else {
+        try context.removePreference(forKey: key)
+      }
+    } catch PluginContextError.inactive {
+      // A settings view or teardown call can outlive the plugin by one update; ignore it.
+    } catch {
+      assertionFailure("Timer preference '\(key)' must always be encodable: \(error)")
+    }
   }
 
   private func savePreference(_ value: some Encodable, forKey key: String) {

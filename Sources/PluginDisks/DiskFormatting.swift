@@ -50,7 +50,12 @@ enum DiskFormatting {
 
 /// The Live Activities this plugin publishes.
 enum DiskActivities {
-  static func connectedKey(_ volume: DiskVolume) -> String { "connected." + volume.mountPath }
+  /// Prefix of every "connected" activity key. The model matches activities by it, so it must be
+  /// defined once: a second copy drifting would leave `endActivity` matching nothing.
+  static let connectedPrefix = "connected."
+
+  static func connectedKey(_ mountPath: String) -> String { connectedPrefix + mountPath }
+  static func connectedKey(_ volume: DiskVolume) -> String { connectedKey(volume.mountPath) }
   static func ejectedKey(_ volume: DiskVolume) -> String { "ejected." + volume.mountPath }
 
   static func connected(_ volume: DiskVolume) -> LiveActivity {

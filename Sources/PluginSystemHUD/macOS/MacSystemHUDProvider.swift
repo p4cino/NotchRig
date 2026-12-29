@@ -485,13 +485,14 @@
       }
       defer { IOObjectRelease(iterator) }
 
-      var service = IOIteratorNext(iterator)
-      while service != IO_OBJECT_NULL {
+      // Bind each service to its own constant. A `defer` that read a variable reassigned at the
+      // bottom of the loop would release the next service instead of the one just read, leaking
+      // that handle and leaving a use-after-release when there is more than one display.
+      while case let service = IOIteratorNext(iterator), service != IO_OBJECT_NULL {
         defer { IOObjectRelease(service) }
         if let result = body(service) {
           return result
         }
-        service = IOIteratorNext(iterator)
       }
       return nil
     }

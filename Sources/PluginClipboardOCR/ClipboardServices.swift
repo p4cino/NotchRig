@@ -1,6 +1,12 @@
 import Foundation
 import Synchronization
 
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#endif
+
 /// Typed content read from the pasteboard after passing privacy filtering.
 enum PasteboardPayload: Equatable, Sendable {
   case empty
@@ -168,6 +174,7 @@ struct ClipboardServices {
 final class FileClipboardStorage: ClipboardStorage {
   private enum StorageError: Error {
     case symbolicLinkNotAllowed
+    case writeFailed
   }
 
   private static let historyFileName = "history.json"
@@ -311,8 +318,38 @@ final class FileClipboardStorage: ClipboardStorage {
     if isSymbolicLink(at: url, fileManager: fileManager) {
       throw StorageError.symbolicLinkNotAllowed
     }
-    try data.write(to: url, options: .atomic)
-    try fileManager.setAttributes([.posixPermissions: filePermissions], ofItemAtPath: url.path)
+    // Write into a `0600` sibling and rename it into place. `Data.write(.atomic)` would create the
+    // file at the default `0644` first, leaving the clipboard history briefly world-readable, and a
+    // failure between the write and a later `setAttributes` would leave it that way.
+    let directory = url.deletingLastPathComponent()
+    let temporary = directory.appendingPathComponent(
+      ".\(url.lastPathComponent).\(UUID().uuidString).tmp")
+    let descriptor = temporary.path.withCString {
+      open($0, O_WRONLY | O_CREAT | O_EXCL, mode_t(filePermissions))
+    }
+    guard descriptor >= 0 else { throw StorageError.writeFailed }
+    var shouldRemove = true
+    defer {
+      close(descriptor)
+      if shouldRemove {
+        try? fileManager.removeItem(at: temporary)
+      }
+    }
+    var remaining = data[...]
+    while !remaining.isEmpty {
+      let written = remaining.withUnsafeBytes { raw -> Int in
+        guard let base = raw.baseAddress else { return -1 }
+        return write(descriptor, base, raw.count)
+      }
+      if written < 0 {
+        if errno == EINTR { continue }
+        throw StorageError.writeFailed
+      }
+      remaining = remaining.dropFirst(written)
+    }
+    guard fsync(descriptor) == 0 else { throw StorageError.writeFailed }
+    guard rename(temporary.path, url.path) == 0 else { throw StorageError.writeFailed }
+    shouldRemove = false
   }
 
   private static func isSymbolicLink(at url: URL, fileManager: FileManager) -> Bool {

@@ -195,7 +195,7 @@
 
       let observerTask = Task { @MainActor in
         for await _ in NotificationCenter.default.notifications(
-          named: .AVAudioEngineConfigurationChange)
+          named: .AVAudioEngineConfigurationChange, object: engine)
         {
           guard !Task.isCancelled else { return }
           session.finishRecording()
@@ -241,6 +241,10 @@
         guard !Task.isCancelled else { return }
         onTranscribing()
         session.finishRecording()
+        // Ending the audio only asks the recognizer to finalize. The engine and its input tap keep
+        // running until `resolve()` returns, which a slow or queued recognizer can delay well past
+        // the documented limit, so the microphone is released here too.
+        session.stopEngineOnly()
       }
 
       session.engine = engine

@@ -181,6 +181,10 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
 
   private struct ClientEntry: Sendable {
     let cancel: @Sendable () -> Void
+    /// Resumes a descriptor source this entry owns. Set once the source exists; every source is
+    /// created already resumed, so a client that is dropped before its handlers are installed
+    /// cannot leave a suspended object for libdispatch to trap on release.
+    let resume: @Sendable () -> Void
   }
 
   private struct ServerState: Sendable {
@@ -200,6 +204,9 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
     var requestFinished = false
     var isClosing = false
     var cancelAll: (@Sendable () -> Void)?
+    /// Resumes the client's descriptor sources once their handlers are installed. `nil` after the
+    /// sources are running, so a stop that races setup cannot resume twice.
+    var resumeAll: (@Sendable () -> Void)?
     var writeCancel: (@Sendable () -> Void)?
   }
 
@@ -293,7 +300,11 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
     }
 
     teardown.acceptCancel?()
+    // `cancel()` releases a descriptor source for good; `resume()` is only needed for a source that
+    // was still suspended, and resuming an already cancelled source is a no-op. This ordering lets a
+    // client registered before its handlers were installed still release cleanly.
     for client in teardown.clients {
+      client.resume()
       client.cancel()
     }
     group.wait()
@@ -555,6 +566,37 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
 
       let id = UUID()
       let io = LockedBox<ClientIOState>(ClientIOState(fd: clientFD, openFDSourceCount: 1))
+
+      // Admission happens before any descriptor source exists. A `DispatchSource` that is created
+      // and then released without `resume()` traps in libdispatch ("Release of an inactive
+      // object"), so a refused client must never own one.
+      let admitted = registry.withLock { state -> Bool in
+        if state.isStopped || state.clients.count >= maxConcurrentClients {
+          return false
+        }
+        // Counted while the lock is held so `stop()` cannot observe the client without waiting
+        // for it, and cannot miss a client that was admitted just before it.
+        group.enter()
+        group.enter()
+        state.clients[id] = ClientEntry(
+          cancel: {
+            io.withLock { $0.cancelAll?() }
+          },
+          resume: {
+            io.withLock { $0.resumeAll?() }
+          })
+        return true
+      }
+
+      guard admitted else {
+        let isBusy = registry.withLock { !$0.isStopped }
+        if isBusy, let busyLine = try? LocalAPIResponse.error("Server busy.").encodeLine() {
+          _ = sendBestEffort(fd: clientFD, data: busyLine)
+        }
+        close(clientFD)
+        continue
+      }
+
       let readSource = DispatchSource.makeReadSource(fileDescriptor: clientFD, queue: queue)
       let timeoutSource = DispatchSource.makeTimerSource(queue: queue)
 
@@ -574,27 +616,26 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
 
       io.withLock { state in
         state.cancelAll = closeClient
+        state.resumeAll = {
+          readSource.resume()
+          timeoutSource.resume()
+        }
       }
 
-      let accepted = registry.withLock { state -> Bool in
-        if state.isStopped || state.clients.count >= maxConcurrentClients {
-          return false
-        }
-        group.enter()
-        group.enter()
-        state.clients[id] = ClientEntry(cancel: closeClient)
-        return true
-      }
-
-      guard accepted else {
-        let isBusy = registry.withLock { !$0.isStopped }
-        if isBusy, let busyLine = try? LocalAPIResponse.error("Server busy.").encodeLine() {
-          _ = sendBestEffort(fd: clientFD, data: busyLine)
-        }
-        close(clientFD)
+      // A `stop()` that landed between admission and this point already ran `resume()` and
+      // `cancel()`, both of which found the slots empty. Finish the teardown here instead of
+      // leaving two suspended sources for libdispatch to trap on.
+      let closedDuringSetup = io.withLock { $0.isClosing }
+      if closedDuringSetup {
+        readSource.resume()
+        timeoutSource.resume()
+        readSource.cancel()
+        timeoutSource.cancel()
         continue
       }
 
+      // Handlers first, then `resume()`: a source that fires before its handlers are installed
+      // would otherwise lose the first readable event.
       readSource.setEventHandler {
         readFromClient(
           id: id,
@@ -627,6 +668,7 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
 
       readSource.resume()
       timeoutSource.resume()
+      io.withLock { $0.resumeAll = nil }
     }
   }
 

@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AppKit
   import Foundation
   import IOKit
   import IOKit.ps
@@ -47,6 +48,7 @@
     private var portSource: CFRunLoopSource?
     private var arrivalIterator: io_iterator_t = IO_OBJECT_NULL
     private var terminationIterator: io_iterator_t = IO_OBJECT_NULL
+    private var wakeObserver: (any NSObjectProtocol)?
 
     init() {}
 
@@ -67,11 +69,23 @@
       }
       if watching.contains(.usb) {
         startUSB(refcon: refcon, box: box)
+        // Devices re-enumerate after sleep; the model needs to know not to judge them at once.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+          forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { _ in
+          MainActor.assumeIsolated {
+            box.handler?(.woke)
+          }
+        }
       }
     }
 
     /// Order: iterators, run loop sources, port, then the box.
     func stop() {
+      if let wakeObserver {
+        NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+        self.wakeObserver = nil
+      }
       box?.handler = nil
       if arrivalIterator != IO_OBJECT_NULL {
         IOObjectRelease(arrivalIterator)

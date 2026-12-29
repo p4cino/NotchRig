@@ -169,6 +169,14 @@ final class WorkspaceModel: WorkspaceService {
     records.contains { if case .preparing = $0.phase { true } else { false } }
   }
 
+  /// Clears the job slot and the activity for a ticket. Runs even when the task body was skipped.
+  private func finishJob(_ key: IssueKey) {
+    jobs[key] = nil
+    if record(for: key) == nil {
+      context.endActivity(key: WorkspaceRecord.activityKey(for: key))
+    }
+  }
+
   /// Runs `work` for one ticket and records how it ended.
   private func launch(
     _ key: IssueKey, phase: WorkspaceRecord.Phase,
@@ -183,6 +191,11 @@ final class WorkspaceModel: WorkspaceService {
       $0.changesBlockingRemoval = nil
     }
     jobs[key] = context.run { [weak self] in
+      // `PluginContext.run` skips its body when the task was cancelled before it started, and the
+      // job record is cleared only here. A cancel that lands between `launch` returning and the body
+      // getting a main-actor slot therefore left the ticket busy for good: `obstacle(to:)` kept
+      // answering "already running", and neither Dismiss, Remove nor Refresh could clear it.
+      defer { self?.finishJob(key) }
       guard let self else { return }
       do {
         try await work(self)
@@ -190,10 +203,6 @@ final class WorkspaceModel: WorkspaceService {
       } catch {
         let isCancelled = Task.isCancelled || error is CancellationError
         update(key) { $0.phase = isCancelled ? .cancelled : .failed(error.userMessage) }
-      }
-      jobs[key] = nil
-      if record(for: key) == nil {
-        context.endActivity(key: WorkspaceRecord.activityKey(for: key))
       }
     }
   }

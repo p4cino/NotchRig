@@ -16,6 +16,9 @@ final class HardwareAlertsModel {
   /// A USB 3 device can enumerate at high speed and re-enumerate at super speed; judging at
   /// arrival would call that a slow link.
   static let usbSettleDelay: TimeInterval = 2
+  /// After a wake every USB device re-enumerates. Judging arrivals during that churn reports the
+  /// first, lower speed as "slower than before" and burns the cooldown on a false alert.
+  static let wakeQuietWindow: TimeInterval = 15
   static let confirmationReads = 3
   static let confirmationInterval: TimeInterval = 15
 
@@ -46,6 +49,8 @@ final class HardwareAlertsModel {
   @ObservationIgnored private var watch: HardwareWatch = []
 
   @ObservationIgnored private var pendingArrivals: [UInt64: PendingArrival] = [:]
+  /// USB arrivals are ignored until this moment, which is set after a wake.
+  @ObservationIgnored private var quietUntil = Date.distantPast
   @ObservationIgnored private var settleTask: Task<Void, Never>?
   @ObservationIgnored private var confirmationTask: Task<Void, Never>?
   /// Counter of adapter connections: increases each time an adapter is seen after none was.
@@ -161,9 +166,17 @@ final class HardwareAlertsModel {
       learn(link)
     case .usbArrived(let link):
       guard watch.contains(.usb), !link.isHub else { return }
+      let now = clock.now()
+      guard now >= quietUntil else { return }
       pendingArrivals[link.entryID] = PendingArrival(
-        link: link, deadline: clock.now().addingTimeInterval(Self.usbSettleDelay))
+        link: link, deadline: now.addingTimeInterval(Self.usbSettleDelay))
       armSettleTask()
+    case .woke:
+      guard watch.contains(.usb) else { return }
+      pendingArrivals.removeAll()
+      settleTask?.cancel()
+      settleTask = nil
+      quietUntil = clock.now().addingTimeInterval(Self.wakeQuietWindow)
     case .usbRemoved(let entryID):
       guard watch.contains(.usb) else { return }
       pendingArrivals[entryID] = nil

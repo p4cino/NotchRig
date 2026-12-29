@@ -33,6 +33,9 @@ public final class LauncherModel {
   public private(set) var snippetLibrary: LauncherSnippetLibrary
   public private(set) var recoveredFromDamage: Bool
   public private(set) var refusedSymbolicLink: Bool
+  /// Set when the snippet file belongs to a newer build or is too large to read. Saving stays
+  /// blocked so this build cannot overwrite data it cannot parse.
+  public private(set) var isSnippetStorageReadOnly: Bool
   public private(set) var snippetError: String?
   public private(set) var statusMessage: String?
   public private(set) var hotkeyStatus: LauncherHotkeyStatus = .disabled
@@ -55,11 +58,16 @@ public final class LauncherModel {
     self.snippetLibrary = loaded.library
     self.recoveredFromDamage = loaded.recoveredFromDamage
     self.refusedSymbolicLink = loaded.refusedSymbolicLink
+    self.isSnippetStorageReadOnly = loaded.isReadOnly
 
     if refusedSymbolicLink {
       snippetError = "Snippet storage was refused because the path is a symbolic link."
     } else if recoveredFromDamage {
       statusMessage = "Corrupt snippet file was set aside as snippets.damaged.json."
+    } else if isSnippetStorageReadOnly {
+      snippetError =
+        "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is "
+        + "not overwritten."
     }
 
     settings.onChange = { [weak self] next, previous in
@@ -227,7 +235,7 @@ public final class LauncherModel {
 
   @discardableResult
   public func addSnippet(_ draft: LauncherSnippetDraft) -> Bool {
-    guard !isStopped, context.isActive else { return false }
+    guard !isStopped, context.isActive, !isSnippetStorageReadOnly else { return false }
     var nextLibrary = snippetLibrary
     do {
       try nextLibrary.add(draft, now: services.now(), id: services.makeID())
@@ -250,7 +258,7 @@ public final class LauncherModel {
 
   @discardableResult
   public func updateSnippet(_ id: LauncherSnippet.ID, with draft: LauncherSnippetDraft) -> Bool {
-    guard !isStopped, context.isActive else { return false }
+    guard !isStopped, context.isActive, !isSnippetStorageReadOnly else { return false }
     var nextLibrary = snippetLibrary
     do {
       try nextLibrary.update(id, with: draft, now: services.now())
@@ -272,7 +280,7 @@ public final class LauncherModel {
 
   @discardableResult
   public func deleteSnippet(_ id: LauncherSnippet.ID) -> Bool {
-    guard !isStopped, context.isActive else { return false }
+    guard !isStopped, context.isActive, !isSnippetStorageReadOnly else { return false }
     var nextLibrary = snippetLibrary
     do {
       try nextLibrary.delete(id)

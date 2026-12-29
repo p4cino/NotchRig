@@ -192,6 +192,9 @@ enum VoiceAgentDirectory {
     guard !components.isEmpty else { throw .root }
     let normalized = "/" + components.joined(separator: "/")
     switch probe(normalized) {
+    // `.notDirectory` keeps `path(percentEncoded: false)` free of a trailing slash, which every
+    // consumer compares as a plain string. Nothing downstream reads `hasDirectoryPath`, so the
+    // hint only ever affected that comparison.
     case .directory: return URL(filePath: normalized, directoryHint: .notDirectory)
     case .file: throw .notADirectory
     case .missing: throw .missing

@@ -98,7 +98,9 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
       throw ConversionError.notARegularFile(name)
     }
 
-    let fd = open(path, O_RDONLY | O_NOFOLLOW)
+    // `O_NONBLOCK` matches `validateRegularInput`: without it, a file swapped for a FIFO between
+    // the check and this open blocks the open forever, and a blocked `open` cannot be cancelled.
+    let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
     guard fd >= 0 else {
       if errno == ELOOP {
         throw ConversionError.symlinkRefused(name)

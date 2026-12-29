@@ -295,7 +295,7 @@
 
       let observerTask = Task { @MainActor in
         for await _ in NotificationCenter.default.notifications(
-          named: .AVAudioEngineConfigurationChange)
+          named: .AVAudioEngineConfigurationChange, object: engine)
         {
           guard !Task.isCancelled else { return }
           capture.finish(cancelled: false)

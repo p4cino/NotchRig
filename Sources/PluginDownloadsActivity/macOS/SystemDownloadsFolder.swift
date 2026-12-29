@@ -26,7 +26,14 @@
 
     func read(only names: [String]?) async throws -> [FolderEntry] {
       let reader = reader
-      return try await Task.detached(priority: .utility) { try reader.read(only: names) }.value
+      // Not `Task.detached`: a detached task does not inherit cancellation, so a slow walk of a
+      // network-mounted Downloads folder outlived `stop()` and kept the plugin busy after disable.
+      return try await Task(priority: .utility) {
+        try Task.checkCancellation()
+        let entries = try reader.read(only: names)
+        try Task.checkCancellation()
+        return entries
+      }.value
     }
 
     func exists(_ name: String) -> Bool {

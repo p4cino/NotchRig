@@ -106,26 +106,49 @@ actor GitLabProvider: PullRequestProvider {
           let encodedProject = projectPath.addingPercentEncoding(
             withAllowedCharacters: Self.projectPathAllowed)
         else { continue }
-        let json = try await get(
-          baseURL: baseURL,
-          percentEncodedPath: "/api/v4/projects/\(encodedProject)/merge_requests",
-          query: [
-            URLQueryItem(name: "state", value: "opened"),
-            URLQueryItem(name: "order_by", value: "updated_at"),
-            URLQueryItem(name: "sort", value: "desc"),
-            URLQueryItem(name: "per_page", value: String(perPage)),
-          ],
-          now: now)
-        let parsed = try GitLabParser.mergeRequests(
-          from: json, role: .authored, baseURL: baseURL, fallbackProjectPath: projectPath)
-        for item in parsed {
-          let pr = item.pullRequest
-          if options.includeAuthored && isAuthored(item, by: user) {
-            if seenAuthored.insert(pr.id).inserted {
-              authored.append(pr)
+        let path = "/api/v4/projects/\(encodedProject)/merge_requests"
+        // The user filter has to happen on the server. Asking each project for its twenty most
+        // recently updated merge requests and filtering them here hid the user's own MRs and review
+        // requests as soon as a project had twenty busier ones, so the tab read as empty with no CI
+        // activity. Authored and review-requested are two queries: combining them would be an AND.
+        if options.includeAuthored {
+          let json = try await get(
+            baseURL: baseURL,
+            percentEncodedPath: path,
+            query: [
+              URLQueryItem(name: "state", value: "opened"),
+              URLQueryItem(name: "scope", value: "all"),
+              URLQueryItem(name: "author_id", value: String(user.id)),
+              URLQueryItem(name: "order_by", value: "updated_at"),
+              URLQueryItem(name: "sort", value: "desc"),
+              URLQueryItem(name: "per_page", value: String(perPage)),
+            ],
+            now: now)
+          let parsed = try GitLabParser.mergeRequests(
+            from: json, role: .authored, baseURL: baseURL, fallbackProjectPath: projectPath)
+          for item in parsed where isAuthored(item, by: user) {
+            if seenAuthored.insert(item.pullRequest.id).inserted {
+              authored.append(item.pullRequest)
             }
-          } else if options.includeReviewRequests && isReviewRequested(item, for: user) {
-            var review = pr
+          }
+        }
+        if options.includeReviewRequests {
+          let json = try await get(
+            baseURL: baseURL,
+            percentEncodedPath: path,
+            query: [
+              URLQueryItem(name: "state", value: "opened"),
+              URLQueryItem(name: "scope", value: "all"),
+              URLQueryItem(name: "reviewer_id", value: String(user.id)),
+              URLQueryItem(name: "order_by", value: "updated_at"),
+              URLQueryItem(name: "sort", value: "desc"),
+              URLQueryItem(name: "per_page", value: String(perPage)),
+            ],
+            now: now)
+          let parsed = try GitLabParser.mergeRequests(
+            from: json, role: .reviewRequested, baseURL: baseURL, fallbackProjectPath: projectPath)
+          for item in parsed where isReviewRequested(item, for: user) {
+            var review = item.pullRequest
             review.role = .reviewRequested
             if seenReviews.insert(review.id).inserted {
               reviewRequests.append(review)

@@ -220,7 +220,14 @@ public final class TranslateModel {
           self.lastError = failure
         }
       } catch is CancellationError {
-        return
+        // The engine can cancel on its own, not only through `cancelInFlight()`, which resets the
+        // flag itself. Returning here without clearing it left the spinner and a disabled-looking
+        // tab until the next translation.
+        guard !self.isStopped, self.context.isActive, self.generation == activeGeneration else {
+          return
+        }
+        self.isTranslating = false
+        self.inFlightTask = nil
       } catch {
         guard !self.isStopped, self.context.isActive, self.generation == activeGeneration else {
           return

@@ -27,6 +27,11 @@ struct CLIAgentRunner: AgentRunner {
   private func execute(
     _ run: AgentRun, emit: @escaping @Sendable (AgentEvent) -> Void
   ) async throws {
+    // Checked again before each run: a template can be stored by an older build, and the rule has
+    // to hold for every runner, not only for those saved through the validator.
+    if template.hasOptionInjectionRisk {
+      throw AgentError.invalidRunnerArguments(template.name)
+    }
     let command = try tools.command(
       template.executable,
       template.resolvedArguments(prompt: run.prompt, directory: run.directory),

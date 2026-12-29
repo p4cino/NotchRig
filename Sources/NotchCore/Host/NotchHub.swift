@@ -64,7 +64,7 @@ public final class NotchHub {
   public init(
     store: any KeyValueStore,
     launchAtLogin: any LaunchAtLoginService = UnavailableLaunchAtLoginService(),
-    globalShortcutRegistrar: any GlobalShortcutRegistrar = UnavailableGlobalShortcutRegistrar(),
+    globalShortcutRegistrar: any GlobalHotkeyRegistrar = UnavailableGlobalHotkeyRegistrar(),
     externalPluginsDirectory: URL? = nil,
     externalPluginProcessHost: (any ExternalPluginProcessHost)? = nil
   ) {
