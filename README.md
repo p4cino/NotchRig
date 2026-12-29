@@ -24,7 +24,7 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
 <p align="center">
   <img src="docs/screenshots/compact-notch.png" width="520"
-    alt="Compact notch with a meeting countdown, a Join button and a running Pomodoro">
+    alt="Compact notch with a meeting countdown, a Join button, and the cover of the playing track beside its remaining time">
 </p>
 
 | Timers | Now Playing |
@@ -51,7 +51,7 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 | **Bookmarks** | **Tasks & Planner** |
 | ![Expanded notch with saved browser tabs, their folders and tags, and a Save Current Tab button](docs/screenshots/expanded-bookmarks.png) | ![Expanded notch with a task inbox, a week of days with their tasks and the meetings of the selected day](docs/screenshots/expanded-tasks.png) |
 | **System Monitor** | **Hardware Alerts** |
-| ![Expanded notch with live CPU, memory, GPU, network and disk graphs](docs/screenshots/expanded-system-monitor.png) | ![Expanded notch with a warning that the charger cannot keep up and another that a USB device is connected at a lower speed, each with a Dismiss button](docs/screenshots/expanded-hardware-alerts.png) |
+| ![Expanded notch with live CPU, memory, GPU, network and disk graphs and a Thermal Pressure footer showing Fair](docs/screenshots/expanded-system-monitor.png) | ![Expanded notch with a warning that the charger cannot keep up and another that a USB device is connected at a lower speed, each with a Dismiss button](docs/screenshots/expanded-hardware-alerts.png) |
 | **File Converter** | **Quick Calc** |
 | ![Expanded notch with three photos staged for conversion, the JPG and WebP targets and a Convert to JPG button](docs/screenshots/expanded-converter.png) | ![Expanded notch with the Calculate button, a hint with examples of what to type and an offline unit converter](docs/screenshots/expanded-quick-calc.png) |
 | **Voice Capture** | **Cloud Upload** |
@@ -81,7 +81,7 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 
 | **Command Palette** | **Settings** | **Plugins** |
 | --- | --- | --- |
-| <img src="docs/screenshots/command-palette.png" width="420" alt="Command Palette with the results for &quot;app&quot;"> | <img src="docs/screenshots/settings-general.png" width="200" alt="General settings: the Choose Plugins button, launch at login, appearance and display"> | <img src="docs/screenshots/settings-plugins.png" width="200" alt="Plugin settings: every plugin can be turned off, with the permissions it may ask for"> |
+| <img src="docs/screenshots/command-palette.png" width="420" alt="Command Palette with the results for &quot;app&quot;"> | <img src="docs/screenshots/settings-general.png" width="200" alt="General settings: the Choose Plugins button, launch at login, appearance and display"> | <img src="docs/screenshots/settings-plugins.png" width="200" alt="Plugin settings: plugins grouped in collapsible categories with the number of enabled plugins, Collapse All, and External Plugins with its Community Catalog"> |
 
 | **First-run onboarding** |
 | --- |
@@ -120,8 +120,12 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   Someone who upgrades from an earlier version usually already has settings and does not see it (one who never changed any setting sees it once).
 - **Settings** with *General* (display, notch trigger, launch at login), *Plugins* and *Updates*.
   Launch at login and updates work only in the packaged app.
-- **Plugins** you can turn on and off in *Settings › Plugins*. A disabled plugin is not even
-  instantiated: no tasks, no observers, no permission prompts.
+- **Plugins** you can turn on and off in *Settings › Plugins*, grouped in collapsible categories
+  that show how many of their plugins are on (for example `6/6`), with *Expand All* / *Collapse All*
+  and a search that opens every category with a match. A disabled plugin is not even instantiated:
+  no tasks, no observers, no permission prompts. *External Plugins* also holds a **Community
+  Catalog** that is fetched only when you press *Refresh Catalog*
+  ([`docs/COMMUNITY_CATALOG.md`](docs/COMMUNITY_CATALOG.md)).
 - **Timers plugin**: focus timer, Pomodoro and stopwatch with laps, opt-in completion notifications
   (packaged app only), optional local `Glass` sound (on by default), and restart persistence for
   active sessions and stopwatches.
@@ -133,7 +137,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   Microsoft Teams, Webex, Whereby, Jitsi) and a day and week view. Asks for calendar access only when
   you click *Connect Calendar*.
 - **Spotify and Apple Music plugins**: the current track with artwork and remaining time, playback
-  controls, seeking, and switching between the players inside the unified *Music* tab. Controls need
+  controls, seeking, and switching between the players inside the unified *Music* tab. While a track
+  plays, its cover also appears as a small rounded thumbnail (16 × 16 pt) in place of the player's
+  icon in the compact notch and in the activity strip of the expanded notch; the icon stays until the
+  cover has loaded and when there is none. Controls need
   the Automation permission, which macOS asks for when you press *Connect*. Spotify covers are
   downloaded from Spotify.
   Spotify can also show a read-only **Playing Next** list. It needs your own Client ID from the
@@ -195,7 +202,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   supported: they have no legitimate source for an individual user.
 - **System Monitor plugin**: CPU, memory, GPU, network and disk as live graphs, and an optional alert
   when one stays above a threshold (CPU is on by default). It samples every second only while you
-  look at it and uses public APIs only.
+  look at it and uses public APIs only. A **Thermal Pressure** footer shows the macOS thermal state
+  (Nominal, Fair, Serious or Critical), which the system announces itself, so nothing is polled. It is
+  pressure only, never a temperature or a fan speed. An optional alert (off by default) puts Serious
+  or Critical in the notch for as long as it lasts, with a *Dismiss* button.
 - **Hardware Alerts plugin**: tells you when the charger cannot keep up with what the Mac draws, or
   when a USB device connects at a lower speed than the same model did before. It cannot judge a
   device it has never seen at full speed.
@@ -356,7 +366,7 @@ leave (your voice, your text, your files) with what actually happens:
 | Updates | A check for a new version, about once a day; Sparkle's system profile is off, so nothing about your Mac is sent. Packaged app only | the appcast on GitHub |
 | Lyrics | The title, artist, album and length of the track that is playing, while the plugin is on | `lrclib.net` |
 | Weather | Your coordinates rounded to two decimals, or the city you typed, only while the Weather tab is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
-| Spotify and Apple Music | Nothing about you; the cover is downloaded from the address the player gives (Spotify only) | Spotify's image servers |
+| Spotify and Apple Music | Nothing about you; the cover is downloaded from the address the player gives (Spotify only), once per playing track, also while the Music tab is closed, because the compact notch shows it | Spotify's image servers |
 | Spotify (Playing Next) | Only after you press *Sign in to Spotify*. Your browser opens the consent page; Notch Hub then sends the authorization code and its PKCE verifier, later the refresh token, with your own Client ID (there is no client secret anywhere), and reads your playback queue with a Bearer token while the *Playing Next* list is on screen (once when it appears, then about every 20 s while a track plays). Nothing is sent before sign-in. Scopes: `user-read-playback-state`, `user-read-currently-playing`. During sign-in a listener on `127.0.0.1` (random port, one accepted request, closed after at most 180 s) receives the redirect; it is not reachable from outside the Mac | `accounts.spotify.com`, `api.spotify.com` |
 | Pull Requests (GitHub) | Your GitHub token and the repositories you list, to read pull requests and checks, only after you save a token | `api.github.com` |
 | Pull Requests (GitLab) | Your GitLab PAT (`PRIVATE-TOKEN` header) and the projects you list, via REST API v4 (`/api/v4/user`, `/api/v4/merge_requests`, `/api/v4/projects/:id/merge_requests`), redirects refused, only after you save a token | `gitlab.com` (default) or your configured HTTPS GitLab host |

@@ -74,9 +74,12 @@
       defer { stage.close() }
       let expanded = CGSize(width: 760, height: 360)
 
-      try demo.startPomodoro()
+      // The compact notch shows two activities. The track comes before the Pomodoro, so that its
+      // cover appears as the thumbnail beside the remaining time.
+      try await demo.waitForArtworkThumbnail()
       try await stage.capture(
         CGSize(width: 520, height: 96), to: folder.appending(path: "compact-notch.png"))
+      try demo.startPomodoro()
 
       func shoot(_ plugin: PluginManifest, as name: String) async throws {
         host.selectedPlugin = plugin.id
@@ -245,7 +248,12 @@
         expanded, typing: "app", to: folder.appending(path: "command-palette.png"))
 
       try await stage.captureSettings(tab: 0, to: folder.appending(path: "settings-general.png"))
-      try await stage.captureSettings(tab: 1, to: folder.appending(path: "settings-plugins.png"))
+      // The window is 520 pt high, so the categories cannot be open as well. Only External
+      // Plugins is opened, with its Community Catalog, and the list is scrolled just far enough to
+      // show that row below the search field with Collapse All.
+      try await stage.captureSettings(
+        tab: 1, clicking: [CGPoint(x: 270, y: 380)], scrollTo: .bottom(minus: 23),
+        to: folder.appending(path: "settings-plugins.png"))
       try await stage.captureOnboarding(to: folder.appending(path: "onboarding.png"))
     }
   }
@@ -332,7 +340,10 @@
 
     /// Saves the Settings window, opened on the tab at `index`, without its shadow. The notch is
     /// hidden meanwhile, so that it does not show through the top of the window.
-    func captureSettings(tab index: Int, to file: URL) async throws {
+    func captureSettings(
+      tab index: Int, clicking points: [CGPoint] = [], scrollTo scroll: SettingsScroll = .top,
+      to file: URL
+    ) async throws {
       panel.orderOut(nil)
       defer { panel.orderFrontRegardless() }
       let window = NSWindow(
@@ -348,6 +359,25 @@
       if index > 0 {
         let tabs = try #require(Self.tabView(in: window.contentView))
         tabs.selectTabViewItem(at: index)
+      }
+      try await Task.sleep(for: Self.settlingTime)
+      // The Plugins tab starts with every category collapsed, so open what the screenshot shows
+      // with a click.
+      for point in points {
+        Self.click(at: point, in: window)
+        try await Task.sleep(for: .milliseconds(600))
+      }
+      if !points.isEmpty {
+        // The clicks made the window key, which colors its buttons and switches.
+        window.resignKey()
+        NSApp.deactivate()
+      }
+      if case .bottom(let margin) = scroll, let scrollView = Self.scrollView(in: window.contentView)
+      {
+        let documentHeight = scrollView.documentView?.frame.height ?? 0
+        let end = documentHeight - scrollView.contentView.bounds.height
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: max(0, end - margin)))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
       }
       try await Task.sleep(for: Self.settlingTime)
       try await ProcessRunner().output(
@@ -384,6 +414,31 @@
             "-x", "-o", "-l", "\(window.windowNumber)", file.path(percentEncoded: false),
           ],
           environment: [:]))
+    }
+
+    enum SettingsScroll {
+      case top
+      /// The end of the list, moved back by that many points.
+      case bottom(minus: CGFloat)
+    }
+
+    /// Clicks at `point`, measured in points from the top left corner of the window, the way a
+    /// mouse would. SwiftUI offers no other way to open the sections of Settings from outside.
+    private static func click(at point: CGPoint, in window: NSWindow) {
+      let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(
+          with: type, location: location, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+        if let event { window.sendEvent(event) }
+      }
+    }
+
+    private static func scrollView(in view: NSView?) -> NSScrollView? {
+      guard let view else { return nil }
+      if let scrollView = view as? NSScrollView { return scrollView }
+      return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
     }
 
     private static func tabView(in view: NSView?) -> NSTabView? {
