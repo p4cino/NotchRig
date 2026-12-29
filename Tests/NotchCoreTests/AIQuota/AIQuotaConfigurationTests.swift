@@ -100,13 +100,12 @@ struct AIQuotaConfigurationTests {
     configuration.cursor.isEnabled = true
     #expect(configuration.readiness(of: .cursor) == .needsSetup("the Cursor projects folder"))
     configuration.cursor.useEnterpriseSnapshotFallback = true
-    #expect(
-      configuration.readiness(of: .cursor)
-        == .needsSetup("the Cursor projects folder or state.vscdb"))
+    // Empty `stateDatabasePath` enables auto-detection.
+    #expect(configuration.readiness(of: .cursor) == .ready)
     configuration.cursor.stateDatabasePath = "/tmp/state.sqlite"
     #expect(
       configuration.readiness(of: .cursor)
-        == .needsSetup("the Cursor projects folder or state.vscdb"))
+        == .needsSetup("the Cursor projects folder or a valid state.vscdb"))
     configuration.cursor.stateDatabasePath = "/tmp/state.vscdb"
     #expect(configuration.readiness(of: .cursor) == .ready)
     configuration.cursor.useEnterpriseSnapshotFallback = false

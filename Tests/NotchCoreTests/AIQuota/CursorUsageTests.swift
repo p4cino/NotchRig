@@ -180,6 +180,33 @@ struct CursorUsageProviderFallbackTests {
     #expect(reading.observedAt == fresh)
   }
 
+  @Test func emptyStateDatabasePathUsesAutoDetection() async throws {
+    let fresh = quotaNow.addingTimeInterval(-300)
+    let provider = CursorUsageProvider(
+      sdkSource: nil,
+      snapshotSource: StubSnapshotSource(result: .success(snapshotJSON(fetchedAt: fresh))),
+      settings: cursorSettings(projectsDirectory: "", useSnapshot: true, stateDatabasePath: ""))
+    let reading = try await provider.fetch(now: quotaNow)
+    #expect(reading.windows.first?.id == CursorUsageProvider.spendWindowID)
+    #expect(reading.observedAt == fresh)
+  }
+
+  @Test func buildsDefaultStateDatabaseCandidatesAndDisplayPaths() {
+    let candidates = CursorPaths.stateDatabaseCandidates(homeDirectory: "/Users/alice/")
+    #expect(
+      candidates == [
+        "/Users/alice/Library/Application Support/Cursor/User/globalStorage/state.vscdb",
+        "/Users/alice/Library/Application Support/Grok Build/User/globalStorage/state.vscdb",
+        "/Users/alice/Library/Application Support/GrokBuild/User/globalStorage/state.vscdb",
+      ])
+    #expect(
+      CursorPaths.displayPath(candidates[0], homeDirectory: "/Users/alice")
+        == "~/Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+    #expect(
+      CursorPaths.displayPath("/tmp/custom.vscdb", homeDirectory: "/Users/alice")
+        == "/tmp/custom.vscdb")
+  }
+
   @Test func staleSnapshotFallsBackToFreshLocalSDKTokens() async throws {
     let stale = quotaNow.addingTimeInterval(-48 * 3600)
     let runAt = quotaNow.addingTimeInterval(-120)
@@ -416,6 +443,55 @@ struct CursorUsageProviderFallbackTests {
       await #expect(throws: QuotaError.responseTooLarge) {
         try await source.snapshotJSON(at: dbURL.path(percentEncoded: false))
       }
+    }
+
+    @Test func autoDetectsStateDatabaseSkippingSymlinksAndFallsBackToGrokBuild() async throws {
+      let fakeHome = try makeTempDir()
+      defer { try? FileManager.default.removeItem(at: fakeHome) }
+
+      let emptySource = SQLiteCursorUsageSnapshotSource(homeDirectory: fakeHome)
+      await #expect(throws: QuotaError.self) {
+        try await emptySource.snapshotJSON(at: "")
+      }
+
+      let cursorDir = fakeHome.appending(
+        path: "Library/Application Support/Cursor/User/globalStorage", directoryHint: .isDirectory)
+      let grokDir = fakeHome.appending(
+        path: "Library/Application Support/Grok Build/User/globalStorage",
+        directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: cursorDir, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(at: grokDir, withIntermediateDirectories: true)
+
+      let realGrokDB = grokDir.appending(path: "state.vscdb", directoryHint: .notDirectory)
+      var db: OpaquePointer?
+      #expect(sqlite3_open(realGrokDB.path(percentEncoded: false), &db) == SQLITE_OK)
+      let handle = try #require(db)
+      defer { sqlite3_close(handle) }
+      try execute(handle, "CREATE TABLE ItemTable (key TEXT UNIQUE, value BLOB);")
+      let payload = snapshotJSON(fetchedAt: quotaNow)
+      let sql = "INSERT INTO ItemTable (key, value) VALUES (?, ?);"
+      var statement: OpaquePointer?
+      #expect(sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK)
+      let stmt = try #require(statement)
+      defer { sqlite3_finalize(stmt) }
+      CursorLimits.snapshotKey.withCString { keyPtr in
+        _ = sqlite3_bind_text(stmt, 1, keyPtr, -1, nil)
+        payload.withUnsafeBytes { rawBuffer in
+          _ = sqlite3_bind_blob(stmt, 2, rawBuffer.baseAddress, Int32(rawBuffer.count), nil)
+          #expect(sqlite3_step(stmt) == SQLITE_DONE)
+        }
+      }
+
+      // Symlink in Cursor's slot must be skipped in favor of Grok Build's real file.
+      try FileManager.default.createSymbolicLink(
+        at: cursorDir.appending(path: "state.vscdb"), withDestinationURL: realGrokDB)
+
+      let detected = SQLiteCursorUsageSnapshotSource.detectStateDatabase(homeDirectory: fakeHome)
+      #expect(detected == realGrokDB.path(percentEncoded: false))
+
+      let data = try await emptySource.snapshotJSON(at: "")
+      let summary = try #require(CursorSnapshotParser.parse(data, containing: quotaNow))
+      #expect(summary.spendCents == 54_949)
     }
   }
 #endif

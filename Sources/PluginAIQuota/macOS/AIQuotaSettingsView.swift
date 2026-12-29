@@ -171,6 +171,7 @@
 
   private struct CursorSettingsSection: View {
     @Bindable var model: AIQuotaModel
+    @State private var detectedStateDatabasePath: String?
 
     var body: some View {
       Toggle("Cursor / Grok Build", isOn: $model.configuration.cursor.isEnabled)
@@ -195,14 +196,26 @@
           "Use cached enterprise snapshot as fallback",
           isOn: $model.configuration.cursor.useEnterpriseSnapshotFallback)
         if model.configuration.cursor.useEnterpriseSnapshotFallback {
-          LabeledContent("state.vscdb file") {
-            TextField(
-              "File", text: $model.configuration.cursor.stateDatabasePath,
-              prompt: Text(
-                "/Users/you/Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-            )
-            .labelsHidden()
-            Button("Choose…", action: chooseStateDatabase)
+          LabeledContent("state.vscdb") {
+            HStack(spacing: 6) {
+              Text(stateDatabaseDisplayText)
+                .font(.caption)
+                .foregroundStyle(isStateDatabaseMissing ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+              if !model.configuration.cursor.stateDatabasePath.isEmpty {
+                Button("Auto") {
+                  model.configuration.cursor.stateDatabasePath = ""
+                }
+              }
+              Button("Choose…", action: chooseStateDatabase)
+            }
+          }
+          .task(id: model.configuration.cursor.stateDatabasePath) {
+            if model.configuration.cursor.stateDatabasePath.isEmpty {
+              detectedStateDatabasePath = SQLiteCursorUsageSnapshotSource.detectStateDatabase()
+            }
           }
           Stepper(
             value: $model.configuration.cursor.snapshotMaxAgeHours,
@@ -213,6 +226,26 @@
         }
         SourceNote(provider: .cursor)
       }
+    }
+
+    private var homeDirectory: String {
+      FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
+    }
+
+    private var isStateDatabaseMissing: Bool {
+      model.configuration.cursor.stateDatabasePath.isEmpty && detectedStateDatabasePath == nil
+    }
+
+    private var stateDatabaseDisplayText: String {
+      let override = model.configuration.cursor.stateDatabasePath
+      if !override.isEmpty {
+        return CursorPaths.displayPath(override, homeDirectory: homeDirectory)
+      }
+      if let detectedStateDatabasePath {
+        return "Auto: "
+          + CursorPaths.displayPath(detectedStateDatabasePath, homeDirectory: homeDirectory)
+      }
+      return "Not found automatically"
     }
 
     private func chooseProjectsFolder() {

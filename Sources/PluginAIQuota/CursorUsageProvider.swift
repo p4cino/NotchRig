@@ -57,6 +57,28 @@ enum CursorLimits {
   static let busyTimeoutMilliseconds: Int32 = 1_000
 }
 
+/// Default locations probed when the user leaves the optional `state.vscdb` override empty.
+enum CursorPaths {
+  static func stateDatabaseCandidates(homeDirectory: String) -> [String] {
+    let trimmed =
+      homeDirectory.hasSuffix("/") ? String(homeDirectory.dropLast()) : homeDirectory
+    guard !trimmed.isEmpty else { return [] }
+    return [
+      "\(trimmed)/Library/Application Support/Cursor/User/globalStorage/state.vscdb",
+      "\(trimmed)/Library/Application Support/Grok Build/User/globalStorage/state.vscdb",
+      "\(trimmed)/Library/Application Support/GrokBuild/User/globalStorage/state.vscdb",
+    ]
+  }
+
+  /// Replaces the user's home prefix with `~` for compact display in Settings.
+  static func displayPath(_ path: String, homeDirectory: String) -> String {
+    let trimmed =
+      homeDirectory.hasSuffix("/") ? String(homeDirectory.dropLast()) : homeDirectory
+    guard !trimmed.isEmpty, path.hasPrefix(trimmed + "/") else { return path }
+    return "~" + path.dropFirst(trimmed.count)
+  }
+}
+
 /// Compact token formatter for captions, safe for arbitrary server or log numbers.
 enum CursorTokenFormatter {
   static func format(_ value: Double) -> String {
@@ -278,13 +300,15 @@ struct CursorUsageProvider: QuotaProvider {
       AIQuotaConfiguration.isUsableDirectory(settings.projectsDirectory) && sdkSource != nil
     let hasSnapshot =
       settings.useEnterpriseSnapshotFallback
-      && AIQuotaConfiguration.isUsableFile(settings.stateDatabasePath, expectedExtension: "vscdb")
       && snapshotSource != nil
+      && (settings.stateDatabasePath.isEmpty
+        || AIQuotaConfiguration.isUsableFile(
+          settings.stateDatabasePath, expectedExtension: "vscdb"))
 
     guard hasProjects || hasSnapshot else {
       throw QuotaError.notConfigured(
         settings.useEnterpriseSnapshotFallback
-          ? "the Cursor projects folder or state.vscdb" : "the Cursor projects folder")
+          ? "the Cursor projects folder or a valid state.vscdb" : "the Cursor projects folder")
     }
 
     var staleSnapshot: CursorSnapshotSummary?

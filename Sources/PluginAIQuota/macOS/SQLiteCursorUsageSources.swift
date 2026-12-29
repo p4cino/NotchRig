@@ -165,9 +165,41 @@
 
   /// Reads only `aiSettings.enterprisePlanUsageSnapshot` from `state.vscdb`.
   struct SQLiteCursorUsageSnapshotSource: CursorUsageSnapshotSource {
+    let homeDirectory: URL
+
+    init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) {
+      self.homeDirectory = homeDirectory
+    }
+
+    static func detectStateDatabase(
+      homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> String? {
+      let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+      for candidate in CursorPaths.stateDatabaseCandidates(
+        homeDirectory: homeDirectory.path(percentEncoded: false))
+      {
+        let url = URL(fileURLWithPath: candidate, isDirectory: false)
+        guard let values = try? url.resourceValues(forKeys: keys),
+          values.isSymbolicLink != true, values.isRegularFile == true
+        else { continue }
+        return candidate
+      }
+      return nil
+    }
+
     func snapshotJSON(at path: String) async throws -> Data {
       try Task.checkCancellation()
-      let url = URL(fileURLWithPath: path, isDirectory: false)
+      let resolvedPath: String
+      if path.isEmpty {
+        guard let detected = Self.detectStateDatabase(homeDirectory: homeDirectory) else {
+          throw QuotaError.noData(
+            "Could not find state.vscdb automatically. Choose it in Settings.")
+        }
+        resolvedPath = detected
+      } else {
+        resolvedPath = path
+      }
+      let url = URL(fileURLWithPath: resolvedPath, isDirectory: false)
       let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
       do {
         let values = try url.resourceValues(forKeys: keys)

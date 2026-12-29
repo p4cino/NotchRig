@@ -127,7 +127,7 @@ struct CursorSettings: Hashable, Codable, Sendable {
   }
   /// Opt-in fallback reading only `aiSettings.enterprisePlanUsageSnapshot` from `state.vscdb`.
   var useEnterpriseSnapshotFallback = false
-  /// Usually `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`.
+  /// Empty auto-detects the default Cursor / Grok Build `state.vscdb` path.
   var stateDatabasePath = ""
   /// Snapshots older than this fall behind local SDK token counts when both are available.
   var snapshotMaxAgeHours = Self.defaultSnapshotMaxAgeHours {
@@ -231,11 +231,12 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
       let hasProjects = Self.isUsableDirectory(cursor.projectsDirectory)
       let hasSnapshot =
         cursor.useEnterpriseSnapshotFallback
-        && Self.isUsableFile(cursor.stateDatabasePath, expectedExtension: "vscdb")
+        && (cursor.stateDatabasePath.isEmpty
+          || Self.isUsableFile(cursor.stateDatabasePath, expectedExtension: "vscdb"))
       guard hasProjects || hasSnapshot else {
         return .needsSetup(
           cursor.useEnterpriseSnapshotFallback
-            ? "the Cursor projects folder or state.vscdb" : "the Cursor projects folder")
+            ? "the Cursor projects folder or a valid state.vscdb" : "the Cursor projects folder")
       }
       return .ready
     case .gemini:
