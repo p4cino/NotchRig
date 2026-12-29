@@ -18,11 +18,13 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAppleMusic": ["PluginMediaCore"],
   "PluginAudioWaveform": ["PluginMediaCore"],
   "PluginCloudUpload": ["PluginKeychain", "OAuthLoopback"],
-  "PluginEqualizer": ["PluginMediaCore"],
+  "PluginEqualizer": ["PluginMediaCore", "CallActivityCore"],
+  "PluginEyeBreak": ["CallActivityCore"],
   "PluginFileConverter": ["ProcessSpawn"],
   "PluginGitPRMonitor": ["DevHubCore"],
   "PluginJira": ["DevHubCore"],
   "PluginLyrics": ["PluginMediaCore"],
+  "PluginMeetingStatus": ["CallActivityCore"],
   "PluginNotchTerminal": ["ProcessSpawn"],
   "PluginPerAppAudio": ["PluginMediaCore"],
   "PluginShortcuts": ["ProcessSpawn"],
@@ -75,6 +77,7 @@ let package = Package(
   ],
   targets: [
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
+    .target(name: "CallActivityCore", swiftSettings: swiftSettings),
     .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
     .target(
       name: "NotchCore", dependencies: ["NotchPluginSDK", "ProcessSpawn"],
@@ -104,8 +107,8 @@ let package = Package(
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
-        "DevHubCore", "NotchCore", "NotchPluginSDK", "OAuthLoopback", "PluginKeychain",
-        "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
+        "CallActivityCore", "DevHubCore", "NotchCore", "NotchPluginSDK", "OAuthLoopback",
+        "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
       ] + plugins,
       swiftSettings: swiftSettings
     ),

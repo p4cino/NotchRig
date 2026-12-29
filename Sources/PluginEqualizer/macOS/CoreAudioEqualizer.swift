@@ -1,5 +1,6 @@
 #if canImport(CoreAudio)
   import AppKit
+  import CallActivityCore
   import CoreAudio
   import Foundation
   import NotchPluginSDK
@@ -297,172 +298,45 @@
 
   // MARK: Active Call Detector (No Microphone Permission)
 
-  /// Detects active microphone usage on the default input device by observing Core Audio
-  /// `kAudioDevicePropertyDeviceIsRunningSomewhere` (scoped to input) and input stream
-  /// `kAudioStreamPropertyIsActive` (to avoid false positives on duplex headsets playing output).
-  ///
-  /// Note: any active microphone consumer (voice/video call, dictation, Voice Memos) triggers
-  /// bypass, and activity on a non-default input device is not observed.
+  /// Detects active microphone usage across input devices and audio processes via the shared
+  /// `CallActivityCore` observer (with camera observation disabled and Notch Hub's own PID
+  /// excluded). Requires **no microphone permission**.
   @MainActor
   final class CoreAudioCallActivityDetector: CallActivityDetector {
+    private let source = SystemCallActivitySource(includeCamera: false)
+
     var isCallActive: Bool {
-      guard let device = Self.defaultInputDevice() else { return false }
-      return Self.isInputActive(device: device)
+      source.snapshot.isMicrophoneInUse
     }
 
     func observe(_ onChange: @escaping @MainActor (Bool) -> Void) -> any EqualizerObservation {
-      CallActivityObservation(onChange: onChange)
-    }
-
-    fileprivate static func defaultInputDevice() -> AudioObjectID? {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultInputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var device = AudioObjectID(kAudioObjectUnknown)
-      var size = UInt32(MemoryLayout<AudioObjectID>.size)
-      guard
-        AudioObjectGetPropertyData(
-          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-        device != kAudioObjectUnknown
-      else { return nil }
-      return device
-    }
-
-    fileprivate static func defaultOutputDeviceID() -> AudioObjectID? {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var device = AudioObjectID(kAudioObjectUnknown)
-      var size = UInt32(MemoryLayout<AudioObjectID>.size)
-      guard
-        AudioObjectGetPropertyData(
-          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-        device != kAudioObjectUnknown
-      else { return nil }
-      return device
-    }
-
-    /// Whether the device is playing anything, across all of its output streams.
-    fileprivate static func isOutputRunning(device: AudioObjectID) -> Bool {
-      guard device != kAudioObjectUnknown else { return false }
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      var running: UInt32 = 0
-      var size = UInt32(MemoryLayout<UInt32>.size)
-      guard
-        AudioObjectGetPropertyData(device, &address, 0, nil, &size, &running) == noErr
-      else { return false }
-      return running != 0
-    }
-
-    fileprivate static func inputStreams(of device: AudioObjectID) -> [AudioObjectID] {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyStreams,
-        mScope: kAudioObjectPropertyScopeInput,
-        mElement: kAudioObjectPropertyElementMain)
-      var size: UInt32 = 0
-      guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0
-      else { return [] }
-      let count = Int(size) / MemoryLayout<AudioObjectID>.size
-      var streams = Array(repeating: AudioObjectID(kAudioObjectUnknown), count: count)
-      let status = streams.withUnsafeMutableBytes { buffer in
-        AudioObjectGetPropertyData(device, &address, 0, nil, &size, buffer.baseAddress!)
-      }
-      guard status == noErr else { return [] }
-      return streams.filter { $0 != kAudioObjectUnknown }
-    }
-
-    fileprivate static func hasOutputStreams(device: AudioObjectID) -> Bool {
-      var address = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyStreams,
-        mScope: kAudioObjectPropertyScopeOutput,
-        mElement: kAudioObjectPropertyElementMain)
-      var size: UInt32 = 0
-      guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr else {
-        return false
-      }
-      return size > 0
-    }
-
-    fileprivate static func isInputActive(device: AudioObjectID) -> Bool {
-      var runningAddress = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-        mScope: kAudioObjectPropertyScopeInput,
-        mElement: kAudioObjectPropertyElementMain)
-      var running: UInt32 = 0
-      var size = UInt32(MemoryLayout<UInt32>.size)
-      if AudioObjectHasProperty(device, &runningAddress),
-        AudioObjectGetPropertyData(device, &runningAddress, 0, nil, &size, &running) == noErr
-      {
-        guard running != 0 else { return false }
-      } else {
-        // Fallback to global scope only when the device has no output streams.
-        guard !hasOutputStreams(device: device) else { return false }
-        runningAddress.mScope = kAudioObjectPropertyScopeGlobal
-        size = UInt32(MemoryLayout<UInt32>.size)
-        guard
-          AudioObjectGetPropertyData(device, &runningAddress, 0, nil, &size, &running) == noErr,
-          running != 0
-        else { return false }
-      }
-
-      // On duplex devices, verify at least one input stream is actually active so music playback
-      // on headphones never triggers a false call bypass.
-      if hasOutputStreams(device: device) {
-        let streams = inputStreams(of: device)
-        if !streams.isEmpty {
-          var activeAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioStreamPropertyIsActive,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain)
-          var readable = false
-          for stream in streams {
-            var active: UInt32 = 0
-            var activeSize = UInt32(MemoryLayout<UInt32>.size)
-            if AudioObjectGetPropertyData(stream, &activeAddress, 0, nil, &activeSize, &active)
-              == noErr
-            {
-              readable = true
-              if active != 0 { return true }
-            }
-          }
-          if readable { return false }
-        }
-      }
-      return true
+      EqualizerCallActivityObservation(source: source, onChange: onChange)
     }
   }
 
   @MainActor
-  private final class CallActivityObservation: EqualizerObservation {
-    private struct Listener {
-      let object: AudioObjectID
-      let address: AudioObjectPropertyAddress
-      let block: AudioObjectPropertyListenerBlock
-    }
-
+  private final class EqualizerCallActivityObservation: EqualizerObservation {
+    private let source: SystemCallActivitySource
+    private var observation: (any CallActivityObservation)?
     private var onChange: (@MainActor (Bool) -> Void)?
-    private var defaultInputListener: Listener?
-    private var deviceListeners: [Listener] = []
-    private var currentDevice: AudioObjectID?
-    private var lastReported: Bool?
+    private var lastReported: Bool
     private var isCancelled = false
 
-    init(onChange: @escaping @MainActor (Bool) -> Void) {
+    init(source: SystemCallActivitySource, onChange: @escaping @MainActor (Bool) -> Void) {
+      self.source = source
       self.onChange = onChange
-      let address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultInputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain)
-      defaultInputListener = listen(
-        to: AudioObjectID(kAudioObjectSystemObject), address: address, isDefaultSwitch: true)
-      attach(device: CoreAudioCallActivityDetector.defaultInputDevice())
-      lastReported =
-        currentDevice.map(CoreAudioCallActivityDetector.isInputActive(device:)) ?? false
+      lastReported = source.snapshot.isMicrophoneInUse
+      observation = source.observe { [weak self] event in
+        guard let self, !self.isCancelled else { return }
+        switch event {
+        case .hardwareChanged, .systemDidWake:
+          self.report()
+        case .systemWillSleep:
+          break
+        }
+      }
+      // Catch a transition between the initial read and listener registration.
+      report()
     }
 
     isolated deinit {
@@ -472,92 +346,17 @@
     func cancel() {
       guard !isCancelled else { return }
       isCancelled = true
-      if let defaultInputListener {
-        remove(defaultInputListener)
-      }
-      defaultInputListener = nil
-      for listener in deviceListeners {
-        remove(listener)
-      }
-      deviceListeners.removeAll()
-      currentDevice = nil
+      observation?.cancel()
+      observation = nil
       onChange = nil
     }
 
-    private func attach(device: AudioObjectID?) {
-      for listener in deviceListeners {
-        remove(listener)
-      }
-      deviceListeners.removeAll()
-      currentDevice = device
-      guard let device else { return }
-
-      var inputRunning = AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-        mScope: kAudioObjectPropertyScopeInput,
-        mElement: kAudioObjectPropertyElementMain)
-      if AudioObjectHasProperty(device, &inputRunning),
-        let listener = listen(to: device, address: inputRunning, isDefaultSwitch: false)
-      {
-        deviceListeners.append(listener)
-      } else if !CoreAudioCallActivityDetector.hasOutputStreams(device: device) {
-        let globalRunning = AudioObjectPropertyAddress(
-          mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-          mScope: kAudioObjectPropertyScopeGlobal,
-          mElement: kAudioObjectPropertyElementMain)
-        if let listener = listen(to: device, address: globalRunning, isDefaultSwitch: false) {
-          deviceListeners.append(listener)
-        }
-      }
-
-      if CoreAudioCallActivityDetector.hasOutputStreams(device: device) {
-        let activeAddress = AudioObjectPropertyAddress(
-          mSelector: kAudioStreamPropertyIsActive,
-          mScope: kAudioObjectPropertyScopeGlobal,
-          mElement: kAudioObjectPropertyElementMain)
-        for stream in CoreAudioCallActivityDetector.inputStreams(of: device) {
-          if let listener = listen(to: stream, address: activeAddress, isDefaultSwitch: false) {
-            deviceListeners.append(listener)
-          }
-        }
-      }
-    }
-
-    private func listen(
-      to object: AudioObjectID, address: AudioObjectPropertyAddress, isDefaultSwitch: Bool
-    ) -> Listener? {
-      var registered = address
-      let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        MainActor.assumeIsolated {
-          self?.handleEvent(isDefaultSwitch: isDefaultSwitch)
-        }
-      }
-      guard
-        AudioObjectAddPropertyListenerBlock(object, &registered, DispatchQueue.main, block)
-          == noErr
-      else { return nil }
-      return Listener(object: object, address: address, block: block)
-    }
-
-    private func remove(_ listener: Listener) {
-      var address = listener.address
-      _ = AudioObjectRemovePropertyListenerBlock(
-        listener.object, &address, DispatchQueue.main, listener.block)
-    }
-
-    private func handleEvent(isDefaultSwitch: Bool) {
+    private func report() {
       guard !isCancelled else { return }
-      if isDefaultSwitch {
-        let nextDevice = CoreAudioCallActivityDetector.defaultInputDevice()
-        if nextDevice != currentDevice {
-          attach(device: nextDevice)
-        }
-      }
-      let active = currentDevice.map(CoreAudioCallActivityDetector.isInputActive(device:)) ?? false
-      if active != lastReported {
-        lastReported = active
-        onChange?(active)
-      }
+      let active = source.snapshot.isMicrophoneInUse
+      guard active != lastReported else { return }
+      lastReported = active
+      onChange?(active)
     }
   }
 
@@ -651,11 +450,12 @@
         }
       }
       if AudioObjectAddPropertyListenerBlock(
-        AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, block) == noErr
+        AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, block)
+        == noErr
       {
         defaultBlock = block
       }
-      attach(CoreAudioCallActivityDetector.defaultOutputDeviceID())
+      attach(Self.defaultOutputDeviceID())
       report()
     }
 
@@ -668,7 +468,8 @@
       isCancelled = true
       if let defaultBlock {
         _ = AudioObjectRemovePropertyListenerBlock(
-          AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, defaultBlock)
+          AudioObjectID(kAudioObjectSystemObject), &defaultAddress, DispatchQueue.main, defaultBlock
+        )
       }
       defaultBlock = nil
       detachDevice()
@@ -677,7 +478,7 @@
 
     private func defaultDeviceChanged() {
       guard !isCancelled else { return }
-      let next = CoreAudioCallActivityDetector.defaultOutputDeviceID()
+      let next = Self.defaultOutputDeviceID()
       if next != device {
         attach(next)
       }
@@ -693,7 +494,9 @@
           self?.report()
         }
       }
-      if AudioObjectAddPropertyListenerBlock(next, &deviceAddress, DispatchQueue.main, block) == noErr {
+      if AudioObjectAddPropertyListenerBlock(next, &deviceAddress, DispatchQueue.main, block)
+        == noErr
+      {
         deviceBlock = block
       }
     }
@@ -709,10 +512,40 @@
 
     private func report() {
       guard !isCancelled else { return }
-      let isRunning = CoreAudioCallActivityDetector.isOutputRunning(device: device)
+      let isRunning = Self.isOutputRunning(device: device)
       guard isRunning != lastReported else { return }
       lastReported = isRunning
       onChange?(isRunning)
+    }
+
+    private static func defaultOutputDeviceID() -> AudioObjectID? {
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var device = AudioObjectID(kAudioObjectUnknown)
+      var size = UInt32(MemoryLayout<AudioObjectID>.size)
+      guard
+        AudioObjectGetPropertyData(
+          AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+        device != kAudioObjectUnknown
+      else { return nil }
+      return device
+    }
+
+    /// Whether the device is playing anything, across all of its output streams.
+    private static func isOutputRunning(device: AudioObjectID) -> Bool {
+      guard device != kAudioObjectUnknown else { return false }
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var running: UInt32 = 0
+      var size = UInt32(MemoryLayout<UInt32>.size)
+      guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &running) == noErr else {
+        return false
+      }
+      return running != 0
     }
   }
 
