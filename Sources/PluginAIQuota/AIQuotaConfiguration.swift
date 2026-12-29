@@ -111,6 +111,53 @@ struct CodexSettings: Hashable, Codable, Sendable {
   }
 }
 
+/// Cursor / Grok Build through local `@cursor/sdk` run stores, with an optional opt-in fallback to
+/// the cached enterprise plan snapshot in `state.vscdb`.
+struct CursorSettings: Hashable, Codable, Sendable {
+  static let tokenBudgetRange = 0.0...1_000_000_000_000.0
+  static let snapshotMaxAgeRange = 1...168
+  static let defaultSnapshotMaxAgeHours = 24
+
+  var isEnabled = false
+  /// Usually `~/.cursor/projects`. Empty until the user chooses it.
+  var projectsDirectory = ""
+  /// Local run stores carry token counts but no limit, so the user sets what counts as "full".
+  var monthlyTokenBudget = 0.0 {
+    didSet { monthlyTokenBudget = Self.clampedBudget(monthlyTokenBudget) }
+  }
+  /// Opt-in fallback reading only `aiSettings.enterprisePlanUsageSnapshot` from `state.vscdb`.
+  var useEnterpriseSnapshotFallback = false
+  /// Usually `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`.
+  var stateDatabasePath = ""
+  /// Snapshots older than this fall behind local SDK token counts when both are available.
+  var snapshotMaxAgeHours = Self.defaultSnapshotMaxAgeHours {
+    didSet { snapshotMaxAgeHours = Self.clampedMaxAge(snapshotMaxAgeHours) }
+  }
+
+  init() {}
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    let defaults = Self()
+    isEnabled = read(container, .isEnabled, or: defaults.isEnabled)
+    projectsDirectory = read(container, .projectsDirectory, or: defaults.projectsDirectory)
+    monthlyTokenBudget = Self.clampedBudget(read(container, .monthlyTokenBudget, or: 0.0))
+    useEnterpriseSnapshotFallback = read(
+      container, .useEnterpriseSnapshotFallback, or: defaults.useEnterpriseSnapshotFallback)
+    stateDatabasePath = read(container, .stateDatabasePath, or: defaults.stateDatabasePath)
+    snapshotMaxAgeHours = Self.clampedMaxAge(
+      read(container, .snapshotMaxAgeHours, or: defaults.snapshotMaxAgeHours))
+  }
+
+  private static func clampedBudget(_ value: Double) -> Double {
+    value.isFinite ? min(max(value, tokenBudgetRange.lowerBound), tokenBudgetRange.upperBound) : 0
+  }
+
+  private static func clampedMaxAge(_ value: Int) -> Int {
+    min(max(value, snapshotMaxAgeRange.lowerBound), snapshotMaxAgeRange.upperBound)
+  }
+}
+
 /// Whether a provider can poll right now.
 enum QuotaReadiness: Hashable, Sendable {
   case disabled
@@ -140,6 +187,7 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
   var claude = ClaudeSettings()
   var copilot = CopilotSettings()
   var codex = CodexSettings()
+  var cursor = CursorSettings()
 
   init() {}
 
@@ -154,6 +202,7 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
     claude = read(container, .claude, or: defaults.claude)
     copilot = read(container, .copilot, or: defaults.copilot)
     codex = read(container, .codex, or: defaults.codex)
+    cursor = read(container, .cursor, or: defaults.cursor)
   }
 
   var interval: TimeInterval { TimeInterval(refreshInterval) }
@@ -177,7 +226,19 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
       guard codex.isEnabled else { return .disabled }
       if !Self.isUsableDirectory(codex.logDirectory) { return .needsSetup("the Codex log folder") }
       return .ready
-    case .cursor, .gemini:
+    case .cursor:
+      guard cursor.isEnabled else { return .disabled }
+      let hasProjects = Self.isUsableDirectory(cursor.projectsDirectory)
+      let hasSnapshot =
+        cursor.useEnterpriseSnapshotFallback
+        && Self.isUsableFile(cursor.stateDatabasePath, expectedExtension: "vscdb")
+      guard hasProjects || hasSnapshot else {
+        return .needsSetup(
+          cursor.useEnterpriseSnapshotFallback
+            ? "the Cursor projects folder or state.vscdb" : "the Cursor projects folder")
+      }
+      return .ready
+    case .gemini:
       return .unsupported
     }
   }
@@ -191,6 +252,16 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
     guard path.hasPrefix("/"), path.utf8.count <= 1024, !path.contains("\0") else { return false }
     let parts = path.split(separator: "/", omittingEmptySubsequences: true)
     return !parts.isEmpty && !parts.contains("..")
+  }
+
+  /// An absolute file path without `..` or trailing slash, optionally matching an extension.
+  static func isUsableFile(_ path: String, expectedExtension: String? = nil) -> Bool {
+    guard isUsableDirectory(path), !path.hasSuffix("/") else { return false }
+    if let expectedExtension {
+      let ext = URL(fileURLWithPath: path).pathExtension
+      return ext.caseInsensitiveCompare(expectedExtension) == .orderedSame
+    }
+    return true
   }
 
   private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {

@@ -19,7 +19,13 @@
       case .codex:
         return CodexRolloutProvider(
           source: FileRolloutSource(), directory: configuration.codex.logDirectory)
-      case .cursor, .gemini:
+      case .cursor:
+        return CursorUsageProvider(
+          sdkSource: SQLiteCursorSDKUsageSource(),
+          snapshotSource: configuration.cursor.useEnterpriseSnapshotFallback
+            ? SQLiteCursorUsageSnapshotSource() : nil,
+          settings: configuration.cursor)
+      case .gemini:
         return nil
       }
     }

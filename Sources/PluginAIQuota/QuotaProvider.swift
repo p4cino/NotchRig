@@ -14,7 +14,7 @@ enum QuotaProviderID: String, CaseIterable, Codable, Hashable, Sendable, Identif
   var title: String {
     switch self {
     case .claude: "Claude"
-    case .cursor: "Cursor"
+    case .cursor: "Cursor / Grok Build"
     case .codex: "Codex"
     case .gemini: "Gemini"
     case .copilot: "GitHub Copilot"
@@ -25,6 +25,7 @@ enum QuotaProviderID: String, CaseIterable, Codable, Hashable, Sendable, Identif
   var shortTitle: String {
     switch self {
     case .copilot: "Copilot"
+    case .cursor: "Cursor"
     default: title
     }
   }

@@ -30,7 +30,9 @@ struct AIQuotaConfigurationTests {
     let json = """
       {"refreshInterval":"soon","warningThreshold":3,
        "claude":{"isEnabled":true,"hasCredential":true,"monthlyBudgetUSD":-5},
-       "copilot":"nonsense","codex":{"isEnabled":true,"logDirectory":42},"future":1}
+       "copilot":"nonsense","codex":{"isEnabled":true,"logDirectory":42},
+       "cursor":{"isEnabled":true,"projectsDirectory":99,"monthlyTokenBudget":-10,
+                 "useEnterpriseSnapshotFallback":"yes","snapshotMaxAgeHours":999},"future":1}
       """
     let configuration = try JSONDecoder().decode(AIQuotaConfiguration.self, from: Data(json.utf8))
     #expect(configuration.refreshInterval == 300)
@@ -40,12 +42,20 @@ struct AIQuotaConfigurationTests {
     #expect(configuration.copilot == CopilotSettings())
     #expect(configuration.codex.isEnabled)
     #expect(configuration.codex.logDirectory == "")
+    #expect(configuration.cursor.isEnabled)
+    #expect(configuration.cursor.projectsDirectory == "")
+    #expect(configuration.cursor.monthlyTokenBudget == 0)
+    #expect(!configuration.cursor.useEnterpriseSnapshotFallback)
+    #expect(configuration.cursor.snapshotMaxAgeHours == 168)
   }
 
   @Test func roundTripsThroughJSON() throws {
-    var configuration = quotaConfiguration(claude: true, copilot: true, codex: true)
+    var configuration = quotaConfiguration(claude: true, copilot: true, codex: true, cursor: true)
     configuration.warningThreshold = 70
     configuration.copilot.billing = .premiumRequests
+    configuration.cursor.useEnterpriseSnapshotFallback = true
+    configuration.cursor.stateDatabasePath = "/tmp/state.vscdb"
+    configuration.cursor.snapshotMaxAgeHours = 48
     let restored = try JSONDecoder().decode(
       AIQuotaConfiguration.self, from: JSONEncoder().encode(configuration))
     #expect(restored == configuration)
@@ -84,11 +94,31 @@ struct AIQuotaConfigurationTests {
     #expect(configuration.readiness(of: .codex) == .ready)
   }
 
+  @Test func cursorNeedsAProjectsFolderOrOptInStateDatabase() {
+    var configuration = AIQuotaConfiguration()
+    #expect(configuration.readiness(of: .cursor) == .disabled)
+    configuration.cursor.isEnabled = true
+    #expect(configuration.readiness(of: .cursor) == .needsSetup("the Cursor projects folder"))
+    configuration.cursor.useEnterpriseSnapshotFallback = true
+    #expect(
+      configuration.readiness(of: .cursor)
+        == .needsSetup("the Cursor projects folder or state.vscdb"))
+    configuration.cursor.stateDatabasePath = "/tmp/state.sqlite"
+    #expect(
+      configuration.readiness(of: .cursor)
+        == .needsSetup("the Cursor projects folder or state.vscdb"))
+    configuration.cursor.stateDatabasePath = "/tmp/state.vscdb"
+    #expect(configuration.readiness(of: .cursor) == .ready)
+    configuration.cursor.useEnterpriseSnapshotFallback = false
+    #expect(configuration.readiness(of: .cursor) == .needsSetup("the Cursor projects folder"))
+    configuration.cursor.projectsDirectory = "/Users/me/.cursor/projects"
+    #expect(configuration.readiness(of: .cursor) == .ready)
+  }
+
   @Test func unsupportedProvidersCanNeverBeReady() {
-    let configuration = quotaConfiguration(claude: true, copilot: true, codex: true)
-    #expect(configuration.readiness(of: .cursor) == .unsupported)
+    let configuration = quotaConfiguration(claude: true, copilot: true, codex: true, cursor: true)
     #expect(configuration.readiness(of: .gemini) == .unsupported)
-    #expect(configuration.readyProviders == [.claude, .codex, .copilot])
+    #expect(configuration.readyProviders == [.claude, .cursor, .codex, .copilot])
   }
 
   @Test(arguments: ["a", "octocat", "Octo-Cat", "a1-b2", String(repeating: "a", count: 39)])
@@ -112,6 +142,19 @@ struct AIQuotaConfigurationTests {
   func rejectsOtherPaths(_ path: String) {
     #expect(!AIQuotaConfiguration.isUsableDirectory(path))
   }
+
+  @Test func validatesFilePathsAndOptionalExtensions() {
+    #expect(
+      AIQuotaConfiguration.isUsableFile(
+        "/Users/me/Library/Application Support/Cursor/User/globalStorage/state.vscdb",
+        expectedExtension: "vscdb"))
+    #expect(
+      !AIQuotaConfiguration.isUsableFile("/tmp/state.vscdb/", expectedExtension: "vscdb"))
+    #expect(
+      !AIQuotaConfiguration.isUsableFile("/tmp/state.sqlite", expectedExtension: "vscdb"))
+    #expect(
+      !AIQuotaConfiguration.isUsableFile("/tmp/../state.vscdb", expectedExtension: "vscdb"))
+  }
 }
 
 struct QuotaProviderCatalogTests {
@@ -128,14 +171,15 @@ struct QuotaProviderCatalogTests {
   }
 
   @Test func shipsTheProvidersThatHaveALegitimateSourceAndNoOthers() {
-    #expect(Set(QuotaProviderCatalog.supported) == [.claude, .codex, .copilot])
-    #expect(Set(QuotaProviderCatalog.unsupported) == [.cursor, .gemini])
+    #expect(Set(QuotaProviderCatalog.supported) == [.claude, .codex, .copilot, .cursor])
+    #expect(Set(QuotaProviderCatalog.unsupported) == [.gemini])
   }
 
   @Test func sourcesAreEitherDocumentedAPIsOrLocalLogs() {
     guard case .supported(_, let claude, _) = QuotaProviderCatalog.support(for: .claude),
       case .supported(_, let copilot, _) = QuotaProviderCatalog.support(for: .copilot),
-      case .supported(_, let codex, _) = QuotaProviderCatalog.support(for: .codex)
+      case .supported(_, let codex, _) = QuotaProviderCatalog.support(for: .codex),
+      case .supported(_, let cursor, _) = QuotaProviderCatalog.support(for: .cursor)
     else {
       Issue.record("a shipped provider is not supported")
       return
@@ -143,16 +187,14 @@ struct QuotaProviderCatalogTests {
     #expect(claude == .officialAPI)
     #expect(copilot == .officialAPI)
     #expect(codex == .localLogs)
+    #expect(cursor == .localLogs)
   }
 
   @Test func unsupportedReasonsNameWhatWasRuledOut() {
-    guard case .unsupported(let cursor) = QuotaProviderCatalog.support(for: .cursor),
-      case .unsupported(let gemini) = QuotaProviderCatalog.support(for: .gemini)
-    else {
-      Issue.record("expected both to be unsupported")
+    guard case .unsupported(let gemini) = QuotaProviderCatalog.support(for: .gemini) else {
+      Issue.record("expected gemini to be unsupported")
       return
     }
-    #expect(cursor.contains("cookie"))
     #expect(gemini.contains("OAuth"))
   }
 

@@ -87,9 +87,13 @@
           }
           if let reading = state.reading {
             if reading.windows.isEmpty {
-              Text("No active window in the logs.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+              Text(
+                provider == .cursor
+                  ? "No spend snapshot available. Set a monthly token budget to show local tokens."
+                  : "No active window in the logs."
+              )
+              .font(.caption)
+              .foregroundStyle(.secondary)
             }
             ForEach(reading.windows) { window in
               QuotaBar(
