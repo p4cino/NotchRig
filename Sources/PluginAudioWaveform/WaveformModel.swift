@@ -27,9 +27,16 @@ final class WaveformModel {
     case failed(ProcessTapError)
   }
 
-  /// Frames per second of the level loop.
+  /// Frames per second of the expanded waveform loop.
   static let framesPerSecond = 30
   static let frameInterval = 1 / TimeInterval(framesPerSecond)
+  /// Frames per second when only the compact `.live` visualizer is visible.
+  static let compactFramesPerSecond = 20
+  static let compactFrameInterval = 1 / TimeInterval(compactFramesPerSecond)
+  /// Live Activity and audio channel key for the optional compact visualizer.
+  static let compactVisualizerActivityKey = "compact-visualizer"
+  static let compactVisualizerChannelKey = "compact-visualizer"
+  static let compactVisualizerBarCount = AudioVisualizerSpec.defaultBarCount
   /// How long playback may stop before the tap is torn down, so track changes cost nothing.
   static let pauseGrace: TimeInterval = 1.5
   /// Quiet period after the last output change before the tap is rebuilt.
@@ -44,6 +51,8 @@ final class WaveformModel {
   /// True after a few seconds in which a playing player delivered only zeros.
   private(set) var showsSilenceHint = false
   private(set) var isConnected = false
+  /// Opt-in mode for the compact notch visualizer. Defaults to `.off`.
+  private(set) var compactVisualizerMode: CompactVisualizerMode = .off
   /// Set when Connect could not build the capture pipeline at all.
   private(set) var connectFailed = false
 
@@ -53,9 +62,13 @@ final class WaveformModel {
   @ObservationIgnored private let clock: MediaClock
   @ObservationIgnored private var playback: PlaybackObservation?
   @ObservationIgnored private var isPlaying: [Bool] = []
-  @ObservationIgnored private var isVisible = false
+  @ObservationIgnored private var isExpandedVisible = false
+  @ObservationIgnored private var isCompactVisible = false
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var isConnecting = false
+  @ObservationIgnored private var compactSink: AudioLevelSink?
+  @ObservationIgnored private var publishedCompactSpec: AudioVisualizerSpec?
+  @ObservationIgnored private var activeLoopInterval: TimeInterval?
 
   @ObservationIgnored private var session: ProcessTapSession?
   @ObservationIgnored private var reader: SampleRingReader?
@@ -91,9 +104,11 @@ final class WaveformModel {
     // A choice made in another build may no longer be backed by a grant: ask again instead of
     // letting a capture start raise the system prompt without a Connect press.
     isConnected = saved?.isConnected == true && saved?.connectedBuild == services.buildIdentity
+    compactVisualizerMode = saved?.compactVisualizerMode ?? .off
     playback = PlaybackObservation(media: media) { [weak self] isPlaying in
       self?.playbackChanged(isPlaying)
     }
+    reconcileCompactVisualizer()
     reconcile()
   }
 
@@ -101,7 +116,10 @@ final class WaveformModel {
 
   var gate: CaptureGate {
     CaptureGate(
-      isConnected: isConnected, isVisible: isVisible, isStopped: isStopped,
+      isConnected: isConnected,
+      isExpandedVisible: isExpandedVisible,
+      isCompactVisible: isCompactVisible,
+      isStopped: isStopped,
       playbackAllows: CaptureGate.playbackAllows(isPlaying))
   }
 
@@ -109,15 +127,108 @@ final class WaveformModel {
   var hasSession: Bool { session != nil }
 
   func setVisible(_ isVisible: Bool) {
-    guard !isStopped, self.isVisible != isVisible else { return }
-    self.isVisible = isVisible
+    guard !isStopped, isExpandedVisible != isVisible else { return }
+    isExpandedVisible = isVisible
+    reconcile()
+  }
+
+  func setCompactVisible(_ isVisible: Bool) {
+    guard !isStopped, isCompactVisible != isVisible else { return }
+    isCompactVisible = isVisible
+    if !isVisible {
+      compactSink?.clear()
+    }
+    reconcile()
+  }
+
+  func setCompactVisualizerMode(_ mode: CompactVisualizerMode) {
+    guard !isStopped, compactVisualizerMode != mode else { return }
+    compactVisualizerMode = mode
+    savePreferences()
+    reconcileCompactVisualizer()
     reconcile()
   }
 
   private func playbackChanged(_ isPlaying: [Bool]) {
     guard !isStopped else { return }
     self.isPlaying = isPlaying
+    reconcileCompactVisualizer()
     reconcile()
+  }
+
+  private func reconcileCompactVisualizer() {
+    guard !isStopped else { return }
+    let isAnyPlayerPlaying = isPlaying.contains(true)
+    let desiredSpec: AudioVisualizerSpec?
+
+    switch compactVisualizerMode {
+    case .off:
+      unregisterCompactChannel()
+      desiredSpec = nil
+    case .decorative:
+      unregisterCompactChannel()
+      desiredSpec =
+        isAnyPlayerPlaying
+        ? AudioVisualizerSpec(source: .decorative, barCount: Self.compactVisualizerBarCount)
+        : nil
+    case .live:
+      if isConnected {
+        registerCompactChannelIfNeeded()
+        desiredSpec =
+          isAnyPlayerPlaying
+          ? AudioVisualizerSpec(
+            source: .live(channelKey: Self.compactVisualizerChannelKey),
+            barCount: Self.compactVisualizerBarCount
+          )
+          : nil
+      } else {
+        unregisterCompactChannel()
+        desiredSpec = nil
+      }
+    }
+
+    guard desiredSpec != publishedCompactSpec else { return }
+    if let desiredSpec {
+      let title =
+        switch desiredSpec.source {
+        case .decorative: "Decorative Visualizer"
+        case .live: "Audio Visualizer"
+        }
+      context.publish(
+        LiveActivity(
+          key: Self.compactVisualizerActivityKey,
+          title: title,
+          systemImage: "waveform",
+          content: .audioVisualizer(desiredSpec),
+          priority: .ambient,
+          relevantContexts: []
+        )
+      )
+      publishedCompactSpec = desiredSpec
+    } else if publishedCompactSpec != nil {
+      context.endActivity(key: Self.compactVisualizerActivityKey)
+      publishedCompactSpec = nil
+    }
+  }
+
+  private func registerCompactChannelIfNeeded() {
+    guard compactSink == nil else { return }
+    compactSink = context.registerAudioLevelChannel(key: Self.compactVisualizerChannelKey) {
+      [weak self] isVisible in
+      self?.setCompactVisible(isVisible)
+    }
+  }
+
+  private func unregisterCompactChannel() {
+    guard compactSink != nil else { return }
+    compactSink?.clear()
+    compactSink = nil
+    isCompactVisible = false
+    context.unregisterAudioLevelChannel(key: Self.compactVisualizerChannelKey)
+  }
+
+  private var activeFrameInterval: TimeInterval {
+    isExpandedVisible ? Self.frameInterval : Self.compactFrameInterval
   }
 
   /// Brings the tap, the route observer and the grace timer in line with `gate`.
@@ -135,9 +246,13 @@ final class WaveformModel {
         routeChangedWhileSuspended = false
         closeSession()
         openSession()
+      } else if session != nil, activeLoopInterval != activeFrameInterval {
+        startLoop()
       }
     } else if routeObservation != nil {
-      if gate.isConnected && gate.isVisible && !gate.playbackAllows {
+      if gate.isConnected && (gate.isExpandedVisible || gate.isCompactVisible)
+        && !gate.playbackAllows
+      {
         beginGrace()
       } else {
         stopCapture()
@@ -193,11 +308,13 @@ final class WaveformModel {
   private func closeSession() {
     loopTask?.cancel()
     loopTask = nil
+    activeLoopInterval = nil
     session?.stop()
     session = nil
     reader = nil
     meter.reset()
     levels = meter.levels
+    compactSink?.clear()
     silentTicks = 0
     showsSilenceHint = false
   }
@@ -251,25 +368,40 @@ final class WaveformModel {
 
   private func startLoop() {
     loopTask?.cancel()
+    let interval = activeFrameInterval
+    activeLoopInterval = interval
     let clock = clock
     loopTask = context.run { [weak self] in
       while !Task.isCancelled {
         do {
-          try await clock.sleep(Self.frameInterval)
+          try await clock.sleep(interval)
         } catch {
           return
         }
-        guard !Task.isCancelled, let self, !isStopped, session != nil, isVisible else { return }
-        tick()
+        guard
+          !Task.isCancelled,
+          let self,
+          !isStopped,
+          session != nil,
+          isExpandedVisible || isCompactVisible
+        else { return }
+        tick(deltaTime: interval)
       }
     }
   }
 
-  private func tick() {
+  private func tick(deltaTime: TimeInterval) {
     guard reader != nil else { return }
     reader?.read(into: &scratch)
-    meter.push(scratch, deltaTime: Self.frameInterval)
+    meter.push(scratch, deltaTime: deltaTime)
     levels = meter.levels
+    if let compactSink, isCompactVisible {
+      let count = min(Self.compactVisualizerBarCount, meter.levels.count)
+      let offset = meter.levels.count - count
+      for index in 0..<count {
+        compactSink.store(bar: index, level: meter.levels[offset + index])
+      }
+    }
     if scratch.contains(where: { $0 != 0 }) {
       silentTicks = 0
     } else {
@@ -329,8 +461,17 @@ final class WaveformModel {
   private func setConnected(_ isConnected: Bool) {
     self.isConnected = isConnected
     connectFailed = false
+    savePreferences()
+    reconcileCompactVisualizer()
+    reconcile()
+  }
+
+  private func savePreferences() {
     let preferences = WaveformPreferences(
-      isConnected: isConnected, connectedBuild: isConnected ? services.buildIdentity : nil)
+      isConnected: isConnected,
+      connectedBuild: isConnected ? services.buildIdentity : nil,
+      compactVisualizerMode: compactVisualizerMode
+    )
     do {
       try context.setPreference(preferences, forKey: WaveformPreferences.key)
     } catch PluginContextError.inactive {
@@ -338,7 +479,6 @@ final class WaveformModel {
     } catch {
       assertionFailure("WaveformPreferences must always be encodable: \(error)")
     }
-    reconcile()
   }
 
   func openPrivacySettings() {
@@ -356,7 +496,7 @@ final class WaveformModel {
       next = .capturing
     } else if let failure, routeObservation != nil {
       next = .failed(failure)
-    } else if !isVisible {
+    } else if !isExpandedVisible && !isCompactVisible {
       next = .hidden
     } else {
       next = .paused
@@ -383,10 +523,20 @@ final class WaveformModel {
     graceTask = nil
     restartTask = nil
     connectTask = nil
+    activeLoopInterval = nil
     routeObservation?.cancel()
     routeObservation = nil
     session?.stop()
     session = nil
     reader = nil
+    compactSink?.clear()
+    compactSink = nil
+    isCompactVisible = false
+    isExpandedVisible = false
+    if publishedCompactSpec != nil {
+      context.endActivity(key: Self.compactVisualizerActivityKey)
+      publishedCompactSpec = nil
+    }
+    context.unregisterAudioLevelChannel(key: Self.compactVisualizerChannelKey)
   }
 }

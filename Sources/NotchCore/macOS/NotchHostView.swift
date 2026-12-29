@@ -82,6 +82,7 @@
           CompactNotchView(
             activities: activities,
             obscuredWidth: geometry.obscuredWidth,
+            audioChannels: hub.audioChannels,
             performAction: { hub.performAction(of: $0) }
           )
           .frame(size: geometry.compactFrame(hasActivities: !activities.isEmpty).size)
@@ -147,7 +148,14 @@
   private struct CompactNotchView: View {
     let activities: [PublishedActivity]
     let obscuredWidth: CGFloat
+    let audioChannels: AudioLevelChannelRegistry
     let performAction: (PublishedActivity) -> Void
+
+    private var isVisualizerActive: Bool {
+      !audioChannels.isDisplaySleeping
+        && !audioChannels.isScreenLocked
+        && !audioChannels.isReduceMotionEnabled
+    }
 
     var body: some View {
       if let primary = activities.first {
@@ -176,7 +184,12 @@
     /// An action replaces the icon, because a wing beside the camera housing cannot fit both.
     private func content(of item: PublishedActivity) -> some View {
       HStack(spacing: 6) {
-        LiveActivityLabel(activity: item.activity, showsIcon: item.activity.action == nil)
+        LiveActivityLabel(
+          item: item,
+          showsIcon: item.activity.action == nil,
+          audioChannels: audioChannels,
+          isVisualizerActive: isVisualizerActive
+        )
         LiveActivityButton(activity: item.activity) { performAction(item) }
       }
     }
@@ -207,14 +220,19 @@
   }
 
   private struct LiveActivityLabel: View {
-    let activity: LiveActivity
+    let item: PublishedActivity
     var showsIcon = true
+    var audioChannels: AudioLevelChannelRegistry?
+    var isVisualizerActive = false
 
     var body: some View {
+      let isAudioVisualizer: Bool =
+        if case .audioVisualizer = item.activity.content { true } else { false }
       HStack(spacing: 4) {
         if showsIcon {
-          Image(systemName: activity.systemImage)
-            .accessibilityLabel(activity.title)
+          Image(systemName: item.activity.systemImage)
+            .accessibilityLabel(item.activity.title)
+            .accessibilityHidden(isAudioVisualizer)
         }
         content
           .monospacedDigit()
@@ -224,7 +242,7 @@
     }
 
     @ViewBuilder private var content: some View {
-      switch activity.content {
+      switch item.activity.content {
       case .text(let text):
         Text(text)
       case .progress(let fraction):
@@ -233,6 +251,18 @@
         Text(timerInterval: interval, countsDown: true)
       case .elapsed(let start):
         Text(timerInterval: start...Date.distantFuture, countsDown: false)
+      case .audioVisualizer(let spec):
+        let sink: AudioLevelSink? =
+          if case .live(let channelKey) = spec.source {
+            audioChannels?.sink(key: channelKey, from: item.id.plugin)
+          } else {
+            nil
+          }
+        CompactVisualizerView(
+          spec: spec,
+          sink: sink,
+          isActive: isVisualizerActive
+        )
       }
     }
   }
@@ -425,7 +455,7 @@
         HStack(spacing: 12) {
           ForEach(activities) { item in
             HStack(spacing: 6) {
-              LiveActivityLabel(activity: item.activity)
+              LiveActivityLabel(item: item)
               LiveActivityButton(activity: item.activity) { hub.performAction(of: item) }
             }
           }

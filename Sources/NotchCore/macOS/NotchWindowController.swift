@@ -18,6 +18,7 @@
     private var dropPanel: NotchPanel?
     private let surface: NotchSurfaceView
     private var presentationObserver: PresentationObserver?
+    private var visualizerVisibilityObserver: VisualizerVisibilityObserver?
     private var eventMonitors: [Any] = []
     /// Tracks active menus and popovers weakly so duplicate or missed close events cannot drift.
     private let openMenusAndPopovers = NSHashTable<NSObject>.weakObjects()
@@ -47,12 +48,20 @@
     }
 
     isolated deinit {
-      guard presentationObserver != nil || !eventMonitors.isEmpty || dropPanel != nil else {
+      guard
+        presentationObserver != nil
+          || visualizerVisibilityObserver != nil
+          || !eventMonitors.isEmpty
+          || dropPanel != nil
+      else {
         return
       }
       presentationObserver = nil
+      visualizerVisibilityObserver?.stop()
+      visualizerVisibilityObserver = nil
       NotificationCenter.default.removeObserver(self)
       NSWorkspace.shared.notificationCenter.removeObserver(self)
+      DistributedNotificationCenter.default().removeObserver(self)
       eventMonitors.forEach(NSEvent.removeMonitor)
       eventMonitors = []
       panel.orderOut(nil)
@@ -75,17 +84,24 @@
 
     public func show() {
       guard presentationObserver == nil else { return }
+      hub.audioChannels.isReduceMotionEnabled =
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       observeEnvironment()
       environmentDidChange()
       presentationObserver = PresentationObserver(hub: hub) { [weak self] in
         self?.apply($0)
       }
+      visualizerVisibilityObserver = VisualizerVisibilityObserver(hub: hub)
     }
 
     public func close() {
       presentationObserver = nil
+      visualizerVisibilityObserver?.stop()
+      visualizerVisibilityObserver = nil
+      hub.audioChannels.updateVisibility([])
       NotificationCenter.default.removeObserver(self)
       NSWorkspace.shared.notificationCenter.removeObserver(self)
+      DistributedNotificationCenter.default().removeObserver(self)
       eventMonitors.forEach(NSEvent.removeMonitor)
       eventMonitors = []
       openMenusAndPopovers.removeAllObjects()
@@ -186,16 +202,32 @@
       workspaceCenter.addObserver(
         self, selector: #selector(applicationDidActivate),
         name: NSWorkspace.didActivateApplicationNotification, object: nil)
-      for name in [
-        NSWorkspace.activeSpaceDidChangeNotification,
-        NSWorkspace.didWakeNotification,
-      ] {
-        workspaceCenter.addObserver(
-          self, selector: #selector(workspaceOrScreenDidChange), name: name, object: nil)
-      }
+      workspaceCenter.addObserver(
+        self, selector: #selector(workspaceOrScreenDidChange),
+        name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+      workspaceCenter.addObserver(
+        self, selector: #selector(systemDidWake),
+        name: NSWorkspace.didWakeNotification, object: nil)
       workspaceCenter.addObserver(
         self, selector: #selector(systemWillSleep),
         name: NSWorkspace.willSleepNotification, object: nil)
+      workspaceCenter.addObserver(
+        self, selector: #selector(screensDidSleep),
+        name: NSWorkspace.screensDidSleepNotification, object: nil)
+      workspaceCenter.addObserver(
+        self, selector: #selector(screensDidWake),
+        name: NSWorkspace.screensDidWakeNotification, object: nil)
+      workspaceCenter.addObserver(
+        self, selector: #selector(accessibilityDisplayOptionsDidChange),
+        name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+
+      let distributedCenter = DistributedNotificationCenter.default()
+      distributedCenter.addObserver(
+        self, selector: #selector(screenIsLocked),
+        name: Notification.Name("com.apple.screenIsLocked"), object: nil)
+      distributedCenter.addObserver(
+        self, selector: #selector(screenIsUnlocked),
+        name: Notification.Name("com.apple.screenIsUnlocked"), object: nil)
 
       // A click is the cheapest signal that the user moved to another display. Unlike keyboard
       // monitors, global mouse monitors need no Accessibility permission.
@@ -326,6 +358,40 @@
       openMenusAndPopovers.removeAllObjects()
       hover.stop()
       setIgnoresMouseEvents(true)
+      hub.audioChannels.isDisplaySleeping = true
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func systemDidWake() {
+      hub.audioChannels.isDisplaySleeping = false
+      workspaceOrScreenDidChange()
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func screensDidSleep() {
+      hub.audioChannels.isDisplaySleeping = true
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func screensDidWake() {
+      hub.audioChannels.isDisplaySleeping = false
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func screenIsLocked() {
+      hub.audioChannels.isScreenLocked = true
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func screenIsUnlocked() {
+      hub.audioChannels.isScreenLocked = false
+      hub.syncAudioVisualizerVisibility()
+    }
+
+    @objc private func accessibilityDisplayOptionsDidChange() {
+      hub.audioChannels.isReduceMotionEnabled =
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      hub.syncAudioVisualizerVisibility()
     }
 
     private func environmentDidChange() {
@@ -380,6 +446,37 @@
         return true
       }
       return false
+    }
+  }
+
+  /// Keeps registered audio level channels synchronized with the compact notch visibility rules.
+  @MainActor
+  private final class VisualizerVisibilityObserver {
+    private let hub: NotchHub
+    private var isStopped = false
+
+    init(hub: NotchHub) {
+      self.hub = hub
+      update()
+    }
+
+    func stop() {
+      isStopped = true
+    }
+
+    private func update() {
+      guard !isStopped else { return }
+      let visible = track()
+      hub.audioChannels.updateVisibility(visible)
+    }
+
+    private func track() -> Set<ContributionID> {
+      withObservationTracking {
+        _ = hub.audioChannels.revision
+        return hub.visibleCompactAudioVisualizerChannels
+      } onChange: { [weak self] in
+        Task { @MainActor in self?.update() }
+      }
     }
   }
 #endif

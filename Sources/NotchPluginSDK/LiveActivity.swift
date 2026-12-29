@@ -33,8 +33,8 @@ public enum SmartContext: String, CaseIterable, Codable, Sendable {
 public struct LiveActivity: Hashable, Sendable {
   /// The value shown next to the icon.
   ///
-  /// Time-based cases carry dates rather than formatted strings: the system animates them, so
-  /// plugins never publish once per second.
+  /// Time-based and visualizer cases describe what the host should animate, so plugins never
+  /// publish once per frame or once per second.
   public enum Content: Hashable, Sendable {
     /// Static or occasionally updated short text label.
     case text(String)
@@ -44,6 +44,8 @@ public struct LiveActivity: Hashable, Sendable {
     case countdown(ClosedRange<Date>)
     /// System-animated elapsed timer counting up from `since`.
     case elapsed(since: Date)
+    /// Host-rendered compact multi-bar audio visualizer.
+    case audioVisualizer(AudioVisualizerSpec)
   }
 
   /// A button shown next to the content.

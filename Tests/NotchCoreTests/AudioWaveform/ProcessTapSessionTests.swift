@@ -111,16 +111,24 @@ struct AudioWaveformProcessTapSessionTests {
 }
 
 struct AudioWaveformCaptureGateTests {
-  @Test func capturesOnlyWhenEveryConditionHolds() {
+  @Test func capturesOnlyWhenConnectedAndAnySurfaceVisibleAndPlaying() {
     for isConnected in [false, true] {
-      for isVisible in [false, true] {
-        for isStopped in [false, true] {
-          for playbackAllows in [false, true] {
-            let gate = CaptureGate(
-              isConnected: isConnected, isVisible: isVisible, isStopped: isStopped,
-              playbackAllows: playbackAllows)
-            let expected = isConnected && isVisible && !isStopped && playbackAllows
-            #expect(gate.shouldCapture == expected)
+      for isExpandedVisible in [false, true] {
+        for isCompactVisible in [false, true] {
+          for isStopped in [false, true] {
+            for playbackAllows in [false, true] {
+              let gate = CaptureGate(
+                isConnected: isConnected,
+                isExpandedVisible: isExpandedVisible,
+                isCompactVisible: isCompactVisible,
+                isStopped: isStopped,
+                playbackAllows: playbackAllows
+              )
+              let expected =
+                isConnected && (isExpandedVisible || isCompactVisible) && !isStopped
+                && playbackAllows
+              #expect(gate.shouldCapture == expected)
+            }
           }
         }
       }
