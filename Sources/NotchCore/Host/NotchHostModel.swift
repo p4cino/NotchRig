@@ -13,6 +13,9 @@ public final class NotchHostModel {
   }
 
   public private(set) var mode = Mode.compact
+  /// Whether the Command Palette was opened while the notch was expanded, so dismissal can return
+  /// to the plugin view instead of collapsing to compact.
+  public private(set) var openedCommandPaletteFromExpanded = false
   /// Tab the user chose, preserved across collapse and re-expand, or nil until the user picks one.
   public var selectedPlugin: PluginID?
   public var displays: [DisplayMetrics] = []
@@ -40,8 +43,20 @@ public final class NotchHostModel {
   }
 
   public func openCommandPalette() {
+    openedCommandPaletteFromExpanded = (mode == .expanded)
     mode = .commandPalette
     fileDropChoices = []
+  }
+
+  /// Returns to `.expanded` when the Command Palette was opened from it, or collapses otherwise.
+  public func dismissCommandPalette() {
+    if openedCommandPaletteFromExpanded {
+      mode = .expanded
+      openedCommandPaletteFromExpanded = false
+      fileDropChoices = []
+    } else {
+      collapse()
+    }
   }
 
   public func toggleCommandPalette() {
@@ -54,6 +69,7 @@ public final class NotchHostModel {
 
   public func collapse() {
     mode = .compact
+    openedCommandPaletteFromExpanded = false
     fileDropChoices = []
   }
 }

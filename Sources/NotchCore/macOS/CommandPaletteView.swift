@@ -4,28 +4,43 @@
 
   struct CommandPaletteView: View {
     let hub: NotchHub
+    let geometry: NotchGeometry
+    let searchNamespace: Namespace.ID
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var rowSelectionNamespace
     @State private var query = ""
     @State private var selection = 0
+    @State private var focusPulse = false
+    @State private var sheenProgress: CGFloat = -1.0
+    @State private var sheenOpacity: Double = 0
+    @State private var sheenTask: Task<Void, Never>?
+    @State private var hasRevealedRows = false
     @FocusState private var isQueryFocused: Bool
 
     var body: some View {
       let results = hub.searchCommands(query)
       let activeSelection = results.isEmpty ? 0 : min(selection, results.count - 1)
       VStack(spacing: 8) {
-        TextField(NotchStrings.string("Search commands"), text: $query)
-          .textFieldStyle(.plain)
-          .font(.title3)
-          .focused($isQueryFocused)
-          .onSubmit { perform(at: activeSelection, in: results) }
-          .onKeyPress(.downArrow) { moveSelection(by: 1, count: results.count) }
-          .onKeyPress(.upArrow) { moveSelection(by: -1, count: results.count) }
-        Divider()
+        searchCapsule(results: results, activeSelection: activeSelection)
         resultList(results, activeSelection: activeSelection)
       }
-      .padding([.top, .horizontal], 16)
+      .padding(.top, geometry.style == .notch ? geometry.obscuredHeight + 10 : 12)
+      .padding(.horizontal, 16)
       .onExitCommand { hub.host.collapse() }
-      .onAppear { isQueryFocused = true }
+      .onAppear {
+        isQueryFocused = true
+        beginEntranceEffects()
+      }
+      .onChange(of: reduceMotion) { _, isReduced in
+        if isReduced {
+          cancelEntranceEffects()
+          hasRevealedRows = true
+        }
+      }
+      .onDisappear {
+        cancelEntranceEffects()
+      }
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
         if $0.object is NotchPanel {
           isQueryFocused = true
@@ -35,31 +50,167 @@
       .onChange(of: results.count) { selection = activeSelection }
     }
 
+    private func searchCapsule(
+      results: [RegisteredCommand],
+      activeSelection: Int
+    ) -> some View {
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(isQueryFocused ? .primary : .secondary)
+          .symbolEffect(.bounce, value: focusPulse)
+          .matchedGeometryEffect(
+            id: "searchGlyph", in: searchNamespace, properties: .position
+          )
+        TextField(NotchStrings.string("Search commands"), text: $query)
+          .textFieldStyle(.plain)
+          .font(.system(size: 15, weight: .medium))
+          .focused($isQueryFocused)
+          .onSubmit { perform(at: activeSelection, in: results) }
+          .onKeyPress(.downArrow) { moveSelection(by: 1, count: results.count) }
+          .onKeyPress(.upArrow) { moveSelection(by: -1, count: results.count) }
+        HStack(spacing: 6) {
+          if !query.isEmpty {
+            Button {
+              NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+              withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8)) {
+                query = ""
+              }
+              isQueryFocused = true
+            } label: {
+              Image(systemName: "xmark.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(NotchStrings.string("Clear search"))
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+          }
+          dismissButton
+        }
+        .animation(
+          reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8),
+          value: query.isEmpty
+        )
+      }
+      .padding(.horizontal, 12)
+      .frame(height: 34)
+      .background {
+        Capsule()
+          .fill(.white.opacity(0.11))
+          .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+          .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
+      }
+      .overlay {
+        if !reduceMotion, sheenOpacity > 0 {
+          GeometryReader { proxy in
+            LinearGradient(
+              colors: [.clear, .white.opacity(0.85), .clear],
+              startPoint: .leading,
+              endPoint: .trailing
+            )
+            .frame(width: proxy.size.width * 0.45)
+            .offset(x: proxy.size.width * sheenProgress)
+          }
+          .mask {
+            Capsule()
+              .strokeBorder(lineWidth: 1.5)
+          }
+          .opacity(sheenOpacity)
+          .allowsHitTesting(false)
+        }
+      }
+    }
+
+    @ViewBuilder private var dismissButton: some View {
+      if hub.host.openedCommandPaletteFromExpanded {
+        Button {
+          NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+          withAnimation(reduceMotion ? nil : .notchSearchMorph) {
+            hub.host.dismissCommandPalette()
+          }
+        } label: {
+          Image(systemName: "arrow.uturn.backward")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: 20, height: 20)
+            .background(.white.opacity(0.12), in: .capsule)
+            .overlay {
+              Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1)
+            }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(NotchStrings.string("Back to plugins"))
+        .help(NotchStrings.string("Back to plugins"))
+      } else {
+        Button {
+          NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+          withAnimation(reduceMotion ? nil : .notchCollapse) {
+            hub.host.collapse()
+          }
+        } label: {
+          Text(verbatim: "esc")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background(.white.opacity(0.10), in: .capsule)
+            .overlay {
+              Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1)
+            }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(NotchStrings.string("Close"))
+      }
+    }
+
     @ViewBuilder private func resultList(
       _ results: [RegisteredCommand],
       activeSelection: Int
     ) -> some View {
       if results.isEmpty {
-        Text(NotchStrings.string("No matching commands"))
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 8) {
+          Image(systemName: "magnifyingglass")
+            .font(.title2.weight(.light))
+            .foregroundStyle(.tertiary)
+          Text(NotchStrings.string("No matching commands"))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 16)
       } else {
         ScrollViewReader { scroll in
           ScrollView {
             LazyVStack(spacing: 2) {
               ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
-                row(for: result, isSelected: index == activeSelection) {
+                row(for: result, index: index, isSelected: index == activeSelection) {
                   perform(at: index, in: results)
                 }
+                .id(result.id)
               }
             }
+            .animation(
+              reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82),
+              value: activeSelection
+            )
+            .animation(
+              reduceMotion ? nil : (hasRevealedRows ? .easeOut(duration: 0.14) : nil),
+              value: results.map(\.id)
+            )
           }
           .scrollIndicators(.never)
           // Rows run to the edge of the notch, so that a cut-off one shows there is more to scroll.
           .contentMargins(.bottom, 16, for: .scrollContent)
           .onChange(of: activeSelection) {
             if results.indices.contains(activeSelection) {
-              scroll.scrollTo(results[activeSelection].id)
+              withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82)) {
+                scroll.scrollTo(results[activeSelection].id)
+              }
             }
           }
         }
@@ -68,34 +219,116 @@
 
     private func row(
       for result: RegisteredCommand,
+      index: Int,
       isSelected: Bool,
       action: @escaping () -> Void
     ) -> some View {
-      Button(action: action) {
-        Label(result.command.title, systemImage: result.command.systemImage)
-          .labelReservedIconWidth(18)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 4.5)
-          .background(
-            isSelected ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear),
-            in: .rect(cornerRadius: 6)
-          )
-          .contentShape(.rect)
+      let isRevealed = reduceMotion || hasRevealedRows || index >= 8
+      return Button(action: action) {
+        HStack(spacing: 10) {
+          Image(systemName: result.command.systemImage)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(isSelected ? .primary : .secondary)
+            .frame(width: 24, height: 24)
+            .background(
+              Color.accentColor.opacity(isSelected ? 0.28 : 0.08),
+              in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+          Text(result.command.title)
+            .font(.subheadline.weight(isSelected ? .medium : .regular))
+            .foregroundStyle(isSelected ? .primary : .secondary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          if isSelected {
+            Text(verbatim: "↩")
+              .font(.caption2.weight(.semibold))
+              .foregroundStyle(.secondary)
+              .padding(.horizontal, 6)
+              .padding(.vertical, 2)
+              .background(.white.opacity(0.14), in: .capsule)
+              .transition(.opacity.combined(with: .scale(scale: 0.85)))
+          }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background {
+          if isSelected {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+              .fill(.white.opacity(0.14))
+              .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                  .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+              }
+              .matchedGeometryEffect(id: "activeRow", in: rowSelectionNamespace)
+          }
+        }
+        .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .opacity(isRevealed ? 1 : 0)
+      .offset(y: isRevealed ? 0 : 8)
+      .scaleEffect(isRevealed ? 1.0 : 0.97)
+      .animation(
+        reduceMotion
+          ? nil
+          : .spring(response: 0.34, dampingFraction: 0.82).delay(Double(min(index, 7)) * 0.020),
+        value: hasRevealedRows
+      )
+      .onHover { inside in
+        if inside, selection != index {
+          selection = index
+        }
+      }
       .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func beginEntranceEffects() {
+      guard !reduceMotion else {
+        hasRevealedRows = true
+        return
+      }
+      sheenTask?.cancel()
+      sheenProgress = -1.0
+      sheenOpacity = 1.0
+      sheenTask = Task { @MainActor in
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        focusPulse = true
+        hasRevealedRows = true
+        withAnimation(.easeInOut(duration: 0.55)) {
+          sheenProgress = 2.0
+        }
+        try? await Task.sleep(for: .milliseconds(550))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.15)) {
+          sheenOpacity = 0
+        }
+        sheenTask = nil
+      }
+    }
+
+    private func cancelEntranceEffects() {
+      sheenTask?.cancel()
+      sheenTask = nil
+      if sheenOpacity != 0 {
+        sheenOpacity = 0
+      }
     }
 
     private func moveSelection(by offset: Int, count: Int) -> KeyPress.Result {
       guard count > 0 else { return .ignored }
       let current = min(selection, count - 1)
-      selection = min(max(current + offset, 0), count - 1)
+      let next = min(max(current + offset, 0), count - 1)
+      if next != current {
+        selection = next
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+      }
       return .handled
     }
 
     private func perform(at index: Int, in results: [RegisteredCommand]) {
       guard results.indices.contains(index) else { return }
+      NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
       hub.host.collapse()
       hub.commands.perform(results[index].id)
     }

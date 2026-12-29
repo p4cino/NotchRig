@@ -256,6 +256,23 @@
         }
       }
     },
+    "Back to plugins" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to plugins"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powrót do wtyczek"
+          }
+        }
+      }
+    },
     "Beta" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -460,6 +477,23 @@
         }
       }
     },
+    "Clear search" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść wyszukiwanie"
+          }
+        }
+      }
+    },
     "Click only" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -473,6 +507,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tylko kliknięcie"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij"
           }
         }
       }
