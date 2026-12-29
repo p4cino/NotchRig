@@ -14,30 +14,31 @@ let pluginLibraries: Set<String> = ["PluginKeychain", "PluginMediaCore"]
 /// What a plugin needs beyond `NotchPluginSDK`. A plugin that needs nothing else is not listed.
 let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAIAgents": ["DevHubCore"],
-  "PluginAIQuota": ["PluginKeychain"],
+  "PluginAIQuota": ["NotchHTTP", "PluginKeychain"],
   "PluginAppleMusic": ["PluginMediaCore"],
   "PluginAudioWaveform": ["PluginMediaCore", "CoreAudioTapCore"],
   "PluginClipboardOCR": ["MacInputPanelCore", "NotchSHA256"],
-  "PluginCloudUpload": ["PluginKeychain", "OAuthLoopback"],
+  "PluginCloudUpload": ["NotchHTTP", "PluginKeychain", "OAuthLoopback"],
   "PluginEqualizer": ["PluginMediaCore", "CallActivityCore", "CoreAudioTapCore"],
   "PluginEyeBreak": ["CallActivityCore"],
   "PluginFileConverter": ["ProcessSpawn"],
-  "PluginGitPRMonitor": ["DevHubCore"],
-  "PluginJira": ["DevHubCore"],
+  "PluginGitPRMonitor": ["DevHubCore", "NotchHTTP"],
+  "PluginJira": ["DevHubCore", "NotchHTTP"],
   "PluginLauncher": ["MacInputPanelCore"],
-  "PluginLyrics": ["PluginMediaCore", "MacInputPanelCore", "NotchSHA256"],
+  "PluginLyrics": ["NotchHTTP", "PluginMediaCore", "MacInputPanelCore", "NotchSHA256"],
   "PluginMeetingStatus": ["CallActivityCore"],
   "PluginMicMute": ["MacInputPanelCore"],
   "PluginNotchTerminal": ["ProcessSpawn", "MacInputPanelCore"],
   "PluginPerAppAudio": ["PluginMediaCore", "CoreAudioTapCore"],
-  "PluginQuickCalc": ["MacInputPanelCore"],
+  "PluginQuickCalc": ["MacInputPanelCore", "NotchHTTP"],
   "PluginShortcuts": ["ProcessSpawn"],
-  "PluginSlack": ["PluginKeychain"],
-  "PluginSpotify": ["PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
+  "PluginSlack": ["NotchHTTP", "PluginKeychain"],
+  "PluginSpotify": ["NotchHTTP", "PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
   "PluginTasksPlanner": ["MacInputPanelCore"],
   "PluginTeleprompter": ["MacInputPanelCore"],
   "PluginTranslate": ["MacInputPanelCore"],
-  "PluginVoiceCapture": ["ProcessSpawn", "MacInputPanelCore", "NotchSHA256"],
+  "PluginVoiceCapture": ["NotchHTTP", "ProcessSpawn", "MacInputPanelCore", "NotchSHA256"],
+  "PluginWeather": ["NotchHTTP"],
   "PluginWorktreeOpenSpec": ["DevHubCore"],
   "PluginYouTubeMusic": ["PluginMediaCore", "ProcessSpawn", "MacInputPanelCore"],
 ]
@@ -88,17 +89,21 @@ let package = Package(
     .target(name: "CallActivityCore", swiftSettings: swiftSettings),
     .target(name: "CoreAudioTapCore", swiftSettings: swiftSettings),
     .target(name: "MacInputPanelCore", swiftSettings: swiftSettings),
+    .target(name: "NotchHTTP", swiftSettings: swiftSettings),
     .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
     .target(
       name: "NotchCore",
-      dependencies: ["MacInputPanelCore", "NotchPluginSDK", "NotchSHA256", "ProcessSpawn"],
+      dependencies: [
+        "MacInputPanelCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256", "ProcessSpawn",
+      ],
       exclude: notchCoreExcludes,
       resources: notchCoreResources, swiftSettings: swiftSettings),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
     .target(
       name: "OAuthLoopback", dependencies: ["NotchSHA256"], swiftSettings: swiftSettings),
     .target(
-      name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
+      name: "PluginMediaCore", dependencies: ["NotchHTTP", "NotchPluginSDK"],
+      swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
     // Voice Capture may not import the plugins it drives, so this module holds the wiring that
     // needs them (the dispatcher, its command-key routes and the AI Agents handoff). It exists so
@@ -120,7 +125,7 @@ let package = Package(
       name: "NotchCoreTests",
       dependencies: [
         "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "MacInputPanelCore", "NotchCore",
-        "NotchPluginSDK", "NotchSHA256",
+        "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
         "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
       ] + plugins,
       swiftSettings: swiftSettings

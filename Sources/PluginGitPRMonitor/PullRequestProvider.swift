@@ -1,4 +1,5 @@
 import Foundation
+import NotchHTTP
 
 #if canImport(FoundationNetworking)
   import FoundationNetworking
@@ -31,66 +32,27 @@ protocol PRHTTPClient: Sendable {
 /// Keeps no cookies, cache or credentials. Each request has its own session, so an idle plugin
 /// holds no connection.
 struct URLSessionPRHTTPClient: PRHTTPClient {
-  private let maxResponseBytes: Int?
+  private static let defaultMaxResponseBytes = 10 * 1024 * 1024
+  private let maxResponseBytes: Int
 
   init(maxResponseBytes: Int? = nil) {
-    self.maxResponseBytes = maxResponseBytes
+    self.maxResponseBytes = maxResponseBytes ?? Self.defaultMaxResponseBytes
   }
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.timeoutIntervalForRequest = 30
-    configuration.timeoutIntervalForResource = 60
-    configuration.httpCookieStorage = nil
-    configuration.urlCache = nil
-    configuration.urlCredentialStorage = nil
-    configuration.httpShouldSetCookies = false
-    let session = URLSession(
-      configuration: configuration, delegate: RedirectRefuser(), delegateQueue: nil)
-    defer { session.finishTasksAndInvalidate() }
-
-    #if canImport(Darwin)
-      if let maxResponseBytes {
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let response = response as? HTTPURLResponse else {
-          throw URLError(.badServerResponse)
-        }
-        // Refuse oversized responses before buffering the body.
-        if response.expectedContentLength > Int64(maxResponseBytes) {
-          throw PRMonitorError.unreadableResponse
-        }
-        var data = Data()
-        for try await byte in bytes {
-          if data.count >= maxResponseBytes {
-            throw PRMonitorError.unreadableResponse
-          }
-          data.append(byte)
-        }
-        return (data, response)
-      }
-    #endif
-
-    let (data, response) = try await session.data(for: request)
-    guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-    if let maxResponseBytes,
-      response.expectedContentLength > Int64(maxResponseBytes) || data.count > maxResponseBytes
-    {
+    let policy = NotchHTTPPolicy(
+      redirectPolicy: .refuse,
+      maxResponseBytes: maxResponseBytes,
+      requestTimeout: 30,
+      resourceTimeout: 60
+    )
+    do {
+      return try await NotchHTTPClient.send(request, policy: policy)
+    } catch NotchHTTPError.responseTooLarge {
       throw PRMonitorError.unreadableResponse
+    } catch NotchHTTPError.invalidResponse {
+      throw URLError(.badServerResponse)
     }
-    return (data, response)
-  }
-}
-
-/// The API never redirects. Following one could send the token to another host.
-private final class RedirectRefuser: NSObject, URLSessionTaskDelegate {
-  func urlSession(
-    _ session: URLSession,
-    task: URLSessionTask,
-    willPerformHTTPRedirection response: HTTPURLResponse,
-    newRequest request: URLRequest,
-    completionHandler: @escaping @Sendable (URLRequest?) -> Void
-  ) {
-    completionHandler(nil)
   }
 }
 

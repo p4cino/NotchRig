@@ -1,4 +1,5 @@
 import Foundation
+import NotchHTTP
 import NotchPluginSDK
 import Observation
 
@@ -61,62 +62,43 @@ public struct UnavailableExternalPluginCatalogFetcher: ExternalPluginCatalogFetc
         throw ExternalPluginCatalogClientError.insecureURL(url)
       }
 
-      let configuration = URLSessionConfiguration.ephemeral
-      configuration.urlCache = nil
-      configuration.httpCookieStorage = nil
-      configuration.httpShouldSetCookies = false
-      configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-      configuration.timeoutIntervalForRequest = 15
-      configuration.timeoutIntervalForResource = 30
-
-      let redirectGuard = HTTPSRedirectGuard()
-      let session = URLSession(
-        configuration: configuration, delegate: redirectGuard, delegateQueue: nil)
-      defer { session.finishTasksAndInvalidate() }
-
       var request = URLRequest(url: url)
       request.httpMethod = "GET"
       request.cachePolicy = .reloadIgnoringLocalCacheData
       request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-      let (bytes, response) = try await session.bytes(for: request)
-      guard let httpResponse = response as? HTTPURLResponse else {
-        throw ExternalPluginCatalogClientError.invalidResponse
+      let policy = NotchHTTPPolicy(
+        requireHTTPS: true,
+        rejectCredentialsInURL: true,
+        redirectPolicy: .httpsOnly,
+        maxResponseBytes: maxBytes,
+        requestTimeout: 15,
+        resourceTimeout: 30
+      )
+
+      let (data, httpResponse): (Data, HTTPURLResponse)
+      do {
+        (data, httpResponse) = try await NotchHTTPClient.send(request, policy: policy)
+      } catch let error as NotchHTTPError {
+        switch error {
+        case .insecureURL(let insecure):
+          throw ExternalPluginCatalogClientError.insecureURL(insecure)
+        case .disallowedHost, .invalidResponse:
+          throw ExternalPluginCatalogClientError.invalidResponse
+        case .responseTooLarge(let limit):
+          throw ExternalPluginCatalogClientError.responseTooLarge(limit)
+        case .unavailable:
+          throw ExternalPluginCatalogClientError.unavailable
+        }
       }
+
       if let finalURL = httpResponse.url, !ExternalPluginCatalogLoader.isValidHTTPSURL(finalURL) {
         throw ExternalPluginCatalogClientError.insecureURL(finalURL)
       }
       guard httpResponse.statusCode == 200 else {
         throw ExternalPluginCatalogClientError.unexpectedStatusCode(httpResponse.statusCode)
       }
-
-      var buffer = Data()
-      buffer.reserveCapacity(min(maxBytes, 16 * 1024))
-      for try await byte in bytes {
-        guard buffer.count < maxBytes else {
-          throw ExternalPluginCatalogClientError.responseTooLarge(maxBytes)
-        }
-        buffer.append(byte)
-      }
-      return buffer
-    }
-
-    private final class HTTPSRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
-      func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-      ) {
-        guard let destination = request.url,
-          ExternalPluginCatalogLoader.isValidHTTPSURL(destination)
-        else {
-          completionHandler(nil)
-          return
-        }
-        completionHandler(request)
-      }
+      return data
     }
   }
 #endif
