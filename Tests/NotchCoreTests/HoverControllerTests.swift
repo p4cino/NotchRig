@@ -250,4 +250,49 @@ struct ScrollOverflowTests {
     #expect(sides(100, 700) == [true, true])
     #expect(sides(200, 700) == [true, false])
   }
+
+  @Test func estimatedTabWidthScalesWithShortNameLength() {
+    #expect(ScrollOverflow.estimatedTabWidth(shortName: "") == 34)
+    #expect(ScrollOverflow.estimatedTabWidth(shortName: "Music") == 34 + 5 * 7.2)
+    #expect(ScrollOverflow.estimatedTabWidth(shortName: "Calendar") == 34 + 8 * 7.2)
+  }
+
+  @Test func estimatedTabBarHandlesDegenerateInputsAndFitsShortBars() {
+    func sides(_ widths: [CGFloat], _ selected: Int?, _ visible: CGFloat) -> [Bool] {
+      let overflow = ScrollOverflow.estimatedTabBar(
+        tabWidths: widths,
+        selectedIndex: selected,
+        visibleWidth: visible
+      )
+      return [overflow.leading, overflow.trailing]
+    }
+
+    #expect(sides([], 0, 538) == [false, false])
+    #expect(sides([100, 100], 0, 0) == [false, false])
+    #expect(sides([100, 100], 0, -100) == [false, false])
+    #expect(sides([100, 100], 0, .nan) == [false, false])
+    #expect(sides([100, 100], 0, .infinity) == [false, false])
+    #expect(sides([100, 120, 110], 1, 538) == [false, false])
+    #expect(sides([200, 200, 138], 1, 538) == [false, false])
+  }
+
+  @Test func estimatedTabBarPlacesOverflowAroundSelectedTab() {
+    let tabWidths = [
+      "Home", "Files", "Notes", "Music", "Timers", "Clipboard", "Calendar", "Shortcuts",
+    ].map { ScrollOverflow.estimatedTabWidth(shortName: $0) }
+    func sides(_ selected: Int?) -> [Bool] {
+      let overflow = ScrollOverflow.estimatedTabBar(
+        tabWidths: tabWidths,
+        selectedIndex: selected,
+        visibleWidth: 400
+      )
+      return [overflow.leading, overflow.trailing]
+    }
+
+    #expect(sides(0) == [false, true])
+    #expect(sides(3) == [true, true])
+    #expect(sides(tabWidths.count - 1) == [true, false])
+    #expect(sides(nil) == [false, true])
+    #expect(sides(tabWidths.count) == [false, true])
+  }
 }

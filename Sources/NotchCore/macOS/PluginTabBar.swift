@@ -9,8 +9,9 @@
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
-    @State private var scrollPosition: ScrollPosition
     @State private var hasAppeared = false
+    @State private var lastMeasuredContentWidth: CGFloat = 0
+    @State private var settleTask: Task<Void, Never>?
 
     init(
       tabs: [NotchTab],
@@ -20,45 +21,82 @@
       self.tabs = tabs
       self.selection = selection
       self.select = select
-      _scrollPosition = State(
-        initialValue: selection.map { ScrollPosition(id: $0, anchor: .center) }
-          ?? ScrollPosition(idType: String.self))
     }
 
     var body: some View {
-      FadingScrollRow(scrollPosition: $scrollPosition) {
-        HStack(spacing: 0) {
-          ForEach(tabs) { tab in
-            PluginTab(
-              tab: tab,
-              isSelected: tab.id == selection,
-              namespace: namespace
-            ) {
-              select(tab)
+      let selectedIndex = selection.flatMap { id in tabs.firstIndex { $0.id == id } }
+      let initialOverflow = ScrollOverflow.estimatedTabBar(
+        tabWidths: tabs.map { ScrollOverflow.estimatedTabWidth(shortName: $0.shortName) },
+        selectedIndex: selectedIndex,
+        visibleWidth: 538
+      )
+
+      ScrollViewReader { proxy in
+        FadingScrollRow(
+          initialOverflow: initialOverflow,
+          suppressAnimations: !hasAppeared,
+          onGeometryChange: { contentWidth, _ in
+            guard !hasAppeared, abs(contentWidth - lastMeasuredContentWidth) > 0.5 else { return }
+            lastMeasuredContentWidth = contentWidth
+            snapToSelection(proxy)
+            settleTask?.cancel()
+            settleTask = Task { @MainActor in
+              await Task.yield()
+              guard !Task.isCancelled else { return }
+              snapToSelection(proxy)
+              hasAppeared = true
             }
-            .id(tab.id)
+          }
+        ) {
+          HStack(spacing: 0) {
+            ForEach(tabs) { tab in
+              PluginTab(
+                tab: tab,
+                isSelected: tab.id == selection,
+                namespace: namespace
+              ) {
+                select(tab)
+              }
+              .id(tab.id)
+            }
+          }
+          .animation(hasAppeared ? animation : nil, value: selection)
+        }
+        .transaction { transaction in
+          if !hasAppeared {
+            transaction.animation = nil
           }
         }
-        .scrollTargetLayout()
-        .animation(hasAppeared ? animation : nil, value: selection)
-      }
-      .transaction { transaction in
-        if !hasAppeared {
-          transaction.animation = nil
+        .onAppear {
+          snapToSelection(proxy)
+          if tabs.isEmpty {
+            hasAppeared = true
+          }
+        }
+        .onDisappear {
+          settleTask?.cancel()
+          settleTask = nil
+        }
+        // Brings a tab into view only when the selection changes, never as a sweep on open.
+        .onChange(of: selection) { oldValue, newValue in
+          guard oldValue != newValue, let newValue else { return }
+          if hasAppeared {
+            withAnimation(animation) {
+              proxy.scrollTo(newValue, anchor: .center)
+            }
+          } else {
+            snapToSelection(proxy)
+          }
         }
       }
-      .onAppear {
-        // Let the initial layout commit un-animated before enabling selection/scroll springs.
-        Task { @MainActor in
-          hasAppeared = true
-        }
-      }
-      // Brings a tab into view only when the selection changes, never as a sweep on open.
-      .onChange(of: selection) { oldValue, newValue in
-        guard oldValue != newValue, let newValue else { return }
-        withAnimation(hasAppeared ? animation : nil) {
-          scrollPosition.scrollTo(id: newValue, anchor: .center)
-        }
+    }
+
+    private func snapToSelection(_ proxy: ScrollViewProxy) {
+      guard let selection else { return }
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) {
+        proxy.scrollTo(selection, anchor: .center)
       }
     }
 
@@ -109,41 +147,64 @@
 
   /// A horizontally scrolling row that fades out on the sides where more content is hidden.
   struct FadingScrollRow<Content: View>: View {
+    private struct ScrollGeometrySnapshot: Equatable, Sendable {
+      let overflow: ScrollOverflow
+      let contentWidth: CGFloat
+      let visibleWidth: CGFloat
+    }
+
     private let content: Content
-    private let scrollPosition: Binding<ScrollPosition>?
+    private let suppressAnimations: Bool
+    private let onGeometryChange: ((CGFloat, CGFloat) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var overflow = ScrollOverflow()
+    @State private var overflow: ScrollOverflow
     @State private var hasMeasured = false
 
     init(
-      scrollPosition: Binding<ScrollPosition>? = nil,
+      initialOverflow: ScrollOverflow = ScrollOverflow(),
+      suppressAnimations: Bool = false,
+      onGeometryChange: ((CGFloat, CGFloat) -> Void)? = nil,
       @ViewBuilder content: () -> Content
     ) {
-      self.scrollPosition = scrollPosition
+      self.suppressAnimations = suppressAnimations
+      self.onGeometryChange = onGeometryChange
       self.content = content()
+      _overflow = State(initialValue: initialOverflow)
     }
 
     var body: some View {
       ScrollView(.horizontal, showsIndicators: false) {
         content
       }
-      .optionalScrollPosition(scrollPosition)
       .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-      .onScrollGeometryChange(for: ScrollOverflow.self) {
-        ScrollOverflow(
-          offset: $0.contentOffset.x + $0.contentInsets.leading,
-          contentWidth: $0.contentSize.width,
-          visibleWidth: $0.containerSize.width)
+      .onScrollGeometryChange(for: ScrollGeometrySnapshot.self) {
+        let contentWidth = $0.contentSize.width
+        let visibleWidth = $0.containerSize.width
+        let offset = $0.contentOffset.x + $0.contentInsets.leading
+        return ScrollGeometrySnapshot(
+          overflow: ScrollOverflow(
+            offset: offset,
+            contentWidth: contentWidth,
+            visibleWidth: visibleWidth),
+          contentWidth: contentWidth,
+          visibleWidth: visibleWidth)
       } action: { _, newValue in
-        if !hasMeasured {
-          hasMeasured = true
+        if newValue.contentWidth > 0 && newValue.visibleWidth > 0 {
+          onGeometryChange?(newValue.contentWidth, newValue.visibleWidth)
+        }
+        let shouldAnimate = hasMeasured && !suppressAnimations && !reduceMotion
+        hasMeasured = true
+        guard newValue.overflow != overflow else { return }
+        if shouldAnimate {
+          withAnimation(.easeOut(duration: 0.15)) {
+            overflow = newValue.overflow
+          }
+        } else {
           var transaction = Transaction()
           transaction.disablesAnimations = true
           withTransaction(transaction) {
-            overflow = newValue
+            overflow = newValue.overflow
           }
-        } else {
-          overflow = newValue
         }
       }
       .mask {
@@ -153,7 +214,6 @@
           fade(isActive: overflow.trailing, from: .trailing, to: .leading)
         }
       }
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: overflow)
     }
 
     private func fade(isActive: Bool, from start: UnitPoint, to end: UnitPoint) -> some View {
@@ -161,17 +221,6 @@
         colors: [.black.opacity(isActive ? 0 : 1), .black], startPoint: start, endPoint: end
       )
       .frame(width: 24)
-    }
-  }
-
-  extension View {
-    @ViewBuilder
-    fileprivate func optionalScrollPosition(_ position: Binding<ScrollPosition>?) -> some View {
-      if let position {
-        scrollPosition(position, anchor: .center)
-      } else {
-        self
-      }
     }
   }
 #endif
