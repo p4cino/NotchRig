@@ -1,4 +1,5 @@
 import Foundation
+import NotchSHA256
 import Observation
 
 #if canImport(Darwin)
@@ -372,8 +373,8 @@ public final class VoiceModelManager {
 
     let verificationTask = Task.detached(priority: .userInitiated) {
       () throws -> VerifiedPartInfo in
-      let (hex, bytesRead) = try VoiceModelSHA256.hexDigest(
-        ofFileDescriptor: fd,
+      let (hex, bytesRead) = try NotchSHA256.fileHexDigest(
+        fileDescriptor: fd,
         maxBytes: expectedBytes,
         isCancelled: { Task.isCancelled }
       )
@@ -387,13 +388,13 @@ public final class VoiceModelManager {
       } onCancel: {
         verificationTask.cancel()
       }
-    } catch VoiceModelSHA256.DigestError.cancelled {
+    } catch NotchSHA256Error.cancelled {
       close(fd)
       throw CancellationError()
-    } catch VoiceModelSHA256.DigestError.fileTooLarge(let actual) {
+    } catch NotchSHA256Error.fileTooLarge(let actual) {
       close(fd)
       throw VoiceModelError.sizeMismatch(expected: expectedBytes, actual: actual)
-    } catch VoiceModelSHA256.DigestError.unreadableFile(let reason) {
+    } catch NotchSHA256Error.unreadableFile(let reason) {
       close(fd)
       throw VoiceModelError.fileIO(reason)
     } catch {

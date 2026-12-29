@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import NotchSHA256
 import Synchronization
 import Testing
 
@@ -150,7 +151,7 @@ private func makeSpec(
     displayName: "Tiny Test",
     approximateMB: 1,
     exactBytes: exactBytes ?? Int64(payload.count),
-    sha256Hex: sha256Hex ?? VoiceModelSHA256.hexDigest(of: payload),
+    sha256Hex: sha256Hex ?? NotchSHA256.hexDigest(payload),
     downloadURL: URL(
       string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/\(fileName)")!
   )
@@ -228,7 +229,7 @@ struct VoiceModelManagerTests {
       ),
     ]
     for (input, expected) in vectors {
-      #expect(VoiceModelSHA256.hexDigest(of: input) == expected)
+      #expect(NotchSHA256.hexDigest(input) == expected)
     }
 
     // Multi-block file (> 2 * 64 KiB chunk size) streamed via file descriptor.
@@ -242,13 +243,13 @@ struct VoiceModelManagerTests {
     #expect(fd >= 0)
     defer { close(fd) }
 
-    let (hex, bytesRead) = try VoiceModelSHA256.hexDigest(
-      ofFileDescriptor: fd, maxBytes: Int64(largePayload.count))
+    let (hex, bytesRead) = try NotchSHA256.fileHexDigest(
+      fileDescriptor: fd, maxBytes: Int64(largePayload.count))
     #expect(bytesRead == Int64(largePayload.count))
-    #expect(hex == VoiceModelSHA256.hexDigest(of: largePayload))
+    #expect(hex == NotchSHA256.hexDigest(largePayload))
 
-    #expect(throws: VoiceModelSHA256.DigestError.fileTooLarge(Int64(VoiceModelSHA256.chunkSize))) {
-      _ = try VoiceModelSHA256.hexDigest(ofFileDescriptor: fd, maxBytes: 100)
+    #expect(throws: NotchSHA256Error.fileTooLarge(Int64(NotchSHA256.chunkSize))) {
+      _ = try NotchSHA256.fileHexDigest(fileDescriptor: fd, maxBytes: 100)
     }
   }
 

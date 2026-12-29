@@ -1,4 +1,5 @@
 import Foundation
+import NotchSHA256
 
 #if canImport(Darwin)
   import Darwin
@@ -73,7 +74,7 @@ actor LyricsCache {
   }
 
   static func cacheFileName(for cacheKey: String) -> String {
-    "\(SHA256Digest.hexDigest(of: cacheKey)).json"
+    "\(NotchSHA256.hexDigest(cacheKey)).json"
   }
 
   static func isSafeCacheFileName(_ name: String) -> Bool {

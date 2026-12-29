@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import NotchPluginSDK
+import NotchSHA256
 import Testing
 
 @testable import PluginClipboardOCR
@@ -150,7 +151,7 @@ struct PluginClipboardOCRTests {
     ),
   ])
   func sha256MatchesKnownAnswerVectors(input: String, expected: String) {
-    #expect(SHA256.hexDigest(of: input) == expected)
+    #expect(NotchSHA256.hexDigest(input) == expected)
   }
 
   // MARK: Privacy Filtering

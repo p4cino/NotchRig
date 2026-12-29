@@ -1,4 +1,5 @@
 import Foundation
+import NotchSHA256
 
 /// Filter chips shown above the clipboard history list.
 enum ClipboardFilter: String, CaseIterable, Hashable, Sendable {
@@ -148,11 +149,11 @@ struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
   static func hash(for content: ClipboardContent, rawImageData: Data? = nil) -> String {
     switch content {
     case .text(let string):
-      SHA256.hexDigest(of: "text:\(string)")
+      NotchSHA256.hexDigest("text:\(string)")
     case .link(let url):
-      SHA256.hexDigest(of: "link:\(url.absoluteString)")
+      NotchSHA256.hexDigest("link:\(url.absoluteString)")
     case .image(let info):
-      SHA256.hexDigest(of: Data("image:".utf8) + (rawImageData ?? info.thumbnailPNG))
+      NotchSHA256.hexDigest(Data("image:".utf8) + (rawImageData ?? info.thumbnailPNG))
     }
   }
 

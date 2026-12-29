@@ -17,20 +17,21 @@ let pluginDependencies: [String: [Target.Dependency]] = [
   "PluginAIQuota": ["PluginKeychain"],
   "PluginAppleMusic": ["PluginMediaCore"],
   "PluginAudioWaveform": ["PluginMediaCore"],
+  "PluginClipboardOCR": ["NotchSHA256"],
   "PluginCloudUpload": ["PluginKeychain", "OAuthLoopback"],
   "PluginEqualizer": ["PluginMediaCore", "CallActivityCore"],
   "PluginEyeBreak": ["CallActivityCore"],
   "PluginFileConverter": ["ProcessSpawn"],
   "PluginGitPRMonitor": ["DevHubCore"],
   "PluginJira": ["DevHubCore"],
-  "PluginLyrics": ["PluginMediaCore"],
+  "PluginLyrics": ["PluginMediaCore", "NotchSHA256"],
   "PluginMeetingStatus": ["CallActivityCore"],
   "PluginNotchTerminal": ["ProcessSpawn"],
   "PluginPerAppAudio": ["PluginMediaCore"],
   "PluginShortcuts": ["ProcessSpawn"],
   "PluginSlack": ["PluginKeychain"],
   "PluginSpotify": ["PluginMediaCore", "PluginKeychain", "OAuthLoopback"],
-  "PluginVoiceCapture": ["ProcessSpawn"],
+  "PluginVoiceCapture": ["ProcessSpawn", "NotchSHA256"],
   "PluginWorktreeOpenSpec": ["DevHubCore"],
   "PluginYouTubeMusic": ["PluginMediaCore"],
 ]
@@ -77,14 +78,16 @@ let package = Package(
   ],
   targets: [
     .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
+    .target(name: "NotchSHA256", swiftSettings: swiftSettings),
     .target(name: "CallActivityCore", swiftSettings: swiftSettings),
     .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
     .target(
-      name: "NotchCore", dependencies: ["NotchPluginSDK", "ProcessSpawn"],
+      name: "NotchCore", dependencies: ["NotchPluginSDK", "NotchSHA256", "ProcessSpawn"],
       exclude: notchCoreExcludes,
       resources: notchCoreResources, swiftSettings: swiftSettings),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
-    .target(name: "OAuthLoopback", swiftSettings: swiftSettings),
+    .target(
+      name: "OAuthLoopback", dependencies: ["NotchSHA256"], swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore", dependencies: ["NotchPluginSDK"], swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
@@ -107,8 +110,8 @@ let package = Package(
     .testTarget(
       name: "NotchCoreTests",
       dependencies: [
-        "CallActivityCore", "DevHubCore", "NotchCore", "NotchPluginSDK", "OAuthLoopback",
-        "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
+        "CallActivityCore", "DevHubCore", "NotchCore", "NotchPluginSDK", "NotchSHA256",
+        "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn", "VoiceCaptureWiring",
       ] + plugins,
       swiftSettings: swiftSettings
     ),

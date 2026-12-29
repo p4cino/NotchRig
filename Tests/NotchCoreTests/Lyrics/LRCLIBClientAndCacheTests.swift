@@ -1,4 +1,5 @@
 import Foundation
+import NotchSHA256
 import Synchronization
 import Testing
 
@@ -40,25 +41,25 @@ private actor MockTransport: LyricsHTTPTransport {
 }
 
 struct LRCLIBClientAndCacheTests {
-  // MARK: - SHA256Digest
+  // MARK: - NotchSHA256
 
   @Test func sha256MatchesNISTVectors() {
     #expect(
-      SHA256Digest.hexDigest(of: "")
+      NotchSHA256.hexDigest("")
         == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     )
     #expect(
-      SHA256Digest.hexDigest(of: "abc")
+      NotchSHA256.hexDigest("abc")
         == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
     #expect(
-      SHA256Digest.hexDigest(
-        of: "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
+      NotchSHA256.hexDigest(
+        "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
           + "ijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
       ) == "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"
     )
     #expect(
-      SHA256Digest.hexDigest(of: Data(repeating: 0x61, count: 64))
+      NotchSHA256.hexDigest(Data(repeating: 0x61, count: 64))
         == "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
     )
   }
