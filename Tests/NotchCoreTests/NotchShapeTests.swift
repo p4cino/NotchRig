@@ -112,4 +112,60 @@
       #expect(collapsed.isEmpty)
     }
   }
+
+  struct SpecularSheenBorderTests {
+    private static let tolerance: Double = 0.001
+
+    private static func opacity(of stop: Gradient.Stop) -> Double {
+      Double(stop.color.resolve(in: EnvironmentValues()).opacity)
+    }
+
+    @Test(arguments: [
+      CGFloat(-1.0),
+      CGFloat(-0.35),
+      CGFloat(0.0),
+      CGFloat(0.25),
+      CGFloat(0.5),
+      CGFloat(0.75),
+      CGFloat(1.0),
+      CGFloat(1.35),
+      CGFloat(2.0),
+    ])
+    func producesValidOrderedFiniteStops(progress: CGFloat) {
+      let stops = SpecularSheenBorder.gradientStops(for: progress, peakOpacity: 0.85)
+      #expect(stops.count == 5)
+
+      var previousLocation: CGFloat = 0
+      for stop in stops {
+        #expect(stop.location.isFinite)
+        #expect(!stop.location.isNaN)
+        #expect(stop.location >= 0 && stop.location <= 1)
+        #expect(stop.location >= previousLocation)
+        previousLocation = stop.location
+
+        let stopOpacity = Self.opacity(of: stop)
+        #expect(stopOpacity.isFinite)
+        #expect(!stopOpacity.isNaN)
+        #expect(stopOpacity >= 0 && stopOpacity <= 1)
+      }
+    }
+
+    @Test(arguments: [CGFloat(-1.0), CGFloat(-0.35), CGFloat(1.35), CGFloat(2.0)])
+    func zeroesOpacityOutsideVisibleBand(progress: CGFloat) {
+      let stops = SpecularSheenBorder.gradientStops(for: progress, peakOpacity: 1.0)
+      #expect(!stops.isEmpty)
+      for stop in stops {
+        #expect(abs(Self.opacity(of: stop)) < Self.tolerance)
+      }
+    }
+
+    @Test(arguments: [0.5, 0.85, 1.0])
+    func matchesPeakOpacityAtCenter(peakOpacity: Double) {
+      let stops = SpecularSheenBorder.gradientStops(for: 0.5, peakOpacity: peakOpacity)
+      let maxOpacity = stops.map(Self.opacity(of:)).max() ?? -1
+      #expect(abs(maxOpacity - peakOpacity) < Self.tolerance)
+      #expect(abs(stops[2].location - 0.5) < 0.001)
+      #expect(abs(Self.opacity(of: stops[2]) - peakOpacity) < Self.tolerance)
+    }
+  }
 #endif

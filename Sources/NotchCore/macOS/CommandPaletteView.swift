@@ -2,6 +2,53 @@
   import AppKit
   import SwiftUI
 
+  struct SpecularSheenBorder: View, Animatable {
+    nonisolated static let halfWidth: CGFloat = 0.24
+
+    nonisolated var progress: CGFloat
+    nonisolated var opacity: Double
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, Double> {
+      get { AnimatablePair(progress, opacity) }
+      set {
+        progress = newValue.first
+        opacity = newValue.second
+      }
+    }
+
+    nonisolated static func gradientStops(
+      for progress: CGFloat, peakOpacity: Double
+    ) -> [Gradient.Stop] {
+      let clampedPeak = peakOpacity.isFinite ? min(max(peakOpacity, 0), 1) : 0
+      let safeProgress = progress.isFinite ? progress : -1
+      let rawLocations: [CGFloat] = [
+        0,
+        safeProgress - halfWidth,
+        safeProgress,
+        safeProgress + halfWidth,
+        1,
+      ]
+      return rawLocations.map { raw in
+        let location = min(max(raw, 0), 1)
+        let distance = abs(Double(location - safeProgress))
+        let intensity = max(0, 1 - distance / Double(halfWidth))
+        return Gradient.Stop(color: .white.opacity(clampedPeak * intensity), location: location)
+      }
+    }
+
+    var body: some View {
+      Capsule()
+        .strokeBorder(
+          LinearGradient(
+            stops: Self.gradientStops(for: progress, peakOpacity: opacity),
+            startPoint: .leading,
+            endPoint: .trailing
+          ),
+          lineWidth: 1.5
+        )
+    }
+  }
+
   struct CommandPaletteView: View {
     let hub: NotchHub
     let geometry: NotchGeometry
@@ -12,8 +59,10 @@
     @State private var query = ""
     @State private var selection = 0
     @State private var focusPulse = false
-    @State private var sheenProgress: CGFloat = -1.0
+    @State private var sheenProgress: CGFloat = -0.35
     @State private var sheenOpacity: Double = 0
+    @State private var showSheen = false
+    @State private var bloomOpacity: Double = 0
     @State private var sheenTask: Task<Void, Never>?
     @State private var hasRevealedRows = false
     @FocusState private var isQueryFocused: Bool
@@ -27,6 +76,18 @@
       }
       .padding(.top, geometry.style == .notch ? geometry.obscuredHeight + 10 : 12)
       .padding(.horizontal, 16)
+      .background(alignment: .top) {
+        if !reduceMotion, bloomOpacity > 0 {
+          Capsule()
+            .fill(Color.accentColor.opacity(bloomOpacity))
+            .frame(height: 52)
+            .padding(.horizontal, 28)
+            .blur(radius: 22)
+            .offset(y: geometry.style == .notch ? geometry.obscuredHeight + 1 : 3)
+            .allowsHitTesting(false)
+        }
+      }
+      .clipped()
       .onExitCommand { hub.host.collapse() }
       .onAppear {
         isQueryFocused = true
@@ -36,6 +97,12 @@
         if isReduced {
           cancelEntranceEffects()
           hasRevealedRows = true
+        }
+      }
+      .onChange(of: isQueryFocused) { _, focused in
+        guard !reduceMotion, sheenTask == nil else { return }
+        withAnimation(.easeOut(duration: 0.22)) {
+          bloomOpacity = focused ? 0.06 : 0
         }
       }
       .onDisappear {
@@ -86,7 +153,7 @@
             }
             .buttonStyle(.plain)
             .accessibilityLabel(NotchStrings.string("Clear search"))
-            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
           }
           dismissButton
         }
@@ -98,29 +165,22 @@
       .padding(.horizontal, 12)
       .frame(height: 34)
       .background {
-        Capsule()
-          .fill(.white.opacity(0.11))
-          .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-          .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
-      }
-      .overlay {
-        if !reduceMotion, sheenOpacity > 0 {
-          GeometryReader { proxy in
-            LinearGradient(
-              colors: [.clear, .white.opacity(0.85), .clear],
-              startPoint: .leading,
-              endPoint: .trailing
+        ZStack {
+          Capsule()
+            .fill(
+              LinearGradient(
+                colors: [.white.opacity(0.14), .white.opacity(0.08)],
+                startPoint: .top,
+                endPoint: .bottom
+              )
             )
-            .frame(width: proxy.size.width * 0.45)
-            .offset(x: proxy.size.width * sheenProgress)
+            .strokeBorder(.white.opacity(isQueryFocused ? 0.22 : 0.16), lineWidth: 1)
+          if !reduceMotion, showSheen {
+            SpecularSheenBorder(progress: sheenProgress, opacity: sheenOpacity)
+              .allowsHitTesting(false)
           }
-          .mask {
-            Capsule()
-              .strokeBorder(lineWidth: 1.5)
-          }
-          .opacity(sheenOpacity)
-          .allowsHitTesting(false)
         }
+        .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
       }
     }
 
@@ -206,6 +266,7 @@
           .scrollIndicators(.never)
           // Rows run to the edge of the notch, so that a cut-off one shows there is more to scroll.
           .contentMargins(.bottom, 16, for: .scrollContent)
+          .clipped()
           .onChange(of: activeSelection) {
             if results.indices.contains(activeSelection) {
               withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82)) {
@@ -246,7 +307,7 @@
               .padding(.horizontal, 6)
               .padding(.vertical, 2)
               .background(.white.opacity(0.14), in: .capsule)
-              .transition(.opacity.combined(with: .scale(scale: 0.85)))
+              .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.85)))
           }
         }
         .padding(.horizontal, 8)
@@ -288,21 +349,34 @@
         return
       }
       sheenTask?.cancel()
-      sheenProgress = -1.0
+      sheenProgress = -0.35
       sheenOpacity = 1.0
+      showSheen = true
+      bloomOpacity = 0
       sheenTask = Task { @MainActor in
         await Task.yield()
         guard !Task.isCancelled else { return }
         focusPulse = true
         hasRevealedRows = true
         withAnimation(.easeInOut(duration: 0.55)) {
-          sheenProgress = 2.0
+          sheenProgress = 1.35
         }
-        try? await Task.sleep(for: .milliseconds(550))
+        withAnimation(.easeOut(duration: 0.22)) {
+          bloomOpacity = 0.22
+        }
+        try? await Task.sleep(for: .milliseconds(220))
         guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: 0.15)) {
+        withAnimation(.easeOut(duration: 0.45)) {
+          bloomOpacity = isQueryFocused ? 0.06 : 0
+        }
+        try? await Task.sleep(for: .milliseconds(330))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.18)) {
           sheenOpacity = 0
         }
+        try? await Task.sleep(for: .milliseconds(180))
+        guard !Task.isCancelled else { return }
+        showSheen = false
         sheenTask = nil
       }
     }
@@ -312,6 +386,12 @@
       sheenTask = nil
       if sheenOpacity != 0 {
         sheenOpacity = 0
+      }
+      if showSheen {
+        showSheen = false
+      }
+      if bloomOpacity != 0 {
+        bloomOpacity = 0
       }
     }
 

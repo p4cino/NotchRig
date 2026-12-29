@@ -18,10 +18,7 @@
       response: 0.26, dampingFraction: 0.86, blendDuration: 0)
     /// Morphs the search trigger capsule into the Command Palette search bar and back.
     static let notchSearchMorph = Animation.spring(
-      response: 0.40, dampingFraction: 0.76, blendDuration: 0)
-    /// Drives the one-shot Dynamic Island micro-bounce when entering the Command Palette.
-    static let notchSearchImpulse = Animation.spring(
-      response: 0.34, dampingFraction: 0.62, blendDuration: 0)
+      response: 0.36, dampingFraction: 0.88, blendDuration: 0)
   }
 
   /// Root of the notch window's content. Draws the notch at its place on the window's canvas.
@@ -31,8 +28,6 @@
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var searchMorph
     @State private var lastMode: NotchHostModel.Mode = .compact
-    @State private var searchImpulse = false
-    @State private var impulseTask: Task<Void, Never>?
 
     var body: some View {
       if let geometry = hub.geometry, let presentation = hub.presentation {
@@ -45,48 +40,14 @@
             NotchBackground(presentation: presentation)
               .frame(width: frame.width + earWidth, height: frame.height)
           }
-          .scaleEffect(searchImpulse && !reduceMotion ? 1.016 : 1.0, anchor: .top)
-          .animation(reduceMotion ? nil : .notchSearchImpulse, value: searchImpulse)
           .offset(x: frame.midX - canvas.midX, y: canvas.maxY - frame.maxY)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
           .animation(notchAnimation, value: presentation)
           .onAppear { lastMode = hub.host.mode }
           .onChange(of: hub.host.mode) { _, newMode in
             lastMode = newMode
-            triggerSearchImpulse(for: newMode)
-          }
-          .onChange(of: reduceMotion) { _, isReduced in
-            if isReduced {
-              cancelSearchImpulse()
-            }
-          }
-          .onDisappear {
-            cancelSearchImpulse()
           }
           .id(geometry.display.id)
-      }
-    }
-
-    private func triggerSearchImpulse(for newMode: NotchHostModel.Mode) {
-      guard newMode == .commandPalette, !reduceMotion else {
-        cancelSearchImpulse()
-        return
-      }
-      impulseTask?.cancel()
-      searchImpulse = true
-      impulseTask = Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(100))
-        guard !Task.isCancelled else { return }
-        searchImpulse = false
-        impulseTask = nil
-      }
-    }
-
-    private func cancelSearchImpulse() {
-      impulseTask?.cancel()
-      impulseTask = nil
-      if searchImpulse {
-        searchImpulse = false
       }
     }
 
@@ -392,19 +353,14 @@
         Image(systemName: "magnifyingglass")
           .font(.subheadline.weight(.semibold))
           .foregroundStyle(isHovered ? .primary : .secondary)
-          .matchedGeometryEffect(
-            id: "searchGlyph", in: searchNamespace, properties: .position
-          )
-          .frame(width: 30, height: 26)
-          .background {
-            Capsule()
-              .fill(.white.opacity(isHovered ? 0.20 : 0.12))
-              .strokeBorder(.white.opacity(isHovered ? 0.28 : 0.16), lineWidth: 1)
-              .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
-          }
-          .contentShape(.capsule)
       }
-      .buttonStyle(SearchTriggerButtonStyle(isHovered: isHovered, reduceMotion: reduceMotion))
+      .buttonStyle(
+        SearchTriggerButtonStyle(
+          searchNamespace: searchNamespace,
+          isHovered: isHovered,
+          reduceMotion: reduceMotion
+        )
+      )
       .onHover { isHovered = $0 }
       .accessibilityLabel(NotchStrings.string("Command Palette"))
       .help(NotchStrings.string("Command Palette"))
@@ -412,13 +368,16 @@
   }
 
   private struct SearchTriggerButtonStyle: ButtonStyle {
+    let searchNamespace: Namespace.ID
     let isHovered: Bool
     let reduceMotion: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-      let scale: CGFloat = configuration.isPressed ? 0.88 : (isHovered ? 1.06 : 1.0)
+      let glyphScale: CGFloat = configuration.isPressed ? 0.86 : (isHovered ? 1.08 : 1.0)
+      let fillOpacity = configuration.isPressed ? 0.24 : (isHovered ? 0.20 : 0.12)
+      let strokeOpacity = configuration.isPressed ? 0.32 : (isHovered ? 0.28 : 0.16)
       configuration.label
-        .scaleEffect(reduceMotion ? 1.0 : scale)
+        .scaleEffect(reduceMotion ? 1.0 : glyphScale)
         .animation(
           reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.65),
           value: configuration.isPressed
@@ -427,6 +386,17 @@
           reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.65),
           value: isHovered
         )
+        .matchedGeometryEffect(
+          id: "searchGlyph", in: searchNamespace, properties: .position
+        )
+        .frame(width: 30, height: 26)
+        .background {
+          Capsule()
+            .fill(.white.opacity(fillOpacity))
+            .strokeBorder(.white.opacity(strokeOpacity), lineWidth: 1)
+            .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
+        }
+        .contentShape(.capsule)
     }
   }
 
