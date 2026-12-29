@@ -1,12 +1,11 @@
 #if os(macOS)
-  import NotchPluginSDK
   import SwiftUI
 
   /// The plugins' tabs in one row that scrolls when it does not fit. Labels never wrap or shrink.
   struct PluginTabBar: View {
-    let entries: [PluginRegistry.Entry]
-    let selection: PluginID?
-    let select: (PluginID) -> Void
+    let tabs: [NotchTab]
+    let selection: String?
+    let select: (NotchTab) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
@@ -14,30 +13,30 @@
     @State private var hasAppeared = false
 
     init(
-      entries: [PluginRegistry.Entry],
-      selection: PluginID?,
-      select: @escaping (PluginID) -> Void
+      tabs: [NotchTab],
+      selection: String?,
+      select: @escaping (NotchTab) -> Void
     ) {
-      self.entries = entries
+      self.tabs = tabs
       self.selection = selection
       self.select = select
       _scrollPosition = State(
         initialValue: selection.map { ScrollPosition(id: $0, anchor: .center) }
-          ?? ScrollPosition(idType: PluginID.self))
+          ?? ScrollPosition(idType: String.self))
     }
 
     var body: some View {
       FadingScrollRow(scrollPosition: $scrollPosition) {
         HStack(spacing: 0) {
-          ForEach(entries) { entry in
+          ForEach(tabs) { tab in
             PluginTab(
-              manifest: entry.manifest,
-              isSelected: entry.id == selection,
+              tab: tab,
+              isSelected: tab.id == selection,
               namespace: namespace
             ) {
-              select(entry.id)
+              select(tab)
             }
-            .id(entry.id)
+            .id(tab.id)
           }
         }
         .scrollTargetLayout()
@@ -67,7 +66,7 @@
   }
 
   private struct PluginTab: View {
-    let manifest: PluginManifest
+    let tab: NotchTab
     let isSelected: Bool
     let namespace: Namespace.ID
     let action: () -> Void
@@ -77,9 +76,9 @@
     var body: some View {
       Button(action: action) {
         HStack(spacing: 4) {
-          Image(systemName: manifest.systemImage)
+          Image(systemName: tab.systemImage)
             .imageScale(.small)
-          Text(manifest.shortName)
+          Text(tab.shortName)
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
@@ -102,8 +101,8 @@
       }
       .buttonStyle(.plain)
       .onHover { isHovered = $0 }
-      .help(manifest.name)
-      .accessibilityLabel(manifest.name)
+      .help(tab.name)
+      .accessibilityLabel(tab.name)
       .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
   }
