@@ -271,14 +271,11 @@ sign_sparkle_nested() {
 
 if [[ "$SIGN_IDENTITY" != "-" ]]; then
   sign_sparkle_nested "$SIGN_IDENTITY"
-  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP_BIN"
   codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY" "$STAGE_APP"
 else
-  codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP_BIN"
   codesign --force --sign - --entitlements "$ENTITLEMENTS" "$STAGE_APP"
   if ! codesign --verify --deep --strict "$STAGE_APP" 2>/dev/null; then
     sign_sparkle_nested "-"
-    codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP_BIN"
     codesign --force --sign - --entitlements "$ENTITLEMENTS" "$STAGE_APP"
   fi
 fi
@@ -312,6 +309,12 @@ for resource_bundle in NotchHub_NotchCore NotchHub_NotchHubApp; do
   done
 done
 codesign --verify --deep --strict "$STAGE_APP"
+ENTITLEMENTS_DUMP="$(codesign -d --entitlements - "$STAGE_APP" 2>&1)"
+if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendars"* ]]; then
+  echo "error: signed bundle is missing com.apple.security.personal-information.calendars entitlement" >&2
+  echo "$ENTITLEMENTS_DUMP" >&2
+  exit 1
+fi
 
 DEST_APP="$OUTPUT_DIR_ABS/NotchHub.app"
 TMP_DEST="$OUTPUT_DIR_ABS/.NotchHub.app.staging.$$"

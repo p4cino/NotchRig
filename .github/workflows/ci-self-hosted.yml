@@ -1,0 +1,51 @@
+name: CI (Self-Hosted macOS ARM64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-self-hosted-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Self-hosted macOS ARM64
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_CI == 'true' }}
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show toolchain
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+      - name: Lint formatting
+        run: swift format lint --strict --recursive Sources Tests Package.swift
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test -Xswiftc -warnings-as-errors
+      - name: Build app bundle
+        run: ./Scripts/build-app.sh --output-dir /tmp/notchhub-ci-dist
+      - name: Verify app signature and entitlements
+        run: |
+          set -euo pipefail
+          APP="/tmp/notchhub-ci-dist/NotchHub.app"
+          codesign --verify --deep --strict "$APP"
+          ENTITLEMENTS_DUMP="$(codesign -d --entitlements - "$APP" 2>&1)"
+          if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendars"* ]]; then
+            echo "error: signed bundle is missing com.apple.security.personal-information.calendars entitlement" >&2
+            echo "$ENTITLEMENTS_DUMP" >&2
+            exit 1
+          fi
+          echo "Verified signature and entitlements for $APP"
+      - name: Clean up build output
+        if: always()
+        run: rm -rf /tmp/notchhub-ci-dist

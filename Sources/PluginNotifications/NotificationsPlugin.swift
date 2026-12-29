@@ -12,7 +12,7 @@ public final class NotificationsPlugin: NotchPlugin {
     summary: "Filtered notification queue without private APIs.",
     category: .communication,
     systemImage: "bell.badge",
-    isEnabledByDefault: true,
+    isEnabledByDefault: false,
     permissions: []
   )
 
@@ -26,6 +26,14 @@ public final class NotificationsPlugin: NotchPlugin {
       ingestorFactory: { NoOpNotificationIngestor() },
       clock: .system,
       isFocusSuppressed: { false }
+    )
+  }
+
+  public convenience init(isFocusSuppressed: @escaping @MainActor () -> Bool) {
+    self.init(
+      ingestorFactory: { NoOpNotificationIngestor() },
+      clock: .system,
+      isFocusSuppressed: isFocusSuppressed
     )
   }
 

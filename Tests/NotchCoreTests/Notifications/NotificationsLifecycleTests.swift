@@ -29,13 +29,15 @@ struct NotificationsLifecycleTests {
   }
 
   @Test func defaultPluginHasZeroPermissionsAndNoMockFeed() throws {
-    #expect(NotificationsPlugin.manifest.isEnabledByDefault)
+    #expect(!NotificationsPlugin.manifest.isEnabledByDefault)
     #expect(NotificationsPlugin.manifest.category == .communication)
     #expect(NotificationsPlugin.manifest.permissions.isEmpty)
 
     let hub = NotchHub(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
+    #expect(hub.plugins.activePlugin(id) == nil)
 
+    hub.plugins.setEnabled(true, for: id)
     let model = try activeModel(in: hub)
     #expect(model.items.isEmpty)
     #expect(hub.activities.ranked.isEmpty)
@@ -55,7 +57,12 @@ struct NotificationsLifecycleTests {
         clock: NotificationsManualClock().notificationClock
       )
     }
+    #expect(factoryCalls == 0)
+    #expect(hub.plugins.activePlugin(id) == nil)
+
+    hub.plugins.setEnabled(true, for: id)
     #expect(factoryCalls == 1)
+    #expect(ingestor.isStarted)
 
     hub.plugins.setEnabled(false, for: id)
     #expect(ingestor.stopCount == 1)
@@ -89,6 +96,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     model.settings.liveActivityDurationSeconds = 6
@@ -130,6 +138,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))
@@ -160,6 +169,7 @@ struct NotificationsLifecycleTests {
         isFocusSuppressed: { suppressed }
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))
@@ -182,6 +192,40 @@ struct NotificationsLifecycleTests {
     #expect(hub.activities.ranked.count == 1)
   }
 
+  @Test func publicFocusSuppressedInitFollowsHubFocusPolicy() async throws {
+    let hub = NotchHub(store: InMemoryStore())
+    try hub.plugins.register(NotificationsPlugin.self) { [weak hub] in
+      NotificationsPlugin {
+        guard let hub else { return false }
+        return !hub.focusPolicy.allows(NotificationsPlugin.manifest)
+      }
+    }
+    hub.plugins.setEnabled(true, for: id)
+    let model = try activeModel(in: hub)
+    defer { model.stop() }
+
+    // Hidden category suppresses Live Activity publishing while still queuing the item.
+    hub.focusPolicy = FocusFilterPolicy(hiddenCategories: [.communication])
+    #expect(model.ingest(makeItem("hidden-cat", offset: 1)))
+    #expect(model.items.count == 1)
+    #expect(model.activeActivityID == nil)
+    #expect(hub.activities.ranked.isEmpty)
+
+    // Hidden plugin ID also suppresses Live Activity publishing.
+    hub.focusPolicy = FocusFilterPolicy(hiddenPlugins: [id])
+    #expect(model.ingest(makeItem("hidden-id", offset: 2)))
+    #expect(model.items.count == 2)
+    #expect(model.activeActivityID == nil)
+    #expect(hub.activities.ranked.isEmpty)
+
+    // Unrestricted policy allows Live Activity publishing again.
+    hub.focusPolicy = .unrestricted
+    #expect(model.ingest(makeItem("allowed", offset: 3)))
+    #expect(model.items.count == 3)
+    #expect(model.activeActivityID == "allowed")
+    #expect(hub.activities.ranked.count == 1)
+  }
+
   @Test func filteringAndCommandsPersistAndClearOnStop() async throws {
     let store = InMemoryStore()
     let clock = NotificationsManualClock()
@@ -193,6 +237,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     model.setFilterMode(.allowList)
@@ -258,6 +303,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))
@@ -289,6 +335,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))
@@ -317,6 +364,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))
@@ -391,6 +439,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     model.settings.maxQueueSize = 10
@@ -439,6 +488,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("older", offset: 1))
@@ -485,6 +535,7 @@ struct NotificationsLifecycleTests {
         clock: clock.notificationClock
       )
     }
+    hub.plugins.setEnabled(true, for: id)
 
     let model = try activeModel(in: hub)
     ingestor.emit(makeItem("n1", offset: 1))

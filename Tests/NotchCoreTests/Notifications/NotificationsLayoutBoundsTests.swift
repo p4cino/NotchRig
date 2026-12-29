@@ -22,6 +22,7 @@
           clock: NotificationsManualClock().notificationClock
         )
       }
+      hub.plugins.setEnabled(true, for: NotificationsPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(NotificationsPlugin.manifest.id) as? NotificationsPlugin
       )
@@ -41,6 +42,7 @@
           clock: clock.notificationClock
         )
       }
+      hub.plugins.setEnabled(true, for: NotificationsPlugin.manifest.id)
       let plugin = try #require(
         hub.plugins.activePlugin(NotificationsPlugin.manifest.id) as? NotificationsPlugin
       )

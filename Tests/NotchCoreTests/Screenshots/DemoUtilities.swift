@@ -205,8 +205,9 @@
           ingestorFactory: { notificationsIngestor }, clock: notificationsClock)
       }
 
-      // The plugin serves files off the Mac, so it is off by default. The demo turns it on.
+      // These plugins are off by default. The demo turns them on.
       hub.plugins.setEnabled(true, for: LANSharePlugin.manifest.id)
+      hub.plugins.setEnabled(true, for: NotificationsPlugin.manifest.id)
     }
 
     func registerMedia(media: MediaCoordinator) throws {

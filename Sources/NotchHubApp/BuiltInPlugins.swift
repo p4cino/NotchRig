@@ -114,7 +114,12 @@ struct BuiltInPlugins {
     try hub.plugins.register(ShortcutsPlugin.self) { ShortcutsPlugin() }
     try hub.plugins.register(LANSharePlugin.self) { LANSharePlugin() }
     try hub.plugins.register(TeleprompterPlugin.self) { TeleprompterPlugin() }
-    try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
+    try hub.plugins.register(NotificationsPlugin.self) { [weak hub] in
+      NotificationsPlugin {
+        guard let hub else { return false }
+        return !hub.focusPolicy.allows(NotificationsPlugin.manifest)
+      }
+    }
     try hub.plugins.register(LauncherPlugin.self) { LauncherPlugin() }
     try hub.plugins.register(LocalAPIPlugin.self) { LocalAPIPlugin() }
     try hub.plugins.register(MeetingStatusPlugin.self) { MeetingStatusPlugin() }
