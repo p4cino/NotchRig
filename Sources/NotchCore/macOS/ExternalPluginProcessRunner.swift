@@ -1,6 +1,7 @@
 #if os(macOS)
   import Darwin
   import Foundation
+  import ProcessSpawn
   import Synchronization
 
   /// Hardened out-of-process runner for external `.notchplugin` executables.
@@ -433,69 +434,37 @@
         return
       }
 
-      var stdinPipe: [Int32] = [-1, -1]
-      var stdoutPipe: [Int32] = [-1, -1]
-      var stderrPipe: [Int32] = [-1, -1]
-
-      guard pipe(&stdinPipe) == 0 else {
+      let stdinPipe: PipePair
+      let stdoutPipe: PipePair
+      let stderrPipe: PipePair
+      do {
+        stdinPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
         process.markReaped()
         dispatcher.emitTerminal(.launchFailed("Failed to create stdin pipe."))
         return
       }
-      guard pipe(&stdoutPipe) == 0 else {
-        close(stdinPipe[0])
-        close(stdinPipe[1])
+      do {
+        stdoutPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
+        stdinPipe.closeBoth()
         process.markReaped()
         dispatcher.emitTerminal(.launchFailed("Failed to create stdout pipe."))
         return
       }
-      guard pipe(&stderrPipe) == 0 else {
-        close(stdinPipe[0])
-        close(stdinPipe[1])
-        close(stdoutPipe[0])
-        close(stdoutPipe[1])
+      do {
+        stderrPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
+        stdinPipe.closeBoth()
+        stdoutPipe.closeBoth()
         process.markReaped()
         dispatcher.emitTerminal(.launchFailed("Failed to create stderr pipe."))
         return
       }
 
-      for fd in stdinPipe + stdoutPipe + stderrPipe {
-        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
-      }
       // Prevent SIGPIPE on host and avoid blocking @MainActor if the child stops reading stdin.
-      _ = fcntl(stdinPipe[1], F_SETNOSIGPIPE, 1)
-      let existingFlags = fcntl(stdinPipe[1], F_GETFL, 0)
-      if existingFlags >= 0 {
-        _ = fcntl(stdinPipe[1], F_SETFL, existingFlags | O_NONBLOCK)
-      }
-
-      var fileActions: posix_spawn_file_actions_t?
-      posix_spawn_file_actions_init(&fileActions)
-      defer { posix_spawn_file_actions_destroy(&fileActions) }
-
-      posix_spawn_file_actions_addchdir(&fileActions, workingDirectory)
-      posix_spawn_file_actions_adddup2(&fileActions, stdinPipe[0], STDIN_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, stdoutPipe[1], STDOUT_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, stderrPipe[1], STDERR_FILENO)
-      for fd in stdinPipe + stdoutPipe + stderrPipe {
-        posix_spawn_file_actions_addclose(&fileActions, fd)
-      }
-
-      var spawnAttr: posix_spawnattr_t?
-      posix_spawnattr_init(&spawnAttr)
-      defer { posix_spawnattr_destroy(&spawnAttr) }
-      // Isolate child in its own process group (pgroup = 0 -> pgid == child pid) and avoid
-      // inheriting unrelated parent descriptors.
-      posix_spawnattr_setflags(
-        &spawnAttr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
-      posix_spawnattr_setpgroup(&spawnAttr, 0)
-
-      let cArgs: [UnsafeMutablePointer<CChar>?] = [strdup(verifiedExecutable), nil]
-      defer {
-        for ptr in cArgs {
-          if let ptr { free(ptr) }
-        }
-      }
+      ProcessGroupSpawn.setNoSigPipe(stdinPipe.writeFD)
+      ProcessGroupSpawn.setNonBlocking(stdinPipe.writeFD)
 
       var envStrings: [String] = ["LC_ALL=C.UTF-8"]
       let processEnv = ProcessInfo.processInfo.environment
@@ -504,38 +473,50 @@
           envStrings.append("\(key)=\(value)")
         }
       }
-      let cEnv: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) } + [nil]
-      defer {
-        for ptr in cEnv {
-          if let ptr { free(ptr) }
-        }
-      }
 
-      var pid: pid_t = 0
-      let spawnStatus = verifiedExecutable.withCString { pathPtr in
-        posix_spawn(&pid, pathPtr, &fileActions, &spawnAttr, cArgs, cEnv)
-      }
-
-      // Close child ends in parent.
-      close(stdinPipe[0])
-      close(stdoutPipe[1])
-      close(stderrPipe[1])
-
-      guard spawnStatus == 0, pid > 0 else {
-        close(stdinPipe[1])
-        close(stdoutPipe[0])
-        close(stderrPipe[0])
+      let pid: pid_t
+      do {
+        pid = try ProcessGroupSpawn.spawn(
+          executablePath: verifiedExecutable,
+          arguments: [],
+          environment: envStrings,
+          workingDirectory: workingDirectory,
+          stdinFD: stdinPipe.readFD,
+          stdoutFD: stdoutPipe.writeFD,
+          stderrFD: stderrPipe.writeFD,
+          closeFDs: [
+            stdinPipe.readFD, stdinPipe.writeFD,
+            stdoutPipe.readFD, stdoutPipe.writeFD,
+            stderrPipe.readFD, stderrPipe.writeFD,
+          ]
+        )
+      } catch ProcessSpawnError.spawnFailed(let errnoCode) {
+        stdinPipe.closeBoth()
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
         process.markReaped()
         dispatcher.emitTerminal(
-          .launchFailed("posix_spawn failed with errno \(spawnStatus)."))
+          .launchFailed("posix_spawn failed with errno \(errnoCode)."))
+        return
+      } catch {
+        stdinPipe.closeBoth()
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
+        process.markReaped()
+        dispatcher.emitTerminal(.launchFailed("posix_spawn failed."))
         return
       }
 
-      process.installStdinFD(stdinPipe[1])
+      // Close child ends in parent.
+      stdinPipe.closeRead()
+      stdoutPipe.closeWrite()
+      stderrPipe.closeWrite()
+
+      process.installStdinFD(stdinPipe.writeFD)
       process.didSpawn(pid: pid)
 
-      let stdoutReadFD = stdoutPipe[0]
-      let stderrReadFD = stderrPipe[0]
+      let stdoutReadFD = stdoutPipe.readFD
+      let stderrReadFD = stderrPipe.readFD
       let group = DispatchGroup()
 
       group.enter()
@@ -553,33 +534,15 @@
       }
 
       // Peek without reaping first so the PID cannot be reused while terminate() signals it.
-      var siginfo = siginfo_t()
-      while true {
-        let peek = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-        if peek == 0 || (peek == -1 && errno != EINTR) {
-          break
-        }
-      }
+      _ = ProcessGroupSpawn.waitForExitWithoutReaping(pid: pid)
       process.markReaped()
 
-      var waitStatus: Int32 = 0
-      var waitResult: pid_t
-      repeat {
-        waitResult = waitpid(pid, &waitStatus, 0)
-      } while waitResult == -1 && errno == EINTR
+      let reaped = ProcessGroupSpawn.reap(pid: pid)
 
       group.wait()
 
-      let exitCode: Int32
-      if waitResult == pid {
-        if (waitStatus & 0x7F) == 0 {
-          exitCode = (waitStatus >> 8) & 0xFF
-        } else {
-          exitCode = 128 + (waitStatus & 0x7F)
-        }
-      } else {
-        exitCode = -1
-      }
+      let exitCode =
+        reaped.reaped == pid ? ProcessGroupSpawn.decodeExitCode(reaped.status) : -1
 
       if !process.wasTerminated() {
         dispatcher.emitTerminal(.exited(exitCode: exitCode))
@@ -642,10 +605,7 @@
     }
 
     private nonisolated static func killProcessGroup(_ pid: pid_t) {
-      guard pid > 0 else { return }
-      if kill(-pid, SIGKILL) != 0 && errno != ESRCH {
-        _ = kill(pid, SIGKILL)
-      }
+      ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
     }
   }
 #endif

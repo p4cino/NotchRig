@@ -1,6 +1,7 @@
 #if os(macOS)
   import Darwin
   import Foundation
+  import ProcessSpawn
   import Synchronization
 
   /// Spawns a local executable directly via `posix_spawn` with NO shell, in its own process group,
@@ -96,80 +97,91 @@
       }
 
       let envStrings = Self.sanitizedEnvironment()
-      var stdoutPipe: [Int32] = [-1, -1]
-      var stderrPipe: [Int32] = [-1, -1]
-      var wakePipe: [Int32] = [-1, -1]
+      let stdoutPipe: PipePair
+      let stderrPipe: PipePair
+      let wakePipe: PipePair
 
-      guard pipe(&stdoutPipe) == 0 else {
+      do {
+        stdoutPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
         throw VoiceCaptureError.whisperFailed(code: -1)
       }
-      guard pipe(&stderrPipe) == 0 else {
-        Self.closePair(stdoutPipe)
+      do {
+        stderrPipe = try ProcessGroupSpawn.makePipe()
+      } catch {
+        stdoutPipe.closeBoth()
         throw VoiceCaptureError.whisperFailed(code: -1)
       }
-      guard pipe(&wakePipe) == 0 else {
-        Self.closePair(stdoutPipe)
-        Self.closePair(stderrPipe)
+      do {
+        wakePipe = try ProcessGroupSpawn.makePipe()
+      } catch {
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
         throw VoiceCaptureError.whisperFailed(code: -1)
       }
 
       for fd in [
-        stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1], wakePipe[0], wakePipe[1],
+        stdoutPipe.readFD, stdoutPipe.writeFD,
+        stderrPipe.readFD, stderrPipe.writeFD,
+        wakePipe.readFD, wakePipe.writeFD,
       ] {
-        Self.configurePipeFD(fd)
+        ProcessGroupSpawn.setNoSigPipe(fd)
       }
-      Self.setNonBlocking(stdoutPipe[0])
-      Self.setNonBlocking(stderrPipe[0])
-      Self.setNonBlocking(wakePipe[0])
-      Self.setNonBlocking(wakePipe[1])
-
-      let devNull = open("/dev/null", O_RDONLY | O_CLOEXEC)
-      guard devNull >= 0 else {
-        Self.closePair(stdoutPipe)
-        Self.closePair(stderrPipe)
-        Self.closePair(wakePipe)
-        throw VoiceCaptureError.whisperFailed(code: -1)
-      }
+      ProcessGroupSpawn.setNonBlocking(stdoutPipe.readFD)
+      ProcessGroupSpawn.setNonBlocking(stderrPipe.readFD)
+      ProcessGroupSpawn.setNonBlocking(wakePipe.readFD)
+      ProcessGroupSpawn.setNonBlocking(wakePipe.writeFD)
 
       do {
         try Task.checkCancellation()
       } catch {
-        close(devNull)
-        Self.closePair(stdoutPipe)
-        Self.closePair(stderrPipe)
-        Self.closePair(wakePipe)
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
+        wakePipe.closeBoth()
         throw error
       }
 
       let pid: pid_t
       do {
-        pid = try Self.spawn(
-          executable: executable,
-          argv: argv,
-          envp: envStrings,
-          stdinFD: devNull,
-          stdoutWriteFD: stdoutPipe[1],
-          stderrWriteFD: stderrPipe[1]
+        pid = try ProcessGroupSpawn.spawn(
+          executablePath: executable,
+          arguments: Array(argv.dropFirst()),
+          environment: envStrings,
+          stdoutFD: stdoutPipe.writeFD,
+          stderrFD: stderrPipe.writeFD,
+          stdinDevNull: true,
+          closeFDs: [
+            stdoutPipe.readFD, stdoutPipe.writeFD,
+            stderrPipe.readFD, stderrPipe.writeFD,
+            wakePipe.readFD, wakePipe.writeFD,
+          ],
+          resetSignals: SignalReset(
+            resetMask: true,
+            defaultSignals: [SIGPIPE, SIGTERM, SIGINT]
+          )
         )
+      } catch ProcessSpawnError.spawnFailed(let rc) {
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
+        wakePipe.closeBoth()
+        throw VoiceCaptureError.whisperFailed(code: rc)
       } catch {
-        close(devNull)
-        Self.closePair(stdoutPipe)
-        Self.closePair(stderrPipe)
-        Self.closePair(wakePipe)
-        throw error
+        stdoutPipe.closeBoth()
+        stderrPipe.closeBoth()
+        wakePipe.closeBoth()
+        throw VoiceCaptureError.whisperFailed(code: -1)
       }
 
       // Close parent's copies of child fds immediately.
-      close(devNull)
-      close(stdoutPipe[1])
-      close(stderrPipe[1])
+      stdoutPipe.closeWrite()
+      stderrPipe.closeWrite()
 
-      let proc = ActiveProcess(pid: pid, wakeWriteFD: wakePipe[1])
+      let proc = ActiveProcess(pid: pid, wakeWriteFD: wakePipe.writeFD)
       activeProcess.withLock { $0 = proc }
 
-      let stdoutReadFD = stdoutPipe[0]
-      let stderrReadFD = stderrPipe[0]
-      let wakeReadFD = wakePipe[0]
+      let stdoutReadFD = stdoutPipe.readFD
+      let stderrReadFD = stderrPipe.readFD
+      let wakeReadFD = wakePipe.readFD
 
       defer {
         proc.killGroup(reason: .cancelled)
@@ -211,62 +223,6 @@
         throw VoiceCaptureError.whisperFailed(code: drainResult.exitCode)
       }
       return drainResult
-    }
-
-    // MARK: POSIX Spawn
-
-    private nonisolated static func spawn(
-      executable: String,
-      argv: [String],
-      envp: [String],
-      stdinFD: Int32,
-      stdoutWriteFD: Int32,
-      stderrWriteFD: Int32
-    ) throws -> pid_t {
-      var fileActions: posix_spawn_file_actions_t?
-      posix_spawn_file_actions_init(&fileActions)
-      defer { posix_spawn_file_actions_destroy(&fileActions) }
-
-      posix_spawn_file_actions_adddup2(&fileActions, stdinFD, STDIN_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, stdoutWriteFD, STDOUT_FILENO)
-      posix_spawn_file_actions_adddup2(&fileActions, stderrWriteFD, STDERR_FILENO)
-
-      var attrs: posix_spawnattr_t?
-      posix_spawnattr_init(&attrs)
-      defer { posix_spawnattr_destroy(&attrs) }
-
-      let flags: Int32 =
-        POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF
-        | POSIX_SPAWN_CLOEXEC_DEFAULT
-      posix_spawnattr_setflags(&attrs, Int16(flags))
-      posix_spawnattr_setpgroup(&attrs, 0)
-
-      var emptyMask = sigset_t()
-      sigemptyset(&emptyMask)
-      posix_spawnattr_setsigmask(&attrs, &emptyMask)
-
-      var defaultSignals = sigset_t()
-      sigemptyset(&defaultSignals)
-      sigaddset(&defaultSignals, SIGPIPE)
-      sigaddset(&defaultSignals, SIGTERM)
-      sigaddset(&defaultSignals, SIGINT)
-      posix_spawnattr_setsigdefault(&attrs, &defaultSignals)
-
-      let cArgs: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) } + [nil]
-      let cEnv: [UnsafeMutablePointer<CChar>?] = envp.map { strdup($0) } + [nil]
-      defer {
-        for ptr in cArgs { free(ptr) }
-        for ptr in cEnv { free(ptr) }
-      }
-
-      var pid: pid_t = 0
-      let rc = executable.withCString { pathPtr in
-        posix_spawn(&pid, pathPtr, &fileActions, &attrs, cArgs, cEnv)
-      }
-      guard rc == 0, pid > 0 else {
-        throw VoiceCaptureError.whisperFailed(code: rc)
-      }
-      return pid
     }
 
     // MARK: Reader & waitid(WNOWAIT) Reaper
@@ -395,20 +351,9 @@
         // Dedicated wait thread using waitid(WNOWAIT) before reaping to prevent PID-reuse races.
         DispatchQueue.global(qos: .userInitiated).async {
           let pid = proc.state.withLock { $0.pid }
-          var siginfo = siginfo_t()
-          var waitIDSucceeded = false
-          while true {
-            siginfo = siginfo_t()
-            let rc = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT)
-            if rc == 0 {
-              waitIDSucceeded = true
-              break
-            }
-            if errno == EINTR { continue }
-            break
-          }
+          let peek = ProcessGroupSpawn.waitForExitWithoutReaping(pid: pid)
 
-          guard waitIDSucceeded else {
+          guard peek == .exited else {
             proc.state.withLock { s in
               s.processState = .reaped
               s.exitCode = -1
@@ -427,26 +372,14 @@
             if s.processState == .running {
               s.processState = .exiting
             }
-            if s.stopReason != nil, pid > 1 {
-              kill(-pid, SIGKILL)
+            if s.stopReason != nil {
+              ProcessGroupSpawn.signalGroup(pid, signal: SIGKILL)
             }
           }
 
-          var status: Int32 = 0
-          var waitPIDRC: pid_t = -1
-          while true {
-            waitPIDRC = waitpid(pid, &status, 0)
-            if waitPIDRC >= 0 || errno != EINTR { break }
-          }
-
-          let code: Int32
-          if waitPIDRC < 0 {
-            code = -1
-          } else if (status & 0x7f) == 0 {
-            code = (status >> 8) & 0xff
-          } else {
-            code = 128 + (status & 0x7f)
-          }
+          let reaped = ProcessGroupSpawn.reap(pid: pid)
+          let code =
+            reaped.reaped == pid ? ProcessGroupSpawn.decodeExitCode(reaped.status) : -1
 
           proc.state.withLock { s in
             s.processState = .reaped
@@ -478,19 +411,6 @@
         result.append("TMPDIR=\(tmp)")
       }
       return result
-    }
-
-    private nonisolated static func configurePipeFD(_ fd: Int32) {
-      _ = fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC)
-      _ = fcntl(fd, F_SETNOSIGPIPE, 1)
-    }
-
-    private nonisolated static func setNonBlocking(_ fd: Int32) {
-      _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-    }
-
-    private nonisolated static func closePair(_ pair: [Int32]) {
-      for fd in pair where fd >= 0 { close(fd) }
     }
   }
 #endif
