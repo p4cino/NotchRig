@@ -14,8 +14,8 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 > Breaks (formerly Eye Break), Window Snapping and Disks. A first-run window lets you choose which of
 > them to turn on.
 > The core and app UI are localized in English and Polish (`Localizable.xcstrings`). Community
-> external `.notchplugin` bundles are also supported out of process via `NotchPluginSDK 1.0.0`
-> (disabled and untrusted by default). Most features were tested against fakes only, not on every
+> external `.notchplugin` bundles are also supported out of process via `NotchPluginSDK 1.1.0`
+> (compatible with `1.0.0` plugins; disabled and untrusted by default). Most features were tested against fakes only, not on every
 > kind of hardware (see [Needs real hardware](#needs-real-hardware)); there is no packaged release
 > yet. Licensed under the [MIT License](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
@@ -98,7 +98,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 ## What works today
 
 - **Notch and pill window** that follows the active display and works over full-screen apps, in
-  native Liquid Glass or Classic Black.
+  native Liquid Glass or Classic Black, with a single-contour notch outline, asymmetric Dynamic
+  Island springs, selected-tab persistence across collapse, a unified *Music* tab grouping Spotify,
+  Apple Music and YouTube Music, and a clipped Liquid Glass search pill morph into the Command
+  Palette.
 - **Simultaneous Live Activities**, ordered by critical priority, Smart Context, priority level,
   your own plugin tie-breaking order in *Settings › General › Live Activities › Priority Order*, and
   most recently started.
@@ -130,18 +133,24 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   Microsoft Teams, Webex, Whereby, Jitsi) and a day and week view. Asks for calendar access only when
   you click *Connect Calendar*.
 - **Spotify and Apple Music plugins**: the current track with artwork and remaining time, playback
-  controls, seeking, and switching between the two players. Controls need the Automation permission,
-  which macOS asks for when you press *Connect*. Spotify covers are downloaded from Spotify.
-  Spotify can also show a **Playing Next** list. It needs your own Client ID from the
+  controls, seeking, and switching between the players inside the unified *Music* tab. Controls need
+  the Automation permission, which macOS asks for when you press *Connect*. Spotify covers are
+  downloaded from Spotify.
+  Spotify can also show a read-only **Playing Next** list. It needs your own Client ID from the
   [Spotify developer dashboard](https://developer.spotify.com/dashboard) (redirect URI
   `http://127.0.0.1/callback`) and signing in with the *Sign in to Spotify* button; the tokens are kept
   in the Keychain, and nothing is requested before you sign in.
+  Apple Music also shows a **Playing Next** list (up to 50 tracks) with click-to-skip when shuffle
+  is off; Music.app does not expose shuffled queue order, so shuffle enabled honestly shows an empty
+  queue.
 - **YouTube Music plugin**: the track playing in YouTube Music in Safari or Chrome, with its cover,
-  progress, playback controls and seeking, and an optional mini-player next to the Dock. Controls
-  need the Automation permission, which macOS asks for when you press *Connect*. An optional
-  fallback can read other Now Playing sources through
+  progress, playback controls, seeking, a **Playing Next** list (up to 50 tracks, read from the same
+  page query with zero extra polling) with click-to-skip, and an optional mini-player next to the
+  Dock. Controls need the Automation permission, which macOS asks for when you press *Connect*. An
+  optional fallback can read other Now Playing sources through
   [`mediaremote-adapter`](https://github.com/ungive/mediaremote-adapter) that you install yourself
-  and point to in the plugin's settings; nothing is downloaded or run until you do.
+  and point to in the plugin's settings; nothing is downloaded or run until you do (the queue is
+  cleared and click-to-skip disabled while fallback playback is active).
 - **Camera Mirror plugin**: a live, mirrored webcam preview to check how you look before a call. The
   camera is on only while you watch a running preview, and macOS asks for access when you press
   *Start Mirror*.
@@ -211,7 +220,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   or from the Command Palette. It follows changes made elsewhere.
 - **Audio Waveform plugin**: a live waveform of the system audio, captured with a Core Audio Process
   Tap only while it is on screen and something is playing. macOS asks for *System Audio Recording*
-  access when you press *Connect*.
+  access when you press *Connect*. An optional **Compact Visualizer** setting (default **Off**) can
+  show compact notch bars while playback is active: either *Decorative* (render-server animation,
+  not real audio levels) or *Live levels* (real tap levels at 20 Hz with an explicit battery note;
+  silence shows flat bars).
 
 - **File Converter plugin**: drop up to ten files on the notch and convert them offline: images (PNG,
   JPG, HEIC, WebP; HEIC and WebP only where macOS can encode them), video and audio (MP4, M4A, GIF,
@@ -323,8 +335,9 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
     (--text <str> | --progress <0..1> | --countdown <sec> | --elapsed) \
     [--priority <ambient|standard|timeSensitive>] [--ttl <sec>]
   ```
-- **External plugins (`NotchPluginSDK 1.0.0`)**: third-party `.notchplugin` bundles run out of
-  process over a bounded newline-delimited JSON protocol so a plugin crash cannot take down the
+- **External plugins (`NotchPluginSDK 1.1.0`)**: third-party `.notchplugin` bundles run out of
+  process over a bounded newline-delimited JSON protocol (`1.0.0` bundles remain compatible; live
+  compact visualizer channels are in-process only) so a plugin crash cannot take down the
   notch. Every external bundle is untrusted and disabled by default, pinned to its executable
   SHA-256 hash, and re-verified before launch; changing the binary invalidates and disables trust
   until you approve it again in *Settings › Plugins*. See
@@ -411,7 +424,12 @@ above are made with the same fakes. These have therefore never met the real thin
 run on a Mac may show a bug:
 
 - **Audio:** Audio Waveform, Per-App Audio and the Equalizer have not run against a real Core Audio
-  Process Tap, speakers, headsets or a call.
+  Process Tap, speakers, headsets or a call. The opt-in compact music visualizer has not been checked
+  with a live Process Tap (reactivity, smoothness, sleep/screen-lock pause, Reduce Motion static
+  state, or battery draw).
+- **Media queues:** Apple Music's *Playing Next* queue (shuffled vs unshuffled and click-to-skip)
+  and YouTube Music's live DOM queue selectors and fallback transition have not run against live
+  Music.app or browser sessions.
 - **Voice and text:** Voice Capture has not heard a real microphone, Apple's on-device models, a
   `whisper.cpp` binary, a live Hugging Face model download, Reminders, Calendar or the ⌥ Space
   shortcut. Inserting a dictation has not met Notes, a browser, an Electron app or Terminal, and
@@ -565,8 +583,8 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginAIQuota` | AI Quota plugin: usage of Copilot, Claude API organizations and Codex |
 | `Sources/NotchHubApp` | App entry point and `Resources/Localizable.xcstrings` (`en`/`pl`); `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
 | `Examples/SampleExternalPlugin` | Standalone SwiftPM template for building a `.notchplugin` bundle |
-| `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.0.0` versioning, wire protocol and external plugin guide |
-| `docs/spikes` | Go / No-Go spike reports for `#39` (notifications / inline reply) and `#42` (Lock Screen) |
+| `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.1.0` (`1.0.0`-compatible) versioning, wire protocol and external plugin guide |
+| `docs/spikes` | Go / No-Go spike reports: `#39` (notifications / inline reply), `#42` (Lock Screen), `#66` (camera island), `#70` (compact music visualizer), and `PLG-SYS-02` (Apple Silicon thermals & fans) |
 | `Tests/NotchCoreTests` | Unit tests |
 | `LICENSE` | MIT License |
 
