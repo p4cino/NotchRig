@@ -220,6 +220,26 @@ An activity can carry one button (`LiveActivity.Action`). It names a command of 
 rather than holding a closure, so activities stay comparable values and the button dies with the
 command. Because hovering expands the notch, the button is also shown in the expanded header.
 
+**Activity thumbnails (PR #139).** `LiveActivity.thumbnailData: Data?` (a trailing, defaulted
+initializer parameter, so `NotchPluginSDK` stays `1.1.0`) carries encoded image data that the host
+shows in place of `systemImage`. `MediaSession.liveActivity` fills it with the cover only while a
+track is playing. The host draws every activity icon through `LiveActivityIcon`
+(`Sources/NotchCore/macOS/LiveActivityIcon.swift`): a `16 × 16 pt` continuous rounded square with a
+hairline border, used by `LiveActivityLabel` (compact wings and the expanded strip) and by the
+icon-only overflow of the compact notch. Decoding never
+runs on the main actor: `LiveActivityThumbnailDecoder.decode` is `@concurrent nonisolated`, refuses
+data above 24 MiB, reads the pixel size from the ImageIO properties first and refuses an image
+beyond `16 384` pixels per side or `64 000 000` pixels, and only then asks ImageIO for a
+thumbnail of `size × displayScale` pixels. The result goes into `LiveActivityThumbnailCache`, a
+`@MainActor` LRU of 8 entries keyed by the data and the target size, which also remembers a failed
+decode so that it is not repeated. `body` only reads the cache; a `.task(id:)` decodes, then stores
+and touches entries. While the thumbnail is missing, still decoding, or undecodable, the view shows
+the SF Symbol, so nothing waits on a cover. `MediaCoordinator.loadActiveArtworkIfNeeded()` fetches
+the cover of the active, playing source once per track (`Attachment.attemptedArtwork` is cleared on
+a track change and by `refresh(_:)`, so there is no retry loop). A cover that only the player can
+hand over (Apple Music) is requested with `automationAccess(askingUser: false)`, so it never
+prompts; Spotify's comes from its URL.
+
 **Compact audio visualizer (`PLG-MEDIA-09`, PR #135).** `LiveActivity.Content.audioVisualizer(AudioVisualizerSpec)`
 (`barCount` clamped to `3...8`, default `5`) supports `.live(channelKey:)` (backed by lock-free
 `AudioLevelSink` using `Synchronization` and `InlineArray<8, Atomic<UInt32>>`, zero
@@ -294,11 +314,24 @@ PR #131). `NotchHostModel.collapse()` preserves `selectedPlugin` across collapse
 `NotchShape` is a single closed `InsettableShape` contour with `strokeBorder` (replacing dual
 `Path.union` calls) animated with asymmetric Dynamic Island springs (`notchExpand` `0.36/0.78`,
 `notchCollapse` `0.24/0.92`, `notchCompact` `0.30/0.84`, `notchTab` `0.26/0.86`,
-`notchSearchMorph` `0.36/0.88`), while `PluginTabBar` uses `ScrollPosition(id:anchor:)` to avoid
-an initial scroll sweep on open (PR #130). The expanded search pill morphs into `CommandPaletteView`
+`notchSearchMorph` `0.36/0.88`), while `PluginTabBar` avoids an initial scroll sweep on open
+(PRs #130, #140; details below). The expanded search pill morphs into `CommandPaletteView`
 through `matchedGeometryEffect(id: "searchPill", ...)` with an inset animatable
 `SpecularSheenBorder` inside the matched capsule and clipping on `CommandPaletteView` and its
 results `ScrollView` so animations stay strictly inside the notch (PRs #132–#133).
+
+**Tab bar scrolling and edge fade (PR #140).** `PluginTabBar` is a `FadingScrollRow` (a horizontal
+`ScrollView` with a `24 pt` gradient mask on each side that has hidden content) inside a
+`ScrollViewReader`. The fades follow `ScrollOverflow`, which is first estimated for frame 0 by
+`ScrollOverflow.estimatedTabBar` (about `34 + 7.2 × characters` points per tab, a `538 pt` visible
+width and the selected tab centred) and passed as `initialOverflow`, so the edges that hide
+content are faded from the first frame instead of after the first scroll measurement. Later changes come from
+`onScrollGeometryChange` and animate over `0.15 s` only once the bar has settled (after the first
+measurement and one main-actor turn; never under Reduce Motion); the earlier `.animation(..., value: overflow)` modifier, which delayed the fade,
+is gone. Until the first geometry has arrived (and one more main-actor turn has passed) the bar
+snaps without animation to the selected tab with `scrollTo(_, anchor: .center)`, so the active tab is
+already centred when the notch opens. After that, a selection change scrolls the new tab to the centre
+with `.notchTab` (no animation under Reduce Motion).
 
 **Screen capture.** The privacy toggle sets `sharingType = .none`. It hid the window from
 `screencapture` on macOS 26.7.3 and 27.0.1. Still treat it as best effort: the window was
@@ -436,8 +469,10 @@ observer or task.
   because the players report the old state right after a command.
 - **Automation access** is requested when the user presses *Connect*, never in `start()`. Until then,
   notifications still provide the track and the playback state.
-- **Artwork** is loaded only when it is shown. Spotify supplies an HTTPS URL, and the
-  cover is downloaded from it. This is the only network request; Music exports the cover locally.
+- **Artwork** is loaded when a view shows it, and (since PR #139) once per track for the active
+  source while it plays, so that the compact notch can draw the thumbnail described in §4 even
+  when the Music tab is closed. Spotify supplies an HTTPS URL, and the cover is downloaded from
+  it. This is the only network request; Music exports the cover locally.
 
 **The queue (`PLG-MEDIA-03`, PR #118; `PLG-MEDIA-08`, `#69`, PR #136).** The shared model is
 `MediaSession.upNext` (capped at `MediaSession.maximumUpNextCount = 50`) in `PluginMediaCore`,
@@ -688,7 +723,13 @@ Three plugins read the machine through public APIs only. None of them prompts at
   `onAppear` and `onDisappear`); otherwise only the enabled overload rules are sampled, every 5 s,
   and with every rule off and the view closed no task exists. The detector (`OverloadDetector`:
   threshold, sustained time, hysteresis, cooldown) is plain Swift. A Live Activity exists only while
-  an alert is raised and is never published per sample.
+  an alert is raised and is never published per sample. Thermal pressure (PR #138) is the OS's
+  coarse `ProcessInfo.thermalState` (`ThermalState`: nominal, fair, serious, critical), read
+  through `ThermalStateMonitoring` once at start and then from
+  `thermalStateDidChangeNotification`, so nothing polls. The view's *Thermal Pressure* footer always
+  shows it; an opt-in `thermalAlertEnabled` setting (default off) also publishes a Live Activity at
+  serious or critical, dismissable until the state drops or reaches critical. It is never a
+  temperature or fan speed.
 - **`PluginHardwareAlerts`.** Two checks, each with an observer that exists only while the check is
   on: a charger that cannot keep up (`AppleSmartBattery` power telemetry against the adapter's rated
   watts, confirmed by three re-reads) and a USB device connected slower than the best link seen

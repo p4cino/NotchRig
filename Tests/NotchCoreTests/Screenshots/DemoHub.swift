@@ -107,6 +107,18 @@
       try #require(plugin(TimersPlugin.self).model).resetStopwatch()
     }
 
+    /// Waits until the playing track of the Apple Music demo has its cover. The compact notch then
+    /// draws the cover as a thumbnail beside the remaining time, instead of the player's icon.
+    func waitForArtworkThumbnail() async throws {
+      let media = try #require(media)
+      try await waitUntil {
+        guard let source = media.activeSource, let session = media.session(source) else {
+          return false
+        }
+        return session.isPlaying && session.artwork != nil
+      }
+    }
+
     /// A YouTube Music tab in Chrome that is playing. It stays idle until asked for, because a
     /// playing track would add a second Live Activity to the compact notch.
     func playYouTubeMusic() async throws {
@@ -480,7 +492,11 @@
           open: { _ in })
       }
       try hub.plugins.register(SystemMonitorPlugin.self) {
-        SystemMonitorPlugin(provider: DemoMetrics(), clock: demoMonitorClock())
+        // Fair pressure puts a yellow badge in the "Thermal Pressure" footer. It is below serious,
+        // so no thermal alert joins the compact notch.
+        SystemMonitorPlugin(
+          provider: DemoMetrics(), clock: demoMonitorClock(),
+          thermalMonitor: FakeThermalStateMonitor(initialState: .fair))
       }
       hardware.attached = [Fixture.usb(1, speed: .superSpeed)]
       let hardware = hardware
