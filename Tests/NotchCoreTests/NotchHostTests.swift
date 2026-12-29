@@ -32,6 +32,52 @@ struct NotchHostTests {
     #expect(hub.host.mode == .compact)
   }
 
+  @Test func commandPaletteFromExpandedDismissesBackToExpandedAndPreservesSelection() throws {
+    try registerTwoPlugins()
+    hub.host.selectedPlugin = OptInPlugin.manifest.id
+    hub.host.expand()
+    #expect(hub.host.mode == .expanded)
+
+    hub.host.openCommandPalette()
+    #expect(hub.host.mode == .commandPalette)
+    #expect(hub.host.openedCommandPaletteFromExpanded)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+
+    hub.host.dismissCommandPalette()
+    #expect(hub.host.mode == .expanded)
+    #expect(!hub.host.openedCommandPaletteFromExpanded)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+  }
+
+  @Test func commandPaletteFromCompactDismissesBackToCompactAndPreservesSelection() throws {
+    try registerTwoPlugins()
+    hub.host.selectedPlugin = OptInPlugin.manifest.id
+    #expect(hub.host.mode == .compact)
+
+    hub.host.openCommandPalette()
+    #expect(hub.host.mode == .commandPalette)
+    #expect(!hub.host.openedCommandPaletteFromExpanded)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+
+    hub.host.dismissCommandPalette()
+    #expect(hub.host.mode == .compact)
+    #expect(!hub.host.openedCommandPaletteFromExpanded)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+  }
+
+  @Test func collapseFromCommandPaletteAlwaysCollapsesAndResetsOrigin() throws {
+    try registerTwoPlugins()
+    hub.host.selectedPlugin = OptInPlugin.manifest.id
+    hub.host.expand()
+    hub.host.openCommandPalette()
+    #expect(hub.host.openedCommandPaletteFromExpanded)
+
+    hub.host.collapse()
+    #expect(hub.host.mode == .compact)
+    #expect(!hub.host.openedCommandPaletteFromExpanded)
+    #expect(hub.host.selectedPlugin == OptInPlugin.manifest.id)
+  }
+
   @Test func onlyCommandPaletteTakesKeyboard() {
     #expect(hub.presentation?.acceptsKeyboard == false)
     hub.host.expand()

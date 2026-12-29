@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AppKit
   import NotchPluginSDK
   import SwiftUI
 
@@ -15,6 +16,12 @@
     /// Slides the active tab indicator and scrolls the selected tab into view.
     static let notchTab = Animation.spring(
       response: 0.26, dampingFraction: 0.86, blendDuration: 0)
+    /// Morphs the search trigger capsule into the Command Palette search bar and back.
+    static let notchSearchMorph = Animation.spring(
+      response: 0.40, dampingFraction: 0.76, blendDuration: 0)
+    /// Drives the one-shot Dynamic Island micro-bounce when entering the Command Palette.
+    static let notchSearchImpulse = Animation.spring(
+      response: 0.34, dampingFraction: 0.62, blendDuration: 0)
   }
 
   /// Root of the notch window's content. Draws the notch at its place on the window's canvas.
@@ -22,7 +29,10 @@
     let hub: NotchHub
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var searchMorph
     @State private var lastMode: NotchHostModel.Mode = .compact
+    @State private var searchImpulse = false
+    @State private var impulseTask: Task<Void, Never>?
 
     var body: some View {
       if let geometry = hub.geometry, let presentation = hub.presentation {
@@ -35,14 +45,48 @@
             NotchBackground(presentation: presentation)
               .frame(width: frame.width + earWidth, height: frame.height)
           }
+          .scaleEffect(searchImpulse && !reduceMotion ? 1.016 : 1.0, anchor: .top)
+          .animation(reduceMotion ? nil : .notchSearchImpulse, value: searchImpulse)
           .offset(x: frame.midX - canvas.midX, y: canvas.maxY - frame.maxY)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
           .animation(notchAnimation, value: presentation)
           .onAppear { lastMode = hub.host.mode }
           .onChange(of: hub.host.mode) { _, newMode in
             lastMode = newMode
+            triggerSearchImpulse(for: newMode)
+          }
+          .onChange(of: reduceMotion) { _, isReduced in
+            if isReduced {
+              cancelSearchImpulse()
+            }
+          }
+          .onDisappear {
+            cancelSearchImpulse()
           }
           .id(geometry.display.id)
+      }
+    }
+
+    private func triggerSearchImpulse(for newMode: NotchHostModel.Mode) {
+      guard newMode == .commandPalette, !reduceMotion else {
+        cancelSearchImpulse()
+        return
+      }
+      impulseTask?.cancel()
+      searchImpulse = true
+      impulseTask = Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(100))
+        guard !Task.isCancelled else { return }
+        searchImpulse = false
+        impulseTask = nil
+      }
+    }
+
+    private func cancelSearchImpulse() {
+      impulseTask?.cancel()
+      impulseTask = nil
+      if searchImpulse {
+        searchImpulse = false
       }
     }
 
@@ -53,9 +97,10 @@
         return .notchExpand
       case (.expanded, .compact), (.commandPalette, .compact):
         return .notchCollapse
+      case (.expanded, .commandPalette), (.commandPalette, .expanded):
+        return .notchSearchMorph
       case (.compact, .compact),
-        (.expanded, .expanded), (.commandPalette, .commandPalette),
-        (.expanded, .commandPalette), (.commandPalette, .expanded):
+        (.expanded, .expanded), (.commandPalette, .commandPalette):
         return .notchCompact
       }
     }
@@ -65,7 +110,11 @@
     private func content(_ geometry: NotchGeometry) -> some View {
       let activities = hub.visibleActivities
       let expandedSize = geometry.expandedFrame(hasActivities: !activities.isEmpty).size
-      let expandedTransition = AnyTransition.expandedNotch(reduceMotion: reduceMotion)
+      let isPaletteMorph =
+        (lastMode == .expanded && hub.host.mode == .commandPalette)
+        || (lastMode == .commandPalette && hub.host.mode == .expanded)
+      let paletteTransition: AnyTransition =
+        isPaletteMorph ? .identity : AnyTransition.expandedNotch(reduceMotion: reduceMotion)
       return ZStack(alignment: .top) {
         switch hub.host.mode {
         case .compact:
@@ -79,16 +128,16 @@
           .onTapGesture { hub.host.expand() }
           .transition(.opacity)
         case .expanded:
-          ExpandedNotchView(hub: hub, geometry: geometry)
+          ExpandedNotchView(hub: hub, geometry: geometry, searchNamespace: searchMorph)
             .frame(size: expandedSize)
-            .transition(expandedTransition)
+            .transition(paletteTransition)
         case .commandPalette:
-          CommandPaletteView(hub: hub)
-            .padding(.top, geometry.obscuredHeight)
+          CommandPaletteView(hub: hub, geometry: geometry, searchNamespace: searchMorph)
             .frame(size: expandedSize)
-            .transition(expandedTransition)
+            .transition(paletteTransition)
         }
       }
+      .animation(notchAnimation, value: hub.host.mode)
     }
 
     private func contentShape(_ presentation: NotchPresentation) -> NotchShape {
@@ -230,6 +279,7 @@
   private struct ExpandedNotchView: View {
     let hub: NotchHub
     let geometry: NotchGeometry
+    let searchNamespace: Namespace.ID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -241,6 +291,7 @@
         if geometry.style == .notch {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: geometry.obscuredWidth)
             .frame(height: geometry.obscuredHeight)
+            .transition(.opacity)
         }
         HStack(spacing: 8) {
           PluginTabBar(tabs: tabs, selection: activeTab?.id) { tab in
@@ -249,11 +300,13 @@
               topActivityPlugin: hub.rankedActivities.first?.id.plugin
             )
           }
-          Button(NotchStrings.string("Command Palette"), systemImage: "magnifyingglass") {
+          .transition(.opacity)
+          SearchTriggerButton(
+            searchNamespace: searchNamespace,
+            reduceMotion: reduceMotion
+          ) {
             hub.host.openCommandPalette()
           }
-          .labelStyle(.iconOnly)
-          .help(NotchStrings.string("Command Palette"))
         }
         ZStack {
           selectedContent(activeTab: activeTab)
@@ -261,10 +314,12 @@
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: activeTab?.id)
+        .transition(.opacity)
         // Below the content rather than above it: a new activity must not move anything.
         if geometry.style == .pill, !activities.isEmpty {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
             .frame(height: 18)
+            .transition(.opacity)
         }
       }
       .buttonStyle(.notch)
@@ -317,6 +372,61 @@
           description: Text(NotchStrings.string("Turn plugins on in Settings › Plugins."))
         )
       }
+    }
+  }
+
+  private struct SearchTriggerButton: View {
+    let searchNamespace: Namespace.ID
+    let reduceMotion: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+      Button {
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        withAnimation(reduceMotion ? nil : .notchSearchMorph) {
+          action()
+        }
+      } label: {
+        Image(systemName: "magnifyingglass")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(isHovered ? .primary : .secondary)
+          .matchedGeometryEffect(
+            id: "searchGlyph", in: searchNamespace, properties: .position
+          )
+          .frame(width: 30, height: 26)
+          .background {
+            Capsule()
+              .fill(.white.opacity(isHovered ? 0.20 : 0.12))
+              .strokeBorder(.white.opacity(isHovered ? 0.28 : 0.16), lineWidth: 1)
+              .matchedGeometryEffect(id: "searchPill", in: searchNamespace)
+          }
+          .contentShape(.capsule)
+      }
+      .buttonStyle(SearchTriggerButtonStyle(isHovered: isHovered, reduceMotion: reduceMotion))
+      .onHover { isHovered = $0 }
+      .accessibilityLabel(NotchStrings.string("Command Palette"))
+      .help(NotchStrings.string("Command Palette"))
+    }
+  }
+
+  private struct SearchTriggerButtonStyle: ButtonStyle {
+    let isHovered: Bool
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+      let scale: CGFloat = configuration.isPressed ? 0.88 : (isHovered ? 1.06 : 1.0)
+      configuration.label
+        .scaleEffect(reduceMotion ? 1.0 : scale)
+        .animation(
+          reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.65),
+          value: configuration.isPressed
+        )
+        .animation(
+          reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.65),
+          value: isHovered
+        )
     }
   }
 
