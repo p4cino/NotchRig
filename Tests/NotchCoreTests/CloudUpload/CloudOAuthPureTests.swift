@@ -47,6 +47,59 @@ struct CloudOAuthPureTests {
     #expect(!CloudOAuthEncoding.constantTimeEquals("abc", "ab"))
   }
 
+  @Test("Shared OAuthPKCE enforces RFC 7636 vector, redaction, and random guards")
+  func sharedOAuthPKCE() throws {
+    let vector = OAuthPKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    #expect(vector.challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+    #expect(
+      OAuthEncoding.base64URL(OAuthSHA256.hash(Data(vector.verifier.utf8))) == vector.challenge)
+
+    for rendered in [String(describing: vector), String(reflecting: vector)] {
+      #expect(rendered == "OAuthPKCE(<redacted>)")
+      #expect(!rendered.contains(vector.verifier))
+    }
+
+    let systemPKCE = try OAuthPKCE(random: OAuthSystemRandomSource())
+    #expect(systemPKCE.verifier.count == 43)
+    #expect(systemPKCE.challenge.count == 43)
+    let systemState = try OAuthPKCE.makeState(random: OAuthSystemRandomSource())
+    #expect(systemState.count == 32)
+
+    struct FixedRandom: OAuthRandomSource {
+      let bytes: [UInt8]
+      func randomBytes(count: Int) throws -> [UInt8] { bytes }
+    }
+
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE(
+        verifierByteCount: 31, random: FixedRandom(bytes: [UInt8](repeating: 1, count: 31)))
+    }
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE(random: FixedRandom(bytes: [UInt8](repeating: 0, count: 32)))
+    }
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE(random: FixedRandom(bytes: [UInt8](repeating: 1, count: 16)))
+    }
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE.makeState(random: FixedRandom(bytes: [UInt8](repeating: 0, count: 24)))
+    }
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE.makeState(random: FixedRandom(bytes: [UInt8](repeating: 1, count: 12)))
+    }
+    #expect(throws: OAuthPKCEError.randomUnavailable) {
+      try OAuthPKCE.makeState(byteCount: 0, random: FixedRandom(bytes: []))
+    }
+
+    #expect(OAuthEncoding.base64URL([0xFB, 0xEF, 0xFF]) == "--__")
+    #expect(OAuthEncoding.formEscape("a b&c=d/é~-._") == "a%20b%26c%3Dd%2F%C3%A9~-._")
+    #expect(
+      String(decoding: OAuthEncoding.formBody(["b": "2 3", "a": "1"]), as: UTF8.self)
+        == "a=1&b=2%203")
+    #expect(OAuthEncoding.constantTimeEquals("state-1", "state-1"))
+    #expect(!OAuthEncoding.constantTimeEquals("state-1", "state-2"))
+    #expect(!OAuthEncoding.constantTimeEquals("state-1", "state"))
+  }
+
   // MARK: URLs
 
   @Test("Authorization URL carries PKCE, state, minimal scopes and offline access per provider")
