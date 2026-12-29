@@ -100,7 +100,7 @@ final class AIQuotaModel {
     context.setCommands([
       PluginCommand(
         key: Self.refreshCommandKey, title: "Refresh AI Quotas",
-        keywords: ["usage", "limit", "claude", "codex", "copilot", "tokens"],
+        keywords: ["usage", "limit", "claude", "codex", "copilot", "cursor", "grok", "tokens"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() }
     ])
@@ -469,7 +469,11 @@ final class AIQuotaModel {
         || old.copilot.hasCredential != configuration.copilot.hasCredential
     case .codex:
       old.codex.isEnabled != configuration.codex.isEnabled
-    case .cursor, .gemini: false
+    case .cursor:
+      old.cursor.isEnabled != configuration.cursor.isEnabled
+        || old.cursor.useEnterpriseSnapshotFallback
+          != configuration.cursor.useEnterpriseSnapshotFallback
+    case .gemini: false
     }
   }
 
@@ -480,7 +484,8 @@ final class AIQuotaModel {
     case .claude: AnyHashable(configuration.claude)
     case .copilot: AnyHashable(configuration.copilot)
     case .codex: AnyHashable(configuration.codex)
-    case .cursor, .gemini: AnyHashable(0)
+    case .cursor: AnyHashable(configuration.cursor)
+    case .gemini: AnyHashable(0)
     }
   }
 

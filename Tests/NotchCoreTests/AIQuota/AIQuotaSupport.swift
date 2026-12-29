@@ -219,7 +219,7 @@ func quotaItem(_ provider: QuotaProviderID) -> KeychainItem {
 
 /// A configuration in which the given providers are enabled and complete.
 func quotaConfiguration(
-  claude: Bool = false, copilot: Bool = false, codex: Bool = false
+  claude: Bool = false, copilot: Bool = false, codex: Bool = false, cursor: Bool = false
 ) -> AIQuotaConfiguration {
   var configuration = AIQuotaConfiguration()
   if claude {
@@ -236,6 +236,11 @@ func quotaConfiguration(
   if codex {
     configuration.codex.isEnabled = true
     configuration.codex.logDirectory = "/tmp/codex-sessions"
+  }
+  if cursor {
+    configuration.cursor.isEnabled = true
+    configuration.cursor.projectsDirectory = "/tmp/cursor-projects"
+    configuration.cursor.monthlyTokenBudget = 1_000_000
   }
   return configuration
 }

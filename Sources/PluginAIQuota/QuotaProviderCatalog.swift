@@ -50,11 +50,16 @@ enum QuotaProviderCatalog {
           + "devices or the web app does not appear until the CLI runs here."
       )
     case .cursor:
-      .unsupported(
-        reason:
-          "Cursor's only official usage API is the Admin API, which exists for team administrators. "
-          + "Usage of a personal account is available only through the signed-in website, which "
-          + "needs a web session cookie."
+      .supported(
+        source:
+          "Local Cursor / Grok Build SDK run stores (runs table, read-only), with optional "
+          + "cached enterprise usage snapshot from state.vscdb",
+        kind: .localLogs,
+        caveat:
+          "Local token counts cover @cursor/sdk sessions (such as T3 Code), not Grok Build "
+          + "Desktop GUI turns, and carry no dollar limit unless you set a monthly token budget. "
+          + "The opt-in enterprise snapshot reads only aiSettings.enterprisePlanUsageSnapshot "
+          + "(never auth keys) and may be stale until the app refreshes it."
       )
     case .gemini:
       .unsupported(
