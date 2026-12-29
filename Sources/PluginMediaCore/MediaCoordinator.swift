@@ -26,6 +26,8 @@ public struct MediaSession: Identifiable, Hashable, Sendable {
   public internal(set) var error: MediaError?
   /// Tracks that play next, for a source that exposes its queue. Empty otherwise.
   public internal(set) var upNext: [MediaTrack] = []
+  /// Whether selecting a track in `upNext` skips playback to it.
+  public internal(set) var canSkipToQueuedTrack = false
 
   public var id: MediaSource.ID { source.id }
   public var snapshot: PlaybackSnapshot? { state.snapshot }
@@ -94,7 +96,8 @@ public final class MediaCoordinator {
     detach(source.id)
     let attachment = Attachment(provider: provider, context: context)
     attachments[source.id] = attachment
-    sessions.append(MediaSession(source: source))
+    let canSkipToQueuedTrack = (provider as? any MediaQueueProvider)?.canPlayQueuedTrack ?? false
+    sessions.append(MediaSession(source: source, canSkipToQueuedTrack: canSkipToQueuedTrack))
     sessions.sort { $0.source.name < $1.source.name }
     if activeSource == nil {
       activeSource = source.id
@@ -163,6 +166,26 @@ public final class MediaCoordinator {
   public func refresh(_ source: MediaSource.ID) {
     modify(source) { $0.error = nil }
     attachments[source]?.provider.refresh()
+  }
+
+  /// Skips playback to `track` at `index` in `source`'s current `upNext` list.
+  /// Ignored for read-only queues, stale indices, detached sources, or mismatched track IDs.
+  public func playQueuedTrack(_ track: MediaTrack, at index: Int, in source: MediaSource.ID) {
+    guard let session = session(source),
+      session.canSkipToQueuedTrack,
+      index >= 0,
+      index < session.upNext.count,
+      session.upNext[index].id == track.id,
+      let attachment = attachments[source],
+      attachment.provider is any MediaQueueProvider
+    else { return }
+    perform(on: source) { [weak self, weak attachment] provider in
+      guard let self, let attachment, self.attachments[source] === attachment,
+        let queueProvider = provider as? any MediaQueueProvider,
+        queueProvider.canPlayQueuedTrack
+      else { return }
+      try await queueProvider.playQueuedTrack(track, at: index)
+    }
   }
 
   /// Tells a source that exposes its queue whether the "Playing Next" list is on screen. The

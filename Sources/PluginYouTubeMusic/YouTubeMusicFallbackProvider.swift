@@ -7,13 +7,16 @@ import PluginMediaCore
 /// Attaching one composite provider avoids overwriting commands or prematurely ending the plugin's
 /// Live Activity in `MediaCoordinator`.
 @MainActor
-public final class YouTubeMusicFallbackProvider: MediaProvider {
+public final class YouTubeMusicFallbackProvider: MediaQueueProvider {
   private enum Owner {
     case primary
     case fallback
   }
 
   public var source: MediaSource { primary.source }
+  public var canPlayQueuedTrack: Bool {
+    (primary as? any MediaQueueProvider)?.canPlayQueuedTrack ?? false
+  }
 
   private let primary: any MediaProvider
   private let fallback: any MediaProvider
@@ -21,6 +24,9 @@ public final class YouTubeMusicFallbackProvider: MediaProvider {
   private var isStarted = false
   private var isFallbackStarted = false
   private var onChange: (@MainActor (MediaProviderState) -> Void)?
+  private var onQueueChange: (@MainActor ([MediaTrack]) -> Void)?
+  private var primaryQueue: [MediaTrack] = []
+  private var lastEmittedQueue: [MediaTrack]?
   private var primaryState = MediaProviderState.notRunning
   private var fallbackState = MediaProviderState.notRunning
   private var lastEmittedState: MediaProviderState?
@@ -43,6 +49,7 @@ public final class YouTubeMusicFallbackProvider: MediaProvider {
     isFallbackEnabled = enabled
     reconcileFallbackLifecycle()
     emitEffectiveState()
+    emitEffectiveQueue()
   }
 
   public func start(onChange: @escaping @MainActor (MediaProviderState) -> Void) {
@@ -54,19 +61,48 @@ public final class YouTubeMusicFallbackProvider: MediaProvider {
       self.primaryState = state
       self.reconcileFallbackLifecycle()
       self.emitEffectiveState()
+      self.emitEffectiveQueue()
     }
     reconcileFallbackLifecycle()
     emitEffectiveState()
+    emitEffectiveQueue()
   }
 
   public func stop() {
     isStarted = false
     onChange = nil
+    onQueueChange = nil
+    primaryQueue = []
+    lastEmittedQueue = nil
     lastEmittedState = nil
     stopFallbackIfRunning()
     primary.stop()
     primaryState = .notRunning
     fallbackState = .notRunning
+  }
+
+  public func observeQueue(onChange: @escaping @MainActor ([MediaTrack]) -> Void) {
+    self.onQueueChange = onChange
+    (primary as? any MediaQueueProvider)?.observeQueue { [weak self] tracks in
+      guard let self, self.isStarted else { return }
+      self.primaryQueue = tracks
+      self.emitEffectiveQueue()
+    }
+    emitEffectiveQueue()
+  }
+
+  public func queueVisibilityDidChange(isVisible: Bool) {
+    (primary as? any MediaQueueProvider)?.queueVisibilityDidChange(isVisible: isVisible)
+  }
+
+  public func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws {
+    guard activeOwner == .primary,
+      let queueProvider = primary as? any MediaQueueProvider,
+      queueProvider.canPlayQueuedTrack
+    else {
+      throw MediaError.commandFailed("Queue selection is unavailable during fallback playback.")
+    }
+    try await queueProvider.playQueuedTrack(track, at: index)
   }
 
   public func refresh() {
@@ -137,6 +173,7 @@ public final class YouTubeMusicFallbackProvider: MediaProvider {
       guard let self, self.isStarted, self.isFallbackStarted else { return }
       self.fallbackState = state
       self.emitEffectiveState()
+      self.emitEffectiveQueue()
     }
   }
 
@@ -153,6 +190,14 @@ public final class YouTubeMusicFallbackProvider: MediaProvider {
     guard next != lastEmittedState else { return }
     lastEmittedState = next
     onChange?(next)
+  }
+
+  private func emitEffectiveQueue() {
+    guard isStarted, let onQueueChange else { return }
+    let next: [MediaTrack] = activeOwner == .primary ? primaryQueue : []
+    guard next != lastEmittedQueue else { return }
+    lastEmittedQueue = next
+    onQueueChange(next)
   }
 
   private func computeEffectiveState() -> MediaProviderState {

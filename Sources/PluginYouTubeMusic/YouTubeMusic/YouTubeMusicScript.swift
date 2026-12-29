@@ -19,11 +19,25 @@ public enum YouTubeMusicScript {
   static let notPermittedError = -1743
   /// AppleScript integers have 30 bits, which is about 149 hours in milliseconds.
   static let maximumSeekSeconds: Double = 500_000
+  static let maximumQueueIndex = 500_000
 
   public static func stateScript(in browser: YouTubeMusicBrowser) -> YouTubeMusicCommandScript {
     YouTubeMusicCommandScript(
-      source: appleScript(for: browser, evaluatesSeekArgument: false),
+      source: appleScript(for: browser, evaluatesIntegerArgument: false),
       arguments: [stateJavaScript]
+    )
+  }
+
+  /// Builds a script that clicks the queue item at `index` in `ytmusic-player-queue`.
+  /// The index travels strictly as an integer `argv` parameter and is never interpolated.
+  public static func playQueueItemScript(
+    at index: Int,
+    in browser: YouTubeMusicBrowser
+  ) -> YouTubeMusicCommandScript? {
+    guard index >= 0, index <= maximumQueueIndex else { return nil }
+    return YouTubeMusicCommandScript(
+      source: appleScript(for: browser, evaluatesIntegerArgument: true),
+      arguments: [playQueueItemJavaScript, String(index)]
     )
   }
 
@@ -34,22 +48,22 @@ public enum YouTubeMusicScript {
     switch command {
     case .play:
       return YouTubeMusicCommandScript(
-        source: appleScript(for: browser, evaluatesSeekArgument: false),
+        source: appleScript(for: browser, evaluatesIntegerArgument: false),
         arguments: [playJavaScript]
       )
     case .pause:
       return YouTubeMusicCommandScript(
-        source: appleScript(for: browser, evaluatesSeekArgument: false),
+        source: appleScript(for: browser, evaluatesIntegerArgument: false),
         arguments: [pauseJavaScript]
       )
     case .next:
       return YouTubeMusicCommandScript(
-        source: appleScript(for: browser, evaluatesSeekArgument: false),
+        source: appleScript(for: browser, evaluatesIntegerArgument: false),
         arguments: [nextJavaScript]
       )
     case .previous:
       return YouTubeMusicCommandScript(
-        source: appleScript(for: browser, evaluatesSeekArgument: false),
+        source: appleScript(for: browser, evaluatesIntegerArgument: false),
         arguments: [previousJavaScript]
       )
     case .seek(let elapsed):
@@ -58,7 +72,7 @@ public enum YouTubeMusicScript {
         ? Int(min(max(0, elapsed), maximumSeekSeconds) * 1000)
         : 0
       return YouTubeMusicCommandScript(
-        source: appleScript(for: browser, evaluatesSeekArgument: true),
+        source: appleScript(for: browser, evaluatesIntegerArgument: true),
         arguments: [seekJavaScript, String(milliseconds)]
       )
     }
@@ -78,7 +92,7 @@ public enum YouTubeMusicScript {
 
   private static func appleScript(
     for browser: YouTubeMusicBrowser,
-    evaluatesSeekArgument: Bool
+    evaluatesIntegerArgument: Bool
   ) -> String {
     let bundleID = browser.bundleIdentifier
     precondition(
@@ -90,10 +104,10 @@ public enum YouTubeMusicScript {
     )
 
     let jsPrepStatement =
-      if evaluatesSeekArgument {
+      if evaluatesIntegerArgument {
         """
-        set seekMs to (item 2 of argv) as integer
-        set jsCode to (item 1 of argv) & "(" & (seekMs as text) & ")"
+        set argValue to (item 2 of argv) as integer
+        set jsCode to (item 1 of argv) & "(" & (argValue as text) & ")"
         """
       } else {
         "set jsCode to (item 1 of argv)"
@@ -214,6 +228,38 @@ public enum YouTubeMusicScript {
       const elapsed = video && isFinite(video.currentTime) && video.currentTime >= 0 ? video.currentTime : null;
       const playbackRate = video && isFinite(video.playbackRate) && video.playbackRate > 0 ? video.playbackRate : 1;
 
+      const queue = [];
+      const queueItems = document.querySelectorAll('ytmusic-player-queue #contents ytmusic-player-queue-item');
+      let selectedIndex = -1;
+      for (let i = 0; i < queueItems.length; i++) {
+        if (queueItems[i].hasAttribute('selected')) {
+          selectedIndex = i;
+          break;
+        }
+      }
+      if (selectedIndex === -1) {
+        for (let i = 0; i < queueItems.length; i++) {
+          const playState = queueItems[i].getAttribute('play-button-state');
+          if (playState === 'playing' || playState === 'paused') {
+            selectedIndex = i;
+            break;
+          }
+        }
+      }
+      if (selectedIndex >= 0) {
+        for (let i = selectedIndex + 1; i < queueItems.length && queue.length < 50; i++) {
+          const item = queueItems[i];
+          const qTitleEl = item.querySelector('.song-title, .title');
+          const qTitle = qTitleEl && qTitleEl.textContent ? qTitleEl.textContent.trim() : '';
+          if (!qTitle) continue;
+          const qBylineEl = item.querySelector('.byline, .song-byline');
+          const qByline = qBylineEl && qBylineEl.textContent ? qBylineEl.textContent.trim() : '';
+          const qDurationEl = item.querySelector('.duration');
+          const qDuration = qDurationEl && qDurationEl.textContent ? qDurationEl.textContent.trim() : '';
+          queue.push({ index: i, title: qTitle, byline: qByline, duration: qDuration });
+        }
+      }
+
       return JSON.stringify({
         status,
         title,
@@ -225,6 +271,7 @@ public enum YouTubeMusicScript {
         elapsed,
         artworkURL: artworkURL || null,
         playbackRate,
+        queue,
       });
     })()
     """#
@@ -297,6 +344,23 @@ public enum YouTubeMusicScript {
       const target = Math.max(0, Math.min(isFinite(video.duration) ? video.duration : Infinity, ms / 1000));
       video.currentTime = target;
       return JSON.stringify({ status: video.paused ? 'paused' : 'playing' });
+    })
+    """#
+
+  private static let playQueueItemJavaScript = #"""
+    (function(index) {
+      if (location.origin !== 'https://music.youtube.com') return JSON.stringify({ status: 'noTab' });
+      const items = document.querySelectorAll('ytmusic-player-queue #contents ytmusic-player-queue-item');
+      if (!Number.isInteger(index) || index < 0 || index >= items.length) {
+        return JSON.stringify({ status: 'outOfBounds' });
+      }
+      const item = items[index];
+      const target =
+        item.querySelector('ytmusic-play-button-renderer button, ytmusic-play-button-renderer, .play-button') ||
+        item.querySelector('.song-title, .title');
+      if (!target) return JSON.stringify({ status: 'notFound' });
+      target.click();
+      return JSON.stringify({ status: 'ok' });
     })
     """#
 }

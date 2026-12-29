@@ -46,10 +46,26 @@ public protocol ScriptedPlayer: Sendable {
   /// Returns the cover as AppleScript data, or `nil` if the player cannot export it.
   func artworkScript(for track: MediaTrack) -> PlayerScript?
 
+  /// Returns the upcoming queue script, or `nil` if the player exposes no queue.
+  var queueScript: PlayerScript? { get }
+
+  /// Whether selecting a queued track can skip playback to it.
+  var canPlayQueuedTrack: Bool { get }
+
+  /// Parses output from `queueScript` into upcoming tracks.
+  func parseQueue(_ output: String) -> [MediaTrack]
+
+  /// Returns a script that skips playback to `track`, or `nil` if unsupported or invalid.
+  func playQueuedTrackScript(for track: MediaTrack) -> PlayerScript?
+
   /// Returns `nil` for a payload that says nothing about playback.
   func reading(from notification: PlayerNotification) -> PlayerReading?
 }
 
 extension ScriptedPlayer {
   public func artworkScript(for track: MediaTrack) -> PlayerScript? { nil }
+  public var queueScript: PlayerScript? { nil }
+  public var canPlayQueuedTrack: Bool { false }
+  public func parseQueue(_ output: String) -> [MediaTrack] { [] }
+  public func playQueuedTrackScript(for track: MediaTrack) -> PlayerScript? { nil }
 }

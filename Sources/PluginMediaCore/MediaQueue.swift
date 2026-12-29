@@ -12,6 +12,20 @@ public protocol MediaQueueProvider: MediaProvider {
 
   /// The "Playing Next" list of this source appeared on screen, or left it.
   func queueVisibilityDidChange(isVisible: Bool)
+
+  /// Whether selecting a track in `upNext` skips playback to it.
+  var canPlayQueuedTrack: Bool { get }
+
+  /// Skips playback to `track` at `index` in the last reported queue.
+  func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws
+}
+
+extension MediaQueueProvider {
+  public var canPlayQueuedTrack: Bool { false }
+
+  public func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws {
+    throw MediaError.commandFailed("Queue selection is not supported by \(source.name).")
+  }
 }
 
 extension MediaSession {
