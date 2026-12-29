@@ -10,32 +10,60 @@
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
+    @State private var scrollPosition: ScrollPosition
+    @State private var hasAppeared = false
+
+    init(
+      entries: [PluginRegistry.Entry],
+      selection: PluginID?,
+      select: @escaping (PluginID) -> Void
+    ) {
+      self.entries = entries
+      self.selection = selection
+      self.select = select
+      _scrollPosition = State(
+        initialValue: selection.map { ScrollPosition(id: $0, anchor: .center) }
+          ?? ScrollPosition(idType: PluginID.self))
+    }
 
     var body: some View {
-      ScrollViewReader { scroll in
-        FadingScrollRow {
-          HStack(spacing: 0) {
-            ForEach(entries) { entry in
-              PluginTab(
-                manifest: entry.manifest,
-                isSelected: entry.id == selection,
-                namespace: namespace
-              ) {
-                select(entry.id)
-              }
+      FadingScrollRow(scrollPosition: $scrollPosition) {
+        HStack(spacing: 0) {
+          ForEach(entries) { entry in
+            PluginTab(
+              manifest: entry.manifest,
+              isSelected: entry.id == selection,
+              namespace: namespace
+            ) {
+              select(entry.id)
             }
+            .id(entry.id)
           }
-          .animation(animation, value: selection)
         }
-        // Also brings a tab that was only partly visible into full view.
-        .onChange(of: selection, initial: true) {
-          guard let selection else { return }
-          withAnimation(animation) { scroll.scrollTo(selection, anchor: .center) }
+        .scrollTargetLayout()
+        .animation(hasAppeared ? animation : nil, value: selection)
+      }
+      .transaction { transaction in
+        if !hasAppeared {
+          transaction.animation = nil
+        }
+      }
+      .onAppear {
+        // Let the initial layout commit un-animated before enabling selection/scroll springs.
+        Task { @MainActor in
+          hasAppeared = true
+        }
+      }
+      // Brings a tab into view only when the selection changes, never as a sweep on open.
+      .onChange(of: selection) { oldValue, newValue in
+        guard oldValue != newValue, let newValue else { return }
+        withAnimation(hasAppeared ? animation : nil) {
+          scrollPosition.scrollTo(id: newValue, anchor: .center)
         }
       }
     }
 
-    private var animation: Animation? { reduceMotion ? nil : .notch }
+    private var animation: Animation? { reduceMotion ? nil : .notchTab }
   }
 
   private struct PluginTab: View {
@@ -83,10 +111,16 @@
   /// A horizontally scrolling row that fades out on the sides where more content is hidden.
   struct FadingScrollRow<Content: View>: View {
     private let content: Content
+    private let scrollPosition: Binding<ScrollPosition>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var overflow = ScrollOverflow()
+    @State private var hasMeasured = false
 
-    init(@ViewBuilder content: () -> Content) {
+    init(
+      scrollPosition: Binding<ScrollPosition>? = nil,
+      @ViewBuilder content: () -> Content
+    ) {
+      self.scrollPosition = scrollPosition
       self.content = content()
     }
 
@@ -94,6 +128,7 @@
       ScrollView(.horizontal, showsIndicators: false) {
         content
       }
+      .optionalScrollPosition(scrollPosition)
       .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
       .onScrollGeometryChange(for: ScrollOverflow.self) {
         ScrollOverflow(
@@ -101,7 +136,16 @@
           contentWidth: $0.contentSize.width,
           visibleWidth: $0.containerSize.width)
       } action: { _, newValue in
-        overflow = newValue
+        if !hasMeasured {
+          hasMeasured = true
+          var transaction = Transaction()
+          transaction.disablesAnimations = true
+          withTransaction(transaction) {
+            overflow = newValue
+          }
+        } else {
+          overflow = newValue
+        }
       }
       .mask {
         HStack(spacing: 0) {
@@ -118,6 +162,17 @@
         colors: [.black.opacity(isActive ? 0 : 1), .black], startPoint: start, endPoint: end
       )
       .frame(width: 24)
+    }
+  }
+
+  extension View {
+    @ViewBuilder
+    fileprivate func optionalScrollPosition(_ position: Binding<ScrollPosition>?) -> some View {
+      if let position {
+        scrollPosition(position, anchor: .center)
+      } else {
+        self
+      }
     }
   }
 #endif

@@ -132,17 +132,21 @@
       return dropPanel
     }
 
-    private func updateDropPanel(for presentation: NotchPresentation) {
+    private func updateDropPanel(for presentation: NotchPresentation, panelWasReordered: Bool) {
       guard let dropFrame = presentation.fileDropFrame else {
         tearDownDropPanel()
         return
       }
+      let created = self.dropPanel == nil
       let dropPanel = self.dropPanel ?? makeDropPanel()
       dropPanel.sharingType = panel.sharingType
-      if dropPanel.frame != dropFrame {
+      let frameChanged = dropPanel.frame != dropFrame
+      if frameChanged {
         dropPanel.setFrame(dropFrame, display: true)
       }
-      orderDropPanelBelowPanel()
+      if created || frameChanged || panelWasReordered {
+        orderDropPanelBelowPanel()
+      }
     }
 
     private func orderDropPanelBelowPanel() {
@@ -361,18 +365,21 @@
         panel.setFrame(presentation.canvas, display: true)
       }
       surface.interactiveFrame = panel.convertFromScreen(presentation.frame)
-      updateKeyboardFocus(presentation.acceptsKeyboard)
-      updateDropPanel(for: presentation)
+      let panelWasReordered = updateKeyboardFocus(presentation.acceptsKeyboard)
+      updateDropPanel(for: presentation, panelWasReordered: panelWasReordered)
       pointerDidChange()
     }
 
-    private func updateKeyboardFocus(_ acceptsKeyboard: Bool) {
+    private func updateKeyboardFocus(_ acceptsKeyboard: Bool) -> Bool {
       panel.acceptsKeyboard = acceptsKeyboard
       if acceptsKeyboard {
         panel.makeKeyAndOrderFront(nil)
-      } else {
+        return true
+      } else if !panel.isVisible {
         panel.orderFrontRegardless()
+        return true
       }
+      return false
     }
   }
 #endif

@@ -3,8 +3,18 @@
   import SwiftUI
 
   extension Animation {
-    /// Opens, closes and rearranges the notch.
-    static let notch = Animation.spring(response: 0.28, dampingFraction: 0.82)
+    /// Expands the notch into its full panel or Command Palette.
+    static let notchExpand = Animation.spring(
+      response: 0.36, dampingFraction: 0.78, blendDuration: 0)
+    /// Snaps the notch back to compact without lingering overshoot.
+    static let notchCollapse = Animation.spring(
+      response: 0.24, dampingFraction: 0.92, blendDuration: 0)
+    /// Resizes the compact notch or switches between expanded modes.
+    static let notchCompact = Animation.spring(
+      response: 0.30, dampingFraction: 0.84, blendDuration: 0)
+    /// Slides the active tab indicator and scrolls the selected tab into view.
+    static let notchTab = Animation.spring(
+      response: 0.26, dampingFraction: 0.86, blendDuration: 0)
   }
 
   /// Root of the notch window's content. Draws the notch at its place on the window's canvas.
@@ -12,19 +22,41 @@
     let hub: NotchHub
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lastMode: NotchHostModel.Mode = .compact
 
     var body: some View {
       if let geometry = hub.geometry, let presentation = hub.presentation {
         let (frame, canvas) = (presentation.frame, presentation.canvas)
+        let earWidth = 2 * max(0, presentation.earRadius)
         content(geometry)
           .frame(width: frame.width, height: frame.height, alignment: .top)
           .clipShape(contentShape(presentation))
-          .background { NotchBackground(presentation: presentation) }
-          .padding(.leading, frame.minX - canvas.minX)
-          .padding(.top, canvas.maxY - frame.maxY)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .animation(reduceMotion ? nil : .notch, value: presentation)
+          .background {
+            NotchBackground(presentation: presentation)
+              .frame(width: frame.width + earWidth, height: frame.height)
+          }
+          .offset(x: frame.midX - canvas.midX, y: canvas.maxY - frame.maxY)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+          .animation(notchAnimation, value: presentation)
+          .onAppear { lastMode = hub.host.mode }
+          .onChange(of: hub.host.mode) { _, newMode in
+            lastMode = newMode
+          }
           .id(geometry.display.id)
+      }
+    }
+
+    private var notchAnimation: Animation? {
+      guard !reduceMotion else { return nil }
+      switch (lastMode, hub.host.mode) {
+      case (.compact, .expanded), (.compact, .commandPalette):
+        return .notchExpand
+      case (.expanded, .compact), (.commandPalette, .compact):
+        return .notchCollapse
+      case (.compact, .compact),
+        (.expanded, .expanded), (.commandPalette, .commandPalette),
+        (.expanded, .commandPalette), (.commandPalette, .expanded):
+        return .notchCompact
       }
     }
 
@@ -33,6 +65,7 @@
     private func content(_ geometry: NotchGeometry) -> some View {
       let activities = hub.visibleActivities
       let expandedSize = geometry.expandedFrame(hasActivities: !activities.isEmpty).size
+      let expandedTransition = AnyTransition.expandedNotch(reduceMotion: reduceMotion)
       return ZStack(alignment: .top) {
         switch hub.host.mode {
         case .compact:
@@ -48,12 +81,12 @@
         case .expanded:
           ExpandedNotchView(hub: hub, geometry: geometry)
             .frame(size: expandedSize)
-            .transition(.expandedNotch)
+            .transition(expandedTransition)
         case .commandPalette:
           CommandPaletteView(hub: hub)
             .padding(.top, geometry.obscuredHeight)
             .frame(size: expandedSize)
-            .transition(.expandedNotch)
+            .transition(expandedTransition)
         }
       }
     }
@@ -71,9 +104,32 @@
     }
   }
 
+  private struct BlurTransitionModifier: ViewModifier {
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+      content.blur(radius: radius)
+    }
+  }
+
   extension AnyTransition {
-    fileprivate static var expandedNotch: AnyTransition {
-      .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
+    fileprivate static func expandedNotch(reduceMotion: Bool) -> AnyTransition {
+      if reduceMotion {
+        return .opacity
+      }
+      return .asymmetric(
+        insertion: .opacity
+          .combined(with: .scale(scale: 0.92, anchor: .top))
+          .combined(
+            with: .modifier(
+              active: BlurTransitionModifier(radius: 6),
+              identity: BlurTransitionModifier(radius: 0)
+            )
+          )
+          .animation(.spring(response: 0.34, dampingFraction: 0.82)),
+        removal: .opacity
+          .combined(with: .scale(scale: 0.96, anchor: .top))
+          .animation(.easeOut(duration: 0.12)))
     }
   }
 
@@ -175,6 +231,8 @@
     let hub: NotchHub
     let geometry: NotchGeometry
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
       let activities = hub.rankedActivities
       VStack(spacing: 10) {
@@ -192,8 +250,12 @@
           .labelStyle(.iconOnly)
           .help(NotchStrings.string("Command Palette"))
         }
-        selectedContent
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+          selectedContent
+            .transition(.opacity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hub.expandedPlugin)
         // Below the content rather than above it: a new activity must not move anything.
         if geometry.style == .pill, !activities.isEmpty {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
@@ -235,6 +297,7 @@
         } else {
           Text(entry.manifest.summary)
             .foregroundStyle(.secondary)
+            .id(entry.id)
         }
       } else if hub.plugins.entries.contains(where: { $0.state == .active })
         || hub.externalPlugins.hasRunningPlugin

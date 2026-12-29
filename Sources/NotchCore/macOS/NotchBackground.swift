@@ -5,10 +5,17 @@
   /// concave ears that blend it into the bezel.
   ///
   /// The ears are part of the rectangle, so the body is narrower by one `earRadius` on each side.
-  struct NotchShape: Shape {
+  struct NotchShape: InsettableShape {
     var earRadius: CGFloat
     var topRadius: CGFloat
     var bottomRadius: CGFloat
+    private var insetAmount: CGFloat = 0
+
+    init(earRadius: CGFloat, topRadius: CGFloat, bottomRadius: CGFloat) {
+      self.earRadius = earRadius
+      self.topRadius = topRadius
+      self.bottomRadius = bottomRadius
+    }
 
     init(_ presentation: NotchPresentation) {
       earRadius = presentation.earRadius
@@ -25,44 +32,76 @@
       }
     }
 
-    func path(in rect: CGRect) -> Path {
-      guard rect.width > 0, rect.height > 0 else { return Path() }
-      // A spring overshoots, so any radius can briefly be negative.
-      let ear = min(max(0, earRadius), rect.width / 2, rect.height)
-      let body = rect.insetBy(dx: ear, dy: 0)
-      let maxCorner = min(body.width, body.height) / 2
-      let (top, bottom) = (
-        min(max(0, topRadius), maxCorner), min(max(0, bottomRadius), maxCorner)
-      )
-      let bodyPath = UnevenRoundedRectangle(
-        topLeadingRadius: top, bottomLeadingRadius: bottom,
-        bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous
-      ).path(in: body)
-      guard ear > 0 else { return bodyPath }
-      let overlap = min(1, body.width / 2)
-      return
-        bodyPath
-        .union(earPath(corner: CGPoint(x: body.minX, y: body.minY), width: -ear, overlap: overlap))
-        .union(earPath(corner: CGPoint(x: body.maxX, y: body.minY), width: ear, overlap: overlap))
+    func inset(by amount: CGFloat) -> Self {
+      var copy = self
+      copy.insetAmount += amount
+      return copy
     }
 
-    /// - Parameter width: Negative for the left ear.
-    private func earPath(corner: CGPoint, width: CGFloat, overlap: CGFloat) -> Path {
-      // Reaches into the body, so that the union leaves no seam between them.
-      let inner = corner.x - width.sign.unit * overlap
+    func path(in rect: CGRect) -> Path {
+      let inset = max(0, insetAmount)
+      guard inset > 0 else {
+        return Self.tracedPath(
+          in: rect, earRadius: earRadius, topRadius: topRadius, bottomRadius: bottomRadius)
+      }
+      return Self.tracedPath(
+        in: rect.insetBy(dx: inset, dy: inset),
+        earRadius: earRadius,
+        topRadius: max(0, topRadius - inset),
+        bottomRadius: max(0, bottomRadius - inset))
+    }
+
+    private static func tracedPath(
+      in rect: CGRect,
+      earRadius: CGFloat,
+      topRadius: CGFloat,
+      bottomRadius: CGFloat
+    ) -> Path {
+      guard !rect.isNull, !rect.isInfinite, rect.size.width > 0, rect.size.height > 0,
+        rect.size.width.isFinite, rect.size.height.isFinite,
+        rect.origin.x.isFinite, rect.origin.y.isFinite
+      else { return Path() }
+      // A spring overshoots, so any radius can briefly be negative or exceed the frame.
+      let ear = min(max(0, earRadius), rect.width / 2, rect.height)
+      guard ear > 0.001 else {
+        let maxCorner = min(rect.width, rect.height) / 2
+        let top = min(max(0, topRadius), maxCorner)
+        let bottom = min(max(0, bottomRadius), maxCorner)
+        return UnevenRoundedRectangle(
+          topLeadingRadius: top, bottomLeadingRadius: bottom,
+          bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous
+        ).path(in: rect)
+      }
+      let body = rect.insetBy(dx: ear, dy: 0)
+      let bottom = min(max(0, bottomRadius), body.width / 2, max(0, rect.height - ear))
+      // Quarter-circle cubic Bezier handle factor.
+      let handle = bottom * 0.5522847498307936
       return Path { path in
-        path.move(to: CGPoint(x: corner.x + width, y: corner.y))
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addQuadCurve(
-          to: CGPoint(x: corner.x, y: corner.y + abs(width)), control: corner)
-        path.addLine(to: CGPoint(x: inner, y: corner.y + abs(width)))
-        path.addLine(to: CGPoint(x: inner, y: corner.y))
+          to: CGPoint(x: body.minX, y: rect.minY + ear),
+          control: CGPoint(x: body.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: body.minX, y: rect.maxY - bottom))
+        if bottom > 0 {
+          path.addCurve(
+            to: CGPoint(x: body.minX + bottom, y: rect.maxY),
+            control1: CGPoint(x: body.minX, y: rect.maxY - bottom + handle),
+            control2: CGPoint(x: body.minX + bottom - handle, y: rect.maxY))
+        }
+        path.addLine(to: CGPoint(x: body.maxX - bottom, y: rect.maxY))
+        if bottom > 0 {
+          path.addCurve(
+            to: CGPoint(x: body.maxX, y: rect.maxY - bottom),
+            control1: CGPoint(x: body.maxX - bottom + handle, y: rect.maxY),
+            control2: CGPoint(x: body.maxX, y: rect.maxY - bottom + handle))
+        }
+        path.addLine(to: CGPoint(x: body.maxX, y: rect.minY + ear))
+        path.addQuadCurve(
+          to: CGPoint(x: rect.maxX, y: rect.minY),
+          control: CGPoint(x: body.maxX, y: rect.minY))
         path.closeSubpath()
       }
     }
-  }
-
-  extension FloatingPointSign {
-    fileprivate var unit: CGFloat { self == .minus ? -1 : 1 }
   }
 
   /// Material of the notch: opaque black, or black that clears into Liquid Glass towards the bottom.
@@ -73,6 +112,13 @@
       let shape = NotchShape(presentation)
       let isGlass = presentation.surface == .glass
       ZStack {
+        if !isGlass && presentation.hasHighlight {
+          RoundedRectangle(cornerRadius: max(0, presentation.cornerRadius), style: .continuous)
+            .fill(.black)
+            .padding(.horizontal, max(0, presentation.earRadius))
+            .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
+            .transition(.opacity)
+        }
         if isGlass {
           Color.clear
             .glassEffect(.regular.tint(.black.opacity(0.3)), in: shape)
@@ -83,15 +129,11 @@
           .opacity(isGlass ? 1 : 0)
         shape
           .fill(.black)
-          .shadow(color: .black.opacity(presentation.hasHighlight ? 0.4 : 0), radius: 14, y: 6)
           .opacity(isGlass ? 0 : 1)
-        // Clipping hides the outer half of the line, which leaves a one-point inner stroke.
         shape
-          .stroke(highlight, lineWidth: 2)
-          .clipShape(shape)
+          .strokeBorder(highlight, lineWidth: 1)
           .opacity(presentation.hasHighlight ? 1 : 0)
       }
-      .padding(.horizontal, -presentation.earRadius)
     }
 
     private var obsidian: LinearGradient {
