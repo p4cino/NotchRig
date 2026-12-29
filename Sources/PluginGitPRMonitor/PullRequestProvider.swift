@@ -1,5 +1,6 @@
 import Foundation
 import NotchHTTP
+import NotchPluginSDK
 
 #if canImport(FoundationNetworking)
   import FoundationNetworking
@@ -57,16 +58,7 @@ struct URLSessionPRHTTPClient: PRHTTPClient {
 }
 
 /// The clock polling runs on, replaceable in tests.
-struct PollClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias PollClock = NotchClock
 
 extension String {
   /// Removes every occurrence of `secret`, so an error message can never leak a token that a

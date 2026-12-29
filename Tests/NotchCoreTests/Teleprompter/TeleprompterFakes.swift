@@ -1,5 +1,6 @@
 import Foundation
 import NotchPluginSDK
+import Synchronization
 
 @testable import PluginTeleprompter
 
@@ -11,7 +12,8 @@ final class TeleprompterTestClock {
     let continuation: CheckedContinuation<Void, any Error>
   }
 
-  private(set) var uptime: TimeInterval = 100
+  private let uptimeBox = Mutex<TimeInterval>(100)
+  var uptime: TimeInterval { uptimeBox.withLock { $0 } }
   private var sleepers: [UUID: Sleeper] = [:]
 
   /// Tasks currently waiting on the clock.
@@ -20,13 +22,18 @@ final class TeleprompterTestClock {
   var nextWake: TimeInterval? { sleepers.values.map(\.deadline).min().map { $0 - uptime } }
 
   var clock: TeleprompterClock {
-    TeleprompterClock(uptime: { self.uptime }, sleep: { try await self.sleep($0) })
+    TeleprompterClock(
+      uptime: { self.uptimeBox.withLock { $0 } },
+      sleep: { try await self.sleep($0) })
   }
 
   func advance(by interval: TimeInterval) async {
     await settle()
-    uptime += interval
-    for (id, sleeper) in sleepers where sleeper.deadline <= uptime {
+    let now = uptimeBox.withLock { value -> TimeInterval in
+      value += interval
+      return value
+    }
+    for (id, sleeper) in sleepers where sleeper.deadline <= now {
       sleepers[id] = nil
       sleeper.continuation.resume()
     }
@@ -44,7 +51,7 @@ final class TeleprompterTestClock {
 
   /// Moves `uptime` without waking anyone, as when a sleeper wakes late or early.
   func jump(by interval: TimeInterval) {
-    uptime += interval
+    uptimeBox.withLock { $0 += interval }
   }
 
   func sleep(_ interval: TimeInterval) async throws {

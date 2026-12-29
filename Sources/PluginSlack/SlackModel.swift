@@ -4,16 +4,7 @@ import Observation
 import PluginKeychain
 
 /// Time, replaceable in tests.
-struct SlackClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias SlackClock = NotchClock
 
 /// Whether a call is on, `nil` when nothing can tell. Read inside an observation.
 typealias SlackCallSignal = @MainActor @Sendable () -> Bool?

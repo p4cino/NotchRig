@@ -236,7 +236,7 @@
     ) -> Bool {
       deactivate()
 
-      let bridge = CleaningLockTapBridge(monotonicNow: clock.monotonicNow, onEvent: onEvent)
+      let bridge = CleaningLockTapBridge(monotonicNow: clock.uptime, onEvent: onEvent)
       let rawPointer = Unmanaged.passRetained(bridge).toOpaque()
 
       guard

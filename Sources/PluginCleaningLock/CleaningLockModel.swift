@@ -94,8 +94,8 @@ public final class CleaningLockModel {
 
     let clampedSeconds = CleaningLockConfiguration.clampAutoUnlockSeconds(
       configuration.autoUnlockSeconds)
-    let wallNow = clock.wallNow()
-    let monotonicNow = clock.monotonicNow()
+    let wallNow = clock.now()
+    let monotonicNow = clock.uptime()
     let newSessionID = UUID()
     sessionID = newSessionID
 
@@ -208,7 +208,7 @@ public final class CleaningLockModel {
       while !Task.isCancelled {
         guard let self, !self.isStopped, self.sessionID == activeSessionID, self.state.isLocked
         else { return }
-        guard let remaining = self.machine.remainingTimeout(monotonicNow: clock.monotonicNow())
+        guard let remaining = self.machine.remainingTimeout(monotonicNow: clock.uptime())
         else { return }
         if remaining <= 0 {
           self.unlock(reason: .timeout)
@@ -221,7 +221,7 @@ public final class CleaningLockModel {
         }
         guard !Task.isCancelled, !self.isStopped, self.sessionID == activeSessionID else { return }
         if case .unlocked(let reason) = self.machine.checkTimeout(
-          monotonicNow: clock.monotonicNow())
+          monotonicNow: clock.uptime())
         {
           self.unlock(reason: reason)
           return

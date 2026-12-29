@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// One item of the Downloads folder as the plugin needs it. Never holds file contents.
 struct FolderEntry: Hashable, Sendable {
@@ -75,13 +76,4 @@ protocol DownloadsFolder: AnyObject {
 }
 
 /// Time as the model sees it, replaceable in tests.
-struct DownloadsClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias DownloadsClock = NotchClock

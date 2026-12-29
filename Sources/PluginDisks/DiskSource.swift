@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// A change in the set of mounted volumes.
 enum DiskEvent: Hashable, Sendable {
@@ -31,13 +32,4 @@ protocol DiskSource: AnyObject {
 }
 
 /// Time for the model, replaced by a manual clock in tests.
-struct DiskClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias DiskClock = NotchClock

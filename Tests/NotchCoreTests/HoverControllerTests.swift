@@ -25,7 +25,9 @@ struct HoverControllerTests {
     controller = HoverController(
       hub: hub,
       clock: .init(
-        now: { [clock] in clock.now.timeIntervalSinceReferenceDate },
+        // HoverController is @MainActor and invokes `uptime()` only from @MainActor methods.
+        uptime: { [clock] in MainActor.assumeIsolated { clock.now.timeIntervalSinceReferenceDate }
+        },
         sleep: { [clock] in try await clock.sleep($0) }),
       pointer: { [mouse] in mouse.pointer })
   }
@@ -154,7 +156,9 @@ struct HoverControllerTests {
     var temporary: HoverController? = HoverController(
       hub: hub,
       clock: .init(
-        now: { [clock] in clock.now.timeIntervalSinceReferenceDate },
+        // HoverController is @MainActor and invokes `uptime()` only from @MainActor methods.
+        uptime: { [clock] in MainActor.assumeIsolated { clock.now.timeIntervalSinceReferenceDate }
+        },
         sleep: { [clock] in try await clock.sleep($0) }),
       pointer: { [mouse] in mouse.pointer })
     mouse.pointer.location = Mouse.housing

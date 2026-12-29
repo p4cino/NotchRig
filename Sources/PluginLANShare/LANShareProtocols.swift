@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// A candidate LAN IPv4 address bound to a local network interface.
 public struct LANShareAddress: Equatable, Hashable, Sendable {
@@ -135,23 +136,7 @@ public protocol LANShareQRRenderer: Sendable {
   func renderPNG(for text: String) -> Data?
 }
 
-public struct LANShareClock: Sendable {
-  public let now: @Sendable () -> Date
-  public let sleep: @Sendable (Duration) async throws -> Void
-
-  public init(
-    now: @escaping @Sendable () -> Date,
-    sleep: @escaping @Sendable (Duration) async throws -> Void
-  ) {
-    self.now = now
-    self.sleep = sleep
-  }
-
-  public static let system = LANShareClock(
-    now: { Date() },
-    sleep: { duration in try await Task.sleep(for: duration) }
-  )
-}
+public typealias LANShareClock = NotchClock
 
 public struct LANShareServerSessionConfig: Sendable {
   public let sessionID: UUID

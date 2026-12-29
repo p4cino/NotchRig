@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// Offline image conversion backend (`ImageIO` / `CoreImage` on macOS).
 public protocol ImageConversionEngine: Sendable {

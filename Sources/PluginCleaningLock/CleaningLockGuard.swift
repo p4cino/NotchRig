@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// Events emitted by the platform input guard while Cleaning Lock is active.
 public enum CleaningLockGuardEvent: Hashable, Sendable {
@@ -13,34 +14,7 @@ public enum CleaningLockGuardEvent: Hashable, Sendable {
 
 /// Platform clock providing both wall time (for display) and monotonic seconds (for failsafe and
 /// auto-unlock deadlines).
-public struct CleaningLockClock: Sendable {
-  public var wallNow: @MainActor @Sendable () -> Date
-  public var monotonicNow: @Sendable () -> TimeInterval
-  public var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  public init(
-    wallNow: @escaping @MainActor @Sendable () -> Date,
-    monotonicNow: @escaping @Sendable () -> TimeInterval,
-    sleep: @escaping @MainActor @Sendable (TimeInterval) async throws -> Void
-  ) {
-    self.wallNow = wallNow
-    self.monotonicNow = monotonicNow
-    self.sleep = sleep
-  }
-
-  public static let system: Self = {
-    let origin = ContinuousClock.now
-    return Self(
-      wallNow: { Date() },
-      monotonicNow: {
-        let elapsed = origin.duration(to: ContinuousClock.now)
-        return Double(elapsed.components.seconds)
-          + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000_000
-      },
-      sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-    )
-  }()
-}
+public typealias CleaningLockClock = NotchClock
 
 /// Accessibility trust probe & lazy prompt abstraction.
 public protocol CleaningLockPermissionClient: Sendable {

@@ -49,13 +49,8 @@ final class LANShareManualClock {
 
   var clock: LANShareClock {
     LANShareClock(
-      now: {
-        // LANShareManualClock is only used on @MainActor in tests.
-        MainActor.assumeIsolated { self.now }
-      },
-      sleep: { duration in
-        try await self.sleep(duration)
-      }
+      now: { self.now },
+      sleep: { seconds in try await self.sleep(seconds) }
     )
   }
 
@@ -71,9 +66,7 @@ final class LANShareManualClock {
     await settle()
   }
 
-  private func sleep(_ duration: Duration) async throws {
-    let components = duration.components
-    let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18
+  private func sleep(_ seconds: TimeInterval) async throws {
     let id = UUID()
     let deadline = now.addingTimeInterval(seconds)
     try await withTaskCancellationHandler {

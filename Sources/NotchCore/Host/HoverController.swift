@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// Decides whether the global pointer-movement event monitor needs to be attached.
 ///
@@ -27,24 +28,15 @@ final class HoverController {
     var isInteracting = false
   }
 
-  struct Clock {
-    let now: @MainActor () -> TimeInterval
-    let sleep: @MainActor (TimeInterval) async throws -> Void
-
-    static let system = Self(
-      now: { ProcessInfo.processInfo.systemUptime },
-      sleep: { try await Task.sleep(for: .seconds($0), clock: .suspending) }
-    )
-  }
-
   private let hub: NotchHub
-  private let clock: Clock
+  private let clock: NotchClock
   private let samplePointer: @MainActor () -> Pointer
   private var machine: HoverStateMachine
   private var timer: Task<Void, Never>?
   private var timerDeadline: TimeInterval?
 
-  init(hub: NotchHub, clock: Clock = .system, pointer: @escaping @MainActor () -> Pointer) {
+  init(hub: NotchHub, clock: NotchClock = .suspending, pointer: @escaping @MainActor () -> Pointer)
+  {
     self.hub = hub
     self.clock = clock
     samplePointer = pointer
@@ -80,7 +72,7 @@ final class HoverController {
       zones: zones,
       isInteracting: pointer.isInteracting
     )
-    switch machine.update(input, at: clock.now()) {
+    switch machine.update(input, at: clock.uptime()) {
     case .open: hub.host.expand()
     case .close: hub.host.pointerExited()
     case nil: break
@@ -103,7 +95,7 @@ final class HoverController {
     timer = nil
     timerDeadline = deadline
     guard let deadline else { return }
-    let delay = max(0, deadline - clock.now())
+    let delay = max(0, deadline - clock.uptime())
     timer = Task { [weak self, clock] in
       do {
         try await clock.sleep(delay)

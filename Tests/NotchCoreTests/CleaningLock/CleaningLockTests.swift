@@ -42,8 +42,8 @@ final class CleaningLockFakeClock {
 
   var clock: CleaningLockClock {
     CleaningLockClock(
-      wallNow: { self.wall },
-      monotonicNow: { self.monotonicState.withLock { $0 } },
+      now: { self.wall },
+      uptime: { self.monotonicState.withLock { $0 } },
       sleep: { try await self.sleep($0) }
     )
   }

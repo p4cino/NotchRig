@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 enum BluetoothAccess: Hashable, Sendable {
   /// macOS will show a prompt when asked.
@@ -59,13 +60,4 @@ protocol PeripheralBatteryReader: AnyObject {
 }
 
 /// Time as the model sees it, replaceable in tests.
-struct BluetoothClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias BluetoothClock = NotchClock

@@ -1,6 +1,7 @@
 #if os(macOS)
   import AppKit
   import Foundation
+  import NotchPluginSDK
 
   extension FileConverterServices {
     static var system: FileConverterServices {

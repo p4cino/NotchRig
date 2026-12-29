@@ -1,15 +1,8 @@
 import Foundation
+import NotchPluginSDK
 
 /// Injectable clock for route-change debouncing so tests use a manual clock with zero sleeps.
-struct PerAppAudioClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), clock: .continuous) }
-  )
-}
+typealias PerAppAudioClock = NotchClock
 
 /// A cancellable event subscription. `cancel()` is synchronous and idempotent, and no callback runs
 /// after it returns.

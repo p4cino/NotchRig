@@ -1,18 +1,8 @@
 import Foundation
+import NotchPluginSDK
 
 /// The clock the model runs on, replaceable in tests.
-struct WeatherClock: Sendable {
-  var now: @MainActor @Sendable () -> Date
-  /// Throws `CancellationError` when the surrounding task is cancelled.
-  var sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  /// The continuous clock keeps counting while the Mac sleeps, so a refresh that came due during
-  /// sleep happens right after waking, and only if the view is visible then.
-  static let system = Self(
-    now: { Date() },
-    sleep: { try await Task.sleep(for: .seconds($0), tolerance: .seconds(5), clock: .continuous) }
-  )
-}
+typealias WeatherClock = NotchClock
 
 /// When data is due, and how long to wait after a failure. Pure, so it is tested without a clock.
 struct RefreshState: Sendable, Equatable {

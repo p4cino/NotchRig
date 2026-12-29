@@ -256,7 +256,7 @@ public final class LANShareModel {
     let clock = services.clock
     expiryTask = context.run { [weak self] in
       do {
-        try await clock.sleep(timeoutDuration)
+        try await clock.sleep(for: timeoutDuration)
       } catch {
         return
       }

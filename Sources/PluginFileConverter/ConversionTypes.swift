@@ -1,4 +1,5 @@
 import Foundation
+import NotchPluginSDK
 
 /// Describes errors raised during validation, planning, or offline conversion.
 public enum ConversionError: Error, LocalizedError, Equatable, Sendable {
@@ -186,25 +187,7 @@ public struct ConverterPreferences: Codable, Equatable, Sendable {
 }
 
 /// Injectable clock for deterministic auto-dismiss timers in tests.
-public struct ConverterClock: Sendable {
-  public let now: @MainActor @Sendable () -> Date
-  public let sleep: @MainActor @Sendable (TimeInterval) async throws -> Void
-
-  public init(
-    now: @escaping @MainActor @Sendable () -> Date,
-    sleep: @escaping @MainActor @Sendable (TimeInterval) async throws -> Void
-  ) {
-    self.now = now
-    self.sleep = sleep
-  }
-
-  public static let system = ConverterClock(
-    now: { Date() },
-    sleep: { seconds in
-      try await Task.sleep(for: .seconds(seconds))
-    }
-  )
-}
+public typealias ConverterClock = NotchClock
 
 /// Cross-platform byte count formatter used for notices and UI labels.
 public enum ByteSizeFormat {
