@@ -45,8 +45,17 @@ public enum VoiceDispatcherFactory {
           return .failed("Could not save note (\(error)).")
         }
       },
-      startTimer: { [weak hub] kind in
+      startTimer: { [weak hub] kind, durationMinutes in
         guard let hub else { return .unavailable(pluginName: TimersPlugin.manifest.name) }
+        if kind == .focus, let minutes = durationMinutes {
+          guard
+            let plugin = hub.plugins.activePlugin(TimersPlugin.manifest.id) as? TimersPlugin,
+            plugin.startFocus(durationMinutes: minutes)
+          else {
+            return .unavailable(pluginName: TimersPlugin.manifest.name)
+          }
+          return .performed
+        }
         let performed = hub.commands.perform(VoiceCommandRoutes.timer(kind))
         return performed ? .performed : .unavailable(pluginName: TimersPlugin.manifest.name)
       },

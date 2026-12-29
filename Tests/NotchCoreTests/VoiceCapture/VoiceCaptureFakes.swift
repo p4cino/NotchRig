@@ -355,6 +355,7 @@ final class VoiceCaptureDispatchRecorder {
   var tasks: [(title: String, scheduledOn: Date?)] = []
   var notes: [String] = []
   var timers: [VoiceTimerKind] = []
+  var timerDurations: [Int?] = []
   var bookmarkCalls = 0
   var keepAwakeActions: [VoiceKeepAwakeAction] = []
   var nextResult: VoiceDispatchResult = .performed
@@ -371,9 +372,12 @@ final class VoiceCaptureDispatchRecorder {
         if self.nextResult == .performed { self.notes.append(text) }
         return self.nextResult
       },
-      startTimer: { [weak self] kind in
+      startTimer: { [weak self] kind, durationMinutes in
         guard let self else { return .unavailable(pluginName: "Timers") }
-        if self.nextResult == .performed { self.timers.append(kind) }
+        if self.nextResult == .performed {
+          self.timers.append(kind)
+          self.timerDurations.append(durationMinutes)
+        }
         return self.nextResult
       },
       saveBookmark: { [weak self] in

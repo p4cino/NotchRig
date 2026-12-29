@@ -125,6 +125,17 @@ final class TimersModel {
     begin(Session(kind: .focus, countdown: Countdown(duration: duration, startingAt: time.now())))
   }
 
+  /// Starts a one-off focus countdown clamped to `TimersConfiguration.minutesRange` without
+  /// modifying `configuration.focusMinutes`.
+  func startFocus(durationMinutes: Int) {
+    let clamped = min(
+      max(durationMinutes, TimersConfiguration.minutesRange.lowerBound),
+      TimersConfiguration.minutesRange.upperBound
+    )
+    let duration = TimeInterval(clamped * 60)
+    begin(Session(kind: .focus, countdown: Countdown(duration: duration, startingAt: time.now())))
+  }
+
   func startPomodoro() {
     begin(pomodoroSession(.first))
   }

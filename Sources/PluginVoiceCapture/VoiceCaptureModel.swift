@@ -486,9 +486,15 @@ final class VoiceCaptureModel {
     case .timer:
       let kind = intent.timerKind ?? .focus
       let label = kind == .pomodoro ? "Pomodoro" : "Focus Timer"
+      let message =
+        if kind == .focus, let minutes = intent.timerDurationMinutes {
+          "Started Focus Timer (\(minutes) min)."
+        } else {
+          "Started \(label)."
+        }
       applyDispatchResult(
-        dispatcher.startTimer(kind),
-        successMessage: "Started \(label).",
+        dispatcher.startTimer(kind, intent.timerDurationMinutes),
+        successMessage: message,
         generation: expected
       )
     case .bookmark:

@@ -61,6 +61,8 @@ enum VoiceTextSanitizer {
 enum VoiceIntentDTOValidator {
   static let maxRawJSONBytes = 16 * 1024
   static let maxYearOffset = 10
+  /// Kept in sync with `TimersConfiguration.minutesRange` in `PluginTimers`.
+  static let timerMinutesRange = 1...180
 
   enum ValidationError: Error, Equatable {
     case payloadTooLarge
@@ -73,7 +75,8 @@ enum VoiceIntentDTOValidator {
   }
 
   private static let allowedKeys: Set<String> = [
-    "action", "title", "notes", "date", "endDate", "isAllDay", "timerKind", "keepAwakeAction",
+    "action", "title", "notes", "date", "endDate", "isAllDay", "timerKind", "timerDurationMinutes",
+    "keepAwakeAction",
   ]
 
   private struct RawDTO: Decodable {
@@ -84,7 +87,21 @@ enum VoiceIntentDTOValidator {
     let endDate: String?
     let isAllDay: Bool?
     let timerKind: String?
+    let timerDurationMinutes: Int?
     let keepAwakeAction: String?
+  }
+
+  /// Returns `nil` for non-timer intents, Pomodoro timers, or non-positive durations; otherwise
+  /// clamps to `timerMinutesRange`.
+  static func normalizedTimerDurationMinutes(
+    _ minutes: Int?,
+    kind: VoiceActionKind,
+    timerKind: VoiceTimerKind?
+  ) -> Int? {
+    guard kind == .timer, timerKind != .pomodoro, let minutes, minutes > 0 else {
+      return nil
+    }
+    return min(max(minutes, timerMinutesRange.lowerBound), timerMinutesRange.upperBound)
   }
 
   /// Extracts a JSON object from `response`, rejects any unknown key (including tampered
@@ -162,6 +179,11 @@ enum VoiceIntentDTOValidator {
     let resolvedTimerKind =
       kind == .timer
       ? (dto.timerKind.flatMap { VoiceTimerKind(rawValue: $0.lowercased()) } ?? .focus) : nil
+    let resolvedTimerDurationMinutes = Self.normalizedTimerDurationMinutes(
+      dto.timerDurationMinutes,
+      kind: kind,
+      timerKind: resolvedTimerKind
+    )
     let resolvedKeepAwakeAction =
       kind == .keepAwake ? (dto.keepAwakeAction.flatMap(parseKeepAwakeAction) ?? .toggle) : nil
 
@@ -203,6 +225,7 @@ enum VoiceIntentDTOValidator {
       endDate: resolvedEndDate,
       isAllDay: dto.isAllDay ?? false,
       timerKind: resolvedTimerKind,
+      timerDurationMinutes: resolvedTimerDurationMinutes,
       keepAwakeAction: resolvedKeepAwakeAction,
       language: language,
       rawTranscript: VoiceTextSanitizer.cleanField(

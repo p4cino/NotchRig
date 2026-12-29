@@ -196,6 +196,10 @@ public struct RuleBasedVoiceIntentParser: VoiceIntentParser, Sendable {
     language: VoiceLanguage
   ) -> VoiceIntent? {
     let isPomodoro = folded.contains("pomodoro")
+    let parsedDuration = isPomodoro ? nil : extractTimerDurationMinutes(from: folded)
+    let isSetDurationTimer =
+      folded.range(of: #"\bset\s+(?:a\s+)?.+\s+timer\b"#, options: .regularExpression) != nil
+    let hasTimerDurationSuffix = folded.hasSuffix(" timer") && parsedDuration != nil
     let isTimer =
       isPomodoro
       || folded.contains("focus timer")
@@ -206,13 +210,21 @@ public struct RuleBasedVoiceIntentParser: VoiceIntentParser, Sendable {
       || folded.contains("odliczanie")
       || folded.contains("start timer")
       || folded.contains("wlacz timer")
+      || folded.contains("ustaw timer")
       || folded.hasPrefix("timer")
       || folded.contains("set a timer")
       || folded.contains("set timer")
+      || isSetDurationTimer
+      || hasTimerDurationSuffix
 
     guard isTimer else { return nil }
 
     let kind: VoiceTimerKind = isPomodoro ? .pomodoro : .focus
+    let durationMinutes = VoiceIntentDTOValidator.normalizedTimerDurationMinutes(
+      parsedDuration,
+      kind: .timer,
+      timerKind: kind
+    )
     let title: String
     switch (kind, language) {
     case (.pomodoro, .polish): title = "Uruchom Pomodoro"
@@ -225,10 +237,88 @@ public struct RuleBasedVoiceIntentParser: VoiceIntentParser, Sendable {
       kind: .timer,
       title: title,
       timerKind: kind,
+      timerDurationMinutes: durationMinutes,
       language: language,
       rawTranscript: cleaned,
       source: .ruleBased
     )
+  }
+
+  private static func extractTimerDurationMinutes(from folded: String) -> Int? {
+    // 1. Combined hours + minutes (e.g. "1h 30m", "1 hour and 15 minutes", "1 godzina 30 minut").
+    if let groups = firstMatchGroups(
+      in: folded,
+      pattern:
+        #"(\d+(?:[.,]\d+)?)\s*(?:godzin[aye]?|godz\.?|hours?|hrs?|h)\s*(?:(?:i|and)\s+)?(\d+)\s*(?:minut(?:es?|y|a|e)?|mins?|m)\b"#
+    ),
+      groups.count == 2,
+      let hours = Double(groups[0].replacingOccurrences(of: ",", with: ".")),
+      let minutes = Int(groups[1])
+    {
+      let total = Int((hours * 60).rounded()) + minutes
+      return total > 0 ? total : nil
+    }
+
+    // 2. Word-form fractions and single hour.
+    if folded.range(
+      of: #"\b(?:pol\s+godzin[aye]?|half\s+(?:an\s+)?hour)\b"#,
+      options: .regularExpression
+    ) != nil {
+      return 30
+    }
+    if folded.range(
+      of: #"\b(?:kwadrans|quarter\s+(?:of\s+an\s+)?hour)\b"#,
+      options: .regularExpression
+    ) != nil {
+      return 15
+    }
+
+    // 3. Fractional or integer hours (e.g. "1,5 godziny", "1.5 hours", "1 godzina", "2h").
+    if let groups = firstMatchGroups(
+      in: folded,
+      pattern: #"(\d+(?:[.,]\d+)?)\s*(?:godzin[aye]?|godz\.?|hours?|hrs?|h)\b"#
+    ),
+      groups.count == 1,
+      let hours = Double(groups[0].replacingOccurrences(of: ",", with: "."))
+    {
+      let total = Int((hours * 60).rounded())
+      return total > 0 ? total : nil
+    }
+
+    if folded.range(
+      of: #"\b(?:an|one|jedna)\s+(?:hour|godzin[aye]?)\b"#,
+      options: .regularExpression
+    ) != nil {
+      return 60
+    }
+
+    // 4. Minutes (e.g. "15 minut", "10 min", "45 minute", "20 minutes").
+    if let groups = firstMatchGroups(
+      in: folded,
+      pattern: #"(\d+)\s*(?:minut(?:es?|y|a|e)?|mins?|m)\b"#
+    ),
+      groups.count == 1,
+      let minutes = Int(groups[0])
+    {
+      return minutes > 0 ? minutes : nil
+    }
+
+    return nil
+  }
+
+  private static func firstMatchGroups(in text: String, pattern: String) -> [String]? {
+    guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+    let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
+    guard let match = regex.firstMatch(in: text, range: fullRange) else { return nil }
+    var groups: [String] = []
+    for index in 1..<match.numberOfRanges {
+      let nsRange = match.range(at: index)
+      guard nsRange.location != NSNotFound, let range = Range(nsRange, in: text) else {
+        return nil
+      }
+      groups.append(String(text[range]))
+    }
+    return groups
   }
 
   private static func matchCalendarEvent(
