@@ -4,6 +4,11 @@ import Testing
 
 @testable import NotchCore
 
+#if os(macOS)
+  import AppKit
+  import SwiftUI
+#endif
+
 @MainActor
 struct NotchHostTests {
   private let store: InMemoryStore
@@ -340,3 +345,132 @@ struct SwipeRecognizerTests {
     #expect(recognizer.move(deltaX: 45, deltaY: 60) == nil)
   }
 }
+
+#if os(macOS)
+  @MainActor
+  struct NotchTabBarScrollDriftTests {
+    private protocol TabSpec {
+      static var id: String { get }
+      static var name: String { get }
+    }
+
+    private enum T0: TabSpec {
+      static let id = "test.tab.0"
+      static let name = "Notifications"
+    }
+    private enum T1: TabSpec {
+      static let id = "test.tab.1"
+      static let name = "Launcher"
+    }
+    private enum T2: TabSpec {
+      static let id = "test.tab.2"
+      static let name = "Meeting"
+    }
+    private enum T3: TabSpec {
+      static let id = "test.tab.3"
+      static let name = "Slack"
+    }
+    private enum T4: TabSpec {
+      static let id = "test.tab.4"
+      static let name = "Music"
+    }
+    private enum T5: TabSpec {
+      static let id = "test.tab.5"
+      static let name = "Lyrics"
+    }
+    private enum T6: TabSpec {
+      static let id = "test.tab.6"
+      static let name = "Output"
+    }
+    private enum T7: TabSpec {
+      static let id = "test.tab.7"
+      static let name = "Waveform"
+    }
+    private enum T8: TabSpec {
+      static let id = "test.tab.8"
+      static let name = "Mixer"
+    }
+    private enum T9: TabSpec {
+      static let id = "test.tab.9"
+      static let name = "Timers"
+    }
+    private enum T10: TabSpec {
+      static let id = "test.tab.10"
+      static let name = "Calendar"
+    }
+
+    @MainActor
+    private final class StubTabPlugin<Spec: TabSpec>: NotchPlugin {
+      static var manifest: PluginManifest {
+        PluginManifest(
+          id: PluginID(Spec.id), name: Spec.name, summary: "",
+          category: .productivity, systemImage: "square", isEnabledByDefault: true)
+      }
+      func start(context: PluginContext) throws {}
+      func stop() {}
+    }
+
+    @Test(arguments: [T0.id, T10.id])
+    func expandingNotchDoesNotDriftTabBarScrollOffset(selectedID: String) throws {
+      let hub = NotchHub(store: InMemoryStore())
+      hub.settings.values.theme = .classicBlack
+      hub.host.displays = [.external]
+      hub.host.pointer = CGPoint(x: -100, y: 500)
+
+      try hub.plugins.register(StubTabPlugin<T0>.self) { StubTabPlugin<T0>() }
+      try hub.plugins.register(StubTabPlugin<T1>.self) { StubTabPlugin<T1>() }
+      try hub.plugins.register(StubTabPlugin<T2>.self) { StubTabPlugin<T2>() }
+      try hub.plugins.register(StubTabPlugin<T3>.self) { StubTabPlugin<T3>() }
+      try hub.plugins.register(StubTabPlugin<T4>.self) { StubTabPlugin<T4>() }
+      try hub.plugins.register(StubTabPlugin<T5>.self) { StubTabPlugin<T5>() }
+      try hub.plugins.register(StubTabPlugin<T6>.self) { StubTabPlugin<T6>() }
+      try hub.plugins.register(StubTabPlugin<T7>.self) { StubTabPlugin<T7>() }
+      try hub.plugins.register(StubTabPlugin<T8>.self) { StubTabPlugin<T8>() }
+      try hub.plugins.register(StubTabPlugin<T9>.self) { StubTabPlugin<T9>() }
+      try hub.plugins.register(StubTabPlugin<T10>.self) { StubTabPlugin<T10>() }
+      hub.host.selectedPlugin = PluginID(selectedID)
+
+      let canvas = try #require(hub.presentation?.canvas)
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: canvas.size),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false)
+      window.isReleasedWhenClosed = false
+      defer { window.close() }
+      let hosting = NSHostingView(rootView: NotchHostView(hub: hub))
+      hosting.sizingOptions = []
+      hosting.safeAreaRegions = []
+      window.contentView = hosting
+      window.orderBack(nil)
+
+      RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+      hub.host.expand()
+      RunLoop.main.run(until: Date().addingTimeInterval(0.75))
+
+      let scrollView = try #require(Self.findHorizontalScrollView(in: hosting))
+      let docWidth = try #require(scrollView.documentView?.frame.width)
+      let expectedOffsetX =
+        selectedID == T0.id ? 0 : docWidth - scrollView.contentView.bounds.width
+      let finalOffsetX = scrollView.contentView.bounds.origin.x
+      #expect(
+        abs(finalOffsetX - expectedOffsetX) < 0.01,
+        "expected tab bar at \(expectedOffsetX), got \(finalOffsetX)")
+    }
+
+    private static func findHorizontalScrollView(in view: NSView) -> NSScrollView? {
+      if let scrollView = view as? NSScrollView,
+        let docWidth = scrollView.documentView?.frame.width,
+        docWidth > scrollView.contentView.bounds.width
+      {
+        return scrollView
+      }
+      for subview in view.subviews {
+        if let found = findHorizontalScrollView(in: subview) {
+          return found
+        }
+      }
+      return nil
+    }
+  }
+#endif

@@ -128,9 +128,11 @@
       if reduceMotion {
         return .opacity
       }
+      // Avoid scaling AppKit-backed ScrollViews: macOS pixel-aligns clipBounds in the scaled
+      // coordinate space each frame, accumulating horizontal scroll drift in PluginTabBar and
+      // ActivityRow during expand/collapse.
       return .asymmetric(
         insertion: .opacity
-          .combined(with: .scale(scale: 0.92, anchor: .top))
           .combined(
             with: .modifier(
               active: BlurTransitionModifier(radius: 6),
@@ -139,7 +141,6 @@
           )
           .animation(.spring(response: 0.34, dampingFraction: 0.82)),
         removal: .opacity
-          .combined(with: .scale(scale: 0.96, anchor: .top))
           .animation(.easeOut(duration: 0.12)))
     }
   }
