@@ -4,10 +4,10 @@ import Testing
 
 @Suite("NotchPluginSDKVersion")
 struct ExternalPluginSDKVersionTests {
-  @Test("Current SDK version is 1.1.0")
+  @Test("Current SDK version is 1.2.0")
   func currentVersion() {
-    #expect(NotchPluginSDKVersion.current == NotchPluginSDKVersion(major: 1, minor: 1, patch: 0))
-    #expect(NotchPluginSDKVersion.current.description == "1.1.0")
+    #expect(NotchPluginSDKVersion.current == NotchPluginSDKVersion(major: 1, minor: 2, patch: 0))
+    #expect(NotchPluginSDKVersion.current.description == "1.2.0")
   }
 
   @Test(
@@ -56,6 +56,7 @@ struct ExternalPluginSDKVersionTests {
     let v100 = NotchPluginSDKVersion(major: 1, minor: 0, patch: 0)
     let v110 = NotchPluginSDKVersion(major: 1, minor: 1, patch: 0)
     let v120 = NotchPluginSDKVersion(major: 1, minor: 2, patch: 0)
+    let v130 = NotchPluginSDKVersion(major: 1, minor: 3, patch: 0)
     let v200 = NotchPluginSDKVersion(major: 2, minor: 0, patch: 0)
 
     #expect(v100.isCompatible(with: v100))
@@ -63,6 +64,9 @@ struct ExternalPluginSDKVersionTests {
     #expect(v110.isCompatible(with: v110))
     #expect(v120.isCompatible(with: v100))
     #expect(v120.isCompatible(with: v110))
+    #expect(v120.isCompatible(with: v120))
+    #expect(!v120.isCompatible(with: v130))
+    #expect(!v120.isCompatible(with: v200))
     #expect(!v110.isCompatible(with: v120))
     #expect(!v110.isCompatible(with: v200))
     #expect(!v100.isCompatible(with: v200))

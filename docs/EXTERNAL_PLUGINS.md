@@ -26,7 +26,7 @@ Core types:
 - **`FileDropReceiver` / `FileDropOffer`**: Optional drag-and-drop capability for in-process
   plugins (including `requiresChooser` for irreversible or network-egress actions).
 - **`KeyValueStore`**: Minimal persistence protocol for small non-secret preferences.
-- **`NotchPluginSDKVersion`**: Semantic versioning value (`current == 1.1.0`), strict parser, and
+- **`NotchPluginSDKVersion`**: Semantic versioning value (`current == 1.2.0`), strict parser, and
   compatibility check.
 
 ---
@@ -130,18 +130,34 @@ bytes). `stderr` is drained and discarded so verbose diagnostics never stall the
 | Start | `{"type":"start"}` |
 | Stop | `{"type":"stop"}` |
 | Perform command | `{"type":"performCommand","key":"ping"}` |
+| Update setting (`1.2.0+`) | `{"type":"updateSetting","key":"showProgress","value":true}` |
 
 ### Plugin → Host Messages
 
 | Message | JSON |
 | --- | --- |
-| Handshake | `{"type":"ready","sdkVersion":"1.0.0"}` |
+| Handshake | `{"type":"ready","sdkVersion":"1.2.0"}` |
 | Publish activity | `{"type":"publishActivity","id":"status","title":"Sample","contentText":"Ready","systemImage":"sparkles","priority":1}` |
 | Clear activity | `{"type":"clearActivity","id":"status"}` |
 | Register commands | `{"type":"registerCommands","commands":[{"key":"ping","title":"Ping","keywords":["sample"],"systemImage":"sparkles"}]}` |
 | Clear commands | `{"type":"clearCommands"}` |
-| Expanded card | `{"type":"setExpandedText","title":"Sample Plugin","body":"Line 1\nLine 2"}` |
+| Expanded text (`1.0.0+`) | `{"type":"setExpandedText","title":"Sample Plugin","body":"Line 1\nLine 2"}` |
+| Expanded card (`1.2.0+`) | `{"type":"setExpandedCard","title":"Sample Plugin","subtitle":"Ready","body":"Details","rows":[{"label":"Count","value":"1","systemImage":"number"}],"progress":{"label":"Progress","value":0.5,"detail":"50%"},"actions":[{"title":"Increment","commandKey":"ping","systemImage":"plus","style":"prominent"}]}` |
+| Register settings (`1.2.0+`) | `{"type":"registerSettings","fields":[{"key":"showProgress","title":"Show progress","summary":"Display bar","kind":{"type":"toggle","defaultValue":true}}]}` |
 | Log | `{"type":"log","level":"info","message":"Hello"}` |
+
+Plugins targeting `1.0.0` or `1.1.0` continue to run unchanged on a `1.2.0` host: `setExpandedText`
+remains fully supported alongside the richer declarative `setExpandedCard`, and `registerSettings`
+is optional. When a plugin sends `registerSettings`, the host validates the schema, restores any
+persisted values from `KeyValueStore` (under `external.<pluginID>.setting.<key>`), falls back to
+each field's default, and immediately pushes `updateSetting` frames for each field. Supported
+`SettingFieldKind` values are:
+
+- `toggle`: `{"type":"toggle","defaultValue":true}`
+- `text`: `{"type":"text","defaultValue":"","placeholder":"Optional"}`
+- `choice`: `{"type":"choice","options":["Compact","Detailed"],"defaultValue":"Compact"}`
+
+`updateSetting` encodes `value` as a JSON boolean, finite number, or string.
 
 `priority` maps to `LiveActivityPriority.rawValue`: `0` (`ambient`), `1` (`standard`), `2`
 (`timeSensitive`). Values above `2` (such as `3` / `critical`) are clamped to `timeSensitive` so
@@ -155,10 +171,17 @@ external plugins cannot bypass macOS Focus filters.
 | Concurrent Live Activities per plugin | 16 |
 | Commands per plugin (`registerCommands`) | 64 (unique `key` required) |
 | Keywords per command (`maxKeywordsPerCommand`) | 16 |
-| Identifier / command key (`maxIdentifierLength`) | 128 chars |
-| Title (`maxTitleLength`) | 80 chars |
-| Activity `contentText` (`maxContentTextLength`) | 120 chars |
+| Identifier / command / setting key (`maxIdentifierLength`) | 128 chars |
+| Title / row label / action title (`maxTitleLength`) | 80 chars |
+| Activity `contentText` / card subtitle / row value / progress detail (`maxContentTextLength`) | 120 chars |
 | Expanded card body (`maxExpandedBodyLength`) | 4096 chars (rendered in a scrollable card) |
+| Declarative card rows (`maxCardRows`) | 16 |
+| Declarative card actions (`maxCardActions`) | 8 |
+| Declarative setting fields (`maxSettingsFields`) | 16 (unique `key` required) |
+| Choice setting options (`maxChoiceOptions`) | 16 (non-empty, unique, default must match) |
+| Setting string value (`maxSettingStringLength`) | 1024 chars |
+| Setting placeholder (`maxSettingPlaceholderLength`) | 120 chars |
+| Setting summary (`maxSettingSummaryLength`) | 240 chars |
 | Log message (`maxLogMessageLength`) | 1024 chars |
 | Stdout event rate | 500 lines/second (bounded FIFO queue of 256 events) |
 

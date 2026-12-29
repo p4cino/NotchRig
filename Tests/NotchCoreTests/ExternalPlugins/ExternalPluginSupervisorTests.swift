@@ -65,6 +65,7 @@ struct ExternalPluginSupervisorTests {
   private struct Harness {
     let folder: TemporaryFolder
     let pluginsURL: URL
+    let store: InMemoryStore
     let hub: NotchHub
     let processHost: FakeProcessHost
     let supervisor: ExternalPluginSupervisor
@@ -114,7 +115,8 @@ struct ExternalPluginSupervisorTests {
       processHost: processHost,
       activities: hub.activities,
       commands: hub.commands,
-      currentSDKVersion: NotchPluginSDKVersion(major: 1, minor: 0, patch: 0),
+      store: store,
+      currentSDKVersion: NotchPluginSDKVersion(major: 1, minor: 2, patch: 0),
       handshakeTimeout: .seconds(5),
       sleep: sleep,
       reservedIDsProvider: { reservedIDs }
@@ -122,6 +124,7 @@ struct ExternalPluginSupervisorTests {
     return Harness(
       folder: folder,
       pluginsURL: pluginsURL,
+      store: store,
       hub: hub,
       processHost: processHost,
       supervisor: supervisor,
@@ -348,5 +351,131 @@ struct ExternalPluginSupervisorTests {
       !harness.supervisor.trustAndEnable(PluginID("com.notchhub.timers"), expectedSHA256: staleHash)
     )
     #expect(harness.processHost.launched.isEmpty)
+  }
+
+  @Test("Declarative settings persist across stop/restart and re-sync on registerSettings")
+  func settingsPersistAndResync() throws {
+    let harness = try makeHarness()
+    try writeBundle(in: harness.folder)
+    harness.supervisor.rescan()
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
+
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
+    let firstProc = try #require(harness.processHost.launched.first?.process)
+    try firstProc.emitJSON(.ready(sdkVersion: "1.2.0"))
+
+    let schema: [ExternalPluginMessage.SettingFieldPayload] = [
+      .init(key: "showBar", title: "Show Bar", kind: .toggle(defaultValue: true)),
+      .init(key: "label", title: "Label", kind: .text(defaultValue: "Hi", placeholder: nil)),
+      .init(key: "mode", title: "Mode", kind: .choice(options: ["A", "B"], defaultValue: "A")),
+    ]
+    try firstProc.emitJSON(.registerSettings(schema))
+
+    #expect(harness.supervisor.settingsSchema(for: id) == schema)
+    #expect(harness.supervisor.settingValue(forKey: "showBar", pluginID: id) == .bool(true))
+    #expect(harness.supervisor.settingValue(forKey: "label", pluginID: id) == .string("Hi"))
+    #expect(harness.supervisor.settingValue(forKey: "mode", pluginID: id) == .string("A"))
+    #expect(
+      firstProc.sentMessages.contains(.updateSetting(key: "showBar", value: .bool(true))))
+    #expect(
+      firstProc.sentMessages.contains(.updateSetting(key: "label", value: .string("Hi"))))
+    #expect(
+      firstProc.sentMessages.contains(.updateSetting(key: "mode", value: .string("A"))))
+
+    // Updating values persists them and forwards to the plugin.
+    harness.supervisor.setSettingValue(.bool(false), forKey: "showBar", pluginID: id)
+    harness.supervisor.setSettingValue(.string("Custom"), forKey: "label", pluginID: id)
+    harness.supervisor.setSettingValue(.string("B"), forKey: "mode", pluginID: id)
+
+    // Unknown key, type mismatch, and invalid choice option are rejected.
+    harness.supervisor.setSettingValue(.bool(true), forKey: "unknown", pluginID: id)
+    harness.supervisor.setSettingValue(.number(42), forKey: "showBar", pluginID: id)
+    harness.supervisor.setSettingValue(.string("Z"), forKey: "mode", pluginID: id)
+    #expect(harness.supervisor.settingValue(forKey: "unknown", pluginID: id) == nil)
+    #expect(harness.supervisor.settingValue(forKey: "showBar", pluginID: id) == .bool(false))
+    #expect(harness.supervisor.settingValue(forKey: "mode", pluginID: id) == .string("B"))
+    #expect(
+      harness.store.value(
+        ExternalPluginSettingValue.self, forKey: "external.\(id.rawValue).setting.label")
+        == .string("Custom"))
+
+    // Stopping clears in-memory schema & values, but preserves persisted values.
+    harness.supervisor.stop(plugin: id)
+    #expect(harness.supervisor.settingsSchema(for: id).isEmpty)
+    #expect(harness.supervisor.settingValue(forKey: "label", pluginID: id) == nil)
+    #expect(
+      harness.store.value(
+        ExternalPluginSettingValue.self, forKey: "external.\(id.rawValue).setting.label")
+        == .string("Custom"))
+
+    // Re-enabling and re-registering settings pushes persisted values back to the new process.
+    #expect(harness.supervisor.setEnabled(true, for: id))
+    let secondProc = try #require(harness.processHost.launched.last?.process)
+    try secondProc.emitJSON(.ready(sdkVersion: "1.2.0"))
+    try secondProc.emitJSON(.registerSettings(schema))
+
+    #expect(harness.supervisor.settingValue(forKey: "showBar", pluginID: id) == .bool(false))
+    #expect(harness.supervisor.settingValue(forKey: "label", pluginID: id) == .string("Custom"))
+    #expect(harness.supervisor.settingValue(forKey: "mode", pluginID: id) == .string("B"))
+    #expect(
+      secondProc.sentMessages.contains(.updateSetting(key: "showBar", value: .bool(false))))
+    #expect(
+      secondProc.sentMessages.contains(.updateSetting(key: "label", value: .string("Custom"))))
+    #expect(
+      secondProc.sentMessages.contains(.updateSetting(key: "mode", value: .string("B"))))
+  }
+
+  @Test("setExpandedCard stores full payload and performCommand dispatches card actions")
+  func expandedCardAndPerformCommand() throws {
+    let harness = try makeHarness()
+    try writeBundle(in: harness.folder)
+    harness.supervisor.rescan()
+    let plugin = try #require(harness.supervisor.discovered.first)
+    let id = plugin.id
+
+    // Stopped plugin refuses performCommand.
+    #expect(!harness.supervisor.performCommand(key: "retry", for: id))
+
+    #expect(harness.supervisor.trustAndEnable(id, expectedSHA256: plugin.executableSHA256))
+    let proc = try #require(harness.processHost.launched.first?.process)
+    // Pre-handshake refuses performCommand.
+    #expect(!harness.supervisor.performCommand(key: "retry", for: id))
+
+    try proc.emitJSON(.ready(sdkVersion: "1.2.0"))
+    try proc.emitJSON(
+      .setExpandedCard(
+        .init(
+          title: "Deploy",
+          subtitle: "prod",
+          body: "Rolling out",
+          rows: [.init(label: "Region", value: "eu-central-1", systemImage: "globe")],
+          progress: .init(label: "Progress", value: 0.5, detail: "50%"),
+          actions: [
+            .init(
+              title: "Retry", commandKey: "retry", systemImage: "arrow.clockwise", style: .prominent
+            )
+          ]
+        )))
+
+    let card = try #require(harness.supervisor.expandedCard(for: id))
+    #expect(card.title == "Deploy")
+    #expect(card.subtitle == "prod")
+    #expect(card.body == "Rolling out")
+    #expect(card.rows == [.init(label: "Region", value: "eu-central-1", systemImage: "globe")])
+    #expect(card.progress == .init(label: "Progress", value: 0.5, detail: "50%"))
+    #expect(
+      card.actions == [
+        .init(
+          title: "Retry", commandKey: "retry", systemImage: "arrow.clockwise", style: .prominent)
+      ])
+
+    #expect(harness.supervisor.performCommand(key: "retry", for: id))
+    #expect(proc.sentMessages.last == .performCommand(key: "retry"))
+
+    // Backward-compatible `setExpandedText` replaces the card cleanly with empty extras.
+    try proc.emitJSON(.setExpandedText(title: "Legacy", body: "Text only"))
+    let legacy = try #require(harness.supervisor.expandedCard(for: id))
+    #expect(legacy == ExternalPluginSupervisor.ExpandedCard(title: "Legacy", body: "Text only"))
   }
 }

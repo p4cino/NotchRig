@@ -53,11 +53,26 @@ public final class ExternalPluginSupervisor {
 
   public struct ExpandedCard: Equatable, Sendable {
     public let title: String
+    public let subtitle: String?
     public let body: String
+    public let rows: [ExternalPluginMessage.CardRow]
+    public let progress: ExternalPluginMessage.CardProgress?
+    public let actions: [ExternalPluginMessage.CardAction]
 
-    public init(title: String, body: String) {
+    public init(
+      title: String,
+      body: String,
+      subtitle: String? = nil,
+      rows: [ExternalPluginMessage.CardRow] = [],
+      progress: ExternalPluginMessage.CardProgress? = nil,
+      actions: [ExternalPluginMessage.CardAction] = []
+    ) {
       self.title = title
+      self.subtitle = subtitle
       self.body = body
+      self.rows = rows
+      self.progress = progress
+      self.actions = actions
     }
   }
 
@@ -90,6 +105,11 @@ public final class ExternalPluginSupervisor {
   public private(set) var runtimeStates: [PluginID: RuntimeState] = [:]
   /// Latest expanded card content reported by running external plugins.
   public private(set) var expandedCards: [PluginID: ExpandedCard] = [:]
+  /// Declarative settings schemas registered by running external plugins (SDK `1.2.0+`).
+  public private(set) var settingsSchemas: [PluginID: [ExternalPluginMessage.SettingFieldPayload]] =
+    [:]
+  /// Resolved setting values for running external plugins (SDK `1.2.0+`).
+  public private(set) var settingValues: [PluginID: [String: ExternalPluginSettingValue]] = [:]
   /// Latest trust-approval error (for example, when a binary changed while a confirmation dialog
   /// was open).
   public private(set) var lastTrustError: String?
@@ -98,6 +118,7 @@ public final class ExternalPluginSupervisor {
   @ObservationIgnored private let processHost: any ExternalPluginProcessHost
   @ObservationIgnored private let activities: LiveActivityCoordinator
   @ObservationIgnored private let commands: CommandPaletteRegistry
+  @ObservationIgnored private let store: (any KeyValueStore)?
   @ObservationIgnored private let currentSDKVersion: NotchPluginSDKVersion
   @ObservationIgnored private let handshakeTimeout: Duration
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
@@ -133,6 +154,7 @@ public final class ExternalPluginSupervisor {
     processHost: any ExternalPluginProcessHost,
     activities: LiveActivityCoordinator,
     commands: CommandPaletteRegistry,
+    store: (any KeyValueStore)? = nil,
     currentSDKVersion: NotchPluginSDKVersion = .current,
     handshakeTimeout: Duration = .seconds(5),
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -145,6 +167,7 @@ public final class ExternalPluginSupervisor {
     self.processHost = processHost
     self.activities = activities
     self.commands = commands
+    self.store = store
     self.currentSDKVersion = currentSDKVersion
     self.handshakeTimeout = handshakeTimeout
     self.sleep = sleep
@@ -180,6 +203,66 @@ public final class ExternalPluginSupervisor {
   public func expandedCard(for pluginID: PluginID) -> ExpandedCard? {
     guard runtimeStates[pluginID] == .running else { return nil }
     return expandedCards[pluginID]
+  }
+
+  /// Dispatches a command action directly to a running, handshaken external plugin process.
+  @discardableResult
+  public func performCommand(key: String, for id: PluginID) -> Bool {
+    guard
+      !reservedIDsProvider().contains(id),
+      let session = sessions[id],
+      session.didCompleteHandshake,
+      !key.isEmpty,
+      key.count <= ExternalPluginWireCodec.maxIdentifierLength
+    else {
+      return false
+    }
+    return session.process.send(.performCommand(key: key))
+  }
+
+  /// Returns the declarative settings schema registered by a running external plugin.
+  public func settingsSchema(
+    for pluginID: PluginID
+  ) -> [ExternalPluginMessage.SettingFieldPayload] {
+    settingsSchemas[pluginID] ?? []
+  }
+
+  /// Returns the current value for a registered external plugin setting.
+  public func settingValue(
+    forKey key: String,
+    pluginID: PluginID
+  ) -> ExternalPluginSettingValue? {
+    settingValues[pluginID]?[key]
+  }
+
+  /// Validates `value` against the plugin's registered settings schema, persists it when a store
+  /// is configured, updates in-memory state, and pushes `.updateSetting` to the running process.
+  public func setSettingValue(
+    _ value: ExternalPluginSettingValue,
+    forKey key: String,
+    pluginID: PluginID
+  ) {
+    guard !reservedIDsProvider().contains(pluginID) else { return }
+    guard let field = settingsSchemas[pluginID]?.first(where: { $0.key == key }) else { return }
+    let normalized: ExternalPluginSettingValue =
+      switch (field.kind, value) {
+      case (.toggle, .bool(let flag)):
+        .bool(flag)
+      case (.text, .string(let raw)):
+        .string(ExternalPluginManifest.stripControlCharacters(from: raw))
+      case (.choice, .string(let raw)):
+        .string(raw)
+      default:
+        value
+      }
+    guard Self.isValidValue(normalized, for: field) else { return }
+
+    let storageKey = Self.settingStorageKey(pluginID: pluginID, key: key)
+    try? store?.setValue(normalized, forKey: storageKey)
+    settingValues[pluginID, default: [:]][key] = normalized
+    if let session = sessions[pluginID], session.didCompleteHandshake {
+      _ = session.process.send(.updateSetting(key: key, value: normalized))
+    }
   }
 
   /// Rescans `pluginsDirectory`, invalidates trust for any modified binary, and stops any running
@@ -547,8 +630,70 @@ public final class ExternalPluginSupervisor {
     case .setExpandedText(let title, let body):
       expandedCards[id] = ExpandedCard(title: title, body: body)
 
+    case .setExpandedCard(let payload):
+      expandedCards[id] = ExpandedCard(
+        title: payload.title,
+        body: payload.body ?? "",
+        subtitle: payload.subtitle,
+        rows: payload.rows,
+        progress: payload.progress,
+        actions: payload.actions
+      )
+
+    case .registerSettings(let fields):
+      guard !reservedIDsProvider().contains(id) else { return }
+      settingsSchemas[id] = fields
+      var resolved: [String: ExternalPluginSettingValue] = [:]
+      resolved.reserveCapacity(fields.count)
+      for field in fields {
+        let storageKey = Self.settingStorageKey(pluginID: id, key: field.key)
+        let persisted = store?.value(ExternalPluginSettingValue.self, forKey: storageKey)
+        let value: ExternalPluginSettingValue
+        if let persisted, Self.isValidValue(persisted, for: field) {
+          value = persisted
+        } else {
+          value = Self.defaultValue(for: field)
+        }
+        resolved[field.key] = value
+        _ = session.process.send(.updateSetting(key: field.key, value: value))
+      }
+      settingValues[id] = resolved
+
     case .log(let level, let text):
       onLog?(id, level, text)
+    }
+  }
+
+  private static func settingStorageKey(pluginID: PluginID, key: String) -> String {
+    "external.\(pluginID.rawValue).setting.\(key)"
+  }
+
+  private static func defaultValue(
+    for field: ExternalPluginMessage.SettingFieldPayload
+  ) -> ExternalPluginSettingValue {
+    switch field.kind {
+    case .toggle(let defaultValue):
+      .bool(defaultValue)
+    case .text(let defaultValue, _):
+      .string(defaultValue)
+    case .choice(_, let defaultValue):
+      .string(defaultValue)
+    }
+  }
+
+  private static func isValidValue(
+    _ value: ExternalPluginSettingValue,
+    for field: ExternalPluginMessage.SettingFieldPayload
+  ) -> Bool {
+    switch (field.kind, value) {
+    case (.toggle, .bool):
+      true
+    case (.text, .string(let text)):
+      text.count <= ExternalPluginWireCodec.maxSettingStringLength
+    case (.choice(let options, _), .string(let selected)):
+      options.contains(selected)
+    default:
+      false
     }
   }
 
@@ -565,6 +710,8 @@ public final class ExternalPluginSupervisor {
   private func clearContributions(for id: PluginID) {
     publishedActivityKeys[id] = nil
     expandedCards[id] = nil
+    settingsSchemas[id] = nil
+    settingValues[id] = nil
     guard !reservedIDsProvider().contains(id) else { return }
     commands.removeAll(from: id)
     activities.endAll(from: id)

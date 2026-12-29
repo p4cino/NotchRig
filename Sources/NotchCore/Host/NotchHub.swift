@@ -87,6 +87,7 @@ public final class NotchHub {
       processHost: externalPluginProcessHost ?? UnavailableExternalPluginProcessHost(),
       activities: activities,
       commands: commands,
+      store: store,
       reservedIDsProvider: { Set(registry.entries.map(\.id)) }
     )
     self.launchAtLogin = LaunchAtLoginController(service: launchAtLogin)

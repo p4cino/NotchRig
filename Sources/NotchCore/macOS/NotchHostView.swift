@@ -333,21 +333,12 @@
         if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
           view.id(tab.id)
         } else if let card = hub.externalPlugins.expandedCard(for: entry.id) {
-          VStack(alignment: .leading, spacing: 6) {
-            Text(card.title)
-              .font(.headline)
-              .lineLimit(1)
-            if !card.body.isEmpty {
-              ScrollView(.vertical) {
-                Text(card.body)
-                  .font(.callout)
-                  .foregroundStyle(.secondary)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-              }
+          ExternalPluginExpandedCardView(
+            card: card,
+            performAction: { key in
+              _ = hub.externalPlugins.performCommand(key: key, for: entry.id)
             }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .notchCard()
+          )
           .id(tab.id)
         } else {
           Text(entry.manifest.summary)
@@ -370,6 +361,138 @@
           description: Text(NotchStrings.string("Turn plugins on in Settings › Plugins."))
         )
       }
+    }
+  }
+
+  private struct ExternalPluginExpandedCardView: View {
+    let card: ExternalPluginSupervisor.ExpandedCard
+    let performAction: (String) -> Void
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(card.title)
+            .font(.headline)
+            .lineLimit(1)
+          if let subtitle = card.subtitle {
+            Text(subtitle)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+              .lineLimit(1)
+          }
+        }
+
+        if let progress = card.progress {
+          VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+              Text(progress.label)
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+              Spacer(minLength: 8)
+              if let detail = progress.detail {
+                Text(detail)
+                  .font(.caption.monospacedDigit())
+                  .foregroundStyle(.secondary)
+                  .lineLimit(1)
+              }
+            }
+            ProgressView(value: min(max(progress.value, 0), 1))
+              .controlSize(.small)
+          }
+        }
+
+        if !card.rows.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(card.rows.enumerated()), id: \.offset) { _, row in
+              HStack(spacing: 6) {
+                if let systemImage = row.systemImage {
+                  Image(systemName: systemImage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+                }
+                Text(row.label)
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+                  .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(row.value)
+                  .font(.caption.weight(.medium))
+                  .monospacedDigit()
+                  .lineLimit(1)
+              }
+            }
+          }
+        }
+
+        if !card.body.isEmpty {
+          ScrollView(.vertical) {
+            Text(card.body)
+              .font(.callout)
+              .foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+        }
+
+        if !card.actions.isEmpty {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+              ForEach(Array(card.actions.enumerated()), id: \.offset) { _, action in
+                actionButton(for: action)
+              }
+            }
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .notchCard()
+    }
+
+    private func actionButton(for action: ExternalPluginMessage.CardAction) -> some View {
+      let foreground: Color =
+        switch action.style {
+        case .prominent: .white
+        case .destructive: .red
+        case .default: .primary
+        }
+      let fill: AnyShapeStyle =
+        switch action.style {
+        case .prominent: AnyShapeStyle(.tint)
+        case .destructive: AnyShapeStyle(Color.red.opacity(0.20))
+        case .default: AnyShapeStyle(Color.white.opacity(0.12))
+        }
+      let stroke: Color =
+        switch action.style {
+        case .prominent: .clear
+        case .destructive: .red.opacity(0.35)
+        case .default: .white.opacity(0.18)
+        }
+
+      return Button {
+        performAction(action.commandKey)
+      } label: {
+        HStack(spacing: 5) {
+          if let systemImage = action.systemImage {
+            Image(systemName: systemImage)
+              .font(.caption.weight(.semibold))
+              .accessibilityHidden(true)
+          }
+          Text(action.title)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(fill, in: .capsule)
+        .overlay {
+          Capsule().strokeBorder(stroke, lineWidth: 1)
+        }
+        .contentShape(.capsule)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(action.title)
     }
   }
 
