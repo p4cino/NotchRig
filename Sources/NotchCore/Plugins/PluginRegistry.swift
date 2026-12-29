@@ -44,17 +44,20 @@ public final class PluginRegistry {
   private let settings: NotchSettings
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
+  private let audioChannels: AudioLevelChannelRegistry
   private let store: any KeyValueStore
 
   public init(
     settings: NotchSettings,
     activities: LiveActivityCoordinator,
     commands: CommandPaletteRegistry,
-    store: any KeyValueStore
+    store: any KeyValueStore,
+    audioChannels: AudioLevelChannelRegistry = AudioLevelChannelRegistry()
   ) {
     self.settings = settings
     self.activities = activities
     self.commands = commands
+    self.audioChannels = audioChannels
     self.store = store
   }
 
@@ -129,7 +132,12 @@ public final class PluginRegistry {
     let plugin = make()
     let context = PluginContext(
       manifest: manifest,
-      host: ActivePluginHost(manifest: manifest, activities: activities, commands: commands),
+      host: ActivePluginHost(
+        manifest: manifest,
+        activities: activities,
+        commands: commands,
+        audioChannels: audioChannels
+      ),
       store: store
     )
     do {
@@ -152,6 +160,7 @@ public final class PluginRegistry {
 
   private func release(_ context: PluginContext) {
     context.invalidate()
+    audioChannels.unregisterAll(from: context.manifest.id)
     commands.removeAll(from: context.manifest.id)
     activities.endAll(from: context.manifest.id)
   }
@@ -172,15 +181,18 @@ private final class ActivePluginHost: PluginHost {
   private let manifest: PluginManifest
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
+  private let audioChannels: AudioLevelChannelRegistry
 
   init(
     manifest: PluginManifest,
     activities: LiveActivityCoordinator,
-    commands: CommandPaletteRegistry
+    commands: CommandPaletteRegistry,
+    audioChannels: AudioLevelChannelRegistry
   ) {
     self.manifest = manifest
     self.activities = activities
     self.commands = commands
+    self.audioChannels = audioChannels
   }
 
   func publish(_ activity: LiveActivity, from plugin: PluginID) {
@@ -193,5 +205,25 @@ private final class ActivePluginHost: PluginHost {
 
   func setCommands(_ commands: [PluginCommand], from plugin: PluginID) {
     self.commands.setCommands(commands, from: plugin)
+  }
+
+  func registerAudioLevelChannel(
+    key: String,
+    from plugin: PluginID,
+    onVisibilityChanged: @escaping @MainActor (Bool) -> Void
+  ) -> AudioLevelSink {
+    audioChannels.register(key: key, from: plugin, onVisibilityChanged: onVisibilityChanged)
+  }
+
+  func audioLevelSink(key: String, from plugin: PluginID) -> AudioLevelSink? {
+    audioChannels.sink(key: key, from: plugin)
+  }
+
+  func unregisterAudioLevelChannel(key: String, from plugin: PluginID) {
+    audioChannels.unregister(key: key, from: plugin)
+  }
+
+  func unregisterAllAudioLevelChannels(from plugin: PluginID) {
+    audioChannels.unregisterAll(from: plugin)
   }
 }

@@ -1361,6 +1361,23 @@
         }
       }
     },
+    "Live audio levels" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live audio levels"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poziomy dźwięku na żywo"
+          }
+        }
+      }
+    },
     "Local Network" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1850,6 +1867,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz wtyczki z gotowego zestawu, jak przy pierwszym uruchomieniu. Nic nie jest wymagane."
+          }
+        }
+      }
+    },
+    "Playing, decorative animation" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing, decorative animation"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzanie, animacja dekoracyjna"
           }
         }
       }

@@ -48,6 +48,7 @@ public final class NotchHub {
   public let settings: NotchSettings
   public let activities: LiveActivityCoordinator
   public let commands: CommandPaletteRegistry
+  public let audioChannels: AudioLevelChannelRegistry
   public let plugins: PluginRegistry
   public let externalPlugins: ExternalPluginSupervisor
   public let launchAtLogin: LaunchAtLoginController
@@ -70,11 +71,13 @@ public final class NotchHub {
     settings = NotchSettings(store: store)
     activities = LiveActivityCoordinator(settings: settings)
     commands = CommandPaletteRegistry()
+    audioChannels = AudioLevelChannelRegistry()
     plugins = PluginRegistry(
       settings: settings,
       activities: activities,
       commands: commands,
-      store: store
+      store: store,
+      audioChannels: audioChannels
     )
     let trustStore = ExternalPluginTrustStore(store: store)
     let registry = plugins
@@ -176,6 +179,41 @@ public final class NotchHub {
   /// next activity take its slot.
   public var visibleActivities: [PublishedActivity] {
     Array(rankedActivities.prefix(settings.values.visibleActivityLimit))
+  }
+
+  /// Audio level channel IDs currently rendered in the compact notch wings.
+  ///
+  /// Matches `CompactNotchView` slot rules (slot 0, or slot 1 when `others.count == 1`) and returns
+  /// empty whenever expanded, in Command Palette mode, asleep, screen-locked, under Reduce Motion,
+  /// or when the compact notch is hidden.
+  public var visibleCompactAudioVisualizerChannels: Set<ContributionID> {
+    guard
+      host.mode == .compact,
+      geometry != nil,
+      !audioChannels.isDisplaySleeping,
+      !audioChannels.isScreenLocked,
+      !audioChannels.isReduceMotionEnabled
+    else {
+      return []
+    }
+    let visible = visibleActivities
+    guard !visible.isEmpty else { return [] }
+    let othersCount = visible.count - 1
+    var channels = Set<ContributionID>()
+    for (index, item) in visible.enumerated() {
+      guard index == 0 || othersCount == 1 else { continue }
+      if case .audioVisualizer(let spec) = item.activity.content,
+        case .live(let channelKey) = spec.source
+      {
+        channels.insert(ContributionID(plugin: item.id.plugin, key: channelKey))
+      }
+    }
+    return channels
+  }
+
+  /// Reconciles registered audio level channels with ``visibleCompactAudioVisualizerChannels``.
+  public func syncAudioVisualizerVisibility() {
+    audioChannels.updateVisibility(visibleCompactAudioVisualizerChannels)
   }
 
   /// Commands matching `query` whose plugins are hidden neither on the hosting display nor by the

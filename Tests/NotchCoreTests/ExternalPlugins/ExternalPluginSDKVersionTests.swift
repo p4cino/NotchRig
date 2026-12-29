@@ -4,10 +4,10 @@ import Testing
 
 @Suite("NotchPluginSDKVersion")
 struct ExternalPluginSDKVersionTests {
-  @Test("Current SDK version is 1.0.0")
+  @Test("Current SDK version is 1.1.0")
   func currentVersion() {
-    #expect(NotchPluginSDKVersion.current == NotchPluginSDKVersion(major: 1, minor: 0, patch: 0))
-    #expect(NotchPluginSDKVersion.current.description == "1.0.0")
+    #expect(NotchPluginSDKVersion.current == NotchPluginSDKVersion(major: 1, minor: 1, patch: 0))
+    #expect(NotchPluginSDKVersion.current.description == "1.1.0")
   }
 
   @Test(
@@ -59,9 +59,12 @@ struct ExternalPluginSDKVersionTests {
     let v200 = NotchPluginSDKVersion(major: 2, minor: 0, patch: 0)
 
     #expect(v100.isCompatible(with: v100))
+    #expect(v110.isCompatible(with: v100))
+    #expect(v110.isCompatible(with: v110))
     #expect(v120.isCompatible(with: v100))
     #expect(v120.isCompatible(with: v110))
     #expect(!v110.isCompatible(with: v120))
+    #expect(!v110.isCompatible(with: v200))
     #expect(!v100.isCompatible(with: v200))
     #expect(!v200.isCompatible(with: v100))
 

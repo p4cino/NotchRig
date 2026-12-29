@@ -8,8 +8,10 @@ import PluginMediaCore
 /// A live waveform of the system audio, drawn only while music plays and the notch shows it.
 ///
 /// Nothing is captured until the user presses Connect, and the tap exists only while the waveform
-/// is on screen and a player is playing; see `WaveformModel`. There is no Live Activity: the SDK
-/// cannot draw bars, and updating one every frame is not allowed.
+/// (or the opt-in compact `.live` visualizer) is visible and a player is playing; see
+/// `WaveformModel`. The optional compact visualizer defaults to `.off`, publishes its descriptor
+/// once with `.ambient` priority and empty `relevantContexts`, and never calls `publish()` per
+/// frame.
 public final class AudioWaveformPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.audio-waveform"),

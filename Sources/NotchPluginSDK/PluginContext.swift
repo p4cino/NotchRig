@@ -9,6 +9,38 @@ public protocol PluginHost: AnyObject {
   func endActivity(key: String, from plugin: PluginID)
   /// Replaces all Command Palette actions registered by `plugin`.
   func setCommands(_ commands: [PluginCommand], from plugin: PluginID)
+  /// Registers an in-process audio level channel owned by `plugin`.
+  func registerAudioLevelChannel(
+    key: String,
+    from plugin: PluginID,
+    onVisibilityChanged: @escaping @MainActor (Bool) -> Void
+  ) -> AudioLevelSink
+  /// Returns the registered audio level sink for `key` on `plugin`, if any.
+  func audioLevelSink(key: String, from plugin: PluginID) -> AudioLevelSink?
+  /// Unregisters the audio level channel identified by `key` for `plugin`.
+  func unregisterAudioLevelChannel(key: String, from plugin: PluginID)
+  /// Unregisters every audio level channel owned by `plugin`, clearing each sink and notifying
+  /// `onVisibilityChanged(false)` synchronously.
+  func unregisterAllAudioLevelChannels(from plugin: PluginID)
+}
+
+@MainActor
+extension PluginHost {
+  public func registerAudioLevelChannel(
+    key: String,
+    from plugin: PluginID,
+    onVisibilityChanged: @escaping @MainActor (Bool) -> Void
+  ) -> AudioLevelSink {
+    AudioLevelSink()
+  }
+
+  public func audioLevelSink(key: String, from plugin: PluginID) -> AudioLevelSink? {
+    nil
+  }
+
+  public func unregisterAudioLevelChannel(key: String, from plugin: PluginID) {}
+
+  public func unregisterAllAudioLevelChannels(from plugin: PluginID) {}
 }
 
 /// Errors thrown by ``PluginContext`` when a plugin violates lifecycle or permission rules.
@@ -59,6 +91,33 @@ public final class PluginContext {
   public func setCommands(_ commands: [PluginCommand]) {
     guard isActive else { return }
     host.setCommands(commands, from: manifest.id)
+  }
+
+  /// Registers an in-process audio level channel and returns its lock-free sink.
+  ///
+  /// When inactive, returns an unattached sink without calling the host.
+  public func registerAudioLevelChannel(
+    key: String,
+    onVisibilityChanged: @escaping @MainActor (Bool) -> Void
+  ) -> AudioLevelSink {
+    guard isActive else { return AudioLevelSink() }
+    return host.registerAudioLevelChannel(
+      key: key,
+      from: manifest.id,
+      onVisibilityChanged: onVisibilityChanged
+    )
+  }
+
+  /// Looks up the active audio level sink registered for `key`, if any.
+  public func audioLevelSink(key: String) -> AudioLevelSink? {
+    guard isActive else { return nil }
+    return host.audioLevelSink(key: key, from: manifest.id)
+  }
+
+  /// Unregisters the audio level channel identified by `key`. Ignored once inactive.
+  public func unregisterAudioLevelChannel(key: String) {
+    guard isActive else { return }
+    host.unregisterAudioLevelChannel(key: key, from: manifest.id)
   }
 
   // MARK: Structured background work
