@@ -86,19 +86,19 @@
         }
       }
     },
-    "%lld percent" : {
+    "%lld%%" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld percent"
+            "value" : "%lld%%"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld procent"
+            "value" : "%lld%%"
           }
         }
       }

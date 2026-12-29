@@ -187,7 +187,7 @@
           Slider(value: $settings.values.glassDarkness, in: NotchGlassStyle.darknessRange)
             .frame(maxWidth: 180)
             .accessibilityLabel(title)
-            .accessibilityValue(NotchStrings.format("%lld percent", percent))
+            .accessibilityValue(NotchStrings.format("%lld%%", percent))
             .accessibilityIdentifier("settings.glassDarkness")
           Text(NotchStrings.string("Dark glass"))
             .font(.footnote)

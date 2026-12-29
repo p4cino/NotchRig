@@ -50,6 +50,17 @@ struct GlassDarknessStyleTests {
     }
   }
 
+  @Test func scrimBelowTheHousingIsNeverLighterThanTheOneAtTheTop() {
+    for darkness in Self.steps {
+      let style = NotchGlassStyle(darkness: darkness)
+      #expect(style.scrimBelowHousingOpacity >= style.scrimTopOpacity, "at \(darkness)")
+    }
+    // Middle of the slider: the top scrim (0.35) still leads the squared ramp (0.25).
+    #expect(NotchGlassStyle(darkness: 0.5).scrimBelowHousingOpacity == 0.35)
+    // Near the dark end the squared ramp (0.81) overtakes the top scrim (0.63).
+    #expect(NotchGlassStyle(darkness: 0.9).scrimBelowHousingOpacity > 0.8)
+  }
+
   @Test func specularEdgeNeverGetsBrighterAsTheGlassDarkens() {
     for layer in Self.fading {
       let values = Self.steps.map { NotchGlassStyle(darkness: $0)[keyPath: layer.layer] }
