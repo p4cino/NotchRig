@@ -235,14 +235,19 @@
 
     var body: some View {
       let activities = hub.rankedActivities
+      let tabs = hub.visibleTabs
+      let activeTab = hub.activeTab
       VStack(spacing: 10) {
         if geometry.style == .notch {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: geometry.obscuredWidth)
             .frame(height: geometry.obscuredHeight)
         }
         HStack(spacing: 8) {
-          PluginTabBar(entries: visibleEntries, selection: hub.expandedPlugin) {
-            hub.host.selectedPlugin = $0
+          PluginTabBar(tabs: tabs, selection: activeTab?.id) { tab in
+            hub.host.selectedPlugin = tab.preferredPluginID(
+              selected: hub.host.selectedPlugin,
+              topActivityPlugin: hub.rankedActivities.first?.id.plugin
+            )
           }
           Button(NotchStrings.string("Command Palette"), systemImage: "magnifyingglass") {
             hub.host.openCommandPalette()
@@ -251,11 +256,11 @@
           .help(NotchStrings.string("Command Palette"))
         }
         ZStack {
-          selectedContent
+          selectedContent(activeTab: activeTab)
             .transition(.opacity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hub.expandedPlugin)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: activeTab?.id)
         // Below the content rather than above it: a new activity must not move anything.
         if geometry.style == .pill, !activities.isEmpty {
           ActivityStrip(hub: hub, activities: activities, obscuredWidth: 0)
@@ -267,16 +272,13 @@
       .padding([.horizontal, .bottom], 16)
     }
 
-    private var visibleEntries: [PluginRegistry.Entry] {
-      hub.visiblePluginEntries
-    }
-
-    @ViewBuilder private var selectedContent: some View {
+    @ViewBuilder private func selectedContent(activeTab: NotchTab?) -> some View {
       if !hub.host.fileDropChoices.isEmpty {
         FileDropChooserView(hub: hub, choices: hub.host.fileDropChoices)
-      } else if let entry = visibleEntries.first(where: { $0.id == hub.expandedPlugin }) {
+      } else if let tab = activeTab {
+        let entry = tab.members.first(where: { $0.id == hub.expandedPlugin }) ?? tab.members[0]
         if let view = hub.plugins.activePlugin(entry.id)?.makeExpandedView() {
-          view.id(entry.id)
+          view.id(tab.id)
         } else if let card = hub.externalPlugins.expandedCard(for: entry.id) {
           VStack(alignment: .leading, spacing: 6) {
             Text(card.title)
@@ -293,11 +295,11 @@
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .notchCard()
-          .id(entry.id)
+          .id(tab.id)
         } else {
           Text(entry.manifest.summary)
             .foregroundStyle(.secondary)
-            .id(entry.id)
+            .id(tab.id)
         }
       } else if hub.plugins.entries.contains(where: { $0.state == .active })
         || hub.externalPlugins.hasRunningPlugin
