@@ -38,17 +38,19 @@ enum VoiceSummaryUnavailableReason: Hashable, Sendable {
   var message: String {
     switch self {
     case .disabledInSettings:
-      "Summaries by the on-device model are turned off in Voice Capture settings."
+      L10n.string("Summaries by the on-device model are turned off in Voice Capture settings.")
     case .deviceNotEligible:
-      "This Mac does not support the on-device Apple Intelligence model."
+      L10n.string("This Mac does not support the on-device Apple Intelligence model.")
     case .appleIntelligenceDisabled:
-      "Apple Intelligence is turned off. Turn it on in System Settings to summarize with the model."
+      L10n.string(
+        "Apple Intelligence is turned off. Turn it on in System Settings to summarize with the model."
+      )
     case .modelNotReady:
-      "The on-device model is still downloading or getting ready. Try again later."
+      L10n.string("The on-device model is still downloading or getting ready. Try again later.")
     case .frameworkMissing:
-      "The on-device Foundation Models framework is not available on this system."
+      L10n.string("The on-device Foundation Models framework is not available on this system.")
     case .unknown:
-      "The on-device model is not available right now."
+      L10n.string("The on-device model is not available right now.")
     }
   }
 }
@@ -71,12 +73,13 @@ enum VoiceSummaryError: Error, Hashable, Sendable {
   var userMessage: String {
     switch self {
     case .unavailable(let reason): reason.message
-    case .emptyTranscript: "There is no text to summarize."
-    case .emptyResult: "The model returned no usable summary."
-    case .contextTooLong: "The text is too long for the on-device model."
-    case .refused: "The on-device model declined to summarize this text."
-    case .unsupportedLanguage: "The on-device model does not support the language of this text."
-    case .failed: "The summary failed. Nothing was sent anywhere."
+    case .emptyTranscript: L10n.string("There is no text to summarize.")
+    case .emptyResult: L10n.string("The model returned no usable summary.")
+    case .contextTooLong: L10n.string("The text is too long for the on-device model.")
+    case .refused: L10n.string("The on-device model declined to summarize this text.")
+    case .unsupportedLanguage:
+      L10n.string("The on-device model does not support the language of this text.")
+    case .failed: L10n.string("The summary failed. Nothing was sent anywhere.")
     }
   }
 }

@@ -422,7 +422,9 @@ final class DownloadsModel {
       commands.append(
         PluginCommand(
           key: Self.connectCommandKey,
-          title: access == .denied ? "Check Downloads Access Again" : "Connect Downloads Folder",
+          title: access == .denied
+            ? L10n.string("Check Downloads Access Again")
+            : L10n.string("Connect Downloads Folder"),
           keywords: ["download", "progress", "permission", "files"],
           systemImage: DownloadActivityPlanner.symbol
         ) { [weak self] in
@@ -435,7 +437,7 @@ final class DownloadsModel {
       commands.append(
         PluginCommand(
           key: DownloadActivityPlanner.revealCommandKey(id),
-          title: "Reveal “\(item.name)” in Finder",
+          title: L10n.format("Reveal “%@” in Finder", item.name),
           keywords: ["download", "finder", "show"],
           systemImage: "magnifyingglass"
         ) { [weak self] in

@@ -10,7 +10,7 @@
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 6) {
           Image(systemName: "text.cursor")
-          Text("Dictation ready")
+          Text(L10n.string("Dictation ready"))
             .font(.subheadline.weight(.semibold))
           Spacer(minLength: 8)
           if let name = insertion.targetName {
@@ -39,26 +39,29 @@
       switch insertion.state {
       case .idle, .inserted:
         HStack(spacing: 8) {
-          Button("Insert into Active App", systemImage: "text.insert", action: insertion.insert)
-            .buttonStyle(.notchProminent)
-          Button("Discard", systemImage: "xmark", action: insertion.discard)
+          Button(
+            L10n.string("Insert into Active App"), systemImage: "text.insert",
+            action: insertion.insert
+          )
+          .buttonStyle(.notchProminent)
+          Button(L10n.string("Discard"), systemImage: "xmark", action: insertion.discard)
         }
       case .requestingPermission:
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)
-          Text("Waiting for Accessibility access…")
+          Text(L10n.string("Waiting for Accessibility access…"))
             .font(.caption)
         }
       case .inserting:
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)
-          Text("Inserting…")
+          Text(L10n.string("Inserting…"))
             .font(.caption)
         }
       case .needsConfirmation(let current):
         VStack(alignment: .leading, spacing: 6) {
           Label(
-            "Target changed: \(current.name) is in front now.",
+            L10n.format("Target changed: %@ is in front now.", current.name),
             systemImage: "exclamationmark.triangle.fill"
           )
           .font(.caption)
@@ -66,11 +69,11 @@
           .lineLimit(2)
           HStack(spacing: 8) {
             Button(
-              "Insert into \(current.name)", systemImage: "checkmark",
+              L10n.format("Insert into %@", current.name), systemImage: "checkmark",
               action: insertion.confirmChangedTarget
             )
             .buttonStyle(.notchProminent)
-            Button("Discard", systemImage: "xmark", action: insertion.discard)
+            Button(L10n.string("Discard"), systemImage: "xmark", action: insertion.discard)
           }
         }
       case .failed(let error):
@@ -82,13 +85,13 @@
           HStack(spacing: 8) {
             if error.offersAccessibilitySettings {
               Button(
-                "Open Accessibility Settings", systemImage: "gearshape",
+                L10n.string("Open Accessibility Settings"), systemImage: "gearshape",
                 action: insertion.openAccessibilitySettings
               )
             }
-            Button("Insert", systemImage: "text.insert", action: insertion.insert)
+            Button(L10n.string("Insert"), systemImage: "text.insert", action: insertion.insert)
               .buttonStyle(.notchProminent)
-            Button("Discard", systemImage: "xmark", action: insertion.discard)
+            Button(L10n.string("Discard"), systemImage: "xmark", action: insertion.discard)
           }
         }
       }
@@ -105,7 +108,7 @@
         HStack(spacing: 10) {
           Image(systemName: "checkmark.circle.fill")
             .foregroundStyle(.green)
-          Text("Inserted using \(method.title).")
+          Text(L10n.format("Inserted using %@.", method.title))
             .font(.subheadline)
           Spacer()
         }
@@ -125,25 +128,29 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Insert into Active App")
+        Text(L10n.string("Insert into Active App"))
           .font(.caption.weight(.semibold))
         Toggle(
-          "Insert automatically after dictation",
+          L10n.string("Insert automatically after dictation"),
           isOn: $insertion.preferences.insertAutomaticallyAfterDictation
         )
         Text(
-          "Off by default. Even when on, nothing is inserted into another app than the one you dictated in without a confirmation, and Accessibility access is only requested after you press Insert once."
+          L10n.string(
+            "Off by default. Even when on, nothing is inserted into another app than the one you dictated in without a confirmation, and Accessibility access is only requested after you press Insert once."
+          )
         )
         .font(.caption2)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
 
         Toggle(
-          "Allow clipboard paste as a fallback",
+          L10n.string("Allow clipboard paste as a fallback"),
           isOn: $insertion.preferences.allowClipboardPasteFallback
         )
         Text(
-          "Off by default. For apps that do not accept text through Accessibility, Notch Hub briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so Notch Hub then relies on macOS Secure Input, which password fields normally switch on."
+          L10n.string(
+            "Off by default. For apps that do not accept text through Accessibility, Notch Hub briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so Notch Hub then relies on macOS Secure Input, which password fields normally switch on."
+          )
         )
         .font(.caption2)
         .foregroundStyle(.secondary)

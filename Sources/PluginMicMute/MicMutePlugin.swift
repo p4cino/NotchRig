@@ -8,9 +8,9 @@ import NotchPluginSDK
 public final class MicMutePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.mic-mute"),
-    name: "Microphone Mute",
-    shortName: "Mic",
-    summary: "One-click global microphone mute with a status badge in the notch.",
+    name: L10n.string("Microphone Mute"),
+    shortName: L10n.string("Mic"),
+    summary: L10n.string("One-click global microphone mute with a status badge in the notch."),
     category: .communication,
     systemImage: "mic",
     isEnabledByDefault: true,

@@ -7,7 +7,7 @@
 
     var body: some View {
       Toggle(
-        "Keep daily totals after restart",
+        L10n.string("Keep daily totals after restart"),
         isOn: Binding(
           get: { model.persistsDailyTotals },
           set: { model.setPersistsDailyTotals($0) }
@@ -15,12 +15,16 @@
       )
       .accessibilityIdentifier("settings.meetingStatus.persist")
       Text(
-        "Off by default: minutes are counted in memory and forgotten on quit. On stores one number of minutes per day for the last 7 days, nothing about apps or times."
+        L10n.string(
+          "Off by default: minutes are counted in memory and forgotten on quit. On stores one number of minutes per day for the last 7 days, nothing about apps or times."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)
       Text(
-        "Call detection reads only whether a microphone or camera is running and which app holds the microphone. It never records audio or video, reads content, or asks for permission."
+        L10n.string(
+          "Call detection reads only whether a microphone or camera is running and which app holds the microphone. It never records audio or video, reads content, or asks for permission."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

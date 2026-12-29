@@ -8,9 +8,9 @@ import NotchPluginSDK
 public final class LocalAPIPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.local-api"),
-    name: "Local API",
-    shortName: "API",
-    summary: "Publish Live Activities from scripts via a local Unix socket.",
+    name: L10n.string("Local API"),
+    shortName: L10n.string("API"),
+    summary: L10n.string("Publish Live Activities from scripts via a local Unix socket."),
     category: .communication,
     systemImage: "terminal",
     isEnabledByDefault: false,

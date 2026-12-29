@@ -28,7 +28,7 @@
       case .loading:
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)
-          Text("Loading the forecast…")
+          Text(L10n.string("Loading the forecast…"))
             .font(.callout)
             .foregroundStyle(.secondary)
         }
@@ -37,7 +37,7 @@
           Label(error.message, systemImage: "exclamationmark.triangle")
             .font(.callout)
             .lineLimit(2)
-          Button("Try again", action: model.retry)
+          Button(L10n.string("Try again"), action: model.retry)
             .controlSize(.small)
         }
       case .data(let forecast, _, let badge):
@@ -51,7 +51,7 @@
         if case .data(_, let fetchedAt, let badge) = model.display {
           StatusLabel(fetchedAt: fetchedAt, badge: badge)
           if model.canRetry {
-            Button("Try again", action: model.retry)
+            Button(L10n.string("Try again"), action: model.retry)
               .controlSize(.small)
           }
         }
@@ -69,10 +69,12 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Label("Choose a city in Settings › Plugins › Weather.", systemImage: "gearshape")
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
+        Label(
+          L10n.string("Choose a city in Settings › Plugins › Weather."), systemImage: "gearshape"
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
         LocationButton(model: model)
       }
     }
@@ -87,28 +89,30 @@
         switch model.locationStatus {
         case .locating:
           ProgressView().controlSize(.small)
-          Text("Waiting for your location…")
+          Text(L10n.string("Waiting for your location…"))
             .font(.caption)
             .foregroundStyle(.secondary)
-          Button("Cancel", action: model.cancelLocating)
+          Button(L10n.string("Cancel"), action: model.cancelLocating)
             .controlSize(.small)
         case .denied, .restricted, .failed, .idle:
           // Always offered, so that a later change in System Settings can be tried again.
-          Button("Use my location", systemImage: "location", action: model.useMyLocation)
-            .controlSize(.small)
+          Button(
+            L10n.string("Use my location"), systemImage: "location", action: model.useMyLocation
+          )
+          .controlSize(.small)
           switch model.locationStatus {
           case .denied:
-            Button("Open Location Settings", action: model.openLocationSettings)
+            Button(L10n.string("Open Location Settings"), action: model.openLocationSettings)
               .controlSize(.small)
-            Text("Location access was refused.")
+            Text(L10n.string("Location access was refused."))
               .font(.caption)
               .foregroundStyle(.secondary)
           case .restricted:
-            Text("Location is switched off or restricted on this Mac.")
+            Text(L10n.string("Location is switched off or restricted on this Mac."))
               .font(.caption)
               .foregroundStyle(.secondary)
           case .failed:
-            Text("The location could not be read.")
+            Text(L10n.string("The location could not be read."))
               .font(.caption)
               .foregroundStyle(.secondary)
           case .idle, .locating:
@@ -173,7 +177,9 @@
     }
 
     private func range(_ day: DayForecast, unit: TemperatureUnit) -> String {
-      "H \(TemperatureFormat.text(day.highC, unit: unit))  L \(TemperatureFormat.text(day.lowC, unit: unit))"
+      L10n.format(
+        "H %@  L %@", TemperatureFormat.text(day.highC, unit: unit),
+        TemperatureFormat.text(day.lowC, unit: unit))
     }
   }
 
@@ -223,14 +229,27 @@
           Image(systemName: "exclamationmark.triangle")
         }
         // The system keeps the age current, so nothing here ticks.
-        Text("Updated \(Text(fetchedAt, style: .relative)) ago")
+        updatedLabel
         if badge == .offline {
-          Text("· offline")
+          Text(L10n.string("· offline"))
         }
       }
       .font(.caption2)
       .foregroundStyle(badge == .none || badge == .refreshing ? Color.secondary : Color.orange)
       .lineLimit(1)
+    }
+
+    private var updatedLabel: some View {
+      let parts = L10n.string("Updated %@ ago").components(separatedBy: "%@")
+      return HStack(spacing: 0) {
+        if let prefix = parts.first, !prefix.isEmpty {
+          Text(prefix)
+        }
+        Text(fetchedAt, style: .relative)
+        if parts.count > 1, !parts[1].isEmpty {
+          Text(parts[1])
+        }
+      }
     }
   }
 #endif

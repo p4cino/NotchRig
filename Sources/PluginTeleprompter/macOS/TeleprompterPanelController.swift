@@ -139,11 +139,11 @@
       if isHovering {
         HStack(spacing: 6) {
           Button(
-            model.isPlaying ? "Pause" : "Play",
+            model.isPlaying ? L10n.string("Pause") : L10n.string("Play"),
             systemImage: model.isPlaying ? "pause.fill" : "play.fill",
             action: model.togglePlayback
           )
-          Button("Close", systemImage: "xmark", action: model.hidePanel)
+          Button(L10n.string("Close"), systemImage: "xmark", action: model.hidePanel)
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.notch)

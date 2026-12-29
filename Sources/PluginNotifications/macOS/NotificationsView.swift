@@ -31,7 +31,7 @@
 
     private var headerRow: some View {
       HStack(spacing: 8) {
-        Label("Notifications", systemImage: "bell.badge")
+        Label(L10n.string("Notifications"), systemImage: "bell.badge")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
 
@@ -52,11 +52,11 @@
         Spacer(minLength: 8)
 
         if model.unreadCount > 0 {
-          Button("Read all", action: model.markAllRead)
+          Button(L10n.string("Read all"), action: model.markAllRead)
             .controlSize(.small)
         }
         if !model.items.isEmpty {
-          Button("Clear", action: model.dismissAll)
+          Button(L10n.string("Clear"), action: model.dismissAll)
             .controlSize(.small)
         }
       }
@@ -68,19 +68,24 @@
         HStack(spacing: 8) {
           Image(systemName: "bell.slash")
             .foregroundStyle(.secondary)
-          Text("No notifications in queue")
+          Text(L10n.string("No notifications in queue"))
             .font(.callout.weight(.medium))
         }
         Text(
-          "macOS provides no public API to read third-party app notifications. Notch Hub requests no Accessibility permission and uses no private APIs."
+          L10n.string(
+            "macOS provides no public API to read third-party app notifications. Notch Hub requests no Accessibility permission and uses no private APIs."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-        Text("This queue accepts notifications from opted-in local or future API sources.")
-          .font(.caption2)
-          .foregroundStyle(.tertiary)
-          .fixedSize(horizontal: false, vertical: true)
+        Text(
+          L10n.string(
+            "This queue accepts notifications from opted-in local or future API sources.")
+        )
+        .font(.caption2)
+        .foregroundStyle(.tertiary)
+        .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .notchCard()
@@ -129,15 +134,15 @@
 
         HStack(spacing: 4) {
           if !item.isRead {
-            Button("Mark read", systemImage: "checkmark", action: onMarkRead)
+            Button(L10n.string("Mark read"), systemImage: "checkmark", action: onMarkRead)
               .labelStyle(.iconOnly)
               .controlSize(.small)
-              .help("Mark as read")
+              .help(L10n.string("Mark as read"))
           }
-          Button("Dismiss", systemImage: "xmark", action: onDismiss)
+          Button(L10n.string("Dismiss"), systemImage: "xmark", action: onDismiss)
             .labelStyle(.iconOnly)
             .controlSize(.small)
-            .help("Dismiss")
+            .help(L10n.string("Dismiss"))
         }
       }
       .padding(.horizontal, 10)

@@ -15,8 +15,9 @@ import NotchPluginSDK
 public final class DownloadsActivityPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.downloads-activity"),
-    name: "Downloads",
-    summary: "Progress of downloads in the Downloads folder, with drag-out of finished files.",
+    name: L10n.string("Downloads"),
+    summary: L10n.string(
+      "Progress of downloads in the Downloads folder, with drag-out of finished files."),
     category: .productivity,
     systemImage: "arrow.down.circle",
     isEnabledByDefault: false,

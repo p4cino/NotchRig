@@ -26,7 +26,9 @@ final class VoiceInsertionModel {
   static let ownWindowResignAttempts = 10
   /// A warning that the clipboard was damaged stays visible longer than a plain success.
   static let noticeDisplayDuration: TimeInterval = 12
-  static let restoreFailedNotice = "Your previous clipboard could not be restored."
+  static var restoreFailedNotice: String {
+    L10n.string("Your previous clipboard could not be restored.")
+  }
 
   private(set) var state: VoiceInsertState = .idle
   private(set) var pending: VoicePendingDictation?

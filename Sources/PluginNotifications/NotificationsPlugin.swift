@@ -8,8 +8,8 @@ import NotchPluginSDK
 public final class NotificationsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.notifications"),
-    name: "Notifications",
-    summary: "Filtered notification queue without private APIs.",
+    name: L10n.string("Notifications"),
+    summary: L10n.string("Filtered notification queue without private APIs."),
     category: .communication,
     systemImage: "bell.badge",
     isEnabledByDefault: false,

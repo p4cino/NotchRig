@@ -9,9 +9,9 @@ import NotchPluginSDK
 public final class CameraMirrorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.camera-mirror"),
-    name: "Camera Mirror",
-    shortName: "Mirror",
-    summary: "Check how you look on camera before you join a call.",
+    name: L10n.string("Camera Mirror"),
+    shortName: L10n.string("Mirror"),
+    summary: L10n.string("Check how you look on camera before you join a call."),
     category: .communication,
     systemImage: "camera",
     isEnabledByDefault: false,

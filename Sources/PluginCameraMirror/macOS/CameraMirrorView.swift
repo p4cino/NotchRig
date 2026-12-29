@@ -11,14 +11,17 @@
           // Fixed proportions: the card keeps its size in every state.
           .aspectRatio(16 / 9, contentMode: .fit)
         VStack(alignment: .leading, spacing: 6) {
-          Label("Camera Mirror", systemImage: "camera")
+          Label(L10n.string("Camera Mirror"), systemImage: "camera")
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
-          Text("The camera is on only while the preview is running, and turns off when you leave.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(3)
-            .fixedSize(horizontal: false, vertical: true)
+          Text(
+            L10n.string(
+              "The camera is on only while the preview is running, and turns off when you leave.")
+          )
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(3)
+          .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 4)
           mainButton
         }
@@ -55,9 +58,9 @@
         placeholder(message(for: failure), systemImage: "exclamationmark.triangle")
       case .idle:
         if model.access == .denied {
-          placeholder("Camera access is off", systemImage: "video.slash")
+          placeholder(L10n.string("Camera access is off"), systemImage: "video.slash")
         } else {
-          placeholder("Camera is off", systemImage: "video.slash")
+          placeholder(L10n.string("Camera is off"), systemImage: "video.slash")
         }
       }
     }
@@ -82,22 +85,22 @@
 
     @ViewBuilder private var mainButton: some View {
       if model.isActive {
-        Button("Stop", systemImage: "stop.fill", action: model.stopPreview)
+        Button(L10n.string("Stop"), systemImage: "stop.fill", action: model.stopPreview)
           .buttonStyle(.notch)
       } else if model.access == .denied {
-        Button("Open Settings", systemImage: "gearshape", action: model.showPreview)
+        Button(L10n.string("Open Settings"), systemImage: "gearshape", action: model.showPreview)
           .buttonStyle(.notchProminent)
       } else {
-        Button("Start Mirror", systemImage: "video.fill", action: model.showPreview)
+        Button(L10n.string("Start Mirror"), systemImage: "video.fill", action: model.showPreview)
           .buttonStyle(.notchProminent)
       }
     }
 
     private func message(for failure: CameraFailure) -> String {
       switch failure {
-      case .noCamera: "No camera found"
-      case .cannotStart: "Camera could not start"
-      case .interrupted: "Camera was interrupted"
+      case .noCamera: L10n.string("No camera found")
+      case .cannotStart: L10n.string("Camera could not start")
+      case .interrupted: L10n.string("Camera was interrupted")
       }
     }
   }

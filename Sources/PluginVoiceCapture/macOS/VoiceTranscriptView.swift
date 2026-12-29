@@ -6,11 +6,19 @@
   /// Every action is a button; nothing here runs by itself.
   struct VoiceTranscriptView: View {
     enum Tab: String, CaseIterable, Identifiable {
-      case transcript = "Transcript"
-      case summary = "Summary"
-      case agent = "Agent"
+      case transcript
+      case summary
+      case agent
 
       var id: Self { self }
+
+      var title: String {
+        switch self {
+        case .transcript: L10n.string("Transcript")
+        case .summary: L10n.string("Summary")
+        case .agent: L10n.string("Agent")
+        }
+      }
     }
 
     let model: VoiceCaptureModel
@@ -25,18 +33,18 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
-          Picker("Section", selection: $tab) {
-            ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+          Picker(L10n.string("Section"), selection: $tab) {
+            ForEach(Tab.allCases) { Text($0.title).tag($0) }
           }
           .pickerStyle(.segmented)
           .labelsHidden()
           .frame(maxWidth: 260)
           Spacer(minLength: 8)
           // While an agent runs, "Stop" on the Agent tab is the way out: these would cancel it.
-          Button("Record Again", systemImage: "waveform", action: model.beginRecording)
+          Button(L10n.string("Record Again"), systemImage: "waveform", action: model.beginRecording)
             .controlSize(.small)
             .disabled(workspace.isAgentRunning)
-          Button("Discard", systemImage: "trash", action: workspace.discard)
+          Button(L10n.string("Discard"), systemImage: "trash", action: workspace.discard)
             .controlSize(.small)
             .disabled(workspace.isAgentRunning)
         }
@@ -56,10 +64,11 @@
         TextEditor(text: $workspace.transcript)
           .font(.callout)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .accessibilityLabel("Transcript")
+          .accessibilityLabel(L10n.string("Transcript"))
         HStack(spacing: 8) {
           Button(
-            workspace.summaryState == .ready ? "Summarize Again" : "Summarize",
+            workspace.summaryState == .ready
+              ? L10n.string("Summarize Again") : L10n.string("Summarize"),
             systemImage: "text.badge.star"
           ) {
             tab = .summary
@@ -67,7 +76,7 @@
           }
           .buttonStyle(.notchProminent)
           .disabled(!workspace.hasText || workspace.isSummarizing)
-          Button("Send to Agent…", systemImage: "sparkles") {
+          Button(L10n.string("Send to Agent…"), systemImage: "sparkles") {
             workspace.agentSource = .transcript
             tab = .agent
           }
@@ -84,20 +93,26 @@
       switch workspace.summaryState {
       case .idle:
         VStack(alignment: .leading, spacing: 8) {
-          Text("Summarize the transcript with the on-device model. Nothing leaves this Mac.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          Button("Summarize", systemImage: "text.badge.star", action: model.summarizeRecording)
-            .buttonStyle(.notchProminent)
-            .controlSize(.small)
-            .disabled(!workspace.hasText)
+          Text(
+            L10n.string(
+              "Summarize the transcript with the on-device model. Nothing leaves this Mac.")
+          )
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          Button(
+            L10n.string("Summarize"), systemImage: "text.badge.star",
+            action: model.summarizeRecording
+          )
+          .buttonStyle(.notchProminent)
+          .controlSize(.small)
+          .disabled(!workspace.hasText)
         }
       case .summarizing:
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)
-          Text("Summarizing on this Mac…").font(.caption)
+          Text(L10n.string("Summarizing on this Mac…")).font(.caption)
           Spacer()
-          Button("Cancel", systemImage: "xmark", action: workspace.cancelSummary)
+          Button(L10n.string("Cancel"), systemImage: "xmark", action: workspace.cancelSummary)
             .controlSize(.small)
         }
       case .unavailable(let reason):
@@ -115,15 +130,19 @@
           .font(.caption)
           .foregroundStyle(.orange)
           .lineLimit(3)
-        Text("A plain summary quotes the first sentences and the lines that look like tasks.")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
+        Text(
+          L10n.string(
+            "A plain summary quotes the first sentences and the lines that look like tasks.")
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
         HStack(spacing: 8) {
           Button(
-            "Use Plain Summary", systemImage: "list.bullet", action: workspace.useFallbackSummary
+            L10n.string("Use Plain Summary"), systemImage: "list.bullet",
+            action: workspace.useFallbackSummary
           )
           .buttonStyle(.notchProminent)
-          Button("No Summary", action: workspace.dismissSummaryNotice)
+          Button(L10n.string("No Summary"), action: workspace.dismissSummaryNotice)
         }
         .controlSize(.small)
       }
@@ -134,19 +153,22 @@
         ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 6) {
             if let summary = workspace.summary {
-              Text(summary.source == .foundationModels ? "On-device model" : "Plain summary")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+              Text(
+                summary.source == .foundationModels
+                  ? L10n.string("On-device model") : L10n.string("Plain summary")
+              )
+              .font(.caption2)
+              .foregroundStyle(.secondary)
               Text(summary.summary)
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if workspace.actionItems.isEmpty {
-              Text("No action items found.")
+              Text(L10n.string("No action items found."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             } else {
-              Text("Action items")
+              Text(L10n.string("Action items"))
                 .font(.caption.weight(.semibold))
               ForEach(workspace.actionItems) { item in
                 actionItemRow(item)
@@ -158,14 +180,15 @@
         HStack(spacing: 8) {
           if !workspace.actionItems.isEmpty {
             Button(
-              "Add All (\(workspace.pendingActionItemCount)) to Tasks",
+              L10n.format("Add All (%lld) to Tasks", workspace.pendingActionItemCount),
               systemImage: "checklist", action: workspace.addAllActionItems
             )
             .buttonStyle(.notchProminent)
             .disabled(workspace.pendingActionItemCount == 0)
           }
           Button(
-            "Summarize Again", systemImage: "arrow.clockwise", action: model.summarizeRecording
+            L10n.string("Summarize Again"), systemImage: "arrow.clockwise",
+            action: model.summarizeRecording
           )
           .disabled(!workspace.hasText)
           if let message = workspace.taskMessage {
@@ -183,7 +206,7 @@
     private func actionItemRow(_ item: VoiceActionItemDraft) -> some View {
       HStack(spacing: 6) {
         TextField(
-          "Task",
+          L10n.string("Task"),
           text: Binding(
             get: { item.title },
             set: { workspace.setActionItemTitle(item.id, to: $0) })
@@ -196,7 +219,7 @@
         case .added:
           Image(systemName: "checkmark.circle.fill")
             .foregroundStyle(.green)
-            .accessibilityLabel("Added")
+            .accessibilityLabel(L10n.string("Added"))
         case .failed(let message):
           Image(systemName: "exclamationmark.triangle.fill")
             .foregroundStyle(.orange)
@@ -206,7 +229,7 @@
         case .pending:
           addButton(item)
         }
-        Button("Remove", systemImage: "xmark") { workspace.removeActionItem(item.id) }
+        Button(L10n.string("Remove"), systemImage: "xmark") { workspace.removeActionItem(item.id) }
           .labelStyle(.iconOnly)
           .buttonStyle(.plain)
           .foregroundStyle(.secondary)
@@ -214,10 +237,10 @@
     }
 
     private func addButton(_ item: VoiceActionItemDraft) -> some View {
-      Button("Add", systemImage: "plus") { workspace.addActionItem(item.id) }
+      Button(L10n.string("Add"), systemImage: "plus") { workspace.addActionItem(item.id) }
         .labelStyle(.iconOnly)
         .controlSize(.small)
-        .help("Add this task to Tasks & Planner")
+        .help(L10n.string("Add this task to Tasks & Planner"))
     }
 
     // MARK: Agent
@@ -227,20 +250,20 @@
       return VStack(alignment: .leading, spacing: 6) {
         if runners.isEmpty {
           Label(
-            "No agents are available. Turn on AI Agents in Settings › Plugins.",
+            L10n.string("No agents are available. Turn on AI Agents in Settings › Plugins."),
             systemImage: "exclamationmark.triangle.fill"
           )
           .font(.caption)
           .foregroundStyle(.orange)
         } else {
           HStack(spacing: 8) {
-            Picker("Agent", selection: $workspace.selectedRunnerID) {
-              Text("Choose agent…").tag(String?.none)
+            Picker(L10n.string("Agent"), selection: $workspace.selectedRunnerID) {
+              Text(L10n.string("Choose agent…")).tag(String?.none)
               ForEach(runners) { Text($0.name).tag(Optional($0.id)) }
             }
             .labelsHidden()
             .frame(maxWidth: 200)
-            Picker("Send", selection: $workspace.agentSource) {
+            Picker(L10n.string("Send"), selection: $workspace.agentSource) {
               ForEach(VoiceAgentPromptSource.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .labelsHidden()
@@ -250,16 +273,16 @@
           }
           HStack(spacing: 6) {
             TextField(
-              "Folder", text: $workspace.agentDirectoryText,
-              prompt: Text("Folder the agent works in")
+              L10n.string("Folder"), text: $workspace.agentDirectoryText,
+              prompt: Text(L10n.string("Folder the agent works in"))
             )
             .textFieldStyle(.roundedBorder)
             .font(.callout)
-            Button("Choose…", action: workspace.chooseAgentDirectory)
+            Button(L10n.string("Choose…"), action: workspace.chooseAgentDirectory)
           }
           // The exact text the agent receives, under the header that explains it.
           ScrollView(.vertical) {
-            Text(workspace.agentPromptPreview ?? "Nothing to send yet.")
+            Text(workspace.agentPromptPreview ?? L10n.string("Nothing to send yet."))
               .font(.caption.monospaced())
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,36 +299,39 @@
       HStack(spacing: 8) {
         switch workspace.agentState {
         case .idle:
-          Button("Send to Agent", systemImage: "paperplane", action: workspace.sendToAgent)
-            .buttonStyle(.notchProminent)
-            .disabled(workspace.agentPromptPreview == nil)
+          Button(
+            L10n.string("Send to Agent"), systemImage: "paperplane", action: workspace.sendToAgent
+          )
+          .buttonStyle(.notchProminent)
+          .disabled(workspace.agentPromptPreview == nil)
           Text(
-            "The text goes to the agent you choose, which may send it to a cloud service. "
-              + "Each agent applies its own permission settings; some run commands without asking."
+            L10n.string(
+              "The text goes to the agent you choose, which may send it to a cloud service. Each agent applies its own permission settings; some run commands without asking."
+            )
           )
           .font(.caption2)
           .foregroundStyle(.secondary)
           .lineLimit(2)
         case .running(let name):
           ProgressView().controlSize(.small)
-          Text("\(name) is running. Check AI Agents for approval requests.")
+          Text(L10n.format("%@ is running. Check AI Agents for approval requests.", name))
             .font(.caption)
             .lineLimit(1)
           Spacer(minLength: 0)
-          Button("Stop", systemImage: "stop.circle", action: workspace.cancelAgent)
+          Button(L10n.string("Stop"), systemImage: "stop.circle", action: workspace.cancelAgent)
         case .stopping(let name):
           ProgressView().controlSize(.small)
-          Text("Stopping \(name)…").font(.caption)
+          Text(L10n.format("Stopping %@…", name)).font(.caption)
         case .finished(let name):
           Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-          Text("\(name) finished.").font(.caption)
+          Text(L10n.format("%@ finished.", name)).font(.caption)
           Spacer(minLength: 0)
-          Button("OK", action: workspace.dismissAgentMessage)
+          Button(L10n.string("OK"), action: workspace.dismissAgentMessage)
         case .failed(let message):
           Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
           Text(message).font(.caption).lineLimit(2)
           Spacer(minLength: 0)
-          Button("OK", action: workspace.dismissAgentMessage)
+          Button(L10n.string("OK"), action: workspace.dismissAgentMessage)
         }
       }
     }

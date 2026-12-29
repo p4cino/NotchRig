@@ -31,7 +31,7 @@
               .layoutPriority(0)
               .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
               .help(notice)
-            Button("Dismiss", systemImage: "xmark") {
+            Button(L10n.string("Dismiss"), systemImage: "xmark") {
               model.dismissNotice()
             }
             .labelStyle(.iconOnly)
@@ -47,12 +47,15 @@
 
     private var idleView: some View {
       VStack(spacing: 6) {
-        Label("Drop a file to share on local Wi-Fi", systemImage: "qrcode")
+        Label(L10n.string("Drop a file to share on local Wi-Fi"), systemImage: "qrcode")
           .foregroundStyle(.secondary)
-        Text("Starts a temporary, token-gated local HTTP link with a QR code. Zero cloud.")
-          .font(.caption2)
-          .foregroundStyle(.tertiary)
-          .multilineTextAlignment(.center)
+        Text(
+          L10n.string(
+            "Starts a temporary, token-gated local HTTP link with a QR code. Zero cloud.")
+        )
+        .font(.caption2)
+        .foregroundStyle(.tertiary)
+        .multilineTextAlignment(.center)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .overlay {
@@ -65,14 +68,14 @@
       VStack(spacing: 8) {
         ProgressView()
           .controlSize(.small)
-        Text("Starting local server for \(session.displayName)…")
+        Text(L10n.format("Starting local server for %@…", session.displayName))
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(1)
           .truncationMode(.middle)
           .layoutPriority(0)
           .frame(minWidth: 0, maxWidth: .infinity)
-        Button("Cancel", systemImage: "stop.circle", role: .destructive) {
+        Button(L10n.string("Cancel"), systemImage: "stop.circle", role: .destructive) {
           model.stopSharing(reason: .userCancelled)
         }
         .buttonStyle(.notch)
@@ -132,7 +135,7 @@
             .foregroundStyle(.secondary)
 
             if !model.preferences.expireAfterSingleDownload && downloadCount > 0 {
-              Text("· \(downloadCount) downloaded")
+              Text(L10n.format("· %lld downloaded", downloadCount))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             }
@@ -140,7 +143,7 @@
 
           HStack(spacing: 8) {
             Button(
-              model.didCopyURL ? "Copied" : "Copy URL",
+              model.didCopyURL ? L10n.string("Copied") : L10n.string("Copy URL"),
               systemImage: model.didCopyURL ? "checkmark" : "doc.on.doc"
             ) {
               model.copyURL()
@@ -148,7 +151,7 @@
             .buttonStyle(.notch)
             .controlSize(.small)
 
-            Button("Stop", systemImage: "stop.fill", role: .destructive) {
+            Button(L10n.string("Stop"), systemImage: "stop.fill", role: .destructive) {
               model.stopSharing(reason: .userCancelled)
             }
             .buttonStyle(.notchProminent)
@@ -170,7 +173,7 @@
           .scaledToFit()
           .frame(width: 96, height: 96)
           .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-          .accessibilityLabel("QR code for local download link")
+          .accessibilityLabel(L10n.string("QR code for local download link"))
       } else {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
           .fill(.white.opacity(0.08))

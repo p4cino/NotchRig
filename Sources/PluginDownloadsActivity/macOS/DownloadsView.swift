@@ -23,7 +23,7 @@
 
     @ViewBuilder private var content: some View {
       if model.downloads.isEmpty, model.recent.isEmpty {
-        Label("No downloads in progress", systemImage: "arrow.down.circle")
+        Label(L10n.string("No downloads in progress"), systemImage: "arrow.down.circle")
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
@@ -35,7 +35,7 @@
         }
         .scrollIndicators(.never)
         if !model.recent.isEmpty {
-          Button("Clear", systemImage: "trash", action: model.clearRecent)
+          Button(L10n.string("Clear"), systemImage: "trash", action: model.clearRecent)
             .buttonStyle(.notch)
             .controlSize(.small)
         }
@@ -58,7 +58,9 @@
         if let fraction = download.fraction {
           ProgressView(value: fraction)
           Text(
-            "\(ByteSize.format(download.received)) of \(ByteSize.format(download.expected ?? 0))"
+            L10n.format(
+              "%@ of %@", ByteSize.format(download.received),
+              ByteSize.format(download.expected ?? 0))
           )
           .font(.caption2)
           .foregroundStyle(.secondary)
@@ -91,11 +93,13 @@
               FileDragSource { [model, id = item.id] in model.availableURL(for: id) }
             }
           }
-          .help(item.isMissing ? "The file is no longer in Downloads" : item.name)
+          .help(item.isMissing ? L10n.string("The file is no longer in Downloads") : item.name)
         HStack(spacing: 8) {
-          Button("Reveal in Finder", systemImage: "magnifyingglass") { model.reveal(item.id) }
-            .disabled(item.isMissing)
-          Button("Remove from List", systemImage: "xmark") { model.dismiss(item.id) }
+          Button(L10n.string("Reveal in Finder"), systemImage: "magnifyingglass") {
+            model.reveal(item.id)
+          }
+          .disabled(item.isMissing)
+          Button(L10n.string("Remove from List"), systemImage: "xmark") { model.dismiss(item.id) }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
@@ -115,9 +119,13 @@
           .font(.caption)
           .lineLimit(1)
           .truncationMode(.middle)
-        Text(item.isMissing ? "Moved or deleted" : item.size.map(ByteSize.format) ?? "Folder")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
+        Text(
+          item.isMissing
+            ? L10n.string("Moved or deleted")
+            : item.size.map(ByteSize.format) ?? L10n.string("Folder")
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
       }
       .frame(maxWidth: .infinity)
     }
@@ -128,15 +136,16 @@
 
     var body: some View {
       VStack(spacing: 8) {
-        Label("Show downloads in the notch", systemImage: "arrow.down.circle")
+        Label(L10n.string("Show downloads in the notch"), systemImage: "arrow.down.circle")
         Text(
-          "macOS protects the Downloads folder, so it asks once. Notch Hub then watches only the "
-            + "names and sizes of files being downloaded. It never reads their contents."
+          L10n.string(
+            "macOS protects the Downloads folder, so it asks once. Notch Hub then watches only the names and sizes of files being downloaded. It never reads their contents."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
-        Button("Connect Downloads Folder", action: model.connect)
+        Button(L10n.string("Connect Downloads Folder"), action: model.connect)
           .buttonStyle(.notchProminent)
           .disabled(model.isConnecting)
       }
@@ -150,22 +159,25 @@
     var body: some View {
       VStack(spacing: 8) {
         if model.access == .denied {
-          Label("Downloads folder access is off", systemImage: "lock")
+          Label(L10n.string("Downloads folder access is off"), systemImage: "lock")
           Text(
-            "Allow Notch Hub under Privacy & Security › Files & Folders › Downloads Folder, then "
-              + "check again."
+            L10n.string(
+              "Allow Notch Hub under Privacy & Security › Files & Folders › Downloads Folder, then check again."
+            )
           )
           .font(.caption)
           .foregroundStyle(.secondary)
           .multilineTextAlignment(.center)
           HStack {
-            Button("Open Settings", action: model.openPrivacySettings)
+            Button(L10n.string("Open Settings"), action: model.openPrivacySettings)
               .buttonStyle(.notchProminent)
-            Button("Check Again", action: model.connect)
+            Button(L10n.string("Check Again"), action: model.connect)
           }
         } else {
-          Label("The Downloads folder is not available", systemImage: "questionmark.folder")
-          Button("Check Again", action: model.connect)
+          Label(
+            L10n.string("The Downloads folder is not available"), systemImage: "questionmark.folder"
+          )
+          Button(L10n.string("Check Again"), action: model.connect)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)

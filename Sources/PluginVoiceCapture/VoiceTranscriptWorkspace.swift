@@ -311,7 +311,7 @@ final class VoiceTranscriptWorkspace {
     guard actionItems[index].status != .added else { return }
     let result = send(index)
     switch result {
-    case .performed: taskMessage = "Added 1 task."
+    case .performed: taskMessage = L10n.string("Added 1 task.")
     case .unavailable(let name): taskMessage = VoiceCaptureError.pluginUnavailable(name).userMessage
     case .failed(let message): taskMessage = message
     }
@@ -339,18 +339,20 @@ final class VoiceTranscriptWorkspace {
       return false
     }.count
     if let problem {
-      taskMessage = added > 0 ? "Added \(added). \(problem)" : problem
+      taskMessage = added > 0 ? L10n.format("Added %lld. %@", added, problem) : problem
     } else if failed > 0 {
-      taskMessage = "Added \(added), \(failed) could not be added."
+      taskMessage = L10n.format("Added %lld, %lld could not be added.", added, failed)
     } else {
-      taskMessage = added == 1 ? "Added 1 task." : "Added \(added) tasks."
+      taskMessage =
+        added == 1 ? L10n.string("Added 1 task.") : L10n.format("Added %lld tasks.", added)
     }
   }
 
   private func send(_ index: Int) -> VoiceDispatchResult {
     guard let title = VoiceSummaryValidator.cleanActionItem(actionItems[index].title) else {
-      actionItems[index].status = .failed("The title is empty.")
-      return .failed("The title is empty.")
+      let message = L10n.string("The title is empty.")
+      actionItems[index].status = .failed(message)
+      return .failed(message)
     }
     let result = dispatcher.addTask(title, nil)
     switch result {
@@ -390,13 +392,14 @@ final class VoiceTranscriptWorkspace {
   func sendToAgent() {
     guard !isStopped, context.isActive, isOpen, !isAgentRunning else { return }
     guard let runner = runners.first(where: { $0.id == selectedRunnerID }) else {
-      agentState = .failed("Choose an agent.")
+      agentState = .failed(L10n.string("Choose an agent."))
       return
     }
     guard let prompt = agentPromptPreview else {
       agentState = .failed(
         agentSource == .summary
-          ? "There is no summary yet. Press Summarize first." : "There is no text to send.")
+          ? L10n.string("There is no summary yet. Press Summarize first.")
+          : L10n.string("There is no text to send."))
       return
     }
     let directory: URL

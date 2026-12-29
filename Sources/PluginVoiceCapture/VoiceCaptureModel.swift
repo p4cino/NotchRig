@@ -362,7 +362,7 @@ final class VoiceCaptureModel {
       return
     } catch {
       guard isCurrent(expected) else { return }
-      fail(.audioEngineFailed("Transcription failed."))
+      fail(.audioEngineFailed(L10n.string("Transcription failed.")))
       return
     }
 
@@ -438,11 +438,11 @@ final class VoiceCaptureModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Confirm: \(intent.kind.displayTitle)",
+        title: L10n.format("Confirm: %@", intent.kind.displayTitle),
         systemImage: intent.kind.systemImage,
         content: .countdown(startedAt...expiresAt),
         priority: .timeSensitive,
-        action: LiveActivity.Action(title: "Confirm", commandKey: "voice.confirm")
+        action: LiveActivity.Action(title: L10n.string("Confirm"), commandKey: "voice.confirm")
       )
     )
     refreshCommands()
@@ -476,23 +476,23 @@ final class VoiceCaptureModel {
     case .task:
       applyDispatchResult(
         dispatcher.addTask(intent.title, intent.date),
-        successMessage: "Added task: \(intent.title)",
+        successMessage: L10n.format("Added task: %@", intent.title),
         generation: expected
       )
     case .quickNote:
       applyDispatchResult(
         dispatcher.addNote(intent.notes ?? intent.title),
-        successMessage: "Saved quick note.",
+        successMessage: L10n.string("Saved quick note."),
         generation: expected
       )
     case .timer:
       let kind = intent.timerKind ?? .focus
-      let label = kind == .pomodoro ? "Pomodoro" : "Focus Timer"
+      let label = kind == .pomodoro ? "Pomodoro" : L10n.string("Focus Timer")
       let message =
         if kind == .focus, let minutes = intent.timerDurationMinutes {
-          "Started Focus Timer (\(minutes) min)."
+          L10n.format("Started Focus Timer (%lld min).", minutes)
         } else {
-          "Started \(label)."
+          L10n.format("Started %@.", label)
         }
       applyDispatchResult(
         dispatcher.startTimer(kind, intent.timerDurationMinutes),
@@ -502,15 +502,17 @@ final class VoiceCaptureModel {
     case .bookmark:
       applyDispatchResult(
         dispatcher.saveBookmark(),
-        successMessage: "Saved active browser tab.",
+        successMessage: L10n.string("Saved active browser tab."),
         generation: expected
       )
     case .keepAwake:
       let action = intent.keepAwakeAction ?? .toggle
       let message =
         action == .stop
-        ? "Keep Awake turned off."
-        : (action == .toggle ? "Toggled Keep Awake." : "Keep Awake: \(action.displayLabel).")
+        ? L10n.string("Keep Awake turned off.")
+        : (action == .toggle
+          ? L10n.string("Toggled Keep Awake.")
+          : L10n.format("Keep Awake: %@.", action.displayLabel))
       applyDispatchResult(
         dispatcher.keepAwake(action),
         successMessage: message,
@@ -524,7 +526,7 @@ final class VoiceCaptureModel {
       access: .reminders,
       request: { [permissions] in await permissions.requestReminders() },
       denied: .remindersDenied,
-      success: "Added reminder: \(intent.title)",
+      success: L10n.format("Added reminder: %@", intent.title),
       generation: expected,
       write: {
         try await self.eventKit.createReminder(
@@ -543,7 +545,7 @@ final class VoiceCaptureModel {
       access: .calendars,
       request: { [permissions] in await permissions.requestCalendars() },
       denied: .calendarsDenied,
-      success: "Added event: \(intent.title)",
+      success: L10n.format("Added event: %@", intent.title),
       generation: expected,
       write: {
         try await self.eventKit.createCalendarEvent(
@@ -613,7 +615,7 @@ final class VoiceCaptureModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Voice Capture",
+        title: L10n.string("Voice Capture"),
         systemImage: "checkmark.circle.fill",
         content: .text(message),
         priority: .ambient
@@ -647,7 +649,7 @@ final class VoiceCaptureModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Voice Capture",
+        title: L10n.string("Voice Capture"),
         systemImage: "exclamationmark.triangle.fill",
         content: .text(error.userMessage),
         priority: .standard
@@ -716,17 +718,19 @@ final class VoiceCaptureModel {
     // Partials arrive about ten times a second. Publishing on each one would write to the
     // coordinator and re-render the compact notch at that rate, which the host contract forbids,
     // and in dictation mode every write would carry the same empty text.
-    let text = isRecording ? "Recording…" : (partial.isEmpty ? "Speak command…" : partial)
+    let text =
+      isRecording
+      ? L10n.string("Recording…") : (partial.isEmpty ? L10n.string("Speak command…") : partial)
     guard text != publishedListeningText else { return }
     publishedListeningText = text
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Listening",
+        title: L10n.string("Listening"),
         systemImage: "mic.fill",
         content: .text(text),
         priority: .timeSensitive,
-        action: LiveActivity.Action(title: "Stop", commandKey: "voice.stop")
+        action: LiveActivity.Action(title: L10n.string("Stop"), commandKey: "voice.stop")
       )
     )
   }
@@ -735,11 +739,11 @@ final class VoiceCaptureModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Voice Capture",
+        title: L10n.string("Voice Capture"),
         systemImage: "waveform",
-        content: .text("Processing…"),
+        content: .text(L10n.string("Processing…")),
         priority: .timeSensitive,
-        action: LiveActivity.Action(title: "Cancel", commandKey: "voice.cancel")
+        action: LiveActivity.Action(title: L10n.string("Cancel"), commandKey: "voice.cancel")
       )
     )
   }
@@ -750,7 +754,7 @@ final class VoiceCaptureModel {
         key: Self.activityKey,
         title: intent.kind.displayTitle,
         systemImage: intent.kind.systemImage,
-        content: .text("Saving…"),
+        content: .text(L10n.string("Saving…")),
         priority: .standard
       )
     )
@@ -788,7 +792,7 @@ final class VoiceCaptureModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: "voice.capture",
-        title: "Voice Command",
+        title: L10n.string("Voice Command"),
         keywords: ["voice", "dictate", "speech", "microphone", "głos", "polecenie"],
         systemImage: "mic"
       ) { [weak self] in
@@ -796,7 +800,7 @@ final class VoiceCaptureModel {
       },
       PluginCommand(
         key: "voice.dictate",
-        title: "Dictate into Active App",
+        title: L10n.string("Dictate into Active App"),
         keywords: ["voice", "dictate", "dictation", "insert", "type", "podyktuj", "wstaw"],
         systemImage: "text.cursor"
       ) { [weak self] in
@@ -804,7 +808,7 @@ final class VoiceCaptureModel {
       },
       PluginCommand(
         key: "voice.record",
-        title: "Record Voice Note",
+        title: L10n.string("Record Voice Note"),
         keywords: ["voice", "record", "dictate", "summary", "nagranie", "notatka", "podsumowanie"],
         systemImage: "waveform"
       ) { [weak self] in
@@ -817,7 +821,7 @@ final class VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.stop",
-          title: "Stop Listening",
+          title: L10n.string("Stop Listening"),
           keywords: ["voice", "stop", "done"],
           systemImage: "stop.circle"
         ) { [weak self] in
@@ -827,7 +831,7 @@ final class VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.cancel",
-          title: "Cancel Voice Command",
+          title: L10n.string("Cancel Voice Command"),
           keywords: ["voice", "cancel", "abort"],
           systemImage: "xmark"
         ) { [weak self] in
@@ -838,7 +842,7 @@ final class VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.cancel",
-          title: "Cancel Voice Command",
+          title: L10n.string("Cancel Voice Command"),
           keywords: ["voice", "cancel", "abort"],
           systemImage: "xmark"
         ) { [weak self] in
@@ -849,7 +853,7 @@ final class VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.confirm",
-          title: "Confirm Voice Command",
+          title: L10n.string("Confirm Voice Command"),
           keywords: ["voice", "confirm", "approve", "yes"],
           systemImage: "checkmark.circle"
         ) { [weak self] in
@@ -859,7 +863,7 @@ final class VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.cancel",
-          title: "Cancel Voice Command",
+          title: L10n.string("Cancel Voice Command"),
           keywords: ["voice", "cancel", "reject", "no"],
           systemImage: "xmark"
         ) { [weak self] in

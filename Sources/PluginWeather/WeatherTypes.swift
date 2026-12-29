@@ -63,7 +63,7 @@ struct SavedPlace: Hashable, Codable, Sendable {
   static func located(at coordinate: RoundedCoordinate) -> Self {
     Self(
       id: "geo:\(coordinate.latitudeText),\(coordinate.longitudeText)",
-      name: "Current location", detail: "", coordinate: coordinate, kind: .located)
+      name: L10n.string("Current location"), detail: "", coordinate: coordinate, kind: .located)
   }
 }
 

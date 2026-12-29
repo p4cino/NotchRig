@@ -8,8 +8,15 @@
     @State private var section = Section.mentions
 
     enum Section: String, CaseIterable {
-      case mentions = "Mentions"
-      case status = "Status"
+      case mentions
+      case status
+
+      var title: String {
+        switch self {
+        case .mentions: L10n.string("Mentions")
+        case .status: L10n.string("Status")
+        }
+      }
     }
 
     var body: some View {
@@ -33,21 +40,21 @@
       HStack(spacing: 8) {
         // Segments rather than a menu: opening a menu would move the pointer off the notch and
         // collapse it.
-        Picker("Section", selection: $section) {
-          ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Picker(L10n.string("Section"), selection: $section) {
+          ForEach(Section.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
         if model.unreadCount > 0 {
-          Text("\(model.unreadCount) unread")
+          Text(L10n.format("%lld unread", model.unreadCount))
             .font(.caption.weight(.semibold))
             .foregroundStyle(.tint)
             .lineLimit(1)
         }
         Spacer(minLength: 0)
         if model.status == .loading { ProgressView().controlSize(.small) }
-        Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
           .labelStyle(.iconOnly)
           .controlSize(.small)
           .disabled(!model.configuration.hasToken)
@@ -57,10 +64,12 @@
 
     @ViewBuilder private var content: some View {
       if !model.configuration.hasToken {
-        Label("Save a Slack user token in Settings › Plugins.", systemImage: "gearshape")
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
+        Label(
+          L10n.string("Save a Slack user token in Settings › Plugins."), systemImage: "gearshape"
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
       } else {
         switch section {
         case .mentions: MentionList(model: model)
@@ -83,9 +92,11 @@
         if model.status == .loading || model.status == .idle {
           ProgressView().controlSize(.small)
         } else {
-          Label("No recent mentions or direct messages.", systemImage: "checkmark.circle")
-            .font(.callout)
-            .foregroundStyle(.secondary)
+          Label(
+            L10n.string("No recent mentions or direct messages."), systemImage: "checkmark.circle"
+          )
+          .font(.callout)
+          .foregroundStyle(.secondary)
         }
       } else {
         ScrollView(.vertical) {
@@ -132,7 +143,7 @@
         if let url = mention.permalink {
           // Opens in the browser only when clicked.
           Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-            .help("Open in Slack")
+            .help(L10n.string("Open in Slack"))
             .controlSize(.small)
         }
       }
@@ -145,7 +156,7 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
         if model.configuration.presets.isEmpty {
-          Text("Add status presets in Settings › Plugins.")
+          Text(L10n.string("Add status presets in Settings › Plugins."))
             .font(.caption)
             .foregroundStyle(.secondary)
         } else {
@@ -168,14 +179,14 @@
           }
         }
         HStack(spacing: 8) {
-          Button("Clear status", action: model.clearStatus)
+          Button(L10n.string("Clear status"), action: model.clearStatus)
           Spacer(minLength: 0)
           Picker(
-            "Presence",
+            L10n.string("Presence"),
             selection: Binding(get: { model.presence }, set: { model.setPresence($0) })
           ) {
-            Text("Auto").tag(SlackPresence.auto)
-            Text("Away").tag(SlackPresence.away)
+            Text(L10n.string("Auto")).tag(SlackPresence.auto)
+            Text(L10n.string("Away")).tag(SlackPresence.away)
           }
           .pickerStyle(.segmented)
           .labelsHidden()

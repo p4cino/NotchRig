@@ -12,10 +12,10 @@ import NotchPluginSDK
 public final class TeleprompterPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.teleprompter"),
-    name: "Teleprompter",
-    shortName: "Prompter",
-    summary:
-      "A script that scrolls beneath the camera; its floating panel hides from screen sharing.",
+    name: L10n.string("Teleprompter"),
+    shortName: L10n.string("Prompter"),
+    summary: L10n.string(
+      "A script that scrolls beneath the camera; its floating panel hides from screen sharing."),
     category: .communication,
     systemImage: "scroll",
     isEnabledByDefault: false,

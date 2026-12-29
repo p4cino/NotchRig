@@ -215,7 +215,7 @@
           language: preferences.language
         )
       } catch {
-        throw VoiceCaptureError.whisperInvalidPath("Invalid whisper.cpp path.")
+        throw VoiceCaptureError.whisperInvalidPath(L10n.string("Invalid whisper.cpp path."))
       }
 
       let output = try await runner.run(argv: argv)
@@ -257,7 +257,7 @@
       guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
         capture.finish(
           cancelled: true,
-          error: VoiceCaptureError.audioEngineFailed("No active audio input device."))
+          error: VoiceCaptureError.audioEngineFailed(L10n.string("No active audio input device.")))
         return
       }
 
@@ -272,7 +272,8 @@
       else {
         capture.finish(
           cancelled: true,
-          error: VoiceCaptureError.audioEngineFailed("Could not initialize audio converter."))
+          error: VoiceCaptureError.audioEngineFailed(
+            L10n.string("Could not initialize audio converter.")))
         return
       }
 
@@ -319,7 +320,8 @@
       } catch {
         capture.finish(
           cancelled: true,
-          error: VoiceCaptureError.audioEngineFailed("Could not start audio input engine."))
+          error: VoiceCaptureError.audioEngineFailed(
+            L10n.string("Could not start audio input engine.")))
       }
     }
 
@@ -360,25 +362,27 @@
 
     private nonisolated static func describePathError(_ error: any Error, label: String) -> String {
       switch error as? WhisperArgvBuilder.PathError {
-      case .empty: "\(label) is empty."
-      case .notAbsolute: "\(label) must be an absolute path."
-      case .containsUnsafeCharacter: "\(label) contains invalid characters."
-      case .tooLong: "\(label) is too long."
-      case .invalidModelExtension: "\(label) must end with .bin."
-      case nil: "\(label) is invalid."
+      case .empty: L10n.format("%@ is empty.", label)
+      case .notAbsolute: L10n.format("%@ must be an absolute path.", label)
+      case .containsUnsafeCharacter: L10n.format("%@ contains invalid characters.", label)
+      case .tooLong: L10n.format("%@ is too long.", label)
+      case .invalidModelExtension: L10n.format("%@ must end with .bin.", label)
+      case nil: L10n.format("%@ is invalid.", label)
       }
     }
 
     private nonisolated static func describeFileError(_ error: any Error, label: String) -> String {
       switch error as? WhisperTempFileManager.ValidationError {
-      case .notFound: "\(label) was not found."
+      case .notFound: L10n.format("%@ was not found.", label)
       case .symlinkRejected:
-        "\(label) is a symbolic link. Provide the resolved real file path (e.g. Homebrew Cellar path)."
-      case .notRegularFile: "\(label) must be a regular file."
-      case .writableByOthers: "\(label) must not be group- or world-writable."
-      case .emptyFile: "\(label) is empty."
-      case .notExecutable: "\(label) is not executable."
-      case nil: "\(label) is invalid."
+        L10n.format(
+          "%@ is a symbolic link. Provide the resolved real file path (e.g. Homebrew Cellar path).",
+          label)
+      case .notRegularFile: L10n.format("%@ must be a regular file.", label)
+      case .writableByOthers: L10n.format("%@ must not be group- or world-writable.", label)
+      case .emptyFile: L10n.format("%@ is empty.", label)
+      case .notExecutable: L10n.format("%@ is not executable.", label)
+      case nil: L10n.format("%@ is invalid.", label)
       }
     }
   }

@@ -32,7 +32,7 @@
 
     private var headerRow: some View {
       HStack(spacing: 8) {
-        Label("Local API", systemImage: "terminal")
+        Label(L10n.string("Local API"), systemImage: "terminal")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
 
@@ -50,7 +50,7 @@
         Spacer(minLength: 8)
 
         if !coordinator.activities.isEmpty {
-          Button("Clear All", action: coordinator.clearAll)
+          Button(L10n.string("Clear All"), action: coordinator.clearAll)
             .controlSize(.small)
         }
       }
@@ -79,9 +79,9 @@
 
     private var statusLabel: String {
       switch coordinator.serverStatus {
-      case .listening: "Listening"
-      case .failed: "Error"
-      case .stopped: "Stopped"
+      case .listening: L10n.string("Listening")
+      case .failed: L10n.string("Error")
+      case .stopped: L10n.string("Stopped")
       }
     }
 
@@ -91,7 +91,9 @@
           Image(systemName: "terminal")
             .foregroundStyle(.secondary)
           Text(
-            isFailed ? "Socket server unavailable" : "No active script activities"
+            isFailed
+              ? L10n.string("Socket server unavailable")
+              : L10n.string("No active script activities")
           )
           .font(.callout.weight(.medium))
         }
@@ -102,7 +104,9 @@
             .fixedSize(horizontal: false, vertical: true)
         } else {
           Text(
-            "Publish Live Activities from scripts using notchctl or NDJSON over the same-UID Unix socket."
+            L10n.string(
+              "Publish Live Activities from scripts using notchctl or NDJSON over the same-UID Unix socket."
+            )
           )
           .font(.caption)
           .foregroundStyle(.secondary)
@@ -127,7 +131,10 @@
           .truncationMode(.middle)
           .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-        Button(didCopyExample ? "Copied" : "Copy Example", systemImage: "doc.on.doc") {
+        Button(
+          didCopyExample ? L10n.string("Copied") : L10n.string("Copy Example"),
+          systemImage: "doc.on.doc"
+        ) {
           copyExample()
         }
         .controlSize(.small)
@@ -180,7 +187,7 @@
               .lineLimit(1)
               .truncationMode(.middle)
             if activity.priority == .timeSensitive {
-              Text("Time Sensitive")
+              Text(L10n.string("Time Sensitive"))
                 .font(.caption2)
                 .foregroundStyle(.orange)
                 .lineLimit(1)
@@ -196,20 +203,23 @@
               .truncationMode(.tail)
 
             if let expiresAt = activity.expiresAt {
-              Text("TTL \(expiresAt, style: .relative)")
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
+              HStack(spacing: 3) {
+                Text(L10n.string("TTL"))
+                Text(expiresAt, style: .relative)
+              }
+              .font(.caption2.monospacedDigit())
+              .foregroundStyle(.tertiary)
+              .lineLimit(1)
             }
           }
           .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-        Button("End", systemImage: "xmark", action: onEnd)
+        Button(L10n.string("End"), systemImage: "xmark", action: onEnd)
           .labelStyle(.iconOnly)
           .controlSize(.small)
-          .help("End activity")
+          .help(L10n.string("End activity"))
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 6)
@@ -228,15 +238,15 @@
         "\(Int(((activity.value ?? 0) * 100).rounded()))%"
       case .countdown:
         if let endsAt = activity.endsAt {
-          "Countdown until \(endsAt.formatted(date: .omitted, time: .standard))"
+          L10n.format("Countdown until %@", endsAt.formatted(date: .omitted, time: .standard))
         } else {
-          "Countdown"
+          L10n.string("Countdown")
         }
       case .elapsed:
         if let startsAt = activity.startsAt {
-          "Elapsed since \(startsAt.formatted(date: .omitted, time: .standard))"
+          L10n.format("Elapsed since %@", startsAt.formatted(date: .omitted, time: .standard))
         } else {
-          "Elapsed"
+          L10n.string("Elapsed")
         }
       }
     }

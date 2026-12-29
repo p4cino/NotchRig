@@ -126,11 +126,11 @@ enum SlackText {
   static func relativeTime(from date: Date, now: Date) -> String {
     let seconds = now.timeIntervalSince(date)
     switch seconds {
-    case ..<60: return "now"
-    case ..<3_600: return "\(Int(seconds / 60)) min"
-    case ..<86_400: return "\(Int(seconds / 3_600)) h"
-    case ..<604_800: return "\(Int(seconds / 86_400)) d"
-    default: return "\(Int(seconds / 604_800)) w"
+    case ..<60: return L10n.string("now")
+    case ..<3_600: return L10n.format("%lld min", Int(seconds / 60))
+    case ..<86_400: return L10n.format("%lld h", Int(seconds / 3_600))
+    case ..<604_800: return L10n.format("%lld d", Int(seconds / 86_400))
+    default: return L10n.format("%lld w", Int(seconds / 604_800))
     }
   }
 

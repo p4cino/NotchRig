@@ -147,11 +147,11 @@ public final class LANShareModel {
   public func receiveDroppedFiles(_ urls: [URL]) {
     guard !isStopped else { return }
     guard urls.count == 1, let url = urls.first else {
-      notice = "Drop a single regular file to share on local Wi-Fi."
+      notice = L10n.string("Drop a single regular file to share on local Wi-Fi.")
       return
     }
     guard url.isFileURL else {
-      notice = "Only local files can be shared."
+      notice = L10n.string("Only local files can be shared.")
       return
     }
 
@@ -164,7 +164,7 @@ public final class LANShareModel {
       notice = Self.describe(error)
       return
     } catch {
-      notice = "Could not open the dropped file."
+      notice = L10n.string("Could not open the dropped file.")
       return
     }
 
@@ -173,7 +173,7 @@ public final class LANShareModel {
         from: services.addressProvider.availableAddresses())
     else {
       fileHandle.close()
-      notice = "No active Wi-Fi or LAN IPv4 address found."
+      notice = L10n.string("No active Wi-Fi or LAN IPv4 address found.")
       return
     }
 
@@ -182,12 +182,12 @@ public final class LANShareModel {
       token = try services.tokenGenerator()
       guard LANShareToken.isValidFormat(token) else {
         fileHandle.close()
-        notice = "Could not generate a secure share token."
+        notice = L10n.string("Could not generate a secure share token.")
         return
       }
     } catch {
       fileHandle.close()
-      notice = "Could not generate a secure share token."
+      notice = L10n.string("Could not generate a secure share token.")
       return
     }
 
@@ -232,7 +232,7 @@ public final class LANShareModel {
     } catch {
       newServer.stop()
       fileHandle.close()
-      notice = "Could not start the local sharing server."
+      notice = L10n.string("Could not start the local sharing server.")
       return
     }
 
@@ -246,7 +246,7 @@ public final class LANShareModel {
     context.setCommands([
       PluginCommand(
         key: Self.stopCommandKey,
-        title: "Stop LAN Share",
+        title: L10n.string("Stop LAN Share"),
         systemImage: "stop.circle"
       ) { [weak self] in
         self?.stopSharing(reason: .userCancelled)
@@ -316,7 +316,7 @@ public final class LANShareModel {
       guard sessionID == session.sessionID, let token = activeToken else { return }
       guard let url = Self.buildShareURL(ipAddress: session.ipAddress, port: port, token: token)
       else {
-        stopSharing(reason: .listenerFailed("Invalid listener address or port."))
+        stopSharing(reason: .listenerFailed(L10n.string("Invalid listener address or port.")))
         return
       }
       let qrData = services.qrRenderer.renderPNG(for: url.absoluteString)
@@ -354,7 +354,7 @@ public final class LANShareModel {
       systemImage: "qrcode",
       content: .countdown(range),
       priority: .standard,
-      action: LiveActivity.Action(title: "Stop", commandKey: Self.stopCommandKey)
+      action: LiveActivity.Action(title: L10n.string("Stop"), commandKey: Self.stopCommandKey)
     )
     context.publish(activity)
   }
@@ -376,34 +376,37 @@ public final class LANShareModel {
   private static func describe(_ error: LANShareFileError) -> String {
     switch error {
     case .notAFileURL:
-      return "Only local files can be shared."
+      return L10n.string("Only local files can be shared.")
     case .emptyPath, .containsNul:
-      return "The dropped file path is invalid."
+      return L10n.string("The dropped file path is invalid.")
     case .notFound:
-      return "The dropped file could not be found."
+      return L10n.string("The dropped file could not be found.")
     case .symlinkRefused:
-      return "Symbolic links cannot be shared."
+      return L10n.string("Symbolic links cannot be shared.")
     case .notRegularFile:
-      return "Only regular files can be shared (folders and special files are rejected)."
+      return L10n.string(
+        "Only regular files can be shared (folders and special files are rejected).")
     case .permissionDenied:
-      return "Permission denied when opening the dropped file."
+      return L10n.string("Permission denied when opening the dropped file.")
     case .invalidFileSize, .statFailed, .openFailed, .readFailed, .truncated, .closed:
-      return "Could not read the dropped file."
+      return L10n.string("Could not read the dropped file.")
     }
   }
 
   private static func noticeMessage(for reason: LANShareStopReason) -> String? {
     switch reason {
     case .userCancelled:
-      return "Sharing stopped."
+      return L10n.string("Sharing stopped.")
     case .expiredByTimeout:
-      return "Share link expired and server stopped."
+      return L10n.string("Share link expired and server stopped.")
     case .completedSingleDownload:
-      return "File downloaded — server stopped."
+      return L10n.string("File downloaded — server stopped.")
     case .replacedByNewShare, .pluginStopped:
       return nil
     case .listenerFailed(let detail):
-      return detail.isEmpty ? "Local server stopped unexpectedly." : "Server error: \(detail)"
+      return detail.isEmpty
+        ? L10n.string("Local server stopped unexpectedly.")
+        : L10n.format("Server error: %@", detail)
     }
   }
 }

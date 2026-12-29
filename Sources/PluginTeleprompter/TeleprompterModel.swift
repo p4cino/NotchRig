@@ -335,19 +335,21 @@ final class TeleprompterModel {
     context.setCommands([
       PluginCommand(
         key: CommandKey.togglePlayback,
-        title: isPlaying ? "Pause Teleprompter" : "Play Teleprompter",
+        title: isPlaying ? L10n.string("Pause Teleprompter") : L10n.string("Play Teleprompter"),
         keywords: keywords + ["scroll", "play", "pause"],
         systemImage: isPlaying ? "pause.fill" : "play.fill"
       ) { [weak self] in self?.togglePlayback() },
       PluginCommand(
         key: CommandKey.restart,
-        title: "Restart Teleprompter",
+        title: L10n.string("Restart Teleprompter"),
         keywords: keywords + ["top", "reset", "rewind"],
         systemImage: "arrow.counterclockwise"
       ) { [weak self] in self?.restart() },
       PluginCommand(
         key: CommandKey.togglePanel,
-        title: isPanelOpen ? "Hide Teleprompter Under Camera" : "Show Teleprompter Under Camera",
+        title: isPanelOpen
+          ? L10n.string("Hide Teleprompter Under Camera")
+          : L10n.string("Show Teleprompter Under Camera"),
         keywords: keywords + ["panel", "camera", "window", "screen sharing"],
         systemImage: "rectangle.topthird.inset.filled"
       ) { [weak self] in self?.togglePanel() },

@@ -21,13 +21,18 @@ public enum CloudOAuthErrorCode: String, Hashable, Sendable, CustomStringConvert
   public var description: String {
     switch self {
     case .invalidClient, .unauthorizedClient:
-      "The provider rejected your client ID. Check it (and, for a Google Desktop app, the client secret)."
+      L10n.string(
+        "The provider rejected your client ID. Check it (and, for a Google Desktop app, the client secret)."
+      )
     case .invalidGrant:
-      "The provider rejected the sign-in or refresh token. Press Connect to sign in again."
+      L10n.string(
+        "The provider rejected the sign-in or refresh token. Press Connect to sign in again.")
     case .invalidRequest, .unsupportedGrantType, .invalidScope:
-      "The provider rejected the sign-in request. Check that your app registration matches the setup notes."
+      L10n.string(
+        "The provider rejected the sign-in request. Check that your app registration matches the setup notes."
+      )
     case .other:
-      "The provider refused the sign-in request."
+      L10n.string("The provider refused the sign-in request.")
     }
   }
 }
@@ -95,9 +100,13 @@ extension CloudProviderID {
   var oauthSetupNote: String {
     switch self {
     case .googleDrive:
-      "Create your own OAuth client of type “Desktop app” in Google Cloud Console and enable the Drive API. Google lists the client secret next to it; paste it too if the sign-in is refused."
+      L10n.string(
+        "Create your own OAuth client of type “Desktop app” in Google Cloud Console and enable the Drive API. Google lists the client secret next to it; paste it too if the sign-in is refused."
+      )
     case .dropbox:
-      "Create your own app in the Dropbox App Console with the files.content.write and sharing.write permissions, and add http://127.0.0.1/callback as a redirect URI."
+      L10n.string(
+        "Create your own app in the Dropbox App Console with the files.content.write and sharing.write permissions, and add http://127.0.0.1/callback as a redirect URI."
+      )
     }
   }
 }

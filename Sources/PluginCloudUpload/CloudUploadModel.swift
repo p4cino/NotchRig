@@ -112,7 +112,7 @@ public final class CloudUploadModel {
       return false
     }
     configuration.configuredProviders.insert(provider)
-    notice = "Saved \(provider.title) OAuth token in Keychain."
+    notice = L10n.format("Saved %@ OAuth token in Keychain.", provider.title)
     return true
   }
 
@@ -134,14 +134,14 @@ public final class CloudUploadModel {
 
     guard !isStopped, context.isActive, generation == expectedGeneration else { return }
     configuration.configuredProviders.remove(provider)
-    notice = "Removed \(provider.title) OAuth token."
+    notice = L10n.format("Removed %@ OAuth token.", provider.title)
   }
 
   /// Entry point for dropped files from `FileDropReceiver`.
   public func handleDroppedFiles(_ urls: [URL]) {
     guard !isStopped, context.isActive else { return }
     guard urls.count == 1, let url = urls.first else {
-      notice = "Drop a single supported file to upload."
+      notice = L10n.string("Drop a single supported file to upload.")
       return
     }
     let ext = url.pathExtension.lowercased()
@@ -248,7 +248,7 @@ public final class CloudUploadModel {
     connectGeneration &+= 1
     let activeGeneration = connectGeneration
     connectingProvider = provider
-    notice = "Finish signing in to \(provider.title) in your browser."
+    notice = L10n.format("Finish signing in to %@ in your browser.", provider.title)
     connectTask = context.run { [weak self] in
       await self?.performConnect(
         provider: provider, clientID: clientID, providedSecret: clientSecret,
@@ -263,7 +263,7 @@ public final class CloudUploadModel {
     connectTask = nil
     oauthFlow.cancelActive()
     connectingProvider = nil
-    notice = "Sign-in cancelled."
+    notice = L10n.string("Sign-in cancelled.")
   }
 
   /// Deletes the OAuth tokens (and the client secret) from the Keychain, then asks the provider to
@@ -290,7 +290,7 @@ public final class CloudUploadModel {
     }
     guard !isStopped, context.isActive, generation == expectedGeneration else { return }
     configuration.oauthConnectedProviders.remove(provider)
-    notice = "Disconnected \(provider.title)."
+    notice = L10n.format("Disconnected %@.", provider.title)
 
     if let tokens {
       let oauthClient = CloudOAuthClient(http: httpClient)
@@ -346,7 +346,7 @@ public final class CloudUploadModel {
       // Reconnect cannot break the refresh of the tokens that are still stored.
       configuration.oauthClientIDs[provider.rawValue] = clientID
       configuration.oauthConnectedProviders.insert(provider)
-      notice = "Connected to \(provider.title)."
+      notice = L10n.format("Connected to %@.", provider.title)
     } catch {
       guard isCurrentConnect(activeGeneration) else { return }
       if error is CancellationError { return }
@@ -452,7 +452,7 @@ public final class CloudUploadModel {
         )
         guard isCurrent(activeGeneration) else { return }
         lastResult = result
-        notice = "Uploaded \(result.fileName) to \(provider.title)."
+        notice = L10n.format("Uploaded %@ to %@.", result.fileName, provider.title)
         return
       } catch CloudUploadError.unauthorized(let rejected) where !hasRetried {
         guard case .oauth(let tokens) = credential, rejected == provider else {
@@ -513,11 +513,11 @@ public final class CloudUploadModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Uploading to \(provider.title)",
+        title: L10n.format("Uploading to %@", provider.title),
         systemImage: "icloud.and.arrow.up",
         content: .text(fileName),
         priority: .standard,
-        action: LiveActivity.Action(title: "Cancel", commandKey: "cloud-upload.cancel")
+        action: LiveActivity.Action(title: L10n.string("Cancel"), commandKey: "cloud-upload.cancel")
       )
     )
   }
@@ -528,7 +528,7 @@ public final class CloudUploadModel {
       commands.append(
         PluginCommand(
           key: "cloud-upload.cancel",
-          title: "Cancel Cloud Upload",
+          title: L10n.string("Cancel Cloud Upload"),
           keywords: ["cloud", "upload", "cancel", "stop"],
           systemImage: "xmark.circle"
         ) { [weak self] in

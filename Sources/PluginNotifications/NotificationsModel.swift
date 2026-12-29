@@ -203,7 +203,8 @@ final class NotificationsModel {
       content: .text(item.title),
       priority: .standard,
       relevantContexts: [],
-      action: LiveActivity.Action(title: "Clear", commandKey: Self.dismissAllCommandKey)
+      action: LiveActivity.Action(
+        title: L10n.string("Clear"), commandKey: Self.dismissAllCommandKey)
     )
     context.publish(activity)
   }
@@ -247,7 +248,7 @@ final class NotificationsModel {
       commands.append(
         PluginCommand(
           key: Self.markAllReadCommandKey,
-          title: "Mark All Notifications Read",
+          title: L10n.string("Mark All Notifications Read"),
           keywords: ["notifications", "read", "clear unread"],
           systemImage: "envelope.open"
         ) { [weak self] in
@@ -259,7 +260,7 @@ final class NotificationsModel {
       commands.append(
         PluginCommand(
           key: Self.dismissAllCommandKey,
-          title: "Dismiss All Notifications",
+          title: L10n.string("Dismiss All Notifications"),
           keywords: ["notifications", "clear", "dismiss"],
           systemImage: "bell.slash"
         ) { [weak self] in

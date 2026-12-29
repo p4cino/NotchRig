@@ -24,7 +24,8 @@
       let ekStore = eventStore()
       ekStore.reset()
       guard let defaultList = ekStore.defaultCalendarForNewReminders() else {
-        throw VoiceCaptureError.eventKitFailed("No default Reminders list is configured.")
+        throw VoiceCaptureError.eventKitFailed(
+          L10n.string("No default Reminders list is configured."))
       }
       let reminder = EKReminder(eventStore: ekStore)
       reminder.title = title
@@ -37,7 +38,7 @@
       do {
         try ekStore.save(reminder, commit: true)
       } catch {
-        throw VoiceCaptureError.eventKitFailed("Could not save reminder.")
+        throw VoiceCaptureError.eventKitFailed(L10n.string("Could not save reminder."))
       }
     }
 
@@ -55,7 +56,7 @@
       let ekStore = eventStore()
       ekStore.reset()
       guard let defaultCalendar = ekStore.defaultCalendarForNewEvents else {
-        throw VoiceCaptureError.eventKitFailed("No default calendar is configured.")
+        throw VoiceCaptureError.eventKitFailed(L10n.string("No default calendar is configured."))
       }
       let event = EKEvent(eventStore: ekStore)
       event.title = title
@@ -67,7 +68,7 @@
       do {
         try ekStore.save(event, span: .thisEvent, commit: true)
       } catch {
-        throw VoiceCaptureError.eventKitFailed("Could not save calendar event.")
+        throw VoiceCaptureError.eventKitFailed(L10n.string("Could not save calendar event."))
       }
     }
   }

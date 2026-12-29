@@ -16,7 +16,7 @@
 
     private var header: some View {
       HStack(spacing: 8) {
-        Label("Voice Capture", systemImage: "mic")
+        Label(L10n.string("Voice Capture"), systemImage: "mic")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
         Spacer(minLength: 8)
@@ -55,10 +55,10 @@
         HStack(spacing: 10) {
           ProgressView()
             .controlSize(.small)
-          Text("Processing offline…")
+          Text(L10n.string("Processing offline…"))
             .font(.subheadline)
           Spacer()
-          Button("Cancel", systemImage: "xmark", action: model.cancel)
+          Button(L10n.string("Cancel"), systemImage: "xmark", action: model.cancel)
         }
       case .awaitingConfirmation(let intent, let expiresAt):
         confirmationContent(intent: intent, expiresAt: expiresAt)
@@ -66,7 +66,7 @@
         HStack(spacing: 10) {
           ProgressView()
             .controlSize(.small)
-          Text("Saving \(intent.kind.displayTitle)…")
+          Text(L10n.format("Saving %@…", intent.kind.displayTitle))
             .font(.subheadline)
         }
       case .completed(let message):
@@ -77,7 +77,7 @@
             .font(.subheadline)
             .lineLimit(2)
           Spacer()
-          Button("New", systemImage: "mic.fill", action: model.beginCapture)
+          Button(L10n.string("New"), systemImage: "mic.fill", action: model.beginCapture)
             .buttonStyle(.notchProminent)
         }
       case .failed(let error):
@@ -87,10 +87,11 @@
             .foregroundStyle(.orange)
             .lineLimit(3)
           HStack(spacing: 8) {
-            Button("Try Again", systemImage: "mic.fill", action: model.retryCapture)
+            Button(L10n.string("Try Again"), systemImage: "mic.fill", action: model.retryCapture)
               .buttonStyle(.notchProminent)
             if model.workspace.isOpen {
-              Button("Back to Note", systemImage: "text.alignleft", action: model.cancel)
+              Button(
+                L10n.string("Back to Note"), systemImage: "text.alignleft", action: model.cancel)
             }
           }
         }
@@ -108,19 +109,22 @@
     private var startContent: some View {
       VStack(alignment: .leading, spacing: 8) {
         Text(
-          "Speak a command in Polish or English, or record a note of up to 30 seconds. "
-            + "Audio stays on this Mac."
+          L10n.string(
+            "Speak a command in Polish or English, or record a note of up to 30 seconds. Audio stays on this Mac."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(2)
         HStack(spacing: 8) {
-          Button("Start Listening", systemImage: "mic.fill", action: model.beginCapture)
-            .buttonStyle(.notchProminent)
-          Button("Dictate", systemImage: "text.cursor", action: model.beginDictation)
-          Button("Record Note", systemImage: "waveform", action: model.beginRecording)
+          Button(
+            L10n.string("Start Listening"), systemImage: "mic.fill", action: model.beginCapture
+          )
+          .buttonStyle(.notchProminent)
+          Button(L10n.string("Dictate"), systemImage: "text.cursor", action: model.beginDictation)
+          Button(L10n.string("Record Note"), systemImage: "waveform", action: model.beginRecording)
           if model.hotkeyConflict {
-            Text("⌥ Space conflict")
+            Text(L10n.string("⌥ Space conflict"))
               .font(.caption2)
               .foregroundStyle(.orange)
           }
@@ -133,14 +137,16 @@
         HStack(spacing: 8) {
           Image(systemName: "waveform")
             .foregroundStyle(.red)
-          Text(partial.isEmpty ? "Listening…" : partial)
+          Text(partial.isEmpty ? L10n.string("Listening…") : partial)
             .font(.subheadline)
             .lineLimit(2)
         }
         HStack(spacing: 8) {
-          Button("Done", systemImage: "stop.circle.fill", action: model.finishListening)
-            .buttonStyle(.notchProminent)
-          Button("Cancel", systemImage: "xmark", action: model.cancel)
+          Button(
+            L10n.string("Done"), systemImage: "stop.circle.fill", action: model.finishListening
+          )
+          .buttonStyle(.notchProminent)
+          Button(L10n.string("Cancel"), systemImage: "xmark", action: model.cancel)
         }
       }
     }
@@ -149,7 +155,7 @@
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 6) {
           Image(systemName: intent.kind.systemImage)
-          Text("Confirm \(intent.kind.displayTitle)")
+          Text(L10n.format("Confirm %@", intent.kind.displayTitle))
             .font(.subheadline.weight(.semibold))
           Spacer()
           Text(timerInterval: Date()...max(Date(), expiresAt), countsDown: true)
@@ -165,9 +171,9 @@
             .foregroundStyle(.secondary)
         }
         HStack(spacing: 8) {
-          Button("Confirm", systemImage: "checkmark", action: model.confirm)
+          Button(L10n.string("Confirm"), systemImage: "checkmark", action: model.confirm)
             .buttonStyle(.notchProminent)
-          Button("Cancel", systemImage: "xmark", action: model.cancel)
+          Button(L10n.string("Cancel"), systemImage: "xmark", action: model.cancel)
         }
       }
     }

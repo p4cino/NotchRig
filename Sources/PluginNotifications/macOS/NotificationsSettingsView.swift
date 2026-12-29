@@ -22,7 +22,7 @@
     }
 
     var body: some View {
-      Picker("Filter mode", selection: $model.settings.filterPolicy.mode) {
+      Picker(L10n.string("Filter mode"), selection: $model.settings.filterPolicy.mode) {
         ForEach(NotificationFilterMode.allCases, id: \.self) { mode in
           Text(mode.displayName).tag(mode)
         }
@@ -35,21 +35,21 @@
         VStack(alignment: .leading, spacing: 6) {
           HStack(spacing: 6) {
             TextField(
-              "Bundle ID (e.g. com.apple.mail)",
+              L10n.string("Bundle ID (e.g. com.apple.mail)"),
               text: $draftBundleID
             )
             .textFieldStyle(.roundedBorder)
             .onSubmit { addDraft(to: listMode) }
 
-            Button("Add") { addDraft(to: listMode) }
+            Button(L10n.string("Add")) { addDraft(to: listMode) }
               .disabled(NotificationFilterPolicy.normalizeBundleID(draftBundleID) == nil)
           }
 
           if activeBundleIDs.isEmpty {
             Text(
               listMode == .allowList
-                ? "Allow list is empty — all incoming notifications are blocked."
-                : "Deny list is empty — no apps are blocked."
+                ? L10n.string("Allow list is empty — all incoming notifications are blocked.")
+                : L10n.string("Deny list is empty — no apps are blocked.")
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -61,7 +61,7 @@
                   .lineLimit(1)
                   .truncationMode(.middle)
                 Spacer()
-                Button("Remove", systemImage: "xmark.circle.fill") {
+                Button(L10n.string("Remove"), systemImage: "xmark.circle.fill") {
                   model.removeBundleID(bundleID, from: listMode)
                 }
                 .labelStyle(.iconOnly)
@@ -72,10 +72,14 @@
         }
       }
 
-      Toggle("Show Live Activity for newest unread", isOn: $model.settings.liveActivityEnabled)
+      Toggle(
+        L10n.string("Show Live Activity for newest unread"),
+        isOn: $model.settings.liveActivityEnabled
+      )
 
       Stepper(
-        "Live Activity duration: \(Int(model.settings.liveActivityDurationSeconds)) s",
+        L10n.format(
+          "Live Activity duration: %lld s", Int(model.settings.liveActivityDurationSeconds)),
         value: $model.settings.liveActivityDurationSeconds,
         in: NotificationsSettings.liveActivityDurationRange,
         step: 1
@@ -83,14 +87,16 @@
       .disabled(!model.settings.liveActivityEnabled)
 
       Stepper(
-        "Max queue size: \(model.settings.maxQueueSize)",
+        L10n.format("Max queue size: %lld", model.settings.maxQueueSize),
         value: $model.settings.maxQueueSize,
         in: NotificationQueue.capacityRange,
         step: 5
       )
 
       Text(
-        "macOS offers no public API to read notifications from third-party apps. Inline replies for iMessage and WhatsApp are likewise unavailable without private APIs or Full Disk Access. This plugin requests no Accessibility permission."
+        L10n.string(
+          "macOS offers no public API to read notifications from third-party apps. Inline replies for iMessage and WhatsApp are likewise unavailable without private APIs or Full Disk Access. This plugin requests no Accessibility permission."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)

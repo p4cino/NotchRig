@@ -17,10 +17,13 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        LabeledContent("Global shortcut") {
+        LabeledContent(L10n.string("Global shortcut")) {
           HStack(spacing: 8) {
             shortcutBadge
-            Button(recorder.isRecording ? "Press shortcut…" : "Record Shortcut…") {
+            Button(
+              recorder.isRecording
+                ? L10n.string("Press shortcut…") : L10n.string("Record Shortcut…")
+            ) {
               if recorder.isRecording {
                 recorder.stopRecording()
               } else {
@@ -30,26 +33,28 @@
             .disabled(!recorder.model.isHotkeyAvailable)
             .accessibilityLabel(
               recorder.isRecording
-                ? "Cancel recording shortcut" : "Record Microphone Mute shortcut"
+                ? L10n.string("Cancel recording shortcut")
+                : L10n.string("Record Microphone Mute shortcut")
             )
             .accessibilityIdentifier("settings.micMuteShortcut.record")
 
             if recorder.model.shortcut != .recommended {
-              Button("Default (\(GlobalShortcut.recommended.displayString))") {
+              Button(L10n.format("Default (%@)", GlobalShortcut.recommended.displayString)) {
                 recorder.applyShortcut(.recommended)
               }
               .disabled(!recorder.model.isHotkeyAvailable)
               .accessibilityLabel(
-                "Use default shortcut \(GlobalShortcut.recommended.accessibilityDescription)"
+                L10n.format(
+                  "Use default shortcut %@", GlobalShortcut.recommended.accessibilityDescription)
               )
               .accessibilityIdentifier("settings.micMuteShortcut.default")
             }
 
             if recorder.model.shortcut != nil {
-              Button("Clear") {
+              Button(L10n.string("Clear")) {
                 recorder.applyShortcut(nil)
               }
-              .accessibilityLabel("Clear Microphone Mute shortcut")
+              .accessibilityLabel(L10n.string("Clear Microphone Mute shortcut"))
               .accessibilityIdentifier("settings.micMuteShortcut.clear")
             }
           }
@@ -79,36 +84,40 @@
 
     private var shortcutBadge: some View {
       let current = recorder.model.shortcut
-      return Text(recorder.isRecording ? "Waiting…" : (current?.displayString ?? "Not Set"))
-        .font(.callout.monospaced())
-        .foregroundStyle(recorder.isRecording || current == nil ? .secondary : .primary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color.primary.opacity(recorder.isRecording ? 0.12 : 0.06))
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(
-              recorder.isRecording ? Color.accentColor : Color.primary.opacity(0.15),
-              lineWidth: recorder.isRecording ? 1.5 : 1
-            )
-        )
-        .accessibilityLabel(
-          recorder.isRecording
-            ? "Recording new shortcut"
-            : (current.map { "Current shortcut: \($0.accessibilityDescription)" }
-              ?? "No shortcut set")
-        )
+      return Text(
+        recorder.isRecording
+          ? L10n.string("Waiting…") : (current?.displayString ?? L10n.string("Not Set"))
+      )
+      .font(.callout.monospaced())
+      .foregroundStyle(recorder.isRecording || current == nil ? .secondary : .primary)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 3)
+      .background(
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .fill(Color.primary.opacity(recorder.isRecording ? 0.12 : 0.06))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .strokeBorder(
+            recorder.isRecording ? Color.accentColor : Color.primary.opacity(0.15),
+            lineWidth: recorder.isRecording ? 1.5 : 1
+          )
+      )
+      .accessibilityLabel(
+        recorder.isRecording
+          ? L10n.string("Recording new shortcut")
+          : (current.map { L10n.format("Current shortcut: %@", $0.accessibilityDescription) }
+            ?? L10n.string("No shortcut set"))
+      )
     }
 
     @ViewBuilder
     private var statusFootnote: some View {
       if recorder.isRecording {
         Text(
-          "Press a shortcut with Command, Option, or Control. "
-            + "Press Esc to cancel, or Delete to clear."
+          L10n.string(
+            "Press a shortcut with Command, Option, or Control. Press Esc to cancel, or Delete to clear."
+          )
         )
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -117,8 +126,10 @@
         switch recorder.model.status {
         case .registered(let shortcut):
           Text(
-            "Press \(shortcut.displayString) anywhere to toggle microphone mute. "
-              + "No Accessibility permission required."
+            L10n.format(
+              "Press %@ anywhere to toggle microphone mute. No Accessibility permission required.",
+              shortcut.displayString
+            )
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -129,8 +140,11 @@
               .foregroundStyle(.orange)
               .accessibilityHidden(true)
             Text(
-              "Could not register \(shortcut.displayString) (error \(osStatus)). "
-                + "It may already be in use by another app or macOS."
+              L10n.format(
+                "Could not register %@ (error %lld). It may already be in use by another app or macOS.",
+                shortcut.displayString,
+                Int(osStatus)
+              )
             )
             .font(.footnote)
             .foregroundStyle(.orange)
@@ -138,22 +152,24 @@
           .accessibilityIdentifier("settings.micMuteShortcut.status")
         case .suspended:
           Text(
-            "Press a shortcut with Command, Option, or Control. "
-              + "Press Esc to cancel, or Delete to clear."
+            L10n.string(
+              "Press a shortcut with Command, Option, or Control. Press Esc to cancel, or Delete to clear."
+            )
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
           .accessibilityIdentifier("settings.micMuteShortcut.status")
         case .disabled:
           Text(
-            "Optional. Off by default. Assign a shortcut to mute or unmute your microphone "
-              + "from any app without Accessibility permission."
+            L10n.string(
+              "Optional. Off by default. Assign a shortcut to mute or unmute your microphone from any app without Accessibility permission."
+            )
           )
           .font(.footnote)
           .foregroundStyle(.secondary)
           .accessibilityIdentifier("settings.micMuteShortcut.status")
         case .unavailable:
-          Text("Global shortcuts are unavailable in this environment.")
+          Text(L10n.string("Global shortcuts are unavailable in this environment."))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("settings.micMuteShortcut.status")
@@ -238,12 +254,12 @@
       if let error = candidate.validationError {
         switch error {
         case .missingPrimaryModifier:
-          validationMessage = "Include Command, Option, or Control with the key."
+          validationMessage = L10n.string("Include Command, Option, or Control with the key.")
         case .unsupportedKeyCode:
-          validationMessage = "That key can't be used as a global shortcut."
+          validationMessage = L10n.string("That key can't be used as a global shortcut.")
         case .reservedSystemShortcut:
-          validationMessage =
-            "\(candidate.displayString) is reserved by macOS. Choose another shortcut."
+          validationMessage = L10n.format(
+            "%@ is reserved by macOS. Choose another shortcut.", candidate.displayString)
         }
         return nil
       }

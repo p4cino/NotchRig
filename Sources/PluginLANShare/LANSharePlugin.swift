@@ -15,9 +15,10 @@ import NotchPluginSDK
 public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.lan-share"),
-    name: "LAN Share",
-    shortName: "Share",
-    summary: "Share a dropped file over local Wi-Fi via a temporary QR code and token-gated URL.",
+    name: L10n.string("LAN Share"),
+    shortName: L10n.string("Share"),
+    summary: L10n.string(
+      "Share a dropped file over local Wi-Fi via a temporary QR code and token-gated URL."),
     category: .productivity,
     systemImage: "qrcode",
     isEnabledByDefault: false,
@@ -54,7 +55,7 @@ public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
 
   public var fileDropOffer: FileDropOffer {
     FileDropOffer(
-      title: "LAN Share",
+      title: L10n.string("LAN Share"),
       systemImage: "qrcode",
       accepted: .anything,
       maximumFileCount: 1,

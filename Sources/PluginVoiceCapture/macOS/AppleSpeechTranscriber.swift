@@ -177,7 +177,8 @@
       let format = inputNode.outputFormat(forBus: 0)
       guard format.sampleRate > 0, format.channelCount > 0 else {
         session.resolve(
-          .failure(VoiceCaptureError.audioEngineFailed("No active audio input device.")))
+          .failure(
+            VoiceCaptureError.audioEngineFailed(L10n.string("No active audio input device."))))
         return
       }
 
@@ -230,7 +231,8 @@
             } else {
               session.resolve(
                 .failure(
-                  VoiceCaptureError.audioEngineFailed("On-device speech recognition failed.")))
+                  VoiceCaptureError.audioEngineFailed(
+                    L10n.string("On-device speech recognition failed."))))
             }
           }
         }
@@ -258,7 +260,9 @@
         try engine.start()
       } catch {
         session.resolve(
-          .failure(VoiceCaptureError.audioEngineFailed("Could not start audio input engine.")))
+          .failure(
+            VoiceCaptureError.audioEngineFailed(L10n.string("Could not start audio input engine.")))
+        )
       }
     }
 

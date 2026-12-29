@@ -266,13 +266,14 @@ final class SlackModel {
       return
     }
     guard !isUpdatingToken else {
-      notice = "The token is being updated. Try again in a moment."
+      notice = L10n.string("The token is being updated. Try again in a moment.")
       return
     }
     if let pause = pauseRemaining() {
-      notice =
-        "Slack is limiting requests. Notch Hub will ask again at "
-        + clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened) + "."
+      notice = L10n.format(
+        "Slack is limiting requests. Notch Hub will ask again at %@.",
+        clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened)
+      )
       return
     }
     notice = nil
@@ -413,7 +414,7 @@ final class SlackModel {
 
   func authorName(of mention: SlackMention) -> String {
     if let name = names[mention.authorID] { return name }
-    return mention.authorHandle.isEmpty ? "Someone" : mention.authorHandle
+    return mention.authorHandle.isEmpty ? L10n.string("Someone") : mention.authorHandle
   }
 
   /// Looks up a few author names. Returns an error only when the token itself was rejected;
@@ -525,14 +526,18 @@ final class SlackModel {
 
   func apply(_ preset: SlackStatusPreset) {
     guard let status = preset.status(now: clock.now()) else {
-      notice = "“\(preset.name)” has a status text or emoji Slack would not accept."
+      notice = L10n.format(
+        "“%@” has a status text or emoji Slack would not accept.", preset.name)
       return
     }
-    setStatus(status, done: preset.name.isEmpty ? "Status set." : "Status: \(preset.name).")
+    setStatus(
+      status,
+      done: preset.name.isEmpty
+        ? L10n.string("Status set.") : L10n.format("Status: %@.", preset.name))
   }
 
   func clearStatus() {
-    setStatus(.cleared, done: "Status cleared.")
+    setStatus(.cleared, done: L10n.string("Status cleared."))
   }
 
   private func setStatus(_ status: SlackStatus, done: String) {
@@ -550,7 +555,10 @@ final class SlackModel {
   }
 
   func setPresence(_ presence: SlackPresence) {
-    perform(done: presence == .away ? "You appear away." : "Presence is automatic.") {
+    perform(
+      done: presence == .away
+        ? L10n.string("You appear away.") : L10n.string("Presence is automatic.")
+    ) {
       service, token in
       try await service.setPresence(token: token, presence: presence)
     } onSuccess: { [weak self] in
@@ -574,17 +582,18 @@ final class SlackModel {
       return false
     }
     guard !isUpdatingToken else {
-      notice = "The token is being updated. Try again in a moment."
+      notice = L10n.string("The token is being updated. Try again in a moment.")
       return false
     }
     guard !isBusy else {
-      notice = "Another Slack request is still running. Try again in a moment."
+      notice = L10n.string("Another Slack request is still running. Try again in a moment.")
       return false
     }
     if let pause = pauseRemaining() {
-      notice =
-        "Slack is limiting requests. Try again at "
-        + clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened) + "."
+      notice = L10n.format(
+        "Slack is limiting requests. Try again at %@.",
+        clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened)
+      )
       return false
     }
     isBusy = true
@@ -691,13 +700,15 @@ final class SlackModel {
         let preset = configuration.presets.first(where: { $0.id == configuration.callPresetID }),
         let status = preset.status(now: clock.now())
       else {
-        notice = "Choose a status for calls in Settings › Plugins."
+        notice = L10n.string("Choose a status for calls in Settings › Plugins.")
         hasCallRequestFailed = true
         return
       }
-      sendCallStatus(status, done: "Call status set.") { $0.isCallStatusSent = true }
+      sendCallStatus(status, done: L10n.string("Call status set.")) { $0.isCallStatusSent = true }
     } else {
-      sendCallStatus(.cleared, done: "Call status cleared.") { $0.isCallStatusSent = false }
+      sendCallStatus(.cleared, done: L10n.string("Call status cleared.")) {
+        $0.isCallStatusSent = false
+      }
     }
   }
 
@@ -759,7 +770,8 @@ final class SlackModel {
     // was set under the old one is not ours to clear.
     let isSameToken = token == candidate
     updateKeychain(
-      notice: "The token is saved in the Keychain.", stores: true, keepsCallStatus: isSameToken
+      notice: L10n.string("The token is saved in the Keychain."), stores: true,
+      keepsCallStatus: isSameToken
     ) { keychain in
       try await keychain.setSecret(candidate, for: Self.keychainItem)
     }
@@ -767,7 +779,9 @@ final class SlackModel {
   }
 
   func removeToken() {
-    updateKeychain(notice: "The token is removed.", stores: false, keepsCallStatus: false) {
+    updateKeychain(
+      notice: L10n.string("The token is removed."), stores: false, keepsCallStatus: false
+    ) {
       keychain in
       try await keychain.removeSecret(for: Self.keychainItem)
     }
@@ -851,7 +865,7 @@ final class SlackModel {
       return true
     } catch {
       guard !Task.isCancelled, !isShutDown else { return false }
-      notice = (error as? KeychainError)?.description ?? "The Keychain request failed."
+      notice = (error as? KeychainError)?.description ?? L10n.string("The Keychain request failed.")
       return true
     }
   }
@@ -922,15 +936,15 @@ final class SlackModel {
   private func publishCommands() {
     var commands = [
       PluginCommand(
-        key: Self.refreshCommandKey, title: "Refresh Slack Mentions",
+        key: Self.refreshCommandKey, title: L10n.string("Refresh Slack Mentions"),
         keywords: ["slack", "mentions", "messages"], systemImage: "arrow.clockwise"
       ) { [weak self] in self?.refresh() },
       PluginCommand(
-        key: Self.markReadCommandKey, title: "Mark Slack Mentions Read",
+        key: Self.markReadCommandKey, title: L10n.string("Mark Slack Mentions Read"),
         keywords: ["slack", "unread"], systemImage: "checkmark.circle"
       ) { [weak self] in self?.markRead() },
       PluginCommand(
-        key: Self.clearStatusCommandKey, title: "Clear Slack Status",
+        key: Self.clearStatusCommandKey, title: L10n.string("Clear Slack Status"),
         keywords: ["slack", "status"], systemImage: "xmark.circle"
       ) { [weak self] in self?.clearStatus() },
     ]
@@ -938,7 +952,8 @@ final class SlackModel {
       let id = preset.id
       commands.append(
         PluginCommand(
-          key: Self.presetCommandPrefix + id.uuidString, title: "Slack Status: \(preset.name)",
+          key: Self.presetCommandPrefix + id.uuidString,
+          title: L10n.format("Slack Status: %@", preset.name),
           keywords: ["slack", "status", preset.text], systemImage: "face.smiling"
         ) { [weak self] in
           guard let self, let preset = configuration.presets.first(where: { $0.id == id }) else {

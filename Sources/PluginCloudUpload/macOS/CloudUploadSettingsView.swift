@@ -6,7 +6,7 @@
 
     var body: some View {
       Picker(
-        "Default destination",
+        L10n.string("Default destination"),
         selection: Binding(
           get: { model.configuration.selectedProvider },
           set: { model.selectProvider($0) }
@@ -28,7 +28,9 @@
       }
 
       Text(
-        "Sign-in uses your own OAuth client: nothing is shared with the app's author, no client secret is built in, and the browser opens only when you press Connect. Tokens are stored exclusively in the login Keychain and sent only to pinned HTTPS provider hosts. Uploads are limited to 100 MiB regular files (symlinks refused)."
+        L10n.string(
+          "Sign-in uses your own OAuth client: nothing is shared with the app's author, no client secret is built in, and the browser opens only when you press Connect. Tokens are stored exclusively in the login Keychain and sent only to pinned HTTPS provider hosts. Uploads are limited to 100 MiB regular files (symlinks refused)."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)
@@ -51,15 +53,16 @@
       VStack(alignment: .leading, spacing: 6) {
         Text(provider.title)
           .font(.subheadline.weight(.semibold))
-        LabeledContent("Client ID") {
-          TextField("Your own OAuth client ID", text: $clientID)
+        LabeledContent(L10n.string("Client ID")) {
+          TextField(L10n.string("Your own OAuth client ID"), text: $clientID)
             .labelsHidden()
             .autocorrectionDisabled()
         }
         if provider.acceptsOAuthClientSecret {
-          LabeledContent("Client secret") {
+          LabeledContent(L10n.string("Client secret")) {
             SecureField(
-              "Optional", text: $clientSecret, prompt: Text("Stored in the Keychain")
+              L10n.string("Optional"), text: $clientSecret,
+              prompt: Text(L10n.string("Stored in the Keychain"))
             )
             .labelsHidden()
           }
@@ -68,20 +71,22 @@
           if isConnecting {
             ProgressView()
               .controlSize(.small)
-            Text("Waiting for the browser…")
+            Text(L10n.string("Waiting for the browser…"))
               .font(.caption)
-            Button("Cancel") { model.cancelConnect() }
+            Button(L10n.string("Cancel")) { model.cancelConnect() }
           } else {
-            Button(isConnected ? "Reconnect" : "Connect \(provider.title)") {
+            Button(
+              isConnected ? L10n.string("Reconnect") : L10n.format("Connect %@", provider.title)
+            ) {
               model.connect(provider, clientID: clientID, clientSecret: clientSecret)
               clientSecret = ""
             }
             .disabled(clientID.isEmpty || model.isUploading || model.connectingProvider != nil)
             if isConnected {
-              Button("Disconnect", role: .destructive) {
+              Button(L10n.string("Disconnect"), role: .destructive) {
                 Task { await model.disconnect(provider) }
               }
-              Label("Connected", systemImage: "checkmark.circle.fill")
+              Label(L10n.string("Connected"), systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)
             }
@@ -90,7 +95,7 @@
         Text(provider.oauthSetupNote)
           .font(.caption)
           .foregroundStyle(.secondary)
-        DisclosureGroup("Paste an access token manually") {
+        DisclosureGroup(L10n.string("Paste an access token manually")) {
           CloudUploadTokenSection(model: model, provider: provider)
         }
         .font(.caption)
@@ -112,10 +117,13 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 4) {
-        LabeledContent("\(provider.title) token") {
-          SecureField("OAuth access token", text: $token, prompt: Text("Stored in the Keychain"))
-            .labelsHidden()
-          Button("Save") {
+        LabeledContent(L10n.format("%@ token", provider.title)) {
+          SecureField(
+            L10n.string("OAuth access token"), text: $token,
+            prompt: Text(L10n.string("Stored in the Keychain"))
+          )
+          .labelsHidden()
+          Button(L10n.string("Save")) {
             let candidate = token
             Task {
               if await model.saveToken(candidate, for: provider) {
@@ -124,7 +132,7 @@
             }
           }
           .disabled(token.isEmpty)
-          Button("Remove", role: .destructive) {
+          Button(L10n.string("Remove"), role: .destructive) {
             Task { await model.removeToken(for: provider) }
           }
           .disabled(!isConfigured)

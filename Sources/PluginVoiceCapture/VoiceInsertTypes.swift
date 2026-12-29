@@ -132,8 +132,8 @@ enum VoiceInsertMethod: Equatable, Sendable {
 
   var title: String {
     switch self {
-    case .accessibility: "Accessibility"
-    case .pasteboard: "clipboard paste"
+    case .accessibility: L10n.string("Accessibility")
+    case .pasteboard: L10n.string("clipboard paste")
     }
   }
 }
@@ -160,37 +160,50 @@ enum VoiceInsertError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .accessibilityNeedsPrompt:
-      "Press Insert to grant the Accessibility access this needs."
+      L10n.string("Press Insert to grant the Accessibility access this needs.")
     case .accessibilityNotGranted:
-      "Allow Notch Hub in System Settings › Privacy & Security › Accessibility, then press Insert again."
+      L10n.string(
+        "Allow Notch Hub in System Settings › Privacy & Security › Accessibility, then press Insert again."
+      )
     case .accessibilityPromptShown:
-      "Grant Accessibility access in the system prompt, then press Insert again."
+      L10n.string("Grant Accessibility access in the system prompt, then press Insert again.")
     case .noFrontmostApp:
-      "No app to insert into. Click into a text field of another app first."
+      L10n.string("No app to insert into. Click into a text field of another app first.")
     case .ownApplication:
-      "Notch Hub never inserts text into its own windows. Switch to the target app."
+      L10n.string("Notch Hub never inserts text into its own windows. Switch to the target app.")
     case .secureField:
-      "That is a password field. Nothing was inserted."
+      L10n.string("That is a password field. Nothing was inserted.")
     case .secureInputActive:
-      "Secure input is active (a password field or Secure Keyboard Entry). Nothing was inserted."
+      L10n.string(
+        "Secure input is active (a password field or Secure Keyboard Entry). Nothing was inserted."
+      )
     case .noFocusedField:
-      "No text field is focused in the target app. Enable the clipboard paste fallback in Settings to paste anyway."
+      L10n.string(
+        "No text field is focused in the target app. Enable the clipboard paste fallback in Settings to paste anyway."
+      )
     case .focusUnreadable:
-      "Could not check what is focused in the target app, so nothing was inserted. Try again."
+      L10n.string(
+        "Could not check what is focused in the target app, so nothing was inserted. Try again.")
     case .fieldNotWritable:
-      "The focused field does not accept inserted text. Enable the clipboard paste fallback in Settings to paste instead."
+      L10n.string(
+        "The focused field does not accept inserted text. Enable the clipboard paste fallback in Settings to paste instead."
+      )
     case .accessibilityFailed:
-      "The target app did not accept the text. Enable the clipboard paste fallback in Settings to paste instead."
+      L10n.string(
+        "The target app did not accept the text. Enable the clipboard paste fallback in Settings to paste instead."
+      )
     case .targetUnavailable:
-      "The target app is no longer available."
+      L10n.string("The target app is no longer available.")
     case .clipboardNotRestorable:
-      "Your clipboard holds data that cannot be saved and restored safely, so nothing was pasted."
+      L10n.string(
+        "Your clipboard holds data that cannot be saved and restored safely, so nothing was pasted."
+      )
     case .clipboardWriteFailed:
-      "Could not use the clipboard. Nothing was pasted."
+      L10n.string("Could not use the clipboard. Nothing was pasted.")
     case .keystrokeFailed:
-      "Could not send the paste shortcut. Your clipboard was left unchanged."
+      L10n.string("Could not send the paste shortcut. Your clipboard was left unchanged.")
     case .nothingToInsert:
-      "There is no dictation to insert."
+      L10n.string("There is no dictation to insert.")
     }
   }
 

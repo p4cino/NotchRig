@@ -66,7 +66,7 @@ enum DownloadActivityPlanner {
       ? min(max(Double(received) / Double(expected.reduce(0, +)), 0), 1) : nil
     return LiveActivity(
       key: summaryKey,
-      title: "\(downloads.count) downloads",
+      title: L10n.format("%lld downloads", downloads.count),
       systemImage: symbol,
       content: content(received: received, fraction: fraction)
     )
@@ -77,8 +77,11 @@ enum DownloadActivityPlanner {
       key: finishedKey(download.id),
       title: download.name,
       systemImage: finishedSymbol,
-      content: .text(download.size.map { "Finished · \(ByteSize.format($0))" } ?? "Finished"),
-      action: LiveActivity.Action(title: "Reveal", commandKey: revealCommandKey(download.id))
+      content: .text(
+        download.size.map { L10n.format("Finished · %@", ByteSize.format($0)) }
+          ?? L10n.string("Finished")),
+      action: LiveActivity.Action(
+        title: L10n.string("Reveal"), commandKey: revealCommandKey(download.id))
     )
   }
 

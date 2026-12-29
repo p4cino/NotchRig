@@ -22,7 +22,7 @@
           .foregroundStyle(model.isInCall ? Color.green : Color.secondary)
           .frame(width: 30)
         VStack(alignment: .leading, spacing: 2) {
-          Text(model.isInCall ? "In a call" : "Not in a call")
+          Text(model.isInCall ? L10n.string("In a call") : L10n.string("Not in a call"))
             .font(.headline)
           Text(detail)
             .font(.caption)
@@ -72,9 +72,10 @@
         }
         .frame(height: 64, alignment: .bottom)
         Text(
-          "Last 7 days: \(MeetingStatusFormatting.duration(minutes: model.weekTotalMinutes()))"
-            + (model.isInCall ? " · this call is added when it ends" : "")
-            + (model.persistsDailyTotals ? "" : " · kept in memory only")
+          L10n.format(
+            "Last 7 days: %@", MeetingStatusFormatting.duration(minutes: model.weekTotalMinutes()))
+            + (model.isInCall ? L10n.string(" · this call is added when it ends") : "")
+            + (model.persistsDailyTotals ? "" : L10n.string(" · kept in memory only"))
         )
         .font(.caption)
         .foregroundStyle(.secondary)

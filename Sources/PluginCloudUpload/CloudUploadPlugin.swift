@@ -13,9 +13,10 @@ import PluginKeychain
 public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.cloud-upload"),
-    name: "Cloud Upload",
-    shortName: "Upload",
-    summary: "Upload a dropped file to Google Drive or Dropbox and get a validated share link.",
+    name: L10n.string("Cloud Upload"),
+    shortName: L10n.string("Upload"),
+    summary: L10n.string(
+      "Upload a dropped file to Google Drive or Dropbox and get a validated share link."),
     category: .productivity,
     systemImage: "icloud.and.arrow.up",
     isEnabledByDefault: false,
@@ -89,7 +90,7 @@ public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   /// Narrow offer: single common document/image/media/archive file only — never `.anything`.
   public var fileDropOffer: FileDropOffer {
     FileDropOffer(
-      title: "Cloud Upload",
+      title: L10n.string("Cloud Upload"),
       systemImage: "icloud.and.arrow.up",
       accepted: .fileExtensions(CloudUploadConstants.supportedFileExtensions),
       maximumFileCount: 1,

@@ -37,9 +37,10 @@ public enum VoiceAgentHandoffError: Error, Equatable, Sendable {
 
   var userMessage: String {
     switch self {
-    case .unavailable(let name): "\(name) is turned off. Enable it in Settings › Plugins."
+    case .unavailable(let name):
+      L10n.format("%@ is turned off. Enable it in Settings › Plugins.", name)
     case .failed(let message): message
-    case .cancelled: "Cancelled."
+    case .cancelled: L10n.string("Cancelled.")
     }
   }
 }
@@ -90,8 +91,8 @@ enum VoiceAgentPromptSource: String, CaseIterable, Hashable, Sendable {
 
   var title: String {
     switch self {
-    case .transcript: "Transcript"
-    case .summary: "Summary"
+    case .transcript: L10n.string("Transcript")
+    case .summary: L10n.string("Summary")
     }
   }
 }
@@ -152,12 +153,13 @@ enum VoiceAgentDirectory {
 
     var message: String {
       switch self {
-      case .empty: "Choose the folder the agent works in."
-      case .notAbsolute: "The folder must be an absolute path such as /Users/you/project."
-      case .notNormalized: "The folder path must not contain “.” or “..”."
-      case .root: "Choose a project folder, not the whole disk."
-      case .missing: "That folder does not exist."
-      case .notADirectory: "That path is not a folder."
+      case .empty: L10n.string("Choose the folder the agent works in.")
+      case .notAbsolute:
+        L10n.string("The folder must be an absolute path such as /Users/you/project.")
+      case .notNormalized: L10n.string("The folder path must not contain “.” or “..”.")
+      case .root: L10n.string("Choose a project folder, not the whole disk.")
+      case .missing: L10n.string("That folder does not exist.")
+      case .notADirectory: L10n.string("That path is not a folder.")
       }
     }
   }

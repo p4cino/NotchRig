@@ -38,8 +38,11 @@ public enum VoiceModelCatalog {
   public static let repositoryBaseURLString =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
 
-  public static let disclosureText =
-    "Downloads official whisper.cpp GGML models from Hugging Face over HTTPS when you press Download. Nothing is downloaded automatically."
+  public static var disclosureText: String {
+    L10n.string(
+      "Downloads official whisper.cpp GGML models from Hugging Face over HTTPS when you press Download. Nothing is downloaded automatically."
+    )
+  }
 
   public static let tiny = VoiceModelSpec(
     id: "tiny",

@@ -8,9 +8,9 @@ public enum NotificationFilterMode: String, CaseIterable, Codable, Sendable {
 
   public var displayName: String {
     switch self {
-    case .all: "All apps"
-    case .allowList: "Allow list"
-    case .denyList: "Deny list"
+    case .all: L10n.string("All apps")
+    case .allowList: L10n.string("Allow list")
+    case .denyList: L10n.string("Deny list")
     }
   }
 }

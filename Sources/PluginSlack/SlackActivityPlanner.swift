@@ -11,9 +11,11 @@ enum SlackActivityPlanner {
   static func activity(unreadCount: Int) -> LiveActivity {
     LiveActivity(
       key: key,
-      title: "Slack mentions",
+      title: L10n.string("Slack mentions"),
       systemImage: "text.bubble",
-      content: .text(unreadCount == 1 ? "1 mention" : "\(unreadCount) mentions"),
+      content: .text(
+        unreadCount == 1
+          ? L10n.string("1 mention") : L10n.format("%lld mentions", unreadCount)),
       priority: .standard)
   }
 }

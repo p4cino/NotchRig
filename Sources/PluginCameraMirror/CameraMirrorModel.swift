@@ -197,7 +197,7 @@ final class CameraMirrorModel {
     context.setCommands([
       PluginCommand(
         key: Self.stopKey,
-        title: "Stop Camera Mirror",
+        title: L10n.string("Stop Camera Mirror"),
         keywords: Self.keywords,
         systemImage: "camera"
       ) { [weak self] in

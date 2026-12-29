@@ -101,25 +101,26 @@ enum MeetingStatusFormatting {
   /// `45 min`, `1 h 05 min`, `2 h`; under half a minute is `0 min`.
   static func duration(minutes: Int) -> String {
     let minutes = max(0, minutes)
-    guard minutes >= 60 else { return "\(minutes) min" }
+    guard minutes >= 60 else { return L10n.format("%lld min", minutes) }
     let hours = minutes / 60
     let rest = minutes % 60
-    return rest == 0 ? "\(hours) h" : "\(hours) h \(String(format: "%02d", rest)) min"
+    return rest == 0
+      ? L10n.format("%lld h", hours) : L10n.format("%lld h %02lld min", hours, rest)
   }
 
   /// The title of the Live Activity: generic, or naming the app that holds the microphone.
   static func activityTitle(appName: String?) -> String {
-    guard let appName, !appName.isEmpty else { return "In a call" }
-    return "In a call · \(appName)"
+    guard let appName, !appName.isEmpty else { return L10n.string("In a call") }
+    return L10n.format("In a call · %@", appName)
   }
 
   /// What the tab says is in use, without claiming more than the system told.
   static func sourceSummary(_ snapshot: MeetingSignalSnapshot) -> String {
     switch (snapshot.isMicrophoneInUse, snapshot.isCameraInUse) {
-    case (true, true): "Microphone and camera in use"
-    case (true, false): "Microphone in use"
-    case (false, true): "Camera in use"
-    case (false, false): "Microphone and camera idle"
+    case (true, true): L10n.string("Microphone and camera in use")
+    case (true, false): L10n.string("Microphone in use")
+    case (false, true): L10n.string("Camera in use")
+    case (false, false): L10n.string("Microphone and camera idle")
     }
   }
 }

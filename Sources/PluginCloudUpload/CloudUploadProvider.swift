@@ -56,9 +56,11 @@ public enum CloudProviderID: String, CaseIterable, Codable, Sendable, Identifiab
   public var permissionNote: String {
     switch self {
     case .googleDrive:
-      "Links respect your Google Drive sharing permissions (files are not made public automatically)."
+      L10n.string(
+        "Links respect your Google Drive sharing permissions (files are not made public automatically)."
+      )
     case .dropbox:
-      "Creates or reuses a Dropbox shared link using your OAuth access token."
+      L10n.string("Creates or reuses a Dropbox shared link using your OAuth access token.")
     }
   }
 }
@@ -231,67 +233,78 @@ public enum CloudUploadError: Error, Hashable, Sendable, CustomStringConvertible
   public var description: String {
     switch self {
     case .notConfigured(let provider):
-      "Connect \(provider.title) (or paste an access token) in Settings › Plugins before uploading."
+      L10n.format(
+        "Connect %@ (or paste an access token) in Settings › Plugins before uploading.",
+        provider.title)
     case .invalidTokenFormat:
-      "Token must be non-empty ASCII text with no spaces or line breaks."
+      L10n.string("Token must be non-empty ASCII text with no spaces or line breaks.")
     case .keychain:
-      "Could not access the Keychain for the cloud upload token."
+      L10n.string("Could not access the Keychain for the cloud upload token.")
     case .unauthorized(let provider):
-      "\(provider.title) rejected the OAuth token (it may be expired). Save a new one in Settings."
+      L10n.format(
+        "%@ rejected the OAuth token (it may be expired). Save a new one in Settings.",
+        provider.title)
     case .forbidden:
-      "The OAuth token does not have permission to upload or create a shared link."
+      L10n.string("The OAuth token does not have permission to upload or create a shared link.")
     case .rateLimited:
-      "The cloud provider is rate-limiting requests. Try again shortly."
+      L10n.string("The cloud provider is rate-limiting requests. Try again shortly.")
     case .fileTooLarge:
-      "Files larger than 100 MiB cannot be uploaded."
+      L10n.string("Files larger than 100 MiB cannot be uploaded.")
     case .notRegularFile:
-      "Only regular files can be uploaded."
+      L10n.string("Only regular files can be uploaded.")
     case .symlinkRefused:
-      "Symbolic links are refused for security."
+      L10n.string("Symbolic links are refused for security.")
     case .fileUnreadable:
-      "Could not read the selected file."
+      L10n.string("Could not read the selected file.")
     case .unsupportedFileType:
-      "This file type is not supported for Cloud Upload."
+      L10n.string("This file type is not supported for Cloud Upload.")
     case .invalidFileName:
-      "The file name contains invalid path characters."
+      L10n.string("The file name contains invalid path characters.")
     case .blockedRequest:
-      "Refused to send a request to an unexpected host or insecure URL."
+      L10n.string("Refused to send a request to an unexpected host or insecure URL.")
     case .responseTooLarge:
-      "The provider sent a response larger than the 256 KiB safety limit."
+      L10n.string("The provider sent a response larger than the 256 KiB safety limit.")
     case .invalidShareURL:
-      "The provider returned an invalid or unsafe share link."
+      L10n.string("The provider returned an invalid or unsafe share link.")
     case .server(let status, let message):
-      message.isEmpty ? "The provider returned HTTP \(status)." : message
+      message.isEmpty ? L10n.format("The provider returned HTTP %lld.", status) : message
     case .network:
-      "Could not reach the cloud provider."
+      L10n.string("Could not reach the cloud provider.")
     case .unreadableResponse:
-      "The provider returned an unexpected response format."
+      L10n.string("The provider returned an unexpected response format.")
     case .uploadInProgress:
-      "Another upload is already running. Cancel it first."
+      L10n.string("Another upload is already running. Cancel it first.")
     case .cancelled:
-      "Upload cancelled."
+      L10n.string("Upload cancelled.")
     case .oauthClientIDMissing(let provider):
-      "Enter your own \(provider.title) client ID in Settings › Plugins, then press Connect."
+      L10n.format(
+        "Enter your own %@ client ID in Settings › Plugins, then press Connect.", provider.title)
     case .oauthInvalidClientID:
-      "The client ID must be non-empty ASCII text with no spaces or line breaks (256 characters at most)."
+      L10n.string(
+        "The client ID must be non-empty ASCII text with no spaces or line breaks (256 characters at most)."
+      )
     case .oauthBusy:
-      "Another sign-in or upload is already running. Wait for it or cancel it first."
+      L10n.string(
+        "Another sign-in or upload is already running. Wait for it or cancel it first.")
     case .oauthBrowserFailed:
-      "Could not open your browser for sign-in."
+      L10n.string("Could not open your browser for sign-in.")
     case .oauthListenerFailed:
-      "Could not start the local sign-in listener on 127.0.0.1."
+      L10n.string("Could not start the local sign-in listener on 127.0.0.1.")
     case .oauthTimedOut:
-      "Sign-in was not completed within 2 minutes. Press Connect to try again."
+      L10n.string("Sign-in was not completed within 2 minutes. Press Connect to try again.")
     case .oauthDenied:
-      "Access was not granted in the browser."
+      L10n.string("Access was not granted in the browser.")
     case .oauthCallbackInvalid:
-      "The sign-in response was not valid and was ignored."
+      L10n.string("The sign-in response was not valid and was ignored.")
     case .oauthInsufficientScope(let provider):
-      "\(provider.title) did not grant the permissions Notch Hub needs. Connect again and allow them all."
+      L10n.format(
+        "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all.",
+        provider.title)
     case .oauthRejected(let code):
       code.description
     case .oauthReconnectRequired(let provider):
-      "\(provider.title) access has expired or was revoked. Press Connect to sign in again."
+      L10n.format(
+        "%@ access has expired or was revoked. Press Connect to sign in again.", provider.title)
     }
   }
 }

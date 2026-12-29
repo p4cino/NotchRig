@@ -13,8 +13,9 @@ import PluginKeychain
 public final class SlackPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.slack"),
-    name: "Slack",
-    summary: "Unread Slack mentions, and your Slack status and presence, with a token you create.",
+    name: L10n.string("Slack"),
+    summary: L10n.string(
+      "Unread Slack mentions, and your Slack status and presence, with a token you create."),
     category: .communication,
     systemImage: "text.bubble",
     isEnabledByDefault: false,

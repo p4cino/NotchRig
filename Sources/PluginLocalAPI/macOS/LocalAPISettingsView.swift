@@ -7,7 +7,7 @@
     @State private var didCopyExample = false
 
     var body: some View {
-      LabeledContent("Status") {
+      LabeledContent(L10n.string("Status")) {
         HStack(spacing: 6) {
           Circle()
             .fill(statusColor)
@@ -23,13 +23,13 @@
           .textSelection(.enabled)
       }
 
-      LabeledContent("Active activities") {
+      LabeledContent(L10n.string("Active activities")) {
         Text("\(coordinator.activities.count) / \(LocalAPIProtocol.maxActiveActivities)")
           .monospacedDigit()
       }
 
       VStack(alignment: .leading, spacing: 4) {
-        Text("Socket path")
+        Text(L10n.string("Socket path"))
           .font(.caption.weight(.medium))
           .foregroundStyle(.secondary)
         Text(coordinator.socketPath)
@@ -39,11 +39,11 @@
 
       VStack(alignment: .leading, spacing: 6) {
         HStack {
-          Text("Example notchctl command")
+          Text(L10n.string("Example notchctl command"))
             .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)
           Spacer()
-          Button(didCopyExample ? "Copied" : "Copy") {
+          Button(didCopyExample ? L10n.string("Copied") : L10n.string("Copy")) {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setString(coordinator.exampleCommand, forType: .string)
@@ -60,7 +60,9 @@
       }
 
       Text(
-        "The socket uses mode 0600 inside a 0700 directory and accepts only connections from your user account. Script priorities are capped at Time Sensitive and cannot bypass Focus filters. Override the socket path with NOTCH_API_SOCKET."
+        L10n.string(
+          "The socket uses mode 0600 inside a 0700 directory and accepts only connections from your user account. Script priorities are capped at Time Sensitive and cannot bypass Focus filters. Override the socket path with NOTCH_API_SOCKET."
+        )
       )
       .font(.caption)
       .foregroundStyle(.secondary)
@@ -76,9 +78,9 @@
 
     private var statusTitle: String {
       switch coordinator.serverStatus {
-      case .listening: "Listening"
-      case .failed: "Failed"
-      case .stopped: "Stopped"
+      case .listening: L10n.string("Listening")
+      case .failed: L10n.string("Failed")
+      case .stopped: L10n.string("Stopped")
       }
     }
   }

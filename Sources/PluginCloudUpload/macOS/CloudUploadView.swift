@@ -12,17 +12,19 @@
           Image(systemName: "icloud.and.arrow.up")
             .font(.title2)
           VStack(alignment: .leading, spacing: 2) {
-            Text("Cloud Upload")
+            Text(L10n.string("Cloud Upload"))
               .font(.headline)
             Text(
-              "Drop a file on the notch to upload to \(model.configuration.selectedProvider.title)."
+              L10n.format(
+                "Drop a file on the notch to upload to %@.",
+                model.configuration.selectedProvider.title)
             )
             .font(.caption)
             .foregroundStyle(.secondary)
           }
           Spacer()
           Picker(
-            "Provider",
+            L10n.string("Provider"),
             selection: Binding(
               get: { model.configuration.selectedProvider },
               set: { model.selectProvider($0) }
@@ -40,11 +42,11 @@
           HStack {
             ProgressView()
               .controlSize(.small)
-            Text("Uploading \(model.activeFileName ?? "file")…")
+            Text(L10n.format("Uploading %@…", model.activeFileName ?? L10n.string("file")))
               .font(.callout)
               .lineLimit(1)
             Spacer()
-            Button("Cancel") {
+            Button(L10n.string("Cancel")) {
               model.cancelUpload()
             }
           }
@@ -54,7 +56,9 @@
             Image(systemName: "key")
               .foregroundStyle(.orange)
             Text(
-              "Connect \(model.configuration.selectedProvider.title) in Settings › Plugins before uploading."
+              L10n.format(
+                "Connect %@ in Settings › Plugins before uploading.",
+                model.configuration.selectedProvider.title)
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -74,12 +78,12 @@
                 .truncationMode(.middle)
             }
             Spacer()
-            Button("Copy Link") {
+            Button(L10n.string("Copy Link")) {
               NSPasteboard.general.clearContents()
               NSPasteboard.general.setString(result.shareURL.absoluteString, forType: .string)
             }
             .buttonStyle(.notchProminent)
-            Button("Open") {
+            Button(L10n.string("Open")) {
               NSWorkspace.shared.open(result.shareURL)
             }
           }

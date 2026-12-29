@@ -207,7 +207,7 @@ final class MicMuteModel {
     return [
       PluginCommand(
         key: Self.commandKey,
-        title: isMuted ? "Unmute Microphone" : "Mute Microphone",
+        title: isMuted ? L10n.string("Unmute Microphone") : L10n.string("Mute Microphone"),
         keywords: ["mic", "microphone", "mute", "unmute", "call"],
         systemImage: isMuted ? "mic" : "mic.slash"
       ) { [weak self] in
@@ -220,12 +220,12 @@ final class MicMuteModel {
   private var mutedActivity: LiveActivity {
     LiveActivity(
       key: Self.activityKey,
-      title: "Microphone Muted",
+      title: L10n.string("Microphone Muted"),
       systemImage: "mic.slash.fill",
-      content: .text("Muted"),
+      content: .text(L10n.string("Muted")),
       priority: .standard,
       relevantContexts: [.meeting],
-      action: LiveActivity.Action(title: "Unmute", commandKey: Self.commandKey)
+      action: LiveActivity.Action(title: L10n.string("Unmute"), commandKey: Self.commandKey)
     )
   }
 }

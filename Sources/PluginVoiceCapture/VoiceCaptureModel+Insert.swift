@@ -8,7 +8,7 @@ extension VoiceCaptureModel {
   func clipboardNoticeActivity(_ notice: String) -> LiveActivity {
     LiveActivity(
       key: Self.activityKey,
-      title: "Clipboard",
+      title: L10n.string("Clipboard"),
       systemImage: "exclamationmark.triangle.fill",
       content: .text(notice),
       priority: .standard
@@ -16,33 +16,35 @@ extension VoiceCaptureModel {
   }
 
   func insertionActivity() -> LiveActivity {
-    let name = insertion.targetName ?? "the active app"
-    var title = "Dictation ready"
+    let name = insertion.targetName ?? L10n.string("the active app")
+    var title = L10n.string("Dictation ready")
     var image = "text.cursor"
-    var text = "Insert into \(name)"
+    var text = L10n.format("Insert into %@", name)
     var priority = LiveActivityPriority.standard
     var action: LiveActivity.Action? = LiveActivity.Action(
-      title: "Insert", commandKey: "voice.insert")
+      title: L10n.string("Insert"), commandKey: "voice.insert")
 
     switch insertion.state {
     case .idle, .inserted:
       break
     case .requestingPermission, .inserting:
-      title = "Inserting"
-      text = "Inserting…"
+      title = L10n.string("Inserting")
+      text = L10n.string("Inserting…")
       action = nil
     case .needsConfirmation(let current):
-      title = "Target changed"
+      title = L10n.string("Target changed")
       image = "exclamationmark.triangle.fill"
-      text = "Insert into \(current.name) instead?"
+      text = L10n.format("Insert into %@ instead?", current.name)
       priority = .timeSensitive
-      action = LiveActivity.Action(title: "Insert anyway", commandKey: "voice.insert.confirm")
+      action = LiveActivity.Action(
+        title: L10n.string("Insert anyway"), commandKey: "voice.insert.confirm")
     case .failed(let error):
-      title = "Dictation not inserted"
+      title = L10n.string("Dictation not inserted")
       image = "exclamationmark.triangle.fill"
       text = error.userMessage
       if error.offersAccessibilitySettings {
-        action = LiveActivity.Action(title: "Open Settings", commandKey: "voice.insert.settings")
+        action = LiveActivity.Action(
+          title: L10n.string("Open Settings"), commandKey: "voice.insert.settings")
       }
     }
 
@@ -61,7 +63,7 @@ extension VoiceCaptureModel {
     var commands = [
       PluginCommand(
         key: "voice.insert",
-        title: "Insert Dictation into Active App",
+        title: L10n.string("Insert Dictation into Active App"),
         keywords: ["voice", "insert", "dictation", "type", "wstaw"],
         systemImage: "text.insert"
       ) { [weak self] in
@@ -73,7 +75,7 @@ extension VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.insert.confirm",
-          title: "Insert Dictation into \(targetName)",
+          title: L10n.format("Insert Dictation into %@", targetName),
           keywords: ["voice", "insert", "confirm", "target"],
           systemImage: "checkmark.circle"
         ) { [weak self] in
@@ -84,7 +86,7 @@ extension VoiceCaptureModel {
       commands.append(
         PluginCommand(
           key: "voice.insert.settings",
-          title: "Open Accessibility Settings",
+          title: L10n.string("Open Accessibility Settings"),
           keywords: ["voice", "accessibility", "permission", "settings"],
           systemImage: "gearshape"
         ) { [weak self] in
@@ -94,7 +96,7 @@ extension VoiceCaptureModel {
     commands.append(
       PluginCommand(
         key: "voice.insert.discard",
-        title: "Discard Dictation",
+        title: L10n.string("Discard Dictation"),
         keywords: ["voice", "discard", "dictation", "cancel"],
         systemImage: "xmark"
       ) { [weak self] in

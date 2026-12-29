@@ -8,9 +8,10 @@ enum TeleprompterScriptError: Error, Equatable {
   var message: String {
     switch self {
     case .tooLarge:
-      "The script is longer than \(TeleprompterLimits.maxScriptBytes / 1024) KiB."
+      L10n.format(
+        "The script is longer than %lld KiB.", TeleprompterLimits.maxScriptBytes / 1024)
     case .writeFailed:
-      "The script could not be saved on this Mac."
+      L10n.string("The script could not be saved on this Mac.")
     }
   }
 }
@@ -71,7 +72,8 @@ final class FileTeleprompterScriptStore: TeleprompterScriptStore {
       payload.text.utf8.count <= TeleprompterLimits.maxScriptBytes
     else {
       return TeleprompterScriptLoad(
-        text: "", notice: "The saved script could not be read. Write a new one in Settings.")
+        text: "",
+        notice: L10n.string("The saved script could not be read. Write a new one in Settings."))
     }
     return TeleprompterScriptLoad(text: payload.text)
   }

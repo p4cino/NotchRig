@@ -35,9 +35,9 @@ struct SlackMention: Hashable, Identifiable, Sendable {
   /// "#general", "Direct message" or "Group message".
   var location: String {
     switch kind {
-    case .channel: channelName.isEmpty ? "Channel" : "#" + channelName
-    case .directMessage: "Direct message"
-    case .groupMessage: "Group message"
+    case .channel: channelName.isEmpty ? L10n.string("Channel") : "#" + channelName
+    case .directMessage: L10n.string("Direct message")
+    case .groupMessage: L10n.string("Group message")
     }
   }
 }
@@ -203,20 +203,22 @@ enum SlackToken {
   /// `nil` when `token` may be stored; otherwise what to tell the user. The text never repeats
   /// any part of the token.
   static func problem(with token: String) -> String? {
-    guard !token.isEmpty else { return "Paste a Slack user token first." }
+    guard !token.isEmpty else { return L10n.string("Paste a Slack user token first.") }
     // Header values may not contain spaces or control characters. This also rejects a pasted
     // `Authorization: Bearer …` line.
     guard token.utf8.count <= 300, token.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else {
-      return "That does not look like a Slack token."
+      return L10n.string("That does not look like a Slack token.")
     }
     if token.hasPrefix("xoxb-") {
-      return "That is a bot token. Notch Hub needs a user token (it starts with xoxp-)."
+      return L10n.string(
+        "That is a bot token. Notch Hub needs a user token (it starts with xoxp-).")
     }
     if token.hasPrefix("xapp-") {
-      return "That is an app-level token. Notch Hub needs a user token (it starts with xoxp-)."
+      return L10n.string(
+        "That is an app-level token. Notch Hub needs a user token (it starts with xoxp-).")
     }
     guard token.hasPrefix("xoxp-"), token.utf8.count >= 20 else {
-      return "That is not a Slack user token. It starts with xoxp-."
+      return L10n.string("That is not a Slack user token. It starts with xoxp-.")
     }
     return nil
   }

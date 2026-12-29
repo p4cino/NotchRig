@@ -15,9 +15,10 @@ import NotchPluginSDK
 public final class WeatherPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.weather"),
-    name: "Weather",
-    shortName: "Weather",
-    summary: "Temperature, conditions and a short forecast for your city, with no account.",
+    name: L10n.string("Weather"),
+    shortName: L10n.string("Weather"),
+    summary: L10n.string(
+      "Temperature, conditions and a short forecast for your city, with no account."),
     category: .productivity,
     systemImage: "cloud.sun",
     isEnabledByDefault: false,

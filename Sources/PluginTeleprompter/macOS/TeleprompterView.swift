@@ -33,7 +33,8 @@
     @ViewBuilder private var surface: some View {
       if model.isPanelOpen {
         Label(
-          "Showing in the window under the camera", systemImage: "rectangle.topthird.inset.filled"
+          L10n.string("Showing in the window under the camera"),
+          systemImage: "rectangle.topthird.inset.filled"
         )
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -45,9 +46,10 @@
 
     private var captureNote: String {
       model.isPanelOpen
-        ? "The window under the camera is hidden from screen capture."
-        : "Shown to screen sharing unless Hide from screen capture is on in Settings. "
-          + "The window under the camera is always hidden."
+        ? L10n.string("The window under the camera is hidden from screen capture.")
+        : L10n.string(
+          "Shown to screen sharing unless Hide from screen capture is on in Settings. The window under the camera is always hidden."
+        )
     }
   }
 
@@ -59,14 +61,14 @@
     var body: some View {
       HStack(spacing: 8) {
         Button(
-          model.isPlaying ? "Pause" : "Play",
+          model.isPlaying ? L10n.string("Pause") : L10n.string("Play"),
           systemImage: model.isPlaying ? "pause.fill" : "play.fill",
           action: model.togglePlayback
         )
         .buttonStyle(.notchProminent)
-        .help(model.isPlaying ? "Pause" : "Play")
-        Button("Restart", systemImage: "arrow.counterclockwise", action: model.restart)
-          .help("Back to the top")
+        .help(model.isPlaying ? L10n.string("Pause") : L10n.string("Play"))
+        Button(L10n.string("Restart"), systemImage: "arrow.counterclockwise", action: model.restart)
+          .help(L10n.string("Back to the top"))
         Image(systemName: "gauge.with.dots.needle.33percent")
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
@@ -75,33 +77,35 @@
           in: TeleprompterLimits.speedRange
         )
         .frame(width: 120)
-        .accessibilityLabel("Scroll speed")
-        Button("Smaller text", systemImage: "textformat.size.smaller") {
+        .accessibilityLabel(L10n.string("Scroll speed"))
+        Button(L10n.string("Smaller text"), systemImage: "textformat.size.smaller") {
           model.adjustFontSize(by: -TeleprompterLimits.fontSizeStep)
         }
         .disabled(model.preferences.fontSize <= TeleprompterLimits.fontSizeRange.lowerBound)
         Text("\(Int(model.preferences.fontSize))")
           .font(.caption.monospacedDigit())
           .foregroundStyle(.secondary)
-        Button("Larger text", systemImage: "textformat.size.larger") {
+        Button(L10n.string("Larger text"), systemImage: "textformat.size.larger") {
           model.adjustFontSize(by: TeleprompterLimits.fontSizeStep)
         }
         .disabled(model.preferences.fontSize >= TeleprompterLimits.fontSizeRange.upperBound)
         Button(
-          "Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right"
+          L10n.string("Mirror"),
+          systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right"
         ) {
           model.setMirrored(!model.preferences.isMirrored)
         }
         .buttonStyle(model.preferences.isMirrored ? .notchProminent : .notch)
-        .help("Mirror the text, for a teleprompter glass")
+        .help(L10n.string("Mirror the text, for a teleprompter glass"))
         if showsPanelButton {
-          Button("Under the camera", systemImage: "rectangle.topthird.inset.filled") {
+          Button(L10n.string("Under the camera"), systemImage: "rectangle.topthird.inset.filled") {
             model.togglePanel()
           }
           .buttonStyle(model.isPanelOpen ? .notchProminent : .notch)
           .help(
             model.isPanelOpen
-              ? "Close the window under the camera" : "Show the script in a window under the camera"
+              ? L10n.string("Close the window under the camera")
+              : L10n.string("Show the script in a window under the camera")
           )
         }
       }

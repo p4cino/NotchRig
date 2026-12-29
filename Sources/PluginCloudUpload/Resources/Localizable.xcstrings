@@ -1,5 +1,1298 @@
 {
   "sourceLanguage" : "en",
-  "strings" : {},
+  "strings" : {
+    "%@ access has expired or was revoked. Press Connect to sign in again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ access has expired or was revoked. Press Connect to sign in again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostęp do %@ wygasł lub został cofnięty. Kliknij Połącz, aby zalogować się ponownie."
+          }
+        }
+      }
+    },
+    "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nie przyznał uprawnień wymaganych przez Notch Hub. Połącz ponownie i zezwól na wszystkie."
+          }
+        }
+      }
+    },
+    "%@ rejected the OAuth token (it may be expired). Save a new one in Settings." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rejected the OAuth token (it may be expired). Save a new one in Settings."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ odrzucił token OAuth (mógł wygasnąć). Zapisz nowy w Ustawieniach."
+          }
+        }
+      }
+    },
+    "%@ token" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ token"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token %@"
+          }
+        }
+      }
+    },
+    "Access was not granted in the browser." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access was not granted in the browser."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie przyznano dostępu w przeglądarce."
+          }
+        }
+      }
+    },
+    "Another sign-in or upload is already running. Wait for it or cancel it first." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another sign-in or upload is already running. Wait for it or cancel it first."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwa już inne logowanie lub przesyłanie. Poczekaj lub najpierw je anuluj."
+          }
+        }
+      }
+    },
+    "Another upload is already running. Cancel it first." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another upload is already running. Cancel it first."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwa już inne przesyłanie. Najpierw je anuluj."
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj"
+          }
+        }
+      }
+    },
+    "Cancel Cloud Upload" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Cloud Upload"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj przesyłanie do chmury"
+          }
+        }
+      }
+    },
+    "Client ID" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Client ID"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identyfikator klienta"
+          }
+        }
+      }
+    },
+    "Client secret" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Client secret"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekret klienta"
+          }
+        }
+      }
+    },
+    "Cloud Upload" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud Upload"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłanie do chmury"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz %@"
+          }
+        }
+      }
+    },
+    "Connect %@ (or paste an access token) in Settings › Plugins before uploading." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect %@ (or paste an access token) in Settings › Plugins before uploading."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz %@ (lub wklej token dostępu) w Ustawienia › Wtyczki przed przesłaniem pliku."
+          }
+        }
+      }
+    },
+    "Connect %@ in Settings › Plugins before uploading." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect %@ in Settings › Plugins before uploading."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz %@ w Ustawienia › Wtyczki przed przesłaniem pliku."
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połączono"
+          }
+        }
+      }
+    },
+    "Connected to %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected to %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połączono z %@."
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Link"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiuj link"
+          }
+        }
+      }
+    },
+    "Could not access the Keychain for the cloud upload token." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not access the Keychain for the cloud upload token."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się uzyskać dostępu do pęku kluczy dla tokenu przesyłania do chmury."
+          }
+        }
+      }
+    },
+    "Could not open your browser for sign-in." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not open your browser for sign-in."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się otworzyć przeglądarki do logowania."
+          }
+        }
+      }
+    },
+    "Could not reach the cloud provider." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not reach the cloud provider."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się połączyć z dostawcą chmury."
+          }
+        }
+      }
+    },
+    "Could not read the selected file." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read the selected file."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się odczytać wybranego pliku."
+          }
+        }
+      }
+    },
+    "Could not start the local sign-in listener on 127.0.0.1." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not start the local sign-in listener on 127.0.0.1."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się uruchomić lokalnego odbiornika logowania na 127.0.0.1."
+          }
+        }
+      }
+    },
+    "Create your own OAuth client of type “Desktop app” in Google Cloud Console and enable the Drive API. Google lists the client secret next to it; paste it too if the sign-in is refused." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your own OAuth client of type “Desktop app” in Google Cloud Console and enable the Drive API. Google lists the client secret next to it; paste it too if the sign-in is refused."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz własnego klienta OAuth typu „Aplikacja komputerowa” w Google Cloud Console i włącz Drive API. Google wyświetla obok sekret klienta — wklej go również, jeśli logowanie zostanie odrzucone."
+          }
+        }
+      }
+    },
+    "Create your own app in the Dropbox App Console with the files.content.write and sharing.write permissions, and add http://127.0.0.1/callback as a redirect URI." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your own app in the Dropbox App Console with the files.content.write and sharing.write permissions, and add http://127.0.0.1/callback as a redirect URI."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz własną aplikację w Dropbox App Console z uprawnieniami files.content.write i sharing.write oraz dodaj http://127.0.0.1/callback jako adres przekierowania."
+          }
+        }
+      }
+    },
+    "Creates or reuses a Dropbox shared link using your OAuth access token." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates or reuses a Dropbox shared link using your OAuth access token."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tworzy lub ponownie wykorzystuje udostępniony link Dropbox przy użyciu Twojego tokenu OAuth."
+          }
+        }
+      }
+    },
+    "Default destination" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default destination"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślne miejsce docelowe"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozłącz"
+          }
+        }
+      }
+    },
+    "Disconnected %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozłączono z %@."
+          }
+        }
+      }
+    },
+    "Drop a file on the notch to upload to %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop a file on the notch to upload to %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upuść plik na notch, aby przesłać go do %@."
+          }
+        }
+      }
+    },
+    "Drop a single supported file to upload." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop a single supported file to upload."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upuść pojedynczy obsługiwany plik do przesłania."
+          }
+        }
+      }
+    },
+    "Enter your own %@ client ID in Settings › Plugins, then press Connect." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your own %@ client ID in Settings › Plugins, then press Connect."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz własny identyfikator klienta %@ w Ustawienia › Wtyczki, a następnie kliknij Połącz."
+          }
+        }
+      }
+    },
+    "Files larger than 100 MiB cannot be uploaded." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files larger than 100 MiB cannot be uploaded."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można przesyłać plików większych niż 100 MiB."
+          }
+        }
+      }
+    },
+    "Finish signing in to %@ in your browser." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish signing in to %@ in your browser."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokończ logowanie do %@ w przeglądarce."
+          }
+        }
+      }
+    },
+    "Links respect your Google Drive sharing permissions (files are not made public automatically)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links respect your Google Drive sharing permissions (files are not made public automatically)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linki respektują Twoje uprawnienia udostępniania na Dysku Google (pliki nie są automatycznie upubliczniane)."
+          }
+        }
+      }
+    },
+    "OAuth access token" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OAuth access token"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token dostępu OAuth"
+          }
+        }
+      }
+    },
+    "Only regular files can be uploaded." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only regular files can be uploaded."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Można przesyłać wyłącznie zwykłe pliki."
+          }
+        }
+      }
+    },
+    "Open" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcjonalny"
+          }
+        }
+      }
+    },
+    "Paste an access token manually" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste an access token manually"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej token dostępu ręcznie"
+          }
+        }
+      }
+    },
+    "Provider" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provider"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz ponownie"
+          }
+        }
+      }
+    },
+    "Refused to send a request to an unexpected host or insecure URL." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refused to send a request to an unexpected host or insecure URL."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzucono wysłanie żądania do nieoczekiwanego hosta lub niezabezpieczonego adresu URL."
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń"
+          }
+        }
+      }
+    },
+    "Removed %@ OAuth token." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %@ OAuth token."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunięto token OAuth dla %@."
+          }
+        }
+      }
+    },
+    "Save" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz"
+          }
+        }
+      }
+    },
+    "Saved %@ OAuth token in Keychain." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved %@ OAuth token in Keychain."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisano token OAuth dla %@ w pęku kluczy."
+          }
+        }
+      }
+    },
+    "Sign-in cancelled." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in cancelled."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anulowano logowanie."
+          }
+        }
+      }
+    },
+    "Sign-in uses your own OAuth client: nothing is shared with the app's author, no client secret is built in, and the browser opens only when you press Connect. Tokens are stored exclusively in the login Keychain and sent only to pinned HTTPS provider hosts. Uploads are limited to 100 MiB regular files (symlinks refused)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in uses your own OAuth client: nothing is shared with the app's author, no client secret is built in, and the browser opens only when you press Connect. Tokens are stored exclusively in the login Keychain and sent only to pinned HTTPS provider hosts. Uploads are limited to 100 MiB regular files (symlinks refused)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logowanie korzysta z Twojego własnego klienta OAuth: nic nie jest udostępniane autorowi aplikacji, żaden sekret klienta nie jest wbudowany, a przeglądarka otwiera się dopiero po kliknięciu Połącz. Tokeny są przechowywane wyłącznie w pęku kluczy logowania i wysyłane tylko do przypiętych hostów HTTPS dostawcy. Przesyłane pliki są ograniczone do zwykłych plików o rozmiarze do 100 MiB (dowiązania symboliczne są odrzucane)."
+          }
+        }
+      }
+    },
+    "Sign-in was not completed within 2 minutes. Press Connect to try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in was not completed within 2 minutes. Press Connect to try again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logowanie nie zostało ukończone w ciągu 2 minut. Kliknij Połącz, aby spróbować ponownie."
+          }
+        }
+      }
+    },
+    "Stored in the Keychain" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored in the Keychain"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przechowywany w pęku kluczy"
+          }
+        }
+      }
+    },
+    "Symbolic links are refused for security." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolic links are refused for security."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dowiązania symboliczne są odrzucane ze względów bezpieczeństwa."
+          }
+        }
+      }
+    },
+    "The OAuth token does not have permission to upload or create a shared link." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The OAuth token does not have permission to upload or create a shared link."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token OAuth nie ma uprawnień do przesyłania plików ani tworzenia linku do udostępniania."
+          }
+        }
+      }
+    },
+    "The client ID must be non-empty ASCII text with no spaces or line breaks (256 characters at most)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The client ID must be non-empty ASCII text with no spaces or line breaks (256 characters at most)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identyfikator klienta musi być niepustym tekstem ASCII bez spacji i znaków nowej linii (maksymalnie 256 znaków)."
+          }
+        }
+      }
+    },
+    "The cloud provider is rate-limiting requests. Try again shortly." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cloud provider is rate-limiting requests. Try again shortly."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca chmury ogranicza liczbę żądań. Spróbuj ponownie za chwilę."
+          }
+        }
+      }
+    },
+    "The file name contains invalid path characters." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file name contains invalid path characters."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa pliku zawiera nieprawidłowe znaki ścieżki."
+          }
+        }
+      }
+    },
+    "The provider refused the sign-in request." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider refused the sign-in request."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca odrzucił żądanie logowania."
+          }
+        }
+      }
+    },
+    "The provider rejected the sign-in or refresh token. Press Connect to sign in again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider rejected the sign-in or refresh token. Press Connect to sign in again."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca odrzucił token logowania lub odświeżania. Kliknij Połącz, aby zalogować się ponownie."
+          }
+        }
+      }
+    },
+    "The provider rejected the sign-in request. Check that your app registration matches the setup notes." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider rejected the sign-in request. Check that your app registration matches the setup notes."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca odrzucił żądanie logowania. Sprawdź, czy konfiguracja aplikacji odpowiada instrukcji."
+          }
+        }
+      }
+    },
+    "The provider rejected your client ID. Check it (and, for a Google Desktop app, the client secret)." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider rejected your client ID. Check it (and, for a Google Desktop app, the client secret)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca odrzucił identyfikator klienta. Sprawdź go (oraz sekret klienta dla aplikacji komputerowej Google)."
+          }
+        }
+      }
+    },
+    "The provider returned HTTP %lld." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider returned HTTP %lld."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca zwrócił kod HTTP %lld."
+          }
+        }
+      }
+    },
+    "The provider returned an invalid or unsafe share link." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider returned an invalid or unsafe share link."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca zwrócił nieprawidłowy lub niebezpieczny link do udostępniania."
+          }
+        }
+      }
+    },
+    "The provider returned an unexpected response format." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider returned an unexpected response format."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca zwrócił odpowiedź w nieoczekiwanym formacie."
+          }
+        }
+      }
+    },
+    "The provider sent a response larger than the 256 KiB safety limit." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The provider sent a response larger than the 256 KiB safety limit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostawca wysłał odpowiedź przekraczającą limit bezpieczeństwa 256 KiB."
+          }
+        }
+      }
+    },
+    "The sign-in response was not valid and was ignored." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in response was not valid and was ignored."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpowiedź logowania była nieprawidłowa i została zignorowana."
+          }
+        }
+      }
+    },
+    "This file type is not supported for Cloud Upload." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file type is not supported for Cloud Upload."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten typ pliku nie jest obsługiwany przez przesyłanie do chmury."
+          }
+        }
+      }
+    },
+    "Token must be non-empty ASCII text with no spaces or line breaks." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token must be non-empty ASCII text with no spaces or line breaks."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token musi być niepustym tekstem ASCII bez spacji i znaków nowej linii."
+          }
+        }
+      }
+    },
+    "Upload" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłanie"
+          }
+        }
+      }
+    },
+    "Upload a dropped file to Google Drive or Dropbox and get a validated share link." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload a dropped file to Google Drive or Dropbox and get a validated share link."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prześlij upuszczony plik na Dysk Google lub Dropbox i odbierz zweryfikowany link."
+          }
+        }
+      }
+    },
+    "Upload cancelled." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload cancelled."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłanie anulowano."
+          }
+        }
+      }
+    },
+    "Uploaded %@ to %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded %@ to %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesłano %@ do %@."
+          }
+        }
+      }
+    },
+    "Uploading %@…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading %@…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłanie %@…"
+          }
+        }
+      }
+    },
+    "Uploading to %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading to %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesyłanie do %@"
+          }
+        }
+      }
+    },
+    "Waiting for the browser…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the browser…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczekiwanie na przeglądarkę…"
+          }
+        }
+      }
+    },
+    "Your own OAuth client ID" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own OAuth client ID"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twój własny identyfikator klienta OAuth"
+          }
+        }
+      }
+    },
+    "file" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "file"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plik"
+          }
+        }
+      }
+    }
+  },
   "version" : "1.0"
 }

@@ -16,9 +16,9 @@ import NotchPluginSDK
 public final class VoiceCapturePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.voice-capture"),
-    name: "Voice Capture",
-    shortName: "Voice",
-    summary: "Offline Polish & English voice commands with mandatory confirmation.",
+    name: L10n.string("Voice Capture"),
+    shortName: L10n.string("Voice"),
+    summary: L10n.string("Offline Polish & English voice commands with mandatory confirmation."),
     category: .productivity,
     systemImage: "mic",
     isEnabledByDefault: false,

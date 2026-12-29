@@ -273,7 +273,7 @@ final class LocalAPICoordinator {
     context.setCommands([
       PluginCommand(
         key: Self.clearCommandKey,
-        title: "Clear Script Activities",
+        title: L10n.string("Clear Script Activities"),
         keywords: ["api", "cli", "notchctl", "script", "clear", "live activity"],
         systemImage: "xmark.circle"
       ) { [weak self] in

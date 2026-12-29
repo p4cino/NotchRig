@@ -11,9 +11,10 @@ import NotchPluginSDK
 public final class MeetingStatusPlugin: NotchPlugin, MeetingStatusProviding {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.meeting-status"),
-    name: "Meeting Status",
-    shortName: "Call",
-    summary: "Shows when a call is on, from microphone and camera use. Nothing is recorded.",
+    name: L10n.string("Meeting Status"),
+    shortName: L10n.string("Call"),
+    summary: L10n.string(
+      "Shows when a call is on, from microphone and camera use. Nothing is recorded."),
     category: .communication,
     systemImage: "person.wave.2",
     isEnabledByDefault: false,

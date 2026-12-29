@@ -19,25 +19,28 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Text("Script")
+        Text(L10n.string("Script"))
           .font(.headline)
         TextEditor(text: $draft)
           .font(.body)
           .frame(minHeight: 150)
           .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary) }
-          .accessibilityLabel("Teleprompter script")
+          .accessibilityLabel(L10n.string("Teleprompter script"))
         HStack {
-          Button("Save Script") { error = model.saveScript(draft) }
+          Button(L10n.string("Save Script")) { error = model.saveScript(draft) }
             .disabled(isTooLarge || draft == model.scriptText)
-          Button("Revert") {
+          Button(L10n.string("Revert")) {
             draft = model.scriptText
             error = nil
           }
           .disabled(draft == model.scriptText)
           Spacer()
-          Text("\(draftBytes / 1024) of \(TeleprompterLimits.maxScriptBytes / 1024) KiB")
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(isTooLarge ? .red : .secondary)
+          Text(
+            L10n.format(
+              "%lld of %lld KiB", draftBytes / 1024, TeleprompterLimits.maxScriptBytes / 1024)
+          )
+          .font(.caption.monospacedDigit())
+          .foregroundStyle(isTooLarge ? .red : .secondary)
         }
         if let error {
           Text(error.message)
@@ -49,7 +52,7 @@
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-        Text("Saving starts the script over from the top.")
+        Text(L10n.string("Saving starts the script over from the top."))
           .font(.caption)
           .foregroundStyle(.secondary)
       }
@@ -60,22 +63,22 @@
     private var options: some View {
       VStack(alignment: .leading, spacing: 8) {
         Toggle(
-          "Pause while the pointer is over the script",
+          L10n.string("Pause while the pointer is over the script"),
           isOn: Binding(get: { model.preferences.pausesOnHover }, set: model.setPausesOnHover))
         Toggle(
-          "Mirror the text",
+          L10n.string("Mirror the text"),
           isOn: Binding(get: { model.preferences.isMirrored }, set: model.setMirrored))
-        LabeledContent("Speed") {
+        LabeledContent(L10n.string("Speed")) {
           Slider(
             value: Binding(get: { model.preferences.speed }, set: model.setSpeed),
             in: TeleprompterLimits.speedRange)
         }
-        LabeledContent("Text size") {
+        LabeledContent(L10n.string("Text size")) {
           Slider(
             value: Binding(get: { model.preferences.fontSize }, set: model.setFontSize),
             in: TeleprompterLimits.fontSizeRange, step: TeleprompterLimits.fontSizeStep)
         }
-        LabeledContent("Text opacity") {
+        LabeledContent(L10n.string("Text opacity")) {
           Slider(
             value: Binding(get: { model.preferences.opacity }, set: model.setOpacity),
             in: TeleprompterLimits.opacityRange)
@@ -86,13 +89,15 @@
     private var privacy: some View {
       VStack(alignment: .leading, spacing: 4) {
         Text(
-          "The script stays on this Mac, in a file in Application Support. It is never sent "
-            + "anywhere and needs no permission.")
+          L10n.string(
+            "The script stays on this Mac, in a file in Application Support. It is never sent anywhere and needs no permission."
+          )
+        )
         Text(
-          "The window under the camera is hidden from screen sharing and recording. In the "
-            + "notch, the script is hidden only while Hide from screen capture is on in "
-            + "Settings › General. macOS does not guarantee that every capture tool respects "
-            + "this, and accessibility tools can still read the text.")
+          L10n.string(
+            "The window under the camera is hidden from screen sharing and recording. In the notch, the script is hidden only while Hide from screen capture is on in Settings › General. macOS does not guarantee that every capture tool respects this, and accessibility tools can still read the text."
+          )
+        )
       }
       .font(.caption)
       .foregroundStyle(.secondary)

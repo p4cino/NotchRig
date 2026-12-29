@@ -42,21 +42,21 @@ enum WeatherCondition: Hashable, CaseIterable, Sendable {
 
   var title: String {
     switch self {
-    case .clear: "Clear"
-    case .mainlyClear: "Mainly clear"
-    case .partlyCloudy: "Partly cloudy"
-    case .overcast: "Overcast"
-    case .fog: "Fog"
-    case .drizzle: "Drizzle"
-    case .rain: "Rain"
-    case .heavyRain: "Heavy rain"
-    case .freezingRain: "Freezing rain"
-    case .snow: "Snow"
-    case .showers: "Showers"
-    case .snowShowers: "Snow showers"
-    case .thunderstorm: "Thunderstorm"
-    case .hail: "Thunderstorm with hail"
-    case .unknown: "Weather"
+    case .clear: L10n.string("Clear")
+    case .mainlyClear: L10n.string("Mainly clear")
+    case .partlyCloudy: L10n.string("Partly cloudy")
+    case .overcast: L10n.string("Overcast")
+    case .fog: L10n.string("Fog")
+    case .drizzle: L10n.string("Drizzle")
+    case .rain: L10n.string("Rain")
+    case .heavyRain: L10n.string("Heavy rain")
+    case .freezingRain: L10n.string("Freezing rain")
+    case .snow: L10n.string("Snow")
+    case .showers: L10n.string("Showers")
+    case .snowShowers: L10n.string("Snow showers")
+    case .thunderstorm: L10n.string("Thunderstorm")
+    case .hail: L10n.string("Thunderstorm with hail")
+    case .unknown: L10n.string("Weather")
     }
   }
 

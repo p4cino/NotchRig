@@ -31,37 +31,38 @@ public enum VoiceModelError: Error, Equatable, Sendable {
   public var userMessage: String {
     switch self {
     case .unavailable:
-      "Model downloads are unavailable on this platform."
+      L10n.string("Model downloads are unavailable on this platform.")
     case .invalidFileName:
-      "Invalid model file name."
+      L10n.string("Invalid model file name.")
     case .invalidDirectory:
-      "Models folder must be a real directory, not a symbolic link."
+      L10n.string("Models folder must be a real directory, not a symbolic link.")
     case .invalidURL:
-      "Model download URL was rejected."
+      L10n.string("Model download URL was rejected.")
     case .redirectRejected(let host):
-      "Blocked redirect to untrusted host (\(host))."
+      L10n.format("Blocked redirect to untrusted host (%@).", host)
     case .httpStatus(let code):
-      "Download failed with HTTP status \(code)."
+      L10n.format("Download failed with HTTP status %lld.", code)
     case .sizeMismatch(let expected, let actual):
-      "Downloaded file size mismatch (expected \(expected) bytes, got \(actual) bytes)."
+      L10n.format(
+        "Downloaded file size mismatch (expected %lld bytes, got %lld bytes).", expected, actual)
     case .checksumMismatch:
-      "SHA-256 verification failed. The downloaded file was deleted."
+      L10n.string("SHA-256 verification failed. The downloaded file was deleted.")
     case .symlinkRejected:
-      "Refused symbolic link inside the models folder."
+      L10n.string("Refused symbolic link inside the models folder.")
     case .notRegularFile:
-      "Refused non-regular file inside the models folder."
+      L10n.string("Refused non-regular file inside the models folder.")
     case .writableByOthers:
-      "Model file must not be group- or world-writable."
+      L10n.string("Model file must not be group- or world-writable.")
     case .pathOutsideModelsDirectory:
-      "Refused path outside the models folder."
+      L10n.string("Refused path outside the models folder.")
     case .notInstalled:
-      "Model is not installed."
+      L10n.string("Model is not installed.")
     case .fileIO(let reason):
-      "File error: \(reason)"
+      L10n.format("File error: %@", reason)
     case .network(let reason):
-      "Network error: \(reason)"
+      L10n.format("Network error: %@", reason)
     case .cancelled:
-      "Download cancelled."
+      L10n.string("Download cancelled.")
     }
   }
 }

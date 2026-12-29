@@ -22,14 +22,14 @@ enum WeatherError: Error, Hashable, Sendable {
 
   var message: String {
     switch self {
-    case .offline: "No internet connection."
-    case .timeout: "The weather service did not answer in time."
-    case .network: "The weather service could not be reached."
-    case .rateLimited: "The weather service asks for a pause."
-    case .server: "The weather service is having trouble."
+    case .offline: L10n.string("No internet connection.")
+    case .timeout: L10n.string("The weather service did not answer in time.")
+    case .network: L10n.string("The weather service could not be reached.")
+    case .rateLimited: L10n.string("The weather service asks for a pause.")
+    case .server: L10n.string("The weather service is having trouble.")
     case .badRequest, .badResponse, .responseTooLarge:
-      "The weather service sent an answer that could not be read."
-    case .blockedRequest: "The request was blocked."
+      L10n.string("The weather service sent an answer that could not be read.")
+    case .blockedRequest: L10n.string("The request was blocked.")
     }
   }
 

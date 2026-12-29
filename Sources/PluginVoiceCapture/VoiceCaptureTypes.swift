@@ -10,7 +10,7 @@ public enum VoiceLanguage: String, CaseIterable, Codable, Sendable, Identifiable
 
   public var title: String {
     switch self {
-    case .auto: "Auto (PL / EN)"
+    case .auto: L10n.string("Auto (PL / EN)")
     case .polish: "Polski"
     case .english: "English"
     }
@@ -49,8 +49,8 @@ public enum VoiceEngineKind: String, CaseIterable, Codable, Sendable, Identifiab
 
   public var title: String {
     switch self {
-    case .appleSpeech: "Apple Speech (On-Device)"
-    case .whisperCpp: "whisper.cpp (Local CLI)"
+    case .appleSpeech: L10n.string("Apple Speech (On-Device)")
+    case .whisperCpp: L10n.string("whisper.cpp (Local CLI)")
     }
   }
 }
@@ -67,13 +67,13 @@ public enum VoiceActionKind: String, CaseIterable, Codable, Sendable {
 
   public var displayTitle: String {
     switch self {
-    case .reminder: "Reminder"
-    case .calendarEvent: "Calendar Event"
-    case .task: "Task"
-    case .quickNote: "Quick Note"
-    case .timer: "Timer"
-    case .bookmark: "Save Bookmark"
-    case .keepAwake: "Keep Awake"
+    case .reminder: L10n.string("Reminder")
+    case .calendarEvent: L10n.string("Calendar Event")
+    case .task: L10n.string("Task")
+    case .quickNote: L10n.string("Quick Note")
+    case .timer: L10n.string("Timer")
+    case .bookmark: L10n.string("Save Bookmark")
+    case .keepAwake: L10n.string("Keep Awake")
     }
   }
 
@@ -105,12 +105,12 @@ public enum VoiceKeepAwakeAction: String, CaseIterable, Codable, Sendable {
 
   public var displayLabel: String {
     switch self {
-    case .toggle: "Toggle"
-    case .stop: "Turn Off"
-    case .fifteenMinutes: "15 Minutes"
-    case .thirtyMinutes: "30 Minutes"
-    case .oneHour: "1 Hour"
-    case .indefinite: "Indefinite"
+    case .toggle: L10n.string("Toggle")
+    case .stop: L10n.string("Turn Off")
+    case .fifteenMinutes: L10n.string("15 Minutes")
+    case .thirtyMinutes: L10n.string("30 Minutes")
+    case .oneHour: L10n.string("1 Hour")
+    case .indefinite: L10n.string("Indefinite")
     }
   }
 }
@@ -268,41 +268,42 @@ public enum VoiceCaptureError: Error, Equatable, Sendable {
   public var userMessage: String {
     switch self {
     case .microphoneDenied:
-      "Microphone permission is denied. Enable it in System Settings."
+      L10n.string("Microphone permission is denied. Enable it in System Settings.")
     case .speechRecognitionDenied:
-      "Speech Recognition permission is denied. Enable it in System Settings."
+      L10n.string("Speech Recognition permission is denied. Enable it in System Settings.")
     case .remindersDenied:
-      "Reminders permission is denied. Enable it in System Settings."
+      L10n.string("Reminders permission is denied. Enable it in System Settings.")
     case .calendarsDenied:
-      "Calendars permission is denied. Enable it in System Settings."
+      L10n.string("Calendars permission is denied. Enable it in System Settings.")
     case .onDeviceModelUnavailable(let locale):
-      "On-device speech model for \(locale) is not installed. No audio was sent online."
+      L10n.format(
+        "On-device speech model for %@ is not installed. No audio was sent online.", locale)
     case .whisperNotConfigured:
-      "Configure both whisper-cli executable and .bin model paths in Settings."
+      L10n.string("Configure both whisper-cli executable and .bin model paths in Settings.")
     case .whisperInvalidPath(let reason):
-      "Invalid whisper.cpp configuration: \(reason)"
+      L10n.format("Invalid whisper.cpp configuration: %@", reason)
     case .whisperFailed(let code):
-      "whisper.cpp exited with status \(code)."
+      L10n.format("whisper.cpp exited with status %lld.", Int(code))
     case .whisperTimedOut:
-      "whisper.cpp timed out before finishing transcription."
+      L10n.string("whisper.cpp timed out before finishing transcription.")
     case .whisperOutputTooLarge:
-      "whisper.cpp produced too much output."
+      L10n.string("whisper.cpp produced too much output.")
     case .emptyTranscript:
-      "No speech was detected."
+      L10n.string("No speech was detected.")
     case .unrecognizedIntent:
-      "Could not match that phrase to a supported action."
+      L10n.string("Could not match that phrase to a supported action.")
     case .eventKitFailed(let message):
-      "Could not save item: \(message)"
+      L10n.format("Could not save item: %@", message)
     case .pluginUnavailable(let name):
-      "\(name) plugin is disabled."
+      L10n.format("%@ plugin is disabled.", name)
     case .pluginActionFailed(let message):
       message
     case .audioEngineFailed(let message):
-      "Audio capture failed: \(message)"
+      L10n.format("Audio capture failed: %@", message)
     case .hotkeyConflict:
-      "Could not register ⌥ Space because another app is using it."
+      L10n.string("Could not register ⌥ Space because another app is using it.")
     case .cancelled:
-      "Cancelled."
+      L10n.string("Cancelled.")
     }
   }
 }

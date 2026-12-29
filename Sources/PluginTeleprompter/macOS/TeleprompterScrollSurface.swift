@@ -28,8 +28,8 @@
         .onHover { model.setHovering($0, on: surface) }
         .onAppear { report() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Teleprompter script")
-        .accessibilityValue(model.hasScript ? model.scriptText : "No script")
+        .accessibilityLabel(L10n.string("Teleprompter script"))
+        .accessibilityValue(model.hasScript ? model.scriptText : L10n.string("No script"))
     }
 
     @ViewBuilder private var content: some View {
@@ -38,7 +38,7 @@
           text.offset(y: -model.offset())
         }
       } else {
-        Text("No script yet. Write one in Settings › Plugins › Teleprompter.")
+        Text(L10n.string("No script yet. Write one in Settings › Plugins › Teleprompter."))
           .font(.callout)
           .foregroundStyle(.secondary)
           .multilineTextAlignment(.center)
@@ -77,7 +77,7 @@
 
     @ViewBuilder private var pausedBadge: some View {
       if model.isPausedByHover {
-        Label("Paused", systemImage: "pause.fill")
+        Label(L10n.string("Paused"), systemImage: "pause.fill")
           .font(.caption2.weight(.semibold))
           .padding(.horizontal, 7)
           .padding(.vertical, 3)

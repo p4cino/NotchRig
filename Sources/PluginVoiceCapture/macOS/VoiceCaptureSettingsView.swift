@@ -6,26 +6,32 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 10) {
-        Picker("Language", selection: $model.preferences.language) {
+        Picker(L10n.string("Language"), selection: $model.preferences.language) {
           ForEach(VoiceLanguage.allCases) { language in
             Text(language.title).tag(language)
           }
         }
 
-        Picker("Speech Engine", selection: $model.preferences.engine) {
+        Picker(L10n.string("Speech Engine"), selection: $model.preferences.engine) {
           ForEach(VoiceEngineKind.allCases) { engine in
             Text(engine.title).tag(engine)
           }
         }
 
         if model.preferences.engine == .whisperCpp {
-          TextField("whisper-cli absolute path", text: $model.preferences.whisperExecutablePath)
-            .textFieldStyle(.roundedBorder)
-          TextField("Model .bin absolute path", text: $model.preferences.whisperModelPath)
-            .textFieldStyle(.roundedBorder)
-          Text("Symlinks are rejected for security. Use the resolved real file paths.")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+          TextField(
+            L10n.string("whisper-cli absolute path"), text: $model.preferences.whisperExecutablePath
+          )
+          .textFieldStyle(.roundedBorder)
+          TextField(
+            L10n.string("Model .bin absolute path"), text: $model.preferences.whisperModelPath
+          )
+          .textFieldStyle(.roundedBorder)
+          Text(
+            L10n.string("Symlinks are rejected for security. Use the resolved real file paths.")
+          )
+          .font(.caption2)
+          .foregroundStyle(.secondary)
 
           whisperModelsSection
         }
@@ -33,27 +39,31 @@
         availabilityNote
 
         Toggle(
-          "Use Apple Foundation Models for intent parsing and summaries",
+          L10n.string("Use Apple Foundation Models for intent parsing and summaries"),
           isOn: $model.preferences.useFoundationModels
         )
         Text(
-          "Commands fall back to the deterministic PL/EN parser when the model is unavailable. "
-            + "A summary never does by itself: you choose the plain summary."
+          L10n.string(
+            "Commands fall back to the deterministic PL/EN parser when the model is unavailable. A summary never does by itself: you choose the plain summary."
+          )
         )
         .font(.caption2)
         .foregroundStyle(.secondary)
 
-        Toggle("Enable global shortcut (⌥ Space)", isOn: $model.preferences.hotkeyEnabled)
+        Toggle(
+          L10n.string("Enable global shortcut (⌥ Space)"), isOn: $model.preferences.hotkeyEnabled)
         if model.hotkeyConflict {
-          Text("Could not register ⌥ Space — another app may already use this shortcut.")
-            .font(.caption2)
-            .foregroundStyle(.orange)
+          Text(
+            L10n.string("Could not register ⌥ Space — another app may already use this shortcut.")
+          )
+          .font(.caption2)
+          .foregroundStyle(.orange)
         }
 
         VoiceInsertSettingsSection(insertion: model.insertion)
 
         Stepper(
-          "Confirmation timeout: \(model.preferences.confirmationTimeoutSeconds)s",
+          L10n.format("Confirmation timeout: %llds", model.preferences.confirmationTimeoutSeconds),
           value: $model.preferences.confirmationTimeoutSeconds,
           in: VoiceCapturePreferences.timeoutRange,
           step: 5
@@ -63,7 +73,7 @@
 
     @ViewBuilder private var whisperModelsSection: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Whisper Models")
+        Text(L10n.string("Whisper Models"))
           .font(.caption.weight(.semibold))
         Text(VoiceModelCatalog.disclosureText)
           .font(.caption2)
@@ -98,14 +108,14 @@
 
           switch state {
           case .idle, .failed:
-            Button("Download") {
+            Button(L10n.string("Download")) {
               model.modelManager.download(spec)
             }
             .controlSize(.small)
             .disabled(otherBusy)
 
           case .downloading:
-            Button("Cancel") {
+            Button(L10n.string("Cancel")) {
               model.modelManager.cancel(spec)
             }
             .controlSize(.small)
@@ -116,16 +126,16 @@
 
           case .installed:
             if isSelected {
-              Text("Active")
+              Text(L10n.string("Active"))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.green)
             } else {
-              Button("Use") {
+              Button(L10n.string("Use")) {
                 model.modelManager.use(spec)
               }
               .controlSize(.small)
             }
-            Button("Delete", role: .destructive) {
+            Button(L10n.string("Delete"), role: .destructive) {
               model.modelManager.delete(
                 spec, currentModelPath: model.preferences.whisperModelPath)
             }
@@ -155,13 +165,14 @@
       case .idle:
         return "\(spec.fileName) · ~\(spec.approximateMB) MB"
       case .downloading:
-        return "\(spec.fileName) · Downloading…"
+        return L10n.format("%@ · Downloading…", spec.fileName)
       case .verifying:
-        return "\(spec.fileName) · Verifying SHA-256…"
+        return L10n.format("%@ · Verifying SHA-256…", spec.fileName)
       case .installed:
         return isSelected
-          ? "\(spec.fileName) · Installed (\(Self.formatBytes(spec.exactBytes))) · Selected"
-          : "\(spec.fileName) · Installed (\(Self.formatBytes(spec.exactBytes)))"
+          ? L10n.format(
+            "%@ · Installed (%@) · Selected", spec.fileName, Self.formatBytes(spec.exactBytes))
+          : L10n.format("%@ · Installed (%@)", spec.fileName, Self.formatBytes(spec.exactBytes))
       case .failed(let message):
         return message
       }
@@ -182,20 +193,25 @@
     @ViewBuilder private var availabilityNote: some View {
       switch model.engineAvailability {
       case .available:
-        Label("Offline engine ready.", systemImage: "checkmark.circle")
+        Label(L10n.string("Offline engine ready."), systemImage: "checkmark.circle")
           .font(.caption2)
           .foregroundStyle(.green)
       case .modelUnavailable(let locale):
         Label(
-          "On-device speech model for \(locale) is not installed. No online fallback will be used.",
+          L10n.format(
+            "On-device speech model for %@ is not installed. No online fallback will be used.",
+            locale),
           systemImage: "exclamationmark.triangle"
         )
         .font(.caption2)
         .foregroundStyle(.orange)
       case .notConfigured:
-        Label("Set both whisper-cli and .bin model paths above.", systemImage: "info.circle")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
+        Label(
+          L10n.string("Set both whisper-cli and .bin model paths above."),
+          systemImage: "info.circle"
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
       case .invalidConfiguration(let reason):
         Label(reason, systemImage: "exclamationmark.triangle")
           .font(.caption2)
