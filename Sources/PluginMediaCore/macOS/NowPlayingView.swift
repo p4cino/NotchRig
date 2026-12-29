@@ -59,7 +59,12 @@
             .frame(maxWidth: .infinity, alignment: .leading)
           }
           if !session.upNext.isEmpty {
-            UpNextList(tracks: session.upNext)
+            UpNextList(
+              tracks: session.upNext,
+              canSkip: session.canSkipToQueuedTrack
+            ) { track, index in
+              media.playQueuedTrack(track, at: index, in: session.id)
+            }
           }
           if !usesCoordinatorStatusView && session.id == home {
             queueStatus
@@ -185,6 +190,8 @@
   /// "Playing Next": a short list that scrolls, so it never pushes the player out of the notch.
   private struct UpNextList: View {
     let tracks: [MediaTrack]
+    let canSkip: Bool
+    let onSelect: (MediaTrack, Int) -> Void
 
     var body: some View {
       VStack(alignment: .leading, spacing: 2) {
@@ -193,10 +200,19 @@
           .foregroundStyle(.secondary)
         ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 1) {
-            ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
-              Text(line(for: track))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+              if canSkip {
+                Button {
+                  onSelect(track, index)
+                } label: {
+                  rowContent(for: track)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play \(line(for: track))")
+              } else {
+                rowContent(for: track)
+              }
             }
           }
           .font(.caption)
@@ -207,8 +223,33 @@
       .accessibilityElement(children: .contain)
     }
 
+    private func rowContent(for track: MediaTrack) -> some View {
+      HStack(spacing: 8) {
+        Text(line(for: track))
+          .lineLimit(1)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        if let duration = track.duration {
+          Text(formatDuration(duration))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .fixedSize()
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func line(for track: MediaTrack) -> String {
       track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)"
+    }
+
+    private func formatDuration(_ interval: TimeInterval) -> String {
+      let clamped = max(0, interval)
+      let rounded = clamped.rounded(.down)
+      return Duration.seconds(clamped).formatted(
+        .time(
+          pattern: rounded >= 3600
+            ? .hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: .down)
+            : .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down)))
     }
   }
 

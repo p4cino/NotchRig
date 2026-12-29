@@ -6,7 +6,7 @@ import NotchPluginSDK
 /// Notifications drive every update and need no permission. Scripts add what notifications lack,
 /// such as artwork and the position after a seek, and run only once the user has granted access.
 @MainActor
-public final class ScriptedPlayerProvider: MediaProvider {
+public final class ScriptedPlayerProvider: MediaQueueProvider {
   /// Upper limit on how long a change the player does not announce, such as a seek made in its
   /// own window, can stay unnoticed while music is playing.
   static let resyncInterval: TimeInterval = 30
@@ -15,15 +15,21 @@ public final class ScriptedPlayerProvider: MediaProvider {
   static let settlingTime: TimeInterval = 1.5
 
   public var source: MediaSource { player.source }
+  public var canPlayQueuedTrack: Bool { player.canPlayQueuedTrack }
 
   private let player: any ScriptedPlayer
   private let bridge: any PlayerBridge
   private let context: PluginContext
   private let clock: MediaClock
   private var onChange: (@MainActor (MediaProviderState) -> Void)?
+  private var onQueueChange: (@MainActor ([MediaTrack]) -> Void)?
   private var state = MediaProviderState.notRunning
+  private var queue: [MediaTrack] = []
+  private var isQueueVisible = false
+  private var queueGeneration: UInt64 = 0
   /// The only repeating work. It ends unless music is playing and access is granted.
   private var resyncTask: Task<Void, Never>?
+  private var queueTask: Task<Void, Never>?
 
   public init(
     player: any ScriptedPlayer,
@@ -49,9 +55,62 @@ public final class ScriptedPlayerProvider: MediaProvider {
 
   public func stop() {
     onChange = nil
+    onQueueChange = nil
+    isQueueVisible = false
+    queueGeneration &+= 1
     bridge.stopObserving()
     resyncTask?.cancel()
     resyncTask = nil
+    queueTask?.cancel()
+    queueTask = nil
+    queue = []
+  }
+
+  public func observeQueue(onChange: @escaping @MainActor ([MediaTrack]) -> Void) {
+    guard player.queueScript != nil else { return }
+    self.onQueueChange = onChange
+    if !queue.isEmpty {
+      onChange(queue)
+    }
+  }
+
+  public func queueVisibilityDidChange(isVisible: Bool) {
+    guard player.queueScript != nil, isQueueVisible != isVisible else { return }
+    isQueueVisible = isVisible
+    if isVisible {
+      refreshQueue()
+    } else {
+      queueGeneration &+= 1
+      queueTask?.cancel()
+      queueTask = nil
+    }
+  }
+
+  public func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws {
+    guard player.canPlayQueuedTrack else {
+      throw MediaError.commandFailed("Queue selection is not supported by \(source.name).")
+    }
+    guard bridge.isRunning else { throw MediaError.playerNotRunning }
+    guard index >= 0, index < queue.count, queue[index].id == track.id else {
+      throw MediaError.commandFailed("Queued track is no longer available.")
+    }
+    guard let script = player.playQueuedTrackScript(for: track) else {
+      throw MediaError.commandFailed("Queued track cannot be played.")
+    }
+    try await requireAccess()
+    try Task.checkCancellation()
+    resyncTask?.cancel()
+    queueTask?.cancel()
+    queueTask = nil
+    do {
+      _ = try await bridge.run(script)
+    } catch {
+      if !(error is CancellationError) {
+        refresh()
+      }
+      throw error
+    }
+    scheduleResync(after: Self.settlingTime)
   }
 
   // MARK: User actions
@@ -129,6 +188,7 @@ public final class ScriptedPlayerProvider: MediaProvider {
     case .terminated:
       resyncTask?.cancel()
       resyncTask = nil
+      clearQueue()
       update(.notRunning)
     case .notification(let notification):
       // A player's last notification can arrive after it has quit.
@@ -147,7 +207,56 @@ public final class ScriptedPlayerProvider: MediaProvider {
   private func update(_ newState: MediaProviderState) {
     guard newState != state else { return }
     state = newState
+    if newState.snapshot == nil {
+      clearQueue()
+    }
     onChange?(newState)
+  }
+
+  private func emitQueue(_ tracks: [MediaTrack]) {
+    let bounded = Array(tracks.prefix(MediaSession.maximumUpNextCount))
+    guard bounded != queue else { return }
+    queue = bounded
+    onQueueChange?(bounded)
+  }
+
+  private func clearQueue() {
+    queueGeneration &+= 1
+    queueTask?.cancel()
+    queueTask = nil
+    emitQueue([])
+  }
+
+  private func refreshQueue() {
+    guard isQueueVisible, onQueueChange != nil, player.queueScript != nil,
+      bridge.isRunning, state.snapshot != nil
+    else { return }
+    queueTask?.cancel()
+    let generation = queueGeneration &+ 1
+    queueGeneration = generation
+    queueTask = context.run { [weak self] in
+      await self?.readQueue(expectedGeneration: generation)
+    }
+  }
+
+  private func readQueue(expectedGeneration: UInt64) async {
+    guard let script = player.queueScript, isQueueVisible, onQueueChange != nil,
+      bridge.isRunning, state.snapshot != nil,
+      await bridge.automationAccess(askingUser: false) == .granted
+    else { return }
+    guard !Task.isCancelled, expectedGeneration == queueGeneration, bridge.isRunning,
+      isQueueVisible, state.snapshot != nil
+    else { return }
+    do {
+      let output = try await bridge.run(script)
+      guard !Task.isCancelled, expectedGeneration == queueGeneration, bridge.isRunning,
+        isQueueVisible, state.snapshot != nil
+      else { return }
+      emitQueue(player.parseQueue(output))
+    } catch {
+      guard !Task.isCancelled, expectedGeneration == queueGeneration else { return }
+      emitQueue([])
+    }
   }
 
   // MARK: Resynchronization
@@ -194,6 +303,15 @@ public final class ScriptedPlayerProvider: MediaProvider {
       apply(reading)
     } else if state.snapshot == nil {
       update(.idle)
+    }
+
+    if isQueueVisible, player.queueScript != nil, state.snapshot != nil {
+      queueTask?.cancel()
+      queueTask = nil
+      let generation = queueGeneration &+ 1
+      queueGeneration = generation
+      await readQueue(expectedGeneration: generation)
+      guard !Task.isCancelled, bridge.isRunning else { return nil }
     }
 
     guard let snapshot = state.snapshot, snapshot.isPlaying else { return nil }

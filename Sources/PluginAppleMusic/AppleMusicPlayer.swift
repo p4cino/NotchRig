@@ -10,9 +10,15 @@ import PluginMediaCore
 struct AppleMusicPlayer: ScriptedPlayer {
   static let bundleIdentifier = "com.apple.Music"
   static let notificationName = "com.apple.Music.playerInfo"
+  static let recordSeparator: Character = "\u{1E}"
+  static let queueTrackIDPrefix = "apple-music-db:"
+  /// Upper bound for exact 30-bit signed AppleScript integers.
+  static let maximumAppleScriptInteger = 536_870_911
 
   let source = MediaSource(
     id: MediaSource.ID("apple-music"), name: "Apple Music", systemImage: "music.note")
+
+  var canPlayQueuedTrack: Bool { true }
 
   let stateScript = PlayerScript(
     telling: bundleIdentifier,
@@ -53,6 +59,133 @@ struct AppleMusicPlayer: ScriptedPlayer {
       """,
     arguments: [PlayerReading.embeddedArtwork]
   )
+
+  /// Reads upcoming tracks from `current playlist` when shuffle is off.
+  ///
+  /// Music.app does not expose shuffled Up Next order, so shuffle enabled returns `""` honestly
+  /// rather than presenting the wrong sequential playlist order.
+  var queueScript: PlayerScript? {
+    PlayerScript(
+      telling: Self.bundleIdentifier,
+      to: """
+        set recordSeparator to character id 30
+        set fieldSeparator to character id 31
+        set maxItems to (item 1 of argv) as integer
+        try
+          if shuffle enabled then return ""
+        on error
+          return ""
+        end try
+        try
+          set currentPlaylist to current playlist
+          set currentIndex to index of current track
+          set totalTracks to count of tracks of currentPlaylist
+        on error
+          return ""
+        end try
+        if currentIndex < 1 or currentIndex >= totalTracks or maxItems <= 0 then return ""
+        set startIndex to currentIndex + 1
+        set endIndex to currentIndex + maxItems
+        if endIndex > totalTracks then set endIndex to totalTracks
+        set rows to {}
+        repeat with i from startIndex to endIndex
+          try
+            set t to track i of currentPlaylist
+            set dbID to (database ID of t) as text
+            set trackTitle to ""
+            set trackArtist to ""
+            set trackAlbum to ""
+            set trackDuration to ""
+            try
+              set trackTitle to name of t
+            end try
+            try
+              set trackArtist to artist of t
+            end try
+            try
+              set trackAlbum to album of t
+            end try
+            try
+              set trackDuration to ((duration of t) * 1000) div 1
+            end try
+            if trackTitle is not "" then
+              set end of rows to dbID & fieldSeparator & trackTitle & fieldSeparator & ¬
+                trackArtist & fieldSeparator & trackAlbum & fieldSeparator & trackDuration
+            end if
+          end try
+        end repeat
+        set previousDelimiters to AppleScript's text item delimiters
+        set AppleScript's text item delimiters to recordSeparator
+        set output to rows as text
+        set AppleScript's text item delimiters to previousDelimiters
+        return output
+        """,
+      arguments: [String(MediaSession.maximumUpNextCount)]
+    )
+  }
+
+  func parseQueue(_ output: String) -> [MediaTrack] {
+    guard !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+    var tracks: [MediaTrack] = []
+    tracks.reserveCapacity(min(MediaSession.maximumUpNextCount, 16))
+    for record in output.split(separator: Self.recordSeparator, omittingEmptySubsequences: true) {
+      if tracks.count >= MediaSession.maximumUpNextCount { break }
+      let fields = record.split(
+        separator: PlayerScript.fieldSeparator,
+        omittingEmptySubsequences: false
+      ).map { $0 == "missing value" ? "" : String($0) }
+      guard fields.count == 5,
+        let databaseID = Self.parseDatabaseID(
+          fields[0].trimmingCharacters(in: .whitespacesAndNewlines))
+      else { continue }
+      let title = fields[1]
+      guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+      let duration = Double(fields[4].trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+        $0.isFinite && $0 > 0 ? $0 / 1000 : nil
+      }
+      tracks.append(
+        MediaTrack(
+          id: "\(Self.queueTrackIDPrefix)\(databaseID)",
+          title: title,
+          artist: fields[2],
+          album: fields[3],
+          duration: duration
+        )
+      )
+    }
+    return tracks
+  }
+
+  func playQueuedTrackScript(for track: MediaTrack) -> PlayerScript? {
+    guard let databaseID = Self.databaseID(from: track.id) else { return nil }
+    return PlayerScript(
+      telling: Self.bundleIdentifier,
+      to: """
+        set targetID to (item 1 of argv) as integer
+        set matches to (tracks of current playlist whose database ID is targetID)
+        if (count of matches) is 0 then
+          error "Queued track is no longer in the current playlist." number -1728
+        end if
+        play item 1 of matches
+        """,
+      arguments: [String(databaseID)]
+    )
+  }
+
+  static func databaseID(from trackID: String) -> Int? {
+    guard trackID.hasPrefix(queueTrackIDPrefix) else { return nil }
+    return parseDatabaseID(String(trackID.dropFirst(queueTrackIDPrefix.count)))
+  }
+
+  private static func parseDatabaseID(_ raw: String) -> Int? {
+    guard !raw.isEmpty,
+      raw.allSatisfy({ $0.isASCII && $0.isNumber }),
+      let value = Int(raw),
+      value > 0,
+      value <= maximumAppleScriptInteger
+    else { return nil }
+    return value
+  }
 
   func script(for command: PlaybackCommand) -> PlayerScript {
     switch command {

@@ -4,7 +4,7 @@ import PluginMediaCore
 
 /// Provides YouTube Music playback state and control from supported macOS browsers.
 @MainActor
-public final class YouTubeMusicProvider: MediaProvider {
+public final class YouTubeMusicProvider: MediaQueueProvider {
   public static let defaultSource = MediaSource(
     id: MediaSource.ID("youtube-music"),
     name: "YouTube Music",
@@ -17,6 +17,7 @@ public final class YouTubeMusicProvider: MediaProvider {
   public static let maximumConsecutiveReadFailures = 3
 
   public var source: MediaSource { Self.defaultSource }
+  public var canPlayQueuedTrack: Bool { true }
 
   private let bridge: any YouTubeMusicBridge
   private let context: PluginContext
@@ -24,7 +25,10 @@ public final class YouTubeMusicProvider: MediaProvider {
   private var browserPreference: BrowserPreference
   private var activeBrowser: YouTubeMusicBrowser?
   private var onChange: (@MainActor (MediaProviderState) -> Void)?
+  private var onQueueChange: (@MainActor ([MediaTrack]) -> Void)?
   private var state = MediaProviderState.notRunning
+  private var queue: [MediaTrack] = []
+  private var queueDOMIndices: [Int] = []
   private var resyncTask: Task<Void, Never>?
   private var currentGeneration: UInt64 = 0
   private var consecutiveReadFailures = 0
@@ -72,10 +76,66 @@ public final class YouTubeMusicProvider: MediaProvider {
   public func stop() {
     currentGeneration &+= 1
     onChange = nil
+    onQueueChange = nil
+    queue = []
+    queueDOMIndices = []
     bridge.stopObserving()
     resyncTask?.cancel()
     resyncTask = nil
     activeBrowser = nil
+  }
+
+  public func observeQueue(onChange: @escaping @MainActor ([MediaTrack]) -> Void) {
+    self.onQueueChange = onChange
+    if !queue.isEmpty {
+      onChange(queue)
+    }
+  }
+
+  /// Queue extraction piggybacks on `stateScript`, so visibility changes need no extra polling.
+  public func queueVisibilityDidChange(isVisible: Bool) {}
+
+  public func playQueuedTrack(_ track: MediaTrack, at index: Int) async throws {
+    guard index >= 0, index < queue.count, index < queueDOMIndices.count,
+      queue[index].id == track.id
+    else {
+      throw MediaError.commandFailed("Queued track is no longer available.")
+    }
+    let domIndex = queueDOMIndices[index]
+    guard let browser = targetBrowser() else {
+      throw MediaError.playerNotRunning
+    }
+    guard let script = YouTubeMusicScript.playQueueItemScript(at: domIndex, in: browser) else {
+      throw MediaError.commandFailed("Invalid queue item index.")
+    }
+    let generation = currentGeneration
+    try await requireAccess(for: browser, generation: generation)
+    try Task.checkCancellation()
+    guard generation == currentGeneration else { throw CancellationError() }
+
+    activeBrowser = browser
+    resyncTask?.cancel()
+    resyncTask = nil
+
+    do {
+      let output = try await bridge.run(script)
+      guard generation == currentGeneration else { return }
+      let status = YouTubeMusicParser.parseCommandStatus(output)
+      if status != "ok" {
+        refresh()
+        throw MediaError.commandFailed(
+          "Queued track could not be played (\(status ?? "unrecognized response")).")
+      }
+    } catch {
+      guard generation == currentGeneration else { throw error }
+      if !(error is CancellationError) {
+        refresh()
+      }
+      throw error
+    }
+
+    guard !Task.isCancelled, generation == currentGeneration else { return }
+    scheduleResync(after: Self.settlingTime)
   }
 
   public func refresh() {
@@ -320,6 +380,7 @@ public final class YouTubeMusicProvider: MediaProvider {
         )
         if let snapshot {
           update(.loaded(snapshot))
+          updateQueue(reading.queue)
           guard snapshot.isPlaying else { return nil }
           let untilTrackEnds = snapshot.remaining(at: clock.now()).map { $0 + 1 } ?? .infinity
           return min(Self.resyncInterval, max(Self.minimumResyncInterval, untilTrackEnds))
@@ -418,8 +479,20 @@ public final class YouTubeMusicProvider: MediaProvider {
   }
 
   private func update(_ newState: MediaProviderState) {
+    if newState.snapshot == nil {
+      updateQueue([])
+    }
     guard newState != state else { return }
     state = newState
     onChange?(newState)
+  }
+
+  private func updateQueue(_ items: [YouTubeMusicQueueItem]) {
+    let bounded = Array(items.prefix(MediaSession.maximumUpNextCount))
+    queueDOMIndices = bounded.map(\.domIndex)
+    let tracks = bounded.map(\.track)
+    guard tracks != queue else { return }
+    queue = tracks
+    onQueueChange?(tracks)
   }
 }
