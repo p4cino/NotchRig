@@ -34,7 +34,8 @@ extension MediaSession {
       systemImage: snapshot.isPlaying ? source.systemImage : "pause",
       content: content,
       priority: snapshot.isPlaying ? .standard : .ambient,
-      relevantContexts: [.media]
+      relevantContexts: [.media],
+      thumbnailData: snapshot.isPlaying ? artwork : nil
     )
   }
 

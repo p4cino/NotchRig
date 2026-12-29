@@ -79,6 +79,11 @@ public struct LiveActivity: Hashable, Sendable {
   public var relevantContexts: Set<SmartContext>
   /// Optional single quick-action button mapped to a plugin command.
   public var action: Action?
+  /// Optional encoded image data rendered as a compact thumbnail in place of ``systemImage``.
+  ///
+  /// When non-nil and decodable, the host displays the thumbnail instead of the SF Symbol; if
+  /// `nil`, while decoding, or if decoding fails, the host falls back to ``systemImage``.
+  public var thumbnailData: Data?
 
   /// Creates a Live Activity value.
   public init(
@@ -88,7 +93,8 @@ public struct LiveActivity: Hashable, Sendable {
     content: Content,
     priority: LiveActivityPriority = .standard,
     relevantContexts: Set<SmartContext> = [],
-    action: Action? = nil
+    action: Action? = nil,
+    thumbnailData: Data? = nil
   ) {
     self.key = key
     self.title = title
@@ -97,5 +103,6 @@ public struct LiveActivity: Hashable, Sendable {
     self.priority = priority
     self.relevantContexts = relevantContexts
     self.action = action
+    self.thumbnailData = thumbnailData
   }
 }

@@ -165,7 +165,11 @@ public final class MediaCoordinator {
   /// resolved in the meantime. Never prompts.
   public func refresh(_ source: MediaSource.ID) {
     modify(source) { $0.error = nil }
+    attachments[source]?.attemptedArtwork = nil
     attachments[source]?.provider.refresh()
+    if source == activeSource {
+      loadActiveArtworkIfNeeded()
+    }
   }
 
   /// Skips playback to `track` at `index` in `source`'s current `upNext` list.
@@ -256,6 +260,7 @@ public final class MediaCoordinator {
       artworkCache.insert(data, for: key)
       guard self.session(source)?.snapshot.flatMap(ArtworkKey.init) == key else { return }
       modify(source) { $0.artwork = data }
+      refreshContributions()
     }
   }
 
@@ -314,6 +319,17 @@ public final class MediaCoordinator {
       attachment.context.setCommands(
         session.commands(isActive: isActive, isOnlySource: sessions.count == 1, coordinator: self))
     }
+    loadActiveArtworkIfNeeded()
+  }
+
+  private func loadActiveArtworkIfNeeded() {
+    guard let source = activeSource, let attachment = attachments[source],
+      let session = session(source), session.isPlaying, session.artwork == nil,
+      let snapshot = session.snapshot, let key = ArtworkKey(snapshot),
+      attachment.attemptedArtwork != key
+    else { return }
+    attachment.attemptedArtwork = key
+    loadArtwork(for: source)
   }
 
   private func show(_ activity: LiveActivity?, for attachment: Attachment) {
@@ -353,6 +369,7 @@ private final class Attachment {
   var lastActionTask: Task<Void, Never>?
   var artworkTask: Task<Void, Never>?
   var pendingArtwork: ArtworkKey?
+  var attemptedArtwork: ArtworkKey?
   /// Removes a paused activity after a while.
   var expiryTask: Task<Void, Never>?
   #if os(macOS)
@@ -369,6 +386,7 @@ private final class Attachment {
     artworkTask?.cancel()
     artworkTask = nil
     pendingArtwork = nil
+    attemptedArtwork = nil
   }
 
   func cancelTasks() {

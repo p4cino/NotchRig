@@ -1,4 +1,5 @@
 import Foundation
+import NotchCore
 import NotchPluginSDK
 import Testing
 
@@ -192,8 +193,13 @@ struct MediaCoordinatorTests {
     try fixture.performCommand("Pause Spotify")
     try fixture.performCommand("Next Track in Apple Music")
     await settle()
+    let tune = try #require(fixture.session(music).snapshot?.track)
+    let artworkScript = try #require(AppleMusicPlayer().artworkScript(for: tune))
     #expect(fixture.spotifyBridge.commandScripts == [SpotifyPlayer().script(for: .pause)])
-    #expect(fixture.musicBridge.commandScripts == [AppleMusicPlayer().script(for: .next)])
+    #expect(
+      fixture.musicBridge.commandScripts == [
+        artworkScript, AppleMusicPlayer().script(for: .next),
+      ])
     #expect(fixture.commandTitles.contains("Play Spotify"))
 
     try fixture.performCommand("Show Spotify in Notch")
@@ -204,24 +210,61 @@ struct MediaCoordinatorTests {
 
   @Test func downloadsCoverOnlyOnRequestAndCachesIt() async throws {
     try await start()
-    fixture.playSpotify("A")
+    fixture.musicBridge.artworkOutput = "«data tdtaFFD8»"
+
+    // Paused source does not auto-download, and manual artwork stays out of its Live Activity.
+    fixture.playSpotify("P", state: "Paused")
     await settle()
     #expect(await fixture.downloads.urls.isEmpty)
+    #expect(fixture.activities.first?.thumbnailData == nil)
 
     media.loadArtwork(for: spotify)
-    media.loadArtwork(for: spotify)
     await settle()
-    #expect(try fixture.session(spotify).artwork == Data("https://i.scdn.co/image/A".utf8))
+    #expect(try fixture.session(spotify).artwork == Data("https://i.scdn.co/image/P".utf8))
+    #expect(fixture.activities.first?.thumbnailData == nil)
+    #expect(await fixture.downloads.urls.count == 1)
 
-    fixture.playSpotify("B")
-    #expect(try fixture.session(spotify).artwork == nil)
-    await settle()
-    media.loadArtwork(for: spotify)
-    await settle()
+    // Active playing source auto-downloads once and populates thumbnailData.
     fixture.playSpotify("A")
     await settle()
-    #expect(try fixture.session(spotify).artwork == Data("https://i.scdn.co/image/A".utf8))
+    let coverA = Data("https://i.scdn.co/image/A".utf8)
+    #expect(try fixture.session(spotify).artwork == coverA)
+    #expect(fixture.activities.first?.thumbnailData == coverA)
     #expect(await fixture.downloads.urls.count == 2)
+
+    media.loadArtwork(for: spotify)
+    await settle()
+    #expect(await fixture.downloads.urls.count == 2)
+
+    // Track switch clears stale cover & thumbnail immediately, then fetches the new track.
+    fixture.playSpotify("B")
+    #expect(try fixture.session(spotify).artwork == nil)
+    #expect(fixture.activities.first?.thumbnailData == nil)
+    await settle()
+    let coverB = Data("https://i.scdn.co/image/B".utf8)
+    #expect(try fixture.session(spotify).artwork == coverB)
+    #expect(fixture.activities.first?.thumbnailData == coverB)
+    #expect(await fixture.downloads.urls.count == 3)
+
+    // Returning to A hits the cache without downloading again.
+    fixture.playSpotify("A")
+    await settle()
+    #expect(try fixture.session(spotify).artwork == coverA)
+    #expect(fixture.activities.first?.thumbnailData == coverA)
+    #expect(await fixture.downloads.urls.count == 3)
+
+    // Inactive playing source does not auto-fetch until selected.
+    fixture.playMusic("M")
+    await settle()
+    #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["M"]])
+    media.select(spotify)
+    fixture.playMusic("N")
+    await settle()
+    #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["M"]])
+    media.select(music)
+    await settle()
+    #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["M"], ["N"]])
+    #expect(fixture.activities.first?.thumbnailData == Data([0xFF, 0xD8]))
   }
 
   @Test func appleMusicExportsItsOwnCover() async throws {
@@ -229,26 +272,96 @@ struct MediaCoordinatorTests {
     fixture.musicBridge.artworkOutput = "«data tdtaFFD8»"
     fixture.playMusic("Tune")
     await settle()
+    #expect(try fixture.session(music).artwork == Data([0xFF, 0xD8]))
+    #expect(fixture.activities.first?.thumbnailData == Data([0xFF, 0xD8]))
+    #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["Tune"]])
+
     media.loadArtwork(for: music)
     await settle()
-    #expect(try fixture.session(music).artwork == Data([0xFF, 0xD8]))
     #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["Tune"]])
     #expect(await fixture.downloads.urls.isEmpty)
   }
 
   @Test func coverOfPreviousTrackIsDiscarded() async throws {
     try await start()
-    fixture.musicBridge.artworkOutput = "«data tdtaFFD8»"
+    // Let Old finish its initial state read without artwork, then hold an explicit Old export.
+    fixture.musicBridge.artworkOutput = ""
     fixture.playMusic("Old")
     await settle()
+    fixture.musicBridge.artworkOutput = "«data tdtaFFD8»"
     fixture.musicBridge.isHolding = true
     media.loadArtwork(for: music)
     await settle()
+    fixture.musicBridge.artworkOutput = ""
     fixture.playMusic("New")
     fixture.musicBridge.release()
     await settle()
     #expect(try fixture.session(music).snapshot?.track.title == "New")
     #expect(try fixture.session(music).artwork == nil)
+    #expect(fixture.activities.first?.thumbnailData == nil)
+    #expect(fixture.musicBridge.commandScripts.map(\.arguments) == [["Old"], ["Old"], ["New"]])
+  }
+
+  @Test func failedDownloadDoesNotRetryLoopUntilRefreshAndPauseClearsThumbnail() async throws {
+    let clock = TestClock()
+    let hub = NotchHub(store: InMemoryStore())
+    let downloads = ToggleableDownloadLog()
+    let bridge = FakePlayerBridge()
+    let media = MediaCoordinator(clock: clock.mediaClock) { [downloads] in
+      try await downloads.fetch($0)
+    }
+    try hub.plugins.register(SpotifyPlugin.self) {
+      SpotifyPlugin(media: media, clock: clock.mediaClock) { bridge }
+    }
+    await settle()
+
+    func play(_ title: String, position: Double = 0, state: String = "Playing") {
+      bridge.stateOutput = FakePlayerBridge.state(
+        state.lowercased(), id: "spotify:track:\(title)", title: title, artist: "Band",
+        album: "Record", duration: 200_000, position: Int(position * 1000),
+        artwork: "https://i.scdn.co/image/\(title)")
+      bridge.notify([
+        "Player State": state, "Track ID": "spotify:track:\(title)", "Name": title,
+        "Artist": "Band", "Album": "Record", "Duration": "200000",
+        "Playback Position": "\(position)",
+      ])
+    }
+
+    play("A")
+    await settle()
+    #expect(await downloads.urls.count == 1)
+    #expect(try #require(media.session(spotify)).artwork == nil)
+    #expect(hub.activities.ranked.first?.activity.thumbnailData == nil)
+
+    // Resync, position update, and pause/resume must not retry-loop for the same failed track.
+    play("A", position: 10)
+    await settle()
+    await clock.advance(by: ScriptedPlayerProvider.resyncInterval)
+    play("A", position: 12, state: "Paused")
+    await settle()
+    play("A", position: 12, state: "Playing")
+    await settle()
+    #expect(await downloads.urls.count == 1)
+
+    // Explicit refresh clears the failure marker and allows a retry.
+    await downloads.setShouldFail(false)
+    media.refresh(spotify)
+    await settle()
+    let coverA = Data("https://i.scdn.co/image/A".utf8)
+    #expect(await downloads.urls.count == 2)
+    #expect(try #require(media.session(spotify)).artwork == coverA)
+    #expect(hub.activities.ranked.first?.activity.thumbnailData == coverA)
+
+    // Pausing clears thumbnailData while keeping cached artwork; resuming restores without refetch.
+    play("A", position: 15, state: "Paused")
+    await settle()
+    #expect(try #require(media.session(spotify)).artwork == coverA)
+    #expect(hub.activities.ranked.first?.activity.thumbnailData == nil)
+
+    play("A", position: 15, state: "Playing")
+    #expect(hub.activities.ranked.first?.activity.thumbnailData == coverA)
+    await settle()
+    #expect(await downloads.urls.count == 2)
   }
 
   // MARK: Disabling
@@ -360,5 +473,22 @@ struct MediaCoordinatorTests {
     #expect(try fixture.session(spotify).state == .idle)
     #expect(try fixture.session(spotify).artwork == nil)
     #expect(fixture.spotifyBridge.isObserved)
+  }
+}
+
+private actor ToggleableDownloadLog {
+  private(set) var urls: [URL] = []
+  private var shouldFail = true
+
+  func setShouldFail(_ shouldFail: Bool) {
+    self.shouldFail = shouldFail
+  }
+
+  func fetch(_ url: URL) throws -> Data {
+    urls.append(url)
+    if shouldFail {
+      throw URLError(.cannotLoadFromNetwork)
+    }
+    return Data(url.absoluteString.utf8)
   }
 }
