@@ -59,21 +59,23 @@ let pluginNames: [String] = {
 
 let plugins: [Target.Dependency] = pluginNames.map { .byName(name: $0) }
 
+/// String Catalogs need `xcstringstool`, which only ships with Xcode. Elsewhere modules fall
+/// back to the English text in code, so `Resources` is excluded rather than processed.
+#if os(macOS)
+  let localizedResources: [Resource] = [.process("Resources")]
+  let localizedExcludes: [String] = []
+#else
+  let localizedResources: [Resource] = []
+  let localizedExcludes: [String] = ["Resources"]
+#endif
+
 let pluginTargets: [Target] = pluginNames.map { name in
   .target(
     name: name, dependencies: ["NotchPluginSDK"] + (pluginDependencies[name] ?? []),
+    exclude: localizedExcludes,
+    resources: localizedResources,
     swiftSettings: swiftSettings)
 }
-
-/// The String Catalog needs `xcstringstool`, which only ships with Xcode. Elsewhere the core falls
-/// back to the English text in code, so the catalog is excluded rather than processed.
-#if os(macOS)
-  let notchCoreResources: [Resource] = [.process("Resources")]
-  let notchCoreExcludes: [String] = []
-#else
-  let notchCoreResources: [Resource] = []
-  let notchCoreExcludes: [String] = ["Resources"]
-#endif
 
 let package = Package(
   name: "NotchHub",
@@ -96,13 +98,15 @@ let package = Package(
       dependencies: [
         "MacInputPanelCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256", "ProcessSpawn",
       ],
-      exclude: notchCoreExcludes,
-      resources: notchCoreResources, swiftSettings: swiftSettings),
+      exclude: localizedExcludes,
+      resources: localizedResources, swiftSettings: swiftSettings),
     .target(name: "PluginKeychain", swiftSettings: swiftSettings),
     .target(
       name: "OAuthLoopback", dependencies: ["NotchSHA256"], swiftSettings: swiftSettings),
     .target(
       name: "PluginMediaCore", dependencies: ["NotchHTTP", "NotchPluginSDK"],
+      exclude: localizedExcludes,
+      resources: localizedResources,
       swiftSettings: swiftSettings),
     .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
     // Voice Capture may not import the plugins it drives, so this module holds the wiring that
