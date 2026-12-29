@@ -17,15 +17,16 @@ enum ScreenOCRFailure: Error, Equatable, Sendable {
   var message: String {
     switch self {
     case .permissionDenied:
-      "Screen Recording is off for Notch Hub. Allow it in System Settings, then try again."
+      L10n.string(
+        "Screen Recording is off for Notch Hub. Allow it in System Settings, then try again.")
     case .noDisplay:
-      "The display is no longer available."
+      L10n.string("The display is no longer available.")
     case .captureFailed(let reason):
-      "Could not capture the screen: \(reason)"
+      L10n.format("Could not capture the screen: %@", reason)
     case .noTextFound:
-      "No text found in the selected area."
+      L10n.string("No text found in the selected area.")
     case .recognitionFailed(let reason):
-      "Text recognition failed: \(reason)"
+      L10n.format("Text recognition failed: %@", reason)
     }
   }
 
@@ -44,7 +45,7 @@ enum ScreenOCRFailure: Error, Equatable, Sendable {
     if let ocr = error as? OCRError {
       switch ocr {
       case .noTextFound: return .noTextFound
-      default: return .recognitionFailed(ocr.errorDescription ?? "unknown error")
+      default: return .recognitionFailed(ocr.errorDescription ?? L10n.string("unknown error"))
       }
     }
     return .recognitionFailed(error.localizedDescription)

@@ -8,7 +8,7 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 6) {
-          Picker("Source", selection: $model.sourceLanguage) {
+          Picker(L10n.string("Source"), selection: $model.sourceLanguage) {
             ForEach(model.availableLanguages) { language in
               Text(language.displayName).tag(language)
             }
@@ -23,9 +23,9 @@
           }
           .buttonStyle(.notch)
           .controlSize(.small)
-          .help("Swap languages")
+          .help(L10n.string("Swap languages"))
 
-          Picker("Target", selection: $model.targetLanguage) {
+          Picker(L10n.string("Target"), selection: $model.targetLanguage) {
             ForEach(model.availableLanguages) { language in
               Text(language.displayName).tag(language)
             }
@@ -38,7 +38,7 @@
           if model.packStatus == .notInstalled {
             Image(systemName: "arrow.down.circle")
               .foregroundStyle(.orange)
-              .help("Offline language pack not installed")
+              .help(L10n.string("Offline language pack not installed"))
           }
         }
 
@@ -46,14 +46,14 @@
           Button {
             model.openQuickInput()
           } label: {
-            Label("Type Text…", systemImage: "square.and.pencil")
+            Label(L10n.string("Type Text…"), systemImage: "square.and.pencil")
           }
           .buttonStyle(.notchProminent)
 
           Button {
             model.translateClipboard()
           } label: {
-            Label("Translate Clipboard", systemImage: "doc.on.clipboard")
+            Label(L10n.string("Translate Clipboard"), systemImage: "doc.on.clipboard")
           }
           .buttonStyle(.notch)
 
@@ -95,7 +95,7 @@
           Button {
             model.copyResult()
           } label: {
-            Label("Copy", systemImage: "doc.on.doc")
+            Label(L10n.string("Copy"), systemImage: "doc.on.doc")
           }
           .buttonStyle(.notch)
           .controlSize(.small)
@@ -118,11 +118,11 @@
     private var historySection: some View {
       VStack(alignment: .leading, spacing: 4) {
         HStack {
-          Text("Session History")
+          Text(L10n.string("Session History"))
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
           Spacer()
-          Button("Clear") {
+          Button(L10n.string("Clear")) {
             model.clearHistory()
           }
           .buttonStyle(.plain)
@@ -150,7 +150,7 @@
             }
             .buttonStyle(.plain)
             .font(.caption2)
-            .help("Copy translation")
+            .help(L10n.string("Copy translation"))
           }
         }
       }
@@ -162,24 +162,27 @@
 
     var body: some View {
       Form {
-        Picker("Source Language", selection: $model.sourceLanguage) {
+        Picker(L10n.string("Source Language"), selection: $model.sourceLanguage) {
           ForEach(model.availableLanguages) { language in
             Text(language.displayName).tag(language)
           }
         }
-        Picker("Target Language", selection: $model.targetLanguage) {
+        Picker(L10n.string("Target Language"), selection: $model.targetLanguage) {
           ForEach(model.availableLanguages) { language in
             Text(language.displayName).tag(language)
           }
         }
         LabeledContent(
-          "Session History", value: "\(model.history.count) / \(TranslateModel.maxHistoryCount)")
-        Button("Clear Session History", role: .destructive) {
+          L10n.string("Session History"),
+          value: "\(model.history.count) / \(TranslateModel.maxHistoryCount)")
+        Button(L10n.string("Clear Session History"), role: .destructive) {
           model.clearHistory()
         }
         .disabled(model.history.isEmpty)
         Text(
-          "100% offline using Apple's native Translation framework and system dictionaries. No text is sent over the network, the clipboard is read only when you click Translate Clipboard, and history is kept only in memory until the plugin stops."
+          L10n.string(
+            "100% offline using Apple's native Translation framework and system dictionaries. No text is sent over the network, the clipboard is read only when you click Translate Clipboard, and history is kept only in memory until the plugin stops."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)

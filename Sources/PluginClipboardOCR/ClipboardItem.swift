@@ -11,11 +11,11 @@ enum ClipboardFilter: String, CaseIterable, Hashable, Sendable {
 
   var title: String {
     switch self {
-    case .all: "All"
-    case .text: "Text"
-    case .links: "Links"
-    case .images: "Images"
-    case .pinned: "Pinned"
+    case .all: L10n.string("All")
+    case .text: L10n.string("Text")
+    case .links: L10n.string("Links")
+    case .images: L10n.string("Images")
+    case .pinned: L10n.string("Pinned")
     }
   }
 }
@@ -92,7 +92,7 @@ struct ClipboardItem: Identifiable, Codable, Hashable, Sendable {
       {
         Self.truncatePreview(firstLine)
       } else {
-        "\(info.width)×\(info.height) image"
+        L10n.format("%1$@×%2$@ image", String(info.width), String(info.height))
       }
     }
   }

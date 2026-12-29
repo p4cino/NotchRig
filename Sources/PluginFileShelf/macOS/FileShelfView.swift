@@ -26,7 +26,7 @@
 
     @ViewBuilder private var stagedFiles: some View {
       if model.items.isEmpty {
-        Label("Drop files here", systemImage: "tray.and.arrow.down")
+        Label(L10n.string("Drop files here"), systemImage: "tray.and.arrow.down")
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .overlay {
@@ -47,13 +47,13 @@
       if let job = model.archiveJob {
         ProgressView()
           .controlSize(.small)
-        Text(job.kind == .zip ? "Archiving…" : "Expanding…")
+        Text(job.kind == .zip ? L10n.string("Archiving…") : L10n.string("Expanding…"))
           .font(.caption)
-        Button("Cancel", action: model.cancelArchiveJob)
+        Button(L10n.string("Cancel"), action: model.cancelArchiveJob)
       } else if !model.items.isEmpty {
         Button("AirDrop", systemImage: "square.and.arrow.up", action: model.airDropStagedFiles)
-        Button("Zip", systemImage: "doc.zipper", action: model.zipStagedFiles)
-        Button("Clear", systemImage: "trash", action: model.clear)
+        Button(L10n.string("Zip"), systemImage: "doc.zipper", action: model.zipStagedFiles)
+        Button(L10n.string("Clear"), systemImage: "trash", action: model.clear)
       }
     }
   }
@@ -99,13 +99,13 @@
     private var buttons: some View {
       HStack(spacing: 8) {
         if item.isArchive, !item.isMissing {
-          Button("Unzip", systemImage: "arrow.up.bin") { model.unzip(item) }
+          Button(L10n.string("Unzip"), systemImage: "arrow.up.bin") { model.unzip(item) }
             .disabled(model.archiveJob != nil)
         }
         if item.isDirectory, !model.isPinned(item) {
-          Button("Pin Folder", systemImage: "pin") { model.pin([item.url]) }
+          Button(L10n.string("Pin Folder"), systemImage: "pin") { model.pin([item.url]) }
         }
-        Button("Remove from Shelf", systemImage: "xmark") { model.remove(item) }
+        Button(L10n.string("Remove from Shelf"), systemImage: "xmark") { model.remove(item) }
       }
       .labelStyle(.iconOnly)
       .buttonStyle(.borderless)
@@ -118,9 +118,12 @@
 
     var body: some View {
       HStack(spacing: 6) {
-        Button("Pin Folders…", systemImage: "folder.badge.plus", action: model.choosePinnedFolders)
-          .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
+        Button(
+          L10n.string("Pin Folders…"), systemImage: "folder.badge.plus",
+          action: model.choosePinnedFolders
+        )
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
         ScrollView(.horizontal) {
           HStack(spacing: 6) {
             ForEach(model.pinnedFolders) { row(for: $0) }
@@ -137,7 +140,7 @@
           model.openPinnedFolder(folder)
         }
         .help(folder.url.path)
-        Button("Unpin \(folder.name)", systemImage: "xmark") { model.unpin(folder) }
+        Button(L10n.format("Unpin %@", folder.name), systemImage: "xmark") { model.unpin(folder) }
           .labelStyle(.iconOnly)
           .foregroundStyle(.secondary)
       }
@@ -150,8 +153,8 @@
     fileprivate var detail: String {
       switch status {
       case .file(let byteCount): byteCount.formatted(.byteCount(style: .file))
-      case .directory: "Folder"
-      case .missing: "Missing"
+      case .directory: L10n.string("Folder")
+      case .missing: L10n.string("Missing")
       case nil: " "
       }
     }

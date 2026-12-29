@@ -6,7 +6,7 @@
 
     var body: some View {
       Stepper(
-        "Show meetings \(model.preferences.leadMinutes) min before they start",
+        L10n.format("Show meetings %lld min before they start", model.preferences.leadMinutes),
         value: $model.preferences.leadMinutes,
         in: CalendarPreferences.leadMinutesRange
       )

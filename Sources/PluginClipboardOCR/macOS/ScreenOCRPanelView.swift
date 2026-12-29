@@ -13,12 +13,14 @@
           EmptyView()
         case .requestingPermission:
           progress(
-            "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac."
+            L10n.string(
+              "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac."
+            )
           )
         case .selecting:
-          progress("Drag over the text on your screen. Esc cancels.")
+          progress(L10n.string("Drag over the text on your screen. Esc cancels."))
         case .recognizing:
-          progress("Recognizing text…")
+          progress(L10n.string("Recognizing text…"))
         case .failed(.permissionDenied):
           permissionHelp
         case .failed(let failure):
@@ -45,7 +47,7 @@
           .lineLimit(2)
           .frame(minWidth: 0, alignment: .leading)
         Spacer(minLength: 4)
-        Button("Cancel", action: screenOCR.cancel)
+        Button(L10n.string("Cancel"), action: screenOCR.cancel)
           .controlSize(.small)
           .buttonStyle(.notch)
       }
@@ -54,20 +56,22 @@
 
     private var permissionHelp: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Label("Screen Recording is off", systemImage: "lock.rectangle")
+        Label(L10n.string("Screen Recording is off"), systemImage: "lock.rectangle")
           .font(.caption.weight(.semibold))
         Text(
-          "Notch Hub reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for Notch Hub in System Settings, then try again. If you just allowed it, restart Notch Hub."
+          L10n.string(
+            "Notch Hub reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for Notch Hub in System Settings, then try again. If you just allowed it, restart Notch Hub."
+          )
         )
         .font(.caption2)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
         HStack(spacing: 6) {
-          Button("Open System Settings", action: screenOCR.openSystemSettings)
+          Button(L10n.string("Open System Settings"), action: screenOCR.openSystemSettings)
             .controlSize(.small)
             .buttonStyle(.notchProminent)
-          Button("Try Again", action: screenOCR.recognizeFromScreen)
+          Button(L10n.string("Try Again"), action: screenOCR.recognizeFromScreen)
             .controlSize(.small)
             .buttonStyle(.notch)
           Spacer(minLength: 4)
@@ -84,7 +88,7 @@
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
         HStack(spacing: 6) {
-          Button("Try Again", action: screenOCR.recognizeFromScreen)
+          Button(L10n.string("Try Again"), action: screenOCR.recognizeFromScreen)
             .controlSize(.small)
             .buttonStyle(.notchProminent)
           Spacer(minLength: 4)
@@ -97,12 +101,13 @@
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
           Label(
-            result.lineCount == 1 ? "1 line" : "\(result.lineCount) lines",
+            result.lineCount == 1
+              ? L10n.string("1 line") : L10n.format("%lld lines", result.lineCount),
             systemImage: "text.viewfinder"
           )
           .font(.caption.weight(.semibold))
           .lineLimit(1)
-          Toggle("Join lines", isOn: $screenOCR.joinsLines)
+          Toggle(L10n.string("Join lines"), isOn: $screenOCR.joinsLines)
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .font(.caption)
@@ -120,19 +125,19 @@
         .frame(maxHeight: .infinity)
         HStack(spacing: 6) {
           Button(
-            screenOCR.isCopied ? "Copied" : "Copy",
+            screenOCR.isCopied ? L10n.string("Copied") : L10n.string("Copy"),
             systemImage: screenOCR.isCopied ? "checkmark" : "doc.on.doc",
             action: screenOCR.copy
           )
           .controlSize(.small)
           .buttonStyle(.notchProminent)
-          Button("Select Again", systemImage: "viewfinder.rectangular") {
+          Button(L10n.string("Select Again"), systemImage: "viewfinder.rectangular") {
             screenOCR.recognizeFromScreen()
           }
           .controlSize(.small)
           .buttonStyle(.notch)
           Spacer(minLength: 4)
-          Text("Nothing is saved or sent.")
+          Text(L10n.string("Nothing is saved or sent."))
             .font(.caption2)
             .foregroundStyle(.tertiary)
             .lineLimit(1)
@@ -141,12 +146,12 @@
     }
 
     private var closeButton: some View {
-      Button("Close", systemImage: "xmark", action: screenOCR.dismiss)
+      Button(L10n.string("Close"), systemImage: "xmark", action: screenOCR.dismiss)
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .controlSize(.small)
         .foregroundStyle(.secondary)
-        .help("Close")
+        .help(L10n.string("Close"))
     }
   }
 #endif

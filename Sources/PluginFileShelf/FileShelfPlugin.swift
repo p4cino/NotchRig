@@ -9,9 +9,10 @@ import NotchPluginSDK
 public final class FileShelfPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.file-shelf"),
-    name: "File Shelf",
-    shortName: "Shelf",
-    summary: "Holds dropped files for AirDrop, archiving and dragging into other apps.",
+    name: L10n.string("File Shelf"),
+    shortName: L10n.string("Shelf"),
+    summary: L10n.string(
+      "Holds dropped files for AirDrop, archiving and dragging into other apps."),
     category: .productivity,
     systemImage: "tray.full",
     isEnabledByDefault: true,

@@ -111,7 +111,7 @@
       )
       contentView = overlayView
       setFrame(screen.frame, display: false)
-      setAccessibilityLabel("Select an area of the screen to recognize text")
+      setAccessibilityLabel(L10n.string("Select an area of the screen to recognize text"))
     }
   }
 

@@ -20,17 +20,17 @@
         HStack(spacing: 8) {
           Image(systemName: kind == .task ? "checklist" : "note.text")
             .foregroundStyle(.secondary)
-          TextField(kind == .task ? "New task" : "New note", text: $text)
+          TextField(kind == .task ? L10n.string("New task") : L10n.string("New note"), text: $text)
             .textFieldStyle(.plain)
             .font(.title3)
             .focused($isFocused)
             .onSubmit(commit)
         }
         if kind == .task {
-          Picker("Add to", selection: $target) {
-            Text("Inbox").tag(QuickAddTarget.inbox)
-            Text("Today").tag(QuickAddTarget.today)
-            Text("Tomorrow").tag(QuickAddTarget.tomorrow)
+          Picker(L10n.string("Add to"), selection: $target) {
+            Text(L10n.string("Inbox")).tag(QuickAddTarget.inbox)
+            Text(L10n.string("Today")).tag(QuickAddTarget.today)
+            Text(L10n.string("Tomorrow")).tag(QuickAddTarget.tomorrow)
           }
           .pickerStyle(.segmented)
           .labelsHidden()
@@ -91,7 +91,7 @@
             .focused($isFocused)
             .frame(height: 96)
         } else {
-          TextField("Text", text: $text)
+          TextField(L10n.string("Text"), text: $text)
             .textFieldStyle(.plain)
             .focused($isFocused)
             .onSubmit(save)
@@ -102,7 +102,7 @@
             .foregroundStyle(.red)
             .lineLimit(1)
           Spacer(minLength: 8)
-          Button("Save", action: save)
+          Button(L10n.string("Save"), action: save)
             .keyboardShortcut(.defaultAction)
         }
       }

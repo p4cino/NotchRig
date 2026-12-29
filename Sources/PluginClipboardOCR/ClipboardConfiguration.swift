@@ -16,9 +16,9 @@ enum OCRLanguagePreset: String, CaseIterable, Codable, Sendable {
 
   var title: String {
     switch self {
-    case .polishAndEnglish: "Polish + English"
-    case .englishOnly: "English"
-    case .polishOnly: "Polish"
+    case .polishAndEnglish: L10n.string("Polish + English")
+    case .englishOnly: L10n.string("English")
+    case .polishOnly: L10n.string("Polish")
     }
   }
 }

@@ -61,13 +61,13 @@ public final class LauncherModel {
     self.isSnippetStorageReadOnly = loaded.isReadOnly
 
     if refusedSymbolicLink {
-      snippetError = "Snippet storage was refused because the path is a symbolic link."
+      snippetError = L10n.string("Snippet storage was refused because the path is a symbolic link.")
     } else if recoveredFromDamage {
-      statusMessage = "Corrupt snippet file was set aside as snippets.damaged.json."
+      statusMessage = L10n.string("Corrupt snippet file was set aside as snippets.damaged.json.")
     } else if isSnippetStorageReadOnly {
-      snippetError =
-        "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is "
-        + "not overwritten."
+      snippetError = L10n.string(
+        "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is not overwritten."
+      )
     }
 
     settings.onChange = { [weak self] next, previous in
@@ -217,9 +217,9 @@ public final class LauncherModel {
     switch outcome {
     case .success:
       if case .snippet = item.payload {
-        statusMessage = "Copied snippet “\(item.title)” to clipboard."
+        statusMessage = L10n.format("Copied snippet “%@” to clipboard.", item.title)
       } else {
-        statusMessage = "Opened \(item.title)."
+        statusMessage = L10n.format("Opened %@.", item.title)
       }
       if dismissAfter {
         dismissLauncher()
@@ -243,7 +243,7 @@ public final class LauncherModel {
       snippetLibrary = nextLibrary
       snippetError = nil
       refusedSymbolicLink = false
-      statusMessage = "Saved snippet “\(LauncherText.title(draft.title))”."
+      statusMessage = L10n.format("Saved snippet “%@”.", LauncherText.title(draft.title))
       isPresentingAddSnippet = false
       recomputeResults(preserveSelection: true)
       return true
@@ -266,7 +266,7 @@ public final class LauncherModel {
       snippetLibrary = nextLibrary
       snippetError = nil
       refusedSymbolicLink = false
-      statusMessage = "Updated snippet “\(LauncherText.title(draft.title))”."
+      statusMessage = L10n.format("Updated snippet “%@”.", LauncherText.title(draft.title))
       recomputeResults(preserveSelection: true)
       return true
     } catch let error as LauncherSnippetLibrary.Failure {
@@ -288,7 +288,7 @@ public final class LauncherModel {
       snippetLibrary = nextLibrary
       snippetError = nil
       refusedSymbolicLink = false
-      statusMessage = "Deleted snippet."
+      statusMessage = L10n.string("Deleted snippet.")
       recomputeResults(preserveSelection: true)
       return true
     } catch let error as LauncherSnippetLibrary.Failure {
@@ -410,7 +410,7 @@ public final class LauncherModel {
     context.setCommands([
       PluginCommand(
         key: CommandKey.openLauncher,
-        title: "Open Launcher",
+        title: L10n.string("Open Launcher"),
         keywords: ["search", "apps", "files", "settings", "snippets", "launch"],
         systemImage: "magnifyingglass"
       ) { [weak self] in
@@ -418,7 +418,7 @@ public final class LauncherModel {
       },
       PluginCommand(
         key: CommandKey.addSnippet,
-        title: "Add Snippet…",
+        title: L10n.string("Add Snippet…"),
         keywords: ["snippet", "text", "template", "clipboard"],
         systemImage: "text.badge.plus"
       ) { [weak self] in
@@ -456,10 +456,11 @@ public final class LauncherModel {
 
   private static func message(for failure: LauncherSnippetLibrary.Failure) -> String {
     switch failure {
-    case .invalidTitle: "Enter a snippet title."
-    case .invalidBody: "Enter snippet text."
-    case .libraryFull: "Maximum snippet limit (\(LauncherSnippetLibrary.maximumSnippets)) reached."
-    case .snippetNotFound: "Snippet no longer exists."
+    case .invalidTitle: L10n.string("Enter a snippet title.")
+    case .invalidBody: L10n.string("Enter snippet text.")
+    case .libraryFull:
+      L10n.format("Maximum snippet limit (%lld) reached.", LauncherSnippetLibrary.maximumSnippets)
+    case .snippetNotFound: L10n.string("Snippet no longer exists.")
     }
   }
 
@@ -467,15 +468,15 @@ public final class LauncherModel {
     if let storageError = error as? FileSnippetStore.StorageError {
       switch storageError {
       case .symbolicLink:
-        return "Refused to write snippets through a symbolic link."
+        return L10n.string("Refused to write snippets through a symbolic link.")
       case .newerVersion:
-        return "Snippet file was written by a newer version."
+        return L10n.string("Snippet file was written by a newer version.")
       case .fileTooLarge:
-        return "Snippet file exceeds the size limit."
+        return L10n.string("Snippet file exceeds the size limit.")
       case .notRegularFile:
-        return "Snippet path is not a regular file."
+        return L10n.string("Snippet path is not a regular file.")
       }
     }
-    return "Could not save snippets."
+    return L10n.string("Could not save snippets.")
   }
 }

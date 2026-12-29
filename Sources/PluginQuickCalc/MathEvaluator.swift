@@ -18,29 +18,29 @@ enum MathError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .emptyInput:
-      "Enter an expression."
+      L10n.string("Enter an expression.")
     case .inputTooLong:
-      "Expression exceeds the 512-byte limit."
+      L10n.string("Expression exceeds the 512-byte limit.")
     case .tooManyTokens:
-      "Expression has too many tokens."
+      L10n.string("Expression has too many tokens.")
     case .nestingTooDeep:
-      "Expression is nested too deeply."
+      L10n.string("Expression is nested too deeply.")
     case .invalidNumber:
-      "Invalid number literal."
+      L10n.string("Invalid number literal.")
     case .unexpectedToken:
-      "Unexpected syntax in expression."
+      L10n.string("Unexpected syntax in expression.")
     case .expectedClosingParen:
-      "Missing closing parenthesis."
+      L10n.string("Missing closing parenthesis.")
     case .unknownIdentifier(let name):
-      "Unknown identifier: \(name)."
+      L10n.format("Unknown identifier: %@.", name)
     case .wrongArgumentCount(let function):
-      "Function \(function) expects exactly 1 argument."
+      L10n.format("Function %@ expects exactly 1 argument.", function)
     case .divisionByZero:
-      "Cannot divide by zero."
+      L10n.string("Cannot divide by zero.")
     case .domainError(let detail):
       detail
     case .notFinite:
-      "Result overflows or is undefined."
+      L10n.string("Result overflows or is undefined.")
     }
   }
 }
@@ -504,7 +504,9 @@ enum MathEvaluator {
     let result: Double
     switch name {
     case "sqrt":
-      guard argument >= 0 else { throw .domainError("sqrt expects a non-negative number.") }
+      guard argument >= 0 else {
+        throw .domainError(L10n.string("sqrt expects a non-negative number."))
+      }
       result = Foundation.sqrt(argument)
     case "abs":
       result = Swift.abs(argument)
@@ -514,13 +516,15 @@ enum MathEvaluator {
       result = Foundation.cos(argument)
     case "tan":
       let c = Foundation.cos(argument)
-      guard abs(c) > 1e-12 else { throw .domainError("tan is undefined at odd multiples of pi/2.") }
+      guard abs(c) > 1e-12 else {
+        throw .domainError(L10n.string("tan is undefined at odd multiples of pi/2."))
+      }
       result = Foundation.tan(argument)
     case "log":
-      guard argument > 0 else { throw .domainError("log expects a positive number.") }
+      guard argument > 0 else { throw .domainError(L10n.string("log expects a positive number.")) }
       result = Foundation.log10(argument)
     case "ln":
-      guard argument > 0 else { throw .domainError("ln expects a positive number.") }
+      guard argument > 0 else { throw .domainError(L10n.string("ln expects a positive number.")) }
       result = Foundation.log(argument)
     case "round":
       result = argument.rounded()

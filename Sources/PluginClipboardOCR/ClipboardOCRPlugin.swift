@@ -9,10 +9,11 @@ import NotchPluginSDK
 public final class ClipboardOCRPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.clipboard-ocr"),
-    name: "Clipboard & OCR",
-    shortName: "Clipboard",
-    summary:
-      "Local clipboard history, privacy filtering and offline Vision OCR of images and screen areas.",
+    name: L10n.string("Clipboard & OCR"),
+    shortName: L10n.string("Clipboard"),
+    summary: L10n.string(
+      "Local clipboard history, privacy filtering and offline Vision OCR of images and screen areas."
+    ),
     category: .productivity,
     systemImage: "doc.on.clipboard",
     isEnabledByDefault: true,
@@ -48,7 +49,7 @@ public final class ClipboardOCRPlugin: NotchPlugin, FileDropReceiver {
   /// One image at a time: the recognizer reads one, and other files are not its business.
   public var fileDropOffer: FileDropOffer {
     FileDropOffer(
-      title: "Recognize Text", systemImage: "text.viewfinder",
+      title: L10n.string("Recognize Text"), systemImage: "text.viewfinder",
       accepted: .fileExtensions(ClipboardOCRModel.supportedImageExtensions),
       maximumFileCount: 1)
   }

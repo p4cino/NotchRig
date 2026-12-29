@@ -106,7 +106,7 @@ final class FileShelfModel {
     let files = result.files.filter { stagedIDs.contains($0.path) }
     notice = result.notice
     if !files.isEmpty, !services.airDrop.share(files) {
-      notice = "AirDrop cannot send these files."
+      notice = L10n.string("AirDrop cannot send these files.")
     }
   }
 
@@ -204,7 +204,7 @@ final class FileShelfModel {
   func openPinnedFolder(_ folder: FileShelfItem) {
     notice = nil
     if !services.workspace.open(folder.url) {
-      notice = "“\(folder.name)” could not be opened."
+      notice = L10n.format("“%@” could not be opened.", folder.name)
       refreshStatuses()
     }
   }
@@ -269,8 +269,8 @@ final class FileShelfModel {
     let notice =
       switch missingCount {
       case 0: nil as String?
-      case 1: "1 file is missing."
-      default: "\(missingCount) files are missing."
+      case 1: L10n.string("1 file is missing.")
+      default: L10n.format("%lld files are missing.", missingCount)
       }
     return (existing, notice)
   }
@@ -285,7 +285,7 @@ final class FileShelfModel {
       context.publish(
         LiveActivity(
           key: Self.activityKey,
-          title: "File Shelf",
+          title: L10n.string("File Shelf"),
           systemImage: "tray.full",
           content: .text("\(items.count)"),
           priority: .ambient
@@ -299,23 +299,28 @@ final class FileShelfModel {
     var commands: [PluginCommand] = []
     if !items.isEmpty {
       commands.append(
-        command("clear", "Clear File Shelf", ["remove", "empty", "files"], "trash") {
+        command("clear", L10n.string("Clear File Shelf"), ["remove", "empty", "files"], "trash") {
           $0.clear()
         })
       commands.append(
         command(
-          "airdrop", "AirDrop Staged Files", ["share", "send", "shelf"], "square.and.arrow.up"
+          "airdrop", L10n.string("AirDrop Staged Files"), ["share", "send", "shelf"],
+          "square.and.arrow.up"
         ) { $0.airDropStagedFiles() })
       if archiveJob == nil {
         commands.append(
-          command("zip", "Zip Staged Files", ["compress", "archive", "shelf"], "doc.zipper") {
+          command(
+            "zip", L10n.string("Zip Staged Files"), ["compress", "archive", "shelf"], "doc.zipper"
+          ) {
             $0.zipStagedFiles()
           })
       }
     }
     if archiveJob != nil {
       commands.append(
-        command("archive.cancel", "Cancel Archiving", ["zip", "unzip", "stop"], "xmark") {
+        command(
+          "archive.cancel", L10n.string("Cancel Archiving"), ["zip", "unzip", "stop"], "xmark"
+        ) {
           $0.cancelArchiveJob()
         })
     }

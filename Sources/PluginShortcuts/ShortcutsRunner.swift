@@ -17,11 +17,11 @@ public enum ShortcutsListError: Error, Equatable, Sendable, LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .binaryUnavailable:
-      "/usr/bin/shortcuts was not found."
+      L10n.string("/usr/bin/shortcuts was not found.")
     case .failed(let exitCode, let stderr):
-      stderr.isEmpty ? "shortcuts list failed (exit \(exitCode))." : stderr
+      stderr.isEmpty ? L10n.format("shortcuts list failed (exit %d).", exitCode) : stderr
     case .cancelled:
-      "Listing shortcuts was cancelled."
+      L10n.string("Listing shortcuts was cancelled.")
     }
   }
 }

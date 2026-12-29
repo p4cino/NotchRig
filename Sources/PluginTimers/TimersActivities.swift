@@ -9,10 +9,10 @@ enum ActivityKey {
 extension TimersModel.Session {
   var title: String {
     switch kind {
-    case .focus: "Focus"
-    case .pomodoro(.focus(let round)): "Pomodoro \(round)"
-    case .pomodoro(.shortBreak): "Short Break"
-    case .pomodoro(.longBreak): "Long Break"
+    case .focus: L10n.string("Focus")
+    case .pomodoro(.focus(let round)): L10n.format("Pomodoro %lld", round)
+    case .pomodoro(.shortBreak): L10n.string("Short Break")
+    case .pomodoro(.longBreak): L10n.string("Long Break")
     }
   }
 
@@ -48,7 +48,7 @@ extension Stopwatch {
       }
     return LiveActivity(
       key: ActivityKey.stopwatch,
-      title: "Stopwatch",
+      title: L10n.string("Stopwatch"),
       systemImage: isPaused ? "pause" : "stopwatch",
       content: content
     )
@@ -58,9 +58,9 @@ extension Stopwatch {
 extension LiveActivity {
   static let focusComplete = LiveActivity(
     key: ActivityKey.session,
-    title: "Focus",
+    title: L10n.string("Focus"),
     systemImage: "checkmark.circle",
-    content: .text("Done"),
+    content: .text(L10n.string("Done")),
     priority: .timeSensitive,
     relevantContexts: [.focus, .development]
   )

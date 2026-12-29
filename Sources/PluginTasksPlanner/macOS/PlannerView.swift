@@ -32,11 +32,11 @@
     @ViewBuilder private var content: some View {
       if model.storage == .unavailable {
         VStack(spacing: 8) {
-          Text("Couldn't open your tasks.")
-          Text("Nothing was deleted.")
+          Text(L10n.string("Couldn't open your tasks."))
+          Text(L10n.string("Nothing was deleted."))
             .font(.caption)
             .foregroundStyle(.secondary)
-          Button("Try Again", action: model.retryStorage)
+          Button(L10n.string("Try Again"), action: model.retryStorage)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
@@ -55,16 +55,16 @@
 
     private var header: some View {
       HStack(spacing: 6) {
-        modeButton("Planner", systemImage: "calendar", mode: .planner)
-        modeButton("Notes", systemImage: "note.text", mode: .notes)
+        modeButton(L10n.string("Planner"), systemImage: "calendar", mode: .planner)
+        modeButton(L10n.string("Notes"), systemImage: "note.text", mode: .notes)
         Spacer(minLength: 8)
         if mode == .planner {
           weekNavigation
           calendarButton
         }
-        Button("Add", systemImage: "plus") { isQuickAddPresented = true }
+        Button(L10n.string("Add"), systemImage: "plus") { isQuickAddPresented = true }
           .labelStyle(.iconOnly)
-          .help(mode == .notes ? "Add Note" : "Add Task")
+          .help(mode == .notes ? L10n.string("Add Note") : L10n.string("Add Task"))
           .popover(isPresented: $isQuickAddPresented, arrowEdge: .bottom) {
             let kind: QuickAddKind = mode == .notes ? .note : .task
             QuickAddForm(
@@ -86,16 +86,18 @@
 
     private var weekNavigation: some View {
       HStack(spacing: 4) {
-        Button("Previous Week", systemImage: "chevron.left", action: model.showPreviousWeek)
-          .labelStyle(.iconOnly)
+        Button(
+          L10n.string("Previous Week"), systemImage: "chevron.left", action: model.showPreviousWeek
+        )
+        .labelStyle(.iconOnly)
         Text(PlannerFormat.weekRange(model.week, calendar: model.calendar))
           .font(.caption)
           .monospacedDigit()
           .frame(minWidth: 84)
-        Button("Next Week", systemImage: "chevron.right", action: model.showNextWeek)
+        Button(L10n.string("Next Week"), systemImage: "chevron.right", action: model.showNextWeek)
           .labelStyle(.iconOnly)
         if model.weekOffset != 0 {
-          Button("Today", action: model.showThisWeek)
+          Button(L10n.string("Today"), action: model.showThisWeek)
         }
       }
     }
@@ -105,15 +107,16 @@
     @ViewBuilder private var calendarButton: some View {
       if model.isCalendarConnected && model.access == .denied {
         Button(
-          "Calendar Access…", systemImage: "calendar.badge.exclamationmark",
+          L10n.string("Calendar Access…"), systemImage: "calendar.badge.exclamationmark",
           action: model.connectCalendar
         )
-        .help("Calendar access is off. Open System Settings to allow it.")
+        .help(L10n.string("Calendar access is off. Open System Settings to allow it."))
       } else if !model.isCalendarConnected || model.access == .undetermined {
         Button(
-          "Connect Calendar", systemImage: "calendar.badge.plus", action: model.connectCalendar
+          L10n.string("Connect Calendar"), systemImage: "calendar.badge.plus",
+          action: model.connectCalendar
         )
-        .help("Show your calendar events next to your tasks. Events are only read.")
+        .help(L10n.string("Show your calendar events next to your tasks. Events are only read."))
       }
     }
   }

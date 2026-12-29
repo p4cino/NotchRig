@@ -42,7 +42,7 @@
 
       guard let source = CGImageSourceCreateWithURL(input as CFURL, nil) else {
         throw ConversionError.conversionFailed(
-          "Could not decode image “\(input.lastPathComponent)”.")
+          L10n.format("Could not decode image “%@”.", input.lastPathComponent))
       }
       guard CGImageSourceGetCount(source) > 0 else {
         throw ConversionError.emptyMedia(input.lastPathComponent)
@@ -60,7 +60,7 @@
 
       guard let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
         throw ConversionError.conversionFailed(
-          "Could not read frame from “\(input.lastPathComponent)”.")
+          L10n.format("Could not read frame from “%@”.", input.lastPathComponent))
       }
       try Task.checkCancellation()
 
@@ -96,7 +96,8 @@
       CGImageDestinationAddImage(destination, prepared, options as CFDictionary)
       guard CGImageDestinationFinalize(destination) else {
         throw ConversionError.conversionFailed(
-          "Failed to write \(format.displayName) output for “\(input.lastPathComponent)”.")
+          L10n.format(
+            "Failed to write %1$@ output for “%2$@”.", format.displayName, input.lastPathComponent))
       }
     }
 

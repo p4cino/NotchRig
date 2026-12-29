@@ -36,7 +36,7 @@ struct PlannerReminder: Identifiable, Hashable, Sendable {
     priority: Int = 0
   ) {
     self.id = id
-    self.title = Self.cleanedText(title) ?? "Untitled Reminder"
+    self.title = Self.cleanedText(title) ?? L10n.string("Untitled Reminder")
     self.notes = Self.cleanedText(notes)
     self.dueDate = dueDate
     self.isCompleted = isCompleted
@@ -78,10 +78,10 @@ struct PlannerReminder: Identifiable, Hashable, Sendable {
   func dueText(relativeTo today: PlannerDay, in calendar: Calendar) -> String? {
     guard let dueDate, let day = dueDay(in: calendar) else { return nil }
     if day == today {
-      return "Today"
+      return L10n.string("Today")
     }
     if day == today.adding(days: 1, in: calendar) {
-      return "Tomorrow"
+      return L10n.string("Tomorrow")
     }
     return dueDate.formatted(
       Date.FormatStyle(
@@ -107,12 +107,12 @@ enum PlannerReminderError: Error, Equatable, Sendable {
   /// User-facing text. Never contains paths or raw framework error details.
   var message: String {
     switch self {
-    case .accessDenied: "Reminders access is off. Open System Settings to allow it."
-    case .emptyTitle: "Type a reminder title first."
-    case .titleTooLong: "That reminder title is too long."
-    case .notFound: "That reminder no longer exists."
-    case .saveFailed: "Couldn't update Reminders."
-    case .unavailable: "Reminders isn't available."
+    case .accessDenied: L10n.string("Reminders access is off. Open System Settings to allow it.")
+    case .emptyTitle: L10n.string("Type a reminder title first.")
+    case .titleTooLong: L10n.string("That reminder title is too long.")
+    case .notFound: L10n.string("That reminder no longer exists.")
+    case .saveFailed: L10n.string("Couldn't update Reminders.")
+    case .unavailable: L10n.string("Reminders isn't available.")
     }
   }
 }

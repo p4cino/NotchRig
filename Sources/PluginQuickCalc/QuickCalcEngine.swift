@@ -25,7 +25,7 @@ enum QuickCalcEngine {
     var userMessage: String {
       switch self {
       case .empty:
-        "Enter an expression or conversion."
+        L10n.string("Enter an expression or conversion.")
       case .message(let text):
         text
       }
@@ -50,7 +50,8 @@ enum QuickCalcEngine {
             value: unitResult.formattedValue,
             copyText: numericOnly,
             detail: "\(unitResult.formattedInput) = \(unitResult.formattedValue)",
-            sourceBadge: "Offline unit · \(unitResult.fromUnit.category.displayName)"
+            sourceBadge: L10n.format(
+              "Offline unit · %@", unitResult.fromUnit.category.displayName)
           ))
       }
     } catch {
@@ -85,7 +86,7 @@ enum QuickCalcEngine {
           value: evaluation.formatted,
           copyText: evaluation.formatted,
           detail: evaluation.alternateFormat,
-          sourceBadge: "Offline math"
+          sourceBadge: L10n.string("Offline math")
         ))
     } catch {
       return .failure(.message(error.userMessage))

@@ -192,7 +192,7 @@ final class ClipboardOCRModel {
       writtenCount = services.pasteboard.writeString(string)
     case .link(let url):
       guard ClipboardItem.isSafeWebURL(url) else {
-        showNotice("Blocked unsupported link.")
+        showNotice(L10n.string("Blocked unsupported link."))
         return
       }
       writtenCount = services.pasteboard.writeString(url.absoluteString)
@@ -229,13 +229,13 @@ final class ClipboardOCRModel {
     services.storage.deleteAll()
     items = []
     refreshCommands()
-    showNotice("Clipboard history cleared.")
+    showNotice(L10n.string("Clipboard history cleared."))
   }
 
   func openLink(_ url: URL) {
     guard !isStopped else { return }
     guard ClipboardItem.isSafeWebURL(url) else {
-      showNotice("Blocked unsupported link.")
+      showNotice(L10n.string("Blocked unsupported link."))
       return
     }
     _ = services.workspace.openURL(url)
@@ -270,7 +270,7 @@ final class ClipboardOCRModel {
   func ocrLatestImage() {
     guard !isStopped else { return }
     guard let latest = items.first(where: { $0.isImage }) else {
-      showNotice("No image in clipboard history.")
+      showNotice(L10n.string("No image in clipboard history."))
       return
     }
     ocrItem(latest)
@@ -291,7 +291,7 @@ final class ClipboardOCRModel {
     guard !isStopped, let url = urls.first else { return }
     let ext = url.pathExtension.lowercased()
     guard Self.supportedImageExtensions.contains(ext) else {
-      showNotice("Unsupported image file.")
+      showNotice(L10n.string("Unsupported image file."))
       return
     }
 
@@ -310,7 +310,7 @@ final class ClipboardOCRModel {
     guard !isStopped else { return }
     let writtenCount = services.pasteboard.writeString(text)
     recordSelfWrite(changeCount: writtenCount)
-    showNotice("Copied screen text.")
+    showNotice(L10n.string("Copied screen text."))
   }
 
   func cancelOCR() {
@@ -357,7 +357,7 @@ final class ClipboardOCRModel {
     case .text(let raw):
       guard let content = ClipboardItem.classifyText(raw) else { return }
       if case .text = content, raw.utf8.count > ClipboardItem.maxTextByteCount {
-        showNotice("Clipped text was truncated to 128 KB.")
+        showNotice(L10n.string("Clipped text was truncated to 128 KB."))
       }
       recordContent(content, rawImageData: nil, sourceAppBundleID: sourceAppBundleID, now: now)
 
@@ -368,7 +368,9 @@ final class ClipboardOCRModel {
     case .image(let data):
       guard !data.isEmpty else { return }
       guard data.count <= services.maxImageByteCount else {
-        showNotice("Image exceeds the \(services.maxImageByteCount / (1024 * 1024)) MB size limit.")
+        showNotice(
+          L10n.format(
+            "Image exceeds the %lld MB size limit.", services.maxImageByteCount / (1024 * 1024)))
         return
       }
       imageCaptureTask?.cancel()
@@ -397,7 +399,7 @@ final class ClipboardOCRModel {
           return
         }
         guard let processed else {
-          self.showNotice("Could not process clipboard image.")
+          self.showNotice(L10n.string("Could not process clipboard image."))
           return
         }
         let info = ClipboardImageInfo(
@@ -439,7 +441,7 @@ final class ClipboardOCRModel {
 
     guard let active = mutation.activeItem else {
       store = previousStore
-      showNotice("Clipboard history is full of pinned items.")
+      showNotice(L10n.string("Clipboard history is full of pinned items."))
       return
     }
 
@@ -448,7 +450,7 @@ final class ClipboardOCRModel {
         try services.storage.saveImageData(rawImageData, for: active.id)
       } catch {
         store = previousStore
-        showNotice("Could not save clipboard image.")
+        showNotice(L10n.string("Could not save clipboard image."))
         return
       }
     }
@@ -474,9 +476,9 @@ final class ClipboardOCRModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Vision OCR",
+        title: L10n.string("Vision OCR"),
         systemImage: "text.viewfinder",
-        content: .text("Scanning…"),
+        content: .text(L10n.string("Scanning…")),
         priority: .standard
       )
     )
@@ -520,8 +522,11 @@ final class ClipboardOCRModel {
     recordSelfWrite(changeCount: writtenCount)
     refreshCommands()
 
-    let label = result.lineCount == 1 ? "line" : "lines"
-    showNotice("Copied OCR text (\(result.lineCount) \(label)).")
+    let noticeText =
+      result.lineCount == 1
+      ? L10n.string("Copied OCR text (1 line).")
+      : L10n.format("Copied OCR text (%lld lines).", result.lineCount)
+    showNotice(noticeText)
   }
 
   private func finishOCRError(taskID: UUID, message: String) {
@@ -608,7 +613,7 @@ final class ClipboardOCRModel {
     do {
       try services.storage.saveItems(store.items)
     } catch {
-      showNotice("Could not save clipboard history.")
+      showNotice(L10n.string("Could not save clipboard history."))
     }
   }
 
@@ -624,7 +629,7 @@ final class ClipboardOCRModel {
     } catch PluginContextError.inactive {
       return
     } catch {
-      showNotice("Could not save clipboard settings.")
+      showNotice(L10n.string("Could not save clipboard settings."))
     }
   }
 
@@ -647,7 +652,7 @@ final class ClipboardOCRModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: "clipboard.clear",
-        title: "Clear Clipboard History",
+        title: L10n.string("Clear Clipboard History"),
         keywords: ["clipboard", "clear", "delete", "history"],
         systemImage: "trash",
         perform: { [weak self] in
@@ -657,7 +662,8 @@ final class ClipboardOCRModel {
       PluginCommand(
         key: configuration.isCapturePaused ? "clipboard.resume" : "clipboard.pause",
         title:
-          configuration.isCapturePaused ? "Resume Clipboard Capture" : "Pause Clipboard Capture",
+          configuration.isCapturePaused
+          ? L10n.string("Resume Clipboard Capture") : L10n.string("Pause Clipboard Capture"),
         keywords: ["clipboard", "pause", "resume", "privacy"],
         systemImage: configuration.isCapturePaused ? "play.circle" : "pause.circle",
         perform: { [weak self] in
@@ -666,7 +672,7 @@ final class ClipboardOCRModel {
       ),
       PluginCommand(
         key: "clipboard.ocr.file",
-        title: "Extract Text from Image…",
+        title: L10n.string("Extract Text from Image…"),
         keywords: ["ocr", "scan", "text", "image", "file"],
         systemImage: "text.viewfinder",
         perform: { [weak self] in
@@ -679,7 +685,7 @@ final class ClipboardOCRModel {
       commands.append(
         PluginCommand(
           key: "clipboard.ocr.latest",
-          title: "Extract Text from Latest Image",
+          title: L10n.string("Extract Text from Latest Image"),
           keywords: ["ocr", "clipboard", "image", "scan"],
           systemImage: "doc.text.viewfinder",
           perform: { [weak self] in
@@ -695,7 +701,7 @@ final class ClipboardOCRModel {
       commands.append(
         PluginCommand(
           key: "clipboard.ocr.cancel",
-          title: "Cancel OCR",
+          title: L10n.string("Cancel OCR"),
           keywords: ["ocr", "cancel", "stop"],
           systemImage: "xmark.circle",
           perform: { [weak self] in

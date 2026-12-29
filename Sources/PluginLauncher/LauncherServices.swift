@@ -34,12 +34,12 @@ public enum LauncherOpenError: Error, Equatable, Sendable {
 /// Human-readable description of local file search scope and privacy behavior.
 public enum LauncherFileSearchScope {
   public static let summary =
-    "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no "
-    + "custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, "
-    + "Downloads, iCloud Drive) appear only if macOS allows Notch Hub to read them in "
-    + "System Settings › Privacy & Security › Files & Folders."
+    L10n.string(
+      "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows Notch Hub to read them in System Settings › Privacy & Security › Files & Folders."
+    )
 
-  public static let shortHint = "Apps, snippets, settings & readable home-folder files (local only)"
+  public static let shortHint = L10n.string(
+    "Apps, snippets, settings & readable home-folder files (local only)")
 }
 
 /// Supplies installed applications lazily on first search or refresh (never at `start()`).

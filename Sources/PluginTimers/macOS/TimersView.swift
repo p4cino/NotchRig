@@ -20,57 +20,65 @@
           pauseButton(isPaused: session.countdown.isPaused, action: model.toggleSessionPause)
           Group {
             if case .pomodoro = session.kind {
-              Button("Skip", systemImage: "forward.end.fill", action: model.skipPhase)
-                .help("Skip")
+              Button(L10n.string("Skip"), systemImage: "forward.end.fill", action: model.skipPhase)
+                .help(L10n.string("Skip"))
             }
-            Button("Cancel", systemImage: "xmark", action: model.cancelSession)
-              .help("Cancel")
+            Button(L10n.string("Cancel"), systemImage: "xmark", action: model.cancelSession)
+              .help(L10n.string("Cancel"))
           }
           .labelStyle(.iconOnly)
         }
       } else {
-        TimerCard(title: "Focus", systemImage: "timer") {
+        TimerCard(title: L10n.string("Focus"), systemImage: "timer") {
           idleText(TimeInterval(model.configuration.focusMinutes * 60))
         } controls: {
-          Button("Start", systemImage: "play.fill", action: model.startFocus)
+          Button(L10n.string("Start"), systemImage: "play.fill", action: model.startFocus)
             .buttonStyle(.notchProminent)
-          Button("Pomodoro", systemImage: "repeat", action: model.startPomodoro)
+          Button(L10n.string("Pomodoro"), systemImage: "repeat", action: model.startPomodoro)
         }
       }
     }
 
     @ViewBuilder private var stopwatchCard: some View {
       if let stopwatch = model.stopwatch {
-        TimerCard(title: "Stopwatch", systemImage: "stopwatch", detail: lapText(stopwatch)) {
+        TimerCard(
+          title: L10n.string("Stopwatch"), systemImage: "stopwatch", detail: lapText(stopwatch)
+        ) {
           stopwatchText(stopwatch)
         } controls: {
           pauseButton(isPaused: stopwatch.isPaused, action: model.toggleStopwatchPause)
           Group {
-            Button("Lap", systemImage: "flag.fill", action: model.recordLap)
+            Button(L10n.string("Lap"), systemImage: "flag.fill", action: model.recordLap)
               .disabled(stopwatch.isPaused)
-              .help("Lap")
-            Button("Reset", systemImage: "arrow.counterclockwise", action: model.resetStopwatch)
-              .help("Reset")
+              .help(L10n.string("Lap"))
+            Button(
+              L10n.string("Reset"), systemImage: "arrow.counterclockwise",
+              action: model.resetStopwatch
+            )
+            .help(L10n.string("Reset"))
           }
           .labelStyle(.iconOnly)
         }
       } else {
-        TimerCard(title: "Stopwatch", systemImage: "stopwatch") {
+        TimerCard(title: L10n.string("Stopwatch"), systemImage: "stopwatch") {
           idleText(0)
         } controls: {
-          Button("Start", systemImage: "play.fill", action: model.startStopwatch)
+          Button(L10n.string("Start"), systemImage: "play.fill", action: model.startStopwatch)
             .buttonStyle(.notchProminent)
         }
       }
     }
 
     private func lapText(_ stopwatch: Stopwatch) -> String? {
-      stopwatch.laps.last.map { "Lap \(stopwatch.laps.count): \(TimeFormat.clock($0))" }
+      stopwatch.laps.last.map {
+        L10n.format("Lap %1$lld: %2$@", stopwatch.laps.count, TimeFormat.clock($0))
+      }
     }
 
     private func pauseButton(isPaused: Bool, action: @escaping () -> Void) -> some View {
       Button(
-        isPaused ? "Resume" : "Pause", systemImage: isPaused ? "play.fill" : "pause.fill",
+        isPaused ? L10n.string("Resume") : L10n.string("Pause"),
+        systemImage: isPaused ? "play.fill" : "pause.fill",
         action: action
       )
       .buttonStyle(.notchProminent)

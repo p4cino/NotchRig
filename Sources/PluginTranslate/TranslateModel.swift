@@ -328,7 +328,7 @@ public final class TranslateModel {
     context.setCommands([
       PluginCommand(
         key: TranslatePlugin.CommandKey.openInput,
-        title: "Translate Text…",
+        title: L10n.string("Translate Text…"),
         keywords: ["translate", "offline", "dictionary", "language"],
         systemImage: "translate"
       ) { [weak self] in
@@ -336,7 +336,7 @@ public final class TranslateModel {
       },
       PluginCommand(
         key: TranslatePlugin.CommandKey.translateClipboard,
-        title: "Translate Clipboard",
+        title: L10n.string("Translate Clipboard"),
         keywords: ["translate", "clipboard", "paste", "offline"],
         systemImage: "doc.on.clipboard"
       ) { [weak self] in
@@ -344,7 +344,7 @@ public final class TranslateModel {
       },
       PluginCommand(
         key: TranslatePlugin.CommandKey.swapLanguages,
-        title: "Swap Translation Languages",
+        title: L10n.string("Swap Translation Languages"),
         keywords: ["swap", "languages", "translate"],
         systemImage: "arrow.left.arrow.right"
       ) { [weak self] in

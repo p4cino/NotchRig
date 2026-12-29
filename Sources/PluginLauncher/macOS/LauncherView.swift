@@ -24,23 +24,23 @@
         Button {
           model.presentLauncher()
         } label: {
-          Label("Open Launcher", systemImage: "magnifyingglass")
+          Label(L10n.string("Open Launcher"), systemImage: "magnifyingglass")
         }
         .buttonStyle(.notchProminent)
 
         Button {
           model.presentAddSnippet()
         } label: {
-          Label("Snippet", systemImage: "text.badge.plus")
+          Label(L10n.string("Snippet"), systemImage: "text.badge.plus")
         }
         .buttonStyle(.notch)
 
-        Button("Refresh Apps", systemImage: "arrow.clockwise") {
+        Button(L10n.string("Refresh Apps"), systemImage: "arrow.clockwise") {
           model.refreshApplications()
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.notch)
-        .help("Refresh installed applications")
+        .help(L10n.string("Refresh installed applications"))
 
         Spacer(minLength: 4)
 
@@ -50,7 +50,7 @@
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .frame(maxWidth: 130, alignment: .trailing)
-          Button("Clear", systemImage: "xmark.circle.fill") {
+          Button(L10n.string("Clear"), systemImage: "xmark.circle.fill") {
             model.query = ""
           }
           .labelStyle(.iconOnly)
@@ -125,7 +125,7 @@
           .foregroundStyle(isFooterProblem ? .orange : .secondary)
           .lineLimit(1)
         Spacer(minLength: 4)
-        Text("\(model.results.count) results")
+        Text(L10n.format("%lld results", model.results.count))
           .font(.caption2)
           .foregroundStyle(.tertiary)
       }
@@ -134,9 +134,10 @@
     private var emptyMessage: String {
       if let message = model.fileSearchStatus.message { return message }
       if !model.query.isEmpty {
-        return "No matches for “\(model.query)”."
+        return L10n.format("No matches for “%@”.", model.query)
       }
-      return "Click Open Launcher to search apps, snippets, settings, and local files."
+      return L10n.string(
+        "Click Open Launcher to search apps, snippets, settings, and local files.")
     }
 
     private var footerMessage: String {
@@ -144,7 +145,7 @@
       if let message = model.fileSearchStatus.message { return message }
       if let status = model.statusMessage { return status }
       if !model.hasLoadedApplications {
-        return "Apps load on first search. Zero permissions requested at start."
+        return L10n.string("Apps load on first search. Zero permissions requested at start.")
       }
       return LauncherFileSearchScope.shortHint
     }

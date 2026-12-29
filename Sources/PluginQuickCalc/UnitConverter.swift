@@ -15,14 +15,14 @@ enum UnitCategory: String, CaseIterable, Identifiable, Codable, Sendable {
 
   var displayName: String {
     switch self {
-    case .length: "Length"
-    case .mass: "Mass"
-    case .temperature: "Temperature"
-    case .volume: "Volume (US)"
-    case .dataSize: "Data Size (SI & IEC)"
-    case .time: "Time"
-    case .speed: "Speed"
-    case .area: "Area"
+    case .length: L10n.string("Length")
+    case .mass: L10n.string("Mass")
+    case .temperature: L10n.string("Temperature")
+    case .volume: L10n.string("Volume (US)")
+    case .dataSize: L10n.string("Data Size (SI & IEC)")
+    case .time: L10n.string("Time")
+    case .speed: L10n.string("Speed")
+    case .area: L10n.string("Area")
     }
   }
 }
@@ -37,13 +37,13 @@ enum UnitConversionError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .unknownUnit(let symbol):
-      "Unknown unit: \(symbol)."
+      L10n.format("Unknown unit: %@.", symbol)
     case .incompatibleUnits(let from, let to):
-      "Cannot convert between \(from) and \(to)."
+      L10n.format("Cannot convert between %1$@ and %2$@.", from, to)
     case .belowAbsoluteZero:
-      "Temperature is below absolute zero (0 K)."
+      L10n.string("Temperature is below absolute zero (0 K).")
     case .notFinite:
-      "Conversion result overflows."
+      L10n.string("Conversion result overflows.")
     }
   }
 }

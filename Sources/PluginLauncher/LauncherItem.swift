@@ -9,19 +9,19 @@ public enum LauncherItemKind: String, CaseIterable, Codable, Sendable {
 
   var displayLabel: String {
     switch self {
-    case .app: "App"
-    case .snippet: "Snippet"
-    case .systemSetting: "Setting"
-    case .file: "File"
+    case .app: L10n.string("App")
+    case .snippet: L10n.string("Snippet")
+    case .systemSetting: L10n.string("Setting")
+    case .file: L10n.string("File")
     }
   }
 
   var actionLabel: String {
     switch self {
-    case .app: "Open"
-    case .snippet: "Copy"
-    case .systemSetting: "Open"
-    case .file: "Open"
+    case .app: L10n.string("Open")
+    case .snippet: L10n.string("Copy")
+    case .systemSetting: L10n.string("Open")
+    case .file: L10n.string("Open")
     }
   }
 

@@ -16,9 +16,10 @@
     }
 
     var body: some View {
-      Section("Shortcut & Privacy") {
+      Section(L10n.string("Shortcut & Privacy")) {
         Toggle(
-          "Enable global shortcut (\(LauncherShortcut.defaultShortcut.displayString))",
+          L10n.format(
+            "Enable global shortcut (%@)", LauncherShortcut.defaultShortcut.displayString),
           isOn: Binding(
             get: { model.isGlobalShortcutEnabled },
             set: { model.setGlobalShortcutEnabled($0) }
@@ -30,20 +31,25 @@
           .foregroundStyle(isShortcutConflict ? .orange : .secondary)
 
         Toggle(
-          "Hide launcher panel from screen capture",
+          L10n.string("Hide launcher panel from screen capture"),
           isOn: $settings.values.hidePanelFromScreenCapture
         )
       }
 
-      Section("Snippets") {
+      Section(L10n.string("Snippets")) {
         if model.refusedSymbolicLink {
-          Text("Snippet storage was refused because the directory or file is a symbolic link.")
-            .font(.footnote)
-            .foregroundStyle(.orange)
+          Text(
+            L10n.string(
+              "Snippet storage was refused because the directory or file is a symbolic link.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.orange)
         } else if model.recoveredFromDamage {
-          Text("The previous snippet file was damaged and kept as snippets.damaged.json.")
-            .font(.footnote)
-            .foregroundStyle(.orange)
+          Text(
+            L10n.string("The previous snippet file was damaged and kept as snippets.damaged.json.")
+          )
+          .font(.footnote)
+          .foregroundStyle(.orange)
         }
 
         ForEach(model.snippetLibrary.snippets) { snippet in
@@ -51,9 +57,9 @@
         }
 
         VStack(alignment: .leading, spacing: 6) {
-          TextField("Snippet title", text: $newTitle)
-          TextField("Optional keyword (e.g. ;sig)", text: $newKeyword)
-          TextField("Snippet text", text: $newBody, axis: .vertical)
+          TextField(L10n.string("Snippet title"), text: $newTitle)
+          TextField(L10n.string("Optional keyword (e.g. ;sig)"), text: $newKeyword)
+          TextField(L10n.string("Snippet text"), text: $newBody, axis: .vertical)
             .lineLimit(2...5)
           HStack {
             if let error = model.snippetError {
@@ -62,7 +68,7 @@
                 .foregroundStyle(.orange)
             }
             Spacer()
-            Button("Add Snippet") {
+            Button(L10n.string("Add Snippet")) {
               let draft = LauncherSnippetDraft(
                 title: newTitle,
                 keyword: newKeyword,
@@ -78,7 +84,7 @@
         }
       }
 
-      Section("File Search Scope") {
+      Section(L10n.string("File Search Scope")) {
         Text(LauncherFileSearchScope.summary)
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -93,16 +99,19 @@
     private var shortcutStatusText: String {
       switch model.hotkeyStatus {
       case .registered(let shortcut):
-        "Press \(shortcut.displayString) from any app to open the launcher. "
-          + "No Accessibility permission required."
+        L10n.format(
+          "Press %@ from any app to open the launcher. No Accessibility permission required.",
+          shortcut.displayString)
       case .conflict(let shortcut, let osStatus):
-        "Could not register \(shortcut.displayString) (error \(osStatus)). "
-          + "Another app or macOS shortcut may already use it."
+        L10n.format(
+          "Could not register %1$@ (error %2$d). Another app or macOS shortcut may already use it.",
+          shortcut.displayString, osStatus)
       case .disabled:
-        "Off by default. Turn on to register \(LauncherShortcut.defaultShortcut.displayString) "
-          + "via Carbon without Accessibility permission."
+        L10n.format(
+          "Off by default. Turn on to register %@ via Carbon without Accessibility permission.",
+          LauncherShortcut.defaultShortcut.displayString)
       case .unavailable:
-        "Global shortcuts are unavailable in this environment."
+        L10n.string("Global shortcuts are unavailable in this environment.")
       }
     }
   }
@@ -136,12 +145,12 @@
               .lineLimit(1)
           }
           Spacer()
-          Button("Copy", systemImage: "doc.on.doc") {
+          Button(L10n.string("Copy"), systemImage: "doc.on.doc") {
             _ = model.copySnippet(snippet.id)
           }
           .labelStyle(.iconOnly)
           .controlSize(.small)
-          Button("Edit", systemImage: "pencil") {
+          Button(L10n.string("Edit"), systemImage: "pencil") {
             title = snippet.title
             keyword = snippet.keyword
             bodyText = snippet.body
@@ -151,18 +160,18 @@
           .controlSize(.small)
           .popover(isPresented: $isEditing, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
-              TextField("Title", text: $title)
-              TextField("Optional keyword", text: $keyword)
-              TextField("Text", text: $bodyText, axis: .vertical)
+              TextField(L10n.string("Title"), text: $title)
+              TextField(L10n.string("Optional keyword"), text: $keyword)
+              TextField(L10n.string("Text"), text: $bodyText, axis: .vertical)
                 .lineLimit(3...6)
               HStack {
-                Button("Delete", role: .destructive) {
+                Button(L10n.string("Delete"), role: .destructive) {
                   if model.deleteSnippet(snippet.id) {
                     isEditing = false
                   }
                 }
                 Spacer()
-                Button("Save") {
+                Button(L10n.string("Save")) {
                   let draft = LauncherSnippetDraft(title: title, keyword: keyword, body: bodyText)
                   if model.updateSnippet(snippet.id, with: draft) {
                     isEditing = false
@@ -175,7 +184,7 @@
             .padding(12)
             .frame(width: 320)
           }
-          Button("Delete", systemImage: "trash", role: .destructive) {
+          Button(L10n.string("Delete"), systemImage: "trash", role: .destructive) {
             _ = model.deleteSnippet(snippet.id)
           }
           .labelStyle(.iconOnly)

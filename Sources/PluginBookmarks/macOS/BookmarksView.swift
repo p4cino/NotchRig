@@ -25,24 +25,24 @@
         SaveButton(model: model)
         Spacer(minLength: 0)
         if !model.searchQuery.isEmpty {
-          Button("Clear Search", systemImage: "xmark.circle.fill") {
+          Button(L10n.string("Clear Search"), systemImage: "xmark.circle.fill") {
             model.searchQuery = ""
           }
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .foregroundStyle(.secondary)
-          .help("Clear Search")
+          .help(L10n.string("Clear Search"))
           Text(model.searchQuery)
             .lineLimit(1)
             .foregroundStyle(.secondary)
             .frame(maxWidth: 120, alignment: .trailing)
         }
-        Button("Search", systemImage: "magnifyingglass") {
+        Button(L10n.string("Search"), systemImage: "magnifyingglass") {
           isSearchPresented = true
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.notch)
-        .help("Search Bookmarks")
+        .help(L10n.string("Search Bookmarks"))
         .popover(isPresented: $isSearchPresented, arrowEdge: .bottom) {
           searchPopover
         }
@@ -54,7 +54,7 @@
       HStack(spacing: 6) {
         Image(systemName: "magnifyingglass")
           .foregroundStyle(.secondary)
-        TextField("Search title, address, tags, notes…", text: $model.searchQuery)
+        TextField(L10n.string("Search title, address, tags, notes…"), text: $model.searchQuery)
           .textFieldStyle(.plain)
           .focused($isSearchFocused)
           .onSubmit { isSearchPresented = false }
@@ -84,11 +84,13 @@
     }
 
     private var emptyText: String {
-      if !model.searchQuery.isEmpty { return "No bookmark matches “\(model.searchQuery)”." }
-      if model.library.bookmarks.isEmpty {
-        return "Open a page in your browser, then press Save Current Tab."
+      if !model.searchQuery.isEmpty {
+        return L10n.format("No bookmark matches “%@”.", model.searchQuery)
       }
-      return "Nothing in this folder yet."
+      if model.library.bookmarks.isEmpty {
+        return L10n.string("Open a page in your browser, then press Save Current Tab.")
+      }
+      return L10n.string("Nothing in this folder yet.")
     }
   }
 
@@ -101,16 +103,17 @@
       switch model.connection {
       case .needsConnection(let browser):
         Button(
-          "Connect \(browser.displayName)", systemImage: "lock.open", action: { model.connect() }
+          L10n.format("Connect %@", browser.displayName), systemImage: "lock.open",
+          action: { model.connect() }
         )
         .buttonStyle(.notchProminent)
       case .denied:
         Button(
-          "Open System Settings", systemImage: "gearshape", action: { model.connect() }
+          L10n.string("Open System Settings"), systemImage: "gearshape", action: { model.connect() }
         )
         .buttonStyle(.notchProminent)
       default:
-        Button("Save Current Tab", systemImage: "bookmark") {
+        Button(L10n.string("Save Current Tab"), systemImage: "bookmark") {
           model.saveCurrentTab()
         }
         .buttonStyle(.notchProminent)
@@ -147,19 +150,22 @@
       if let error = model.storageError { return error }
       switch model.captureState {
       case .capturing:
-        return "Reading the tab…"
+        return L10n.string("Reading the tab…")
       case .saved(let title, let browser, let isNew):
-        return "\(isNew ? "Saved" : "Updated") “\(title)” from \(browser.displayName)."
+        return isNew
+          ? L10n.format("Saved “%1$@” from %2$@.", title, browser.displayName)
+          : L10n.format("Updated “%1$@” from %2$@.", title, browser.displayName)
       case .failed(let failure):
         return failure.message
       case .idle:
         break
       }
       if model.recoveredFromDamage {
-        return "The bookmark file was damaged. It was kept as bookmarks.damaged.json."
+        return L10n.string("The bookmark file was damaged. It was kept as bookmarks.damaged.json.")
       }
       switch model.connection {
-      case .ready(let browser): return "Saves the front tab of \(browser.displayName)."
+      case .ready(let browser):
+        return L10n.format("Saves the front tab of %@.", browser.displayName)
       case .needsConnection(let browser): return BookmarkFailure.needsConnection(browser).message
       case .denied(let browser): return BookmarkFailure.automationDenied(browser).message
       case .notRunning(let browser): return BookmarkFailure.browserNotRunning(browser).message
@@ -179,8 +185,8 @@
       if !model.library.folders.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 6) {
-            chip("All", filter: .all)
-            chip("Unfiled", filter: .unfiled)
+            chip(L10n.string("All"), filter: .all)
+            chip(L10n.string("Unfiled"), filter: .unfiled)
             ForEach(model.library.folders) { folder in
               chip(folder.name, filter: .folder(folder.id))
             }
@@ -228,12 +234,12 @@
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Open \(bookmark.title)")
-        Button("Edit", systemImage: "pencil") { isEditing = true }
+        .accessibilityLabel(L10n.format("Open %@", bookmark.title))
+        Button(L10n.string("Edit"), systemImage: "pencil") { isEditing = true }
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .foregroundStyle(.secondary)
-          .help("Edit Bookmark")
+          .help(L10n.string("Edit Bookmark"))
           .popover(isPresented: $isEditing, arrowEdge: .bottom) {
             BookmarkEditor(model: model, bookmark: bookmark) { isEditing = false }
           }
@@ -277,15 +283,15 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        TextField("Title", text: $title)
-        Picker("Folder", selection: $folderID) {
-          Text("Unfiled").tag(BookmarkFolder.ID?.none)
+        TextField(L10n.string("Title"), text: $title)
+        Picker(L10n.string("Folder"), selection: $folderID) {
+          Text(L10n.string("Unfiled")).tag(BookmarkFolder.ID?.none)
           ForEach(model.library.folders) { folder in
             Text(folder.name).tag(BookmarkFolder.ID?.some(folder.id))
           }
         }
-        TextField("Tags, separated by commas", text: $tags)
-        TextField("Note", text: $note, axis: .vertical)
+        TextField(L10n.string("Tags, separated by commas"), text: $tags)
+        TextField(L10n.string("Note"), text: $note, axis: .vertical)
           .lineLimit(2...4)
         Text(bookmark.url)
           .font(.caption)
@@ -296,9 +302,9 @@
           Text(error).font(.caption).foregroundStyle(.orange)
         }
         HStack {
-          Button("Delete", role: .destructive, action: delete)
+          Button(L10n.string("Delete"), role: .destructive, action: delete)
           Spacer()
-          Button("Save", action: save)
+          Button(L10n.string("Save"), action: save)
             .keyboardShortcut(.defaultAction)
         }
       }
@@ -316,7 +322,7 @@
         )
         dismiss()
       } catch {
-        self.error = "Could not save the changes."
+        self.error = L10n.string("Could not save the changes.")
       }
     }
 
@@ -325,7 +331,7 @@
         try model.deleteBookmark(bookmark.id)
         dismiss()
       } catch {
-        self.error = "Could not delete the bookmark."
+        self.error = L10n.string("Could not delete the bookmark.")
       }
     }
   }

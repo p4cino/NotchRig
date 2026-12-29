@@ -25,7 +25,7 @@ extension CalendarEvent {
       content: .countdown(start - leadTime...start),
       priority: .timeSensitive,
       relevantContexts: [.meeting],
-      action: link.map { _ in .init(title: "Join", commandKey: CommandKey.joinNext) }
+      action: link.map { _ in .init(title: L10n.string("Join"), commandKey: CommandKey.joinNext) }
     )
   }
 
@@ -34,9 +34,10 @@ extension CalendarEvent {
       key: ActivityKey.current,
       title: title,
       systemImage: systemImage,
-      content: .text("Now"),
+      content: .text(L10n.string("Now")),
       relevantContexts: [.meeting],
-      action: link.map { _ in .init(title: "Join", commandKey: CommandKey.joinCurrent) }
+      action: link.map { _ in .init(title: L10n.string("Join"), commandKey: CommandKey.joinCurrent)
+      }
     )
   }
 }

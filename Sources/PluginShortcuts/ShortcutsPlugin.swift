@@ -9,8 +9,8 @@ import NotchPluginSDK
 public final class ShortcutsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.shortcuts"),
-    name: "Shortcuts",
-    summary: "Run pinned Apple Shortcuts from the notch or Command Palette.",
+    name: L10n.string("Shortcuts"),
+    summary: L10n.string("Run pinned Apple Shortcuts from the notch or Command Palette."),
     category: .productivity,
     systemImage: "command.square",
     isEnabledByDefault: false,

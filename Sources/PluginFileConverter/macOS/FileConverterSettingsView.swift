@@ -6,7 +6,7 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Local ffmpeg (Optional)")
+        Text(L10n.string("Local ffmpeg (Optional)"))
           .font(.headline)
 
         Text(model.ffmpegStatusDescription)
@@ -14,15 +14,15 @@
           .foregroundStyle(.secondary)
 
         HStack(spacing: 8) {
-          Button("Choose ffmpeg…", action: model.chooseFFmpegPath)
+          Button(L10n.string("Choose ffmpeg…"), action: model.chooseFFmpegPath)
           if model.preferences.ffmpegPath != nil {
-            Button("Clear Path", action: model.clearFFmpegPath)
+            Button(L10n.string("Clear Path"), action: model.clearFFmpegPath)
           }
         }
 
         Divider()
 
-        Text("Image Encoder Availability")
+        Text(L10n.string("Image Encoder Availability"))
           .font(.headline)
 
         let supported = model.capabilities.availableImageOutputs
@@ -38,8 +38,9 @@
         }
 
         Text(
-          "All conversions run 100% offline on this Mac with zero network uploads. Temporary "
-            + "output files are stored in a private folder (mode 0700) and deleted on Clear or quit."
+          L10n.string(
+            "All conversions run 100% offline on this Mac with zero network uploads. Temporary output files are stored in a private folder (mode 0700) and deleted on Clear or quit."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)

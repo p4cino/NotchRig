@@ -33,9 +33,11 @@
 
     private var emptyState: some View {
       VStack(spacing: 6) {
-        Label("Drop files to convert offline", systemImage: "arrow.triangle.2.circlepath")
-          .foregroundStyle(.secondary)
-        Text("Images, video, audio, PDF, TXT, RTF, and Markdown (up to 10 files).")
+        Label(
+          L10n.string("Drop files to convert offline"), systemImage: "arrow.triangle.2.circlepath"
+        )
+        .foregroundStyle(.secondary)
+        Text(L10n.string("Images, video, audio, PDF, TXT, RTF, and Markdown (up to 10 files)."))
           .font(.caption2)
           .foregroundStyle(.tertiary)
           .multilineTextAlignment(.center)
@@ -73,7 +75,7 @@
                   .lineLimit(1)
                   .truncationMode(.middle)
                   .frame(maxWidth: 120, alignment: .leading)
-                Button("Remove \(item.name)", systemImage: "xmark") {
+                Button(L10n.format("Remove %@", item.name), systemImage: "xmark") {
                   model.removeInput(item.id)
                 }
                 .labelStyle(.iconOnly)
@@ -93,7 +95,7 @@
           let caps = model.capabilities
           ScrollView(.horizontal) {
             HStack(spacing: 6) {
-              Text("To")
+              Text(L10n.string("To"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
               ForEach(model.availableTargets) { format in
@@ -113,7 +115,7 @@
                 .buttonStyle(isSelected ? .notchProminent : .notch)
                 .controlSize(.small)
                 .disabled(model.activeJob != nil)
-                .help(unavailability ?? "Convert to \(format.displayName)")
+                .help(unavailability ?? L10n.format("Convert to %@", format.displayName))
               }
             }
           }
@@ -143,19 +145,22 @@
             .font(.caption)
             .foregroundStyle(.secondary)
           Spacer()
-          Button("Cancel", systemImage: "xmark", action: model.cancel)
+          Button(L10n.string("Cancel"), systemImage: "xmark", action: model.cancel)
             .buttonStyle(.notch)
             .controlSize(.small)
         } else {
           if !model.outputs.isEmpty {
-            Text("Drag output to copy")
+            Text(L10n.string("Drag output to copy"))
               .font(.caption2)
               .foregroundStyle(.secondary)
           }
           Spacer()
           if !model.stagedInputs.isEmpty, let target = model.selectedTarget {
             let canRun = model.capabilities.isAvailable(target)
-            Button("Convert to \(target.displayName)", systemImage: "arrow.triangle.2.circlepath") {
+            Button(
+              L10n.format("Convert to %@", target.displayName),
+              systemImage: "arrow.triangle.2.circlepath"
+            ) {
               model.convert()
             }
             .buttonStyle(.notchProminent)
@@ -163,7 +168,7 @@
             .disabled(!canRun)
           }
           if !model.stagedInputs.isEmpty || !model.outputs.isEmpty {
-            Button("Clear", systemImage: "trash", action: model.clear)
+            Button(L10n.string("Clear"), systemImage: "trash", action: model.clear)
               .buttonStyle(.notch)
               .controlSize(.small)
           }
@@ -186,12 +191,16 @@
               FileDragSource { [model, id = item.id] in model.availableOutputURL(for: id) }
             }
           }
-          .help(item.isMissing ? "File is no longer available" : item.url.path)
+          .help(item.isMissing ? L10n.string("File is no longer available") : item.url.path)
 
         HStack(spacing: 8) {
-          Button("Reveal in Finder", systemImage: "magnifyingglass") { model.reveal(item.id) }
-            .disabled(item.isMissing)
-          Button("Remove \(item.name)", systemImage: "xmark") { model.removeOutput(item.id) }
+          Button(L10n.string("Reveal in Finder"), systemImage: "magnifyingglass") {
+            model.reveal(item.id)
+          }
+          .disabled(item.isMissing)
+          Button(L10n.format("Remove %@", item.name), systemImage: "xmark") {
+            model.removeOutput(item.id)
+          }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
@@ -212,7 +221,7 @@
           .font(.caption)
           .lineLimit(1)
           .truncationMode(.middle)
-        Text(item.isMissing ? "Missing" : ByteSizeFormat.string(from: item.byteCount))
+        Text(item.isMissing ? L10n.string("Missing") : ByteSizeFormat.string(from: item.byteCount))
           .font(.caption2)
           .foregroundStyle(.secondary)
       }

@@ -231,7 +231,7 @@ public final class ColorPickerQRModel {
     context.setCommands([
       PluginCommand(
         key: ColorPickerQRPlugin.CommandKey.pickColor,
-        title: "Pick Color from Screen",
+        title: L10n.string("Pick Color from Screen"),
         keywords: ["color", "eyedropper", "hex", "rgb", "hsl", "sample"],
         systemImage: "eyedropper"
       ) { [weak self] in
@@ -239,7 +239,7 @@ public final class ColorPickerQRModel {
       },
       PluginCommand(
         key: ColorPickerQRPlugin.CommandKey.scanQR,
-        title: "Scan QR Code on Screen",
+        title: L10n.string("Scan QR Code on Screen"),
         keywords: ["qr", "barcode", "scan", "screen"],
         systemImage: "qrcode.viewfinder"
       ) { [weak self] in
@@ -247,7 +247,7 @@ public final class ColorPickerQRModel {
       },
       PluginCommand(
         key: ColorPickerQRPlugin.CommandKey.copyHex,
-        title: "Copy Last Color (HEX)",
+        title: L10n.string("Copy Last Color (HEX)"),
         keywords: ["copy", "hex", "swatch", "color"],
         systemImage: "doc.on.doc"
       ) { [weak self] in

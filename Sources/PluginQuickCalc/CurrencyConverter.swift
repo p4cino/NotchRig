@@ -35,23 +35,23 @@ enum CurrencyError: Error, Equatable, Sendable {
   var userMessage: String {
     switch self {
     case .refreshDisabled:
-      "Manual currency refresh is turned off in Settings."
+      L10n.string("Manual currency refresh is turned off in Settings.")
     case .blockedRequest:
-      "Blocked unexpected network request."
+      L10n.string("Blocked unexpected network request.")
     case .invalidStatus(let status):
-      "Rate server returned HTTP \(status)."
+      L10n.format("Rate server returned HTTP %lld.", status)
     case .invalidContentType:
-      "Rate server returned an unexpected content type."
+      L10n.string("Rate server returned an unexpected content type.")
     case .responseTooLarge:
-      "Rate server response exceeded 64 KiB."
+      L10n.string("Rate server response exceeded 64 KiB.")
     case .invalidResponse:
-      "Rate server returned invalid data."
+      L10n.string("Rate server returned invalid data.")
     case .invalidRate(let code):
-      "Invalid rate for \(code.rawValue). Rates must be positive finite numbers."
+      L10n.format("Invalid rate for %@. Rates must be positive finite numbers.", code.rawValue)
     case .network:
-      "Could not reach api.frankfurter.dev."
+      L10n.string("Could not reach api.frankfurter.dev.")
     case .notFinite:
-      "Conversion result overflows."
+      L10n.string("Conversion result overflows.")
     }
   }
 }
@@ -65,7 +65,7 @@ struct CurrencyRates: Codable, Equatable, Sendable {
   }
 
   static let maximumValidRate = 1_000_000.0
-  static let defaultDateLabel = "Static reference (offline)"
+  static let defaultDateLabel = L10n.string("Static reference (offline)")
 
   /// Bundled offline reference rates relative to EUR. Zero network calls are ever made to load
   /// these values. Users can edit any rate in Settings or explicitly opt into manual Refresh.
@@ -119,9 +119,9 @@ struct CurrencyRates: Codable, Equatable, Sendable {
   var sourceDescription: String {
     switch source {
     case .staticReference:
-      "Offline rates · \(dateLabel)"
+      L10n.format("Offline rates · %@", dateLabel)
     case .userEdited:
-      "Custom rates · \(dateLabel)"
+      L10n.format("Custom rates · %@", dateLabel)
     case .manualRefresh:
       "Frankfurter · \(dateLabel)"
     }

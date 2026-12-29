@@ -127,7 +127,7 @@ final class ScreenOCRModel {
     var commands = [
       PluginCommand(
         key: Self.startCommandKey,
-        title: "Recognize Text from Screen",
+        title: L10n.string("Recognize Text from Screen"),
         keywords: ["ocr", "screen", "capture", "text", "screenshot", "region", "area"],
         systemImage: "viewfinder.rectangular",
         perform: { [weak self] in self?.recognizeFromScreen() }
@@ -137,7 +137,7 @@ final class ScreenOCRModel {
       commands.append(
         PluginCommand(
           key: Self.cancelCommandKey,
-          title: "Cancel Screen Text Recognition",
+          title: L10n.string("Cancel Screen Text Recognition"),
           keywords: ["ocr", "screen", "cancel", "stop"],
           systemImage: "xmark.circle",
           perform: { [weak self] in self?.cancel() }
@@ -147,7 +147,7 @@ final class ScreenOCRModel {
       commands.append(
         PluginCommand(
           key: Self.copyCommandKey,
-          title: "Copy Recognized Screen Text",
+          title: L10n.string("Copy Recognized Screen Text"),
           keywords: ["ocr", "screen", "copy", "text"],
           systemImage: "doc.on.doc",
           perform: { [weak self] in self?.copy() }
@@ -157,7 +157,7 @@ final class ScreenOCRModel {
       commands.append(
         PluginCommand(
           key: Self.settingsCommandKey,
-          title: "Open Screen Recording Settings",
+          title: L10n.string("Open Screen Recording Settings"),
           keywords: ["ocr", "screen", "recording", "permission", "privacy"],
           systemImage: "gearshape",
           perform: { [weak self] in self?.openSystemSettings() }
@@ -235,10 +235,13 @@ final class ScreenOCRModel {
   private func succeed(_ text: ScreenOCRText) {
     flowTask = nil
     setState(.result(text))
-    let label = text.lineCount == 1 ? "line" : "lines"
+    let message =
+      text.lineCount == 1
+      ? L10n.string("1 line recognized")
+      : L10n.format("%lld lines recognized", text.lineCount)
     announce(
-      text: "\(text.lineCount) \(label) recognized",
-      action: LiveActivity.Action(title: "Copy", commandKey: Self.copyCommandKey),
+      text: message,
+      action: LiveActivity.Action(title: L10n.string("Copy"), commandKey: Self.copyCommandKey),
       lifetime: Self.resultActivityLifetime)
   }
 
@@ -248,13 +251,17 @@ final class ScreenOCRModel {
     switch failure {
     case .permissionDenied:
       announce(
-        text: "Screen Recording is off",
-        action: LiveActivity.Action(title: "Settings", commandKey: Self.settingsCommandKey),
+        text: L10n.string("Screen Recording is off"),
+        action: LiveActivity.Action(
+          title: L10n.string("Settings"), commandKey: Self.settingsCommandKey),
         lifetime: Self.problemActivityLifetime)
     case .noTextFound:
-      announce(text: "No text found", action: nil, lifetime: Self.problemActivityLifetime)
+      announce(
+        text: L10n.string("No text found"), action: nil, lifetime: Self.problemActivityLifetime)
     case .noDisplay, .captureFailed, .recognitionFailed:
-      announce(text: "Recognition failed", action: nil, lifetime: Self.problemActivityLifetime)
+      announce(
+        text: L10n.string("Recognition failed"), action: nil, lifetime: Self.problemActivityLifetime
+      )
     }
   }
 
@@ -272,7 +279,7 @@ final class ScreenOCRModel {
     context.publish(
       LiveActivity(
         key: Self.activityKey,
-        title: "Screen text",
+        title: L10n.string("Screen text"),
         systemImage: "viewfinder.rectangular",
         content: .text(text),
         priority: .standard,

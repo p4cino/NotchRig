@@ -44,7 +44,7 @@ public enum BrowserPreference: String, CaseIterable, Codable, Identifiable, Send
 
   public var displayName: String {
     switch self {
-    case .automatic: "Frontmost browser"
+    case .automatic: L10n.string("Frontmost browser")
     case .safari: BookmarkBrowser.safari.displayName
     case .chrome: BookmarkBrowser.chrome.displayName
     case .arc: BookmarkBrowser.arc.displayName

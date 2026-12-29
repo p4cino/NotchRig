@@ -16,7 +16,7 @@
         },
         chooseFFmpegPath: {
           let panel = NSOpenPanel()
-          panel.title = "Choose local ffmpeg executable"
+          panel.title = L10n.string("Choose local ffmpeg executable")
           panel.canChooseFiles = true
           panel.canChooseDirectories = false
           panel.allowsMultipleSelection = false

@@ -24,7 +24,7 @@ struct CalendarEvent: Identifiable, Hashable, Sendable {
     link: MeetingLink? = nil
   ) {
     id = "\(seriesID)@\(start.timeIntervalSinceReferenceDate)"
-    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled Event"
+    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.string("Untitled Event")
     self.calendarID = calendarID
     self.start = start
     self.end = max(start, end)

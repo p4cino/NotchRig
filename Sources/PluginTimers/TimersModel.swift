@@ -104,7 +104,9 @@ final class TimersModel {
       } else {
         configuration.notifyOnCompletion = false
         notificationStatusMessage =
-          "Notifications are unavailable or denied. Enable them in System Settings to receive alerts."
+          L10n.string(
+            "Notifications are unavailable or denied. Enable them in System Settings to receive alerts."
+          )
         return false
       }
     } catch PluginContextError.inactive {
@@ -113,7 +115,7 @@ final class TimersModel {
       return false
     } catch {
       configuration.notifyOnCompletion = false
-      notificationStatusMessage = "Could not enable notifications."
+      notificationStatusMessage = L10n.string("Could not enable notifications.")
       return false
     }
   }
@@ -256,7 +258,8 @@ final class TimersModel {
       session = nil
       context.publish(.focusComplete)
       if overdue <= Self.staleCompletionThreshold {
-        deliverCompletionAlert(title: "Focus Complete", body: "Your focus session has ended.")
+        deliverCompletionAlert(
+          title: L10n.string("Focus Complete"), body: L10n.string("Your focus session has ended."))
       }
       armCompletionNoticeDismissal()
     case .pomodoro(let phase):
@@ -327,7 +330,8 @@ final class TimersModel {
     saveSession(nil)
     refreshCommands()
     context.publish(.focusComplete)
-    deliverCompletionAlert(title: "Focus Complete", body: "Your focus session has ended.")
+    deliverCompletionAlert(
+      title: L10n.string("Focus Complete"), body: L10n.string("Your focus session has ended."))
     do {
       try await time.sleep(Self.completionNoticeDuration)
     } catch {
@@ -377,11 +381,11 @@ final class TimersModel {
   ) {
     switch phase {
     case .shortBreak:
-      ("Focus Complete", "Time for a short break.")
+      (L10n.string("Focus Complete"), L10n.string("Time for a short break."))
     case .longBreak:
-      ("Focus Complete", "Time for a long break.")
+      (L10n.string("Focus Complete"), L10n.string("Time for a long break."))
     case .focus(let round):
-      ("Break Over", "Starting Pomodoro \(round).")
+      (L10n.string("Break Over"), L10n.format("Starting Pomodoro %lld.", round))
     }
   }
 
@@ -450,12 +454,14 @@ final class TimersModel {
   private func refreshCommands() {
     var commands = [
       command(
-        TimersPlugin.CommandKey.focusStart, "Start Focus Timer", ["countdown", "deep work"], "timer"
+        TimersPlugin.CommandKey.focusStart, L10n.string("Start Focus Timer"),
+        ["countdown", "deep work"], "timer"
       ) {
         $0.startFocus()
       },
       command(
-        TimersPlugin.CommandKey.pomodoroStart, "Start Pomodoro", ["focus", "break"], "repeat"
+        TimersPlugin.CommandKey.pomodoroStart, L10n.string("Start Pomodoro"), ["focus", "break"],
+        "repeat"
       ) {
         $0.startPomodoro()
       },
@@ -464,16 +470,22 @@ final class TimersModel {
       let isPaused = session.countdown.isPaused
       commands.append(
         command(
-          "session.toggle", isPaused ? "Resume Timer" : "Pause Timer", ["focus", "pomodoro"],
+          "session.toggle",
+          isPaused ? L10n.string("Resume Timer") : L10n.string("Pause Timer"),
+          ["focus", "pomodoro"],
           isPaused ? "play" : "pause"
         ) { $0.toggleSessionPause() })
       commands.append(
-        command("session.cancel", "Cancel Timer", ["stop", "focus", "pomodoro"], "xmark") {
+        command(
+          "session.cancel", L10n.string("Cancel Timer"), ["stop", "focus", "pomodoro"], "xmark"
+        ) {
           $0.cancelSession()
         })
       if case .pomodoro = session.kind {
         commands.append(
-          command("pomodoro.skip", "Skip Pomodoro Phase", ["next", "break"], "forward.end") {
+          command(
+            "pomodoro.skip", L10n.string("Skip Pomodoro Phase"), ["next", "break"], "forward.end"
+          ) {
             $0.skipPhase()
           })
       }
@@ -482,22 +494,26 @@ final class TimersModel {
       let isPaused = stopwatch.isPaused
       commands.append(
         command(
-          "stopwatch.toggle", isPaused ? "Resume Stopwatch" : "Pause Stopwatch", [],
+          "stopwatch.toggle",
+          isPaused ? L10n.string("Resume Stopwatch") : L10n.string("Pause Stopwatch"), [],
           isPaused ? "play" : "pause"
         ) { $0.toggleStopwatchPause() })
       if !isPaused {
         commands.append(
-          command("stopwatch.lap", "Record Lap", ["stopwatch", "split"], "flag") {
+          command("stopwatch.lap", L10n.string("Record Lap"), ["stopwatch", "split"], "flag") {
             $0.recordLap()
           })
       }
       commands.append(
-        command("stopwatch.reset", "Reset Stopwatch", ["stop", "clear"], "arrow.counterclockwise") {
+        command(
+          "stopwatch.reset", L10n.string("Reset Stopwatch"), ["stop", "clear"],
+          "arrow.counterclockwise"
+        ) {
           $0.resetStopwatch()
         })
     } else {
       commands.append(
-        command("stopwatch.start", "Start Stopwatch", ["elapsed"], "stopwatch") {
+        command("stopwatch.start", L10n.string("Start Stopwatch"), ["elapsed"], "stopwatch") {
           $0.startStopwatch()
         })
     }

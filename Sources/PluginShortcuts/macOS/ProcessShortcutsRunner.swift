@@ -148,7 +148,7 @@
       guard let waitErrno = outcome.waitErrno else { return stderr }
       // The wait failure is the root cause; whatever the dying shell printed (for example a
       // "Killed" job notice) is only context, so it never replaces the failure message.
-      let failure = "Could not wait for the shortcuts process (errno \(waitErrno))."
+      let failure = L10n.format("Could not wait for the shortcuts process (errno %d).", waitErrno)
       return stderr.isEmpty ? failure : "\(failure) \(stderr)"
     }
 

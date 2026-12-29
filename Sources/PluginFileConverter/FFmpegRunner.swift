@@ -53,30 +53,30 @@ public final class FFmpegRunner: Sendable {
     guard let trimmed = rawPath?.trimmingCharacters(in: .whitespacesAndNewlines),
       !trimmed.isEmpty
     else {
-      return .failure(.invalidFFmpegPath("No ffmpeg path is configured."))
+      return .failure(.invalidFFmpegPath(L10n.string("No ffmpeg path is configured.")))
     }
     guard !trimmed.utf8.contains(0) else {
-      return .failure(.invalidFFmpegPath("Path contains invalid characters."))
+      return .failure(.invalidFFmpegPath(L10n.string("Path contains invalid characters.")))
     }
     guard trimmed.hasPrefix("/") else {
-      return .failure(.invalidFFmpegPath("Path must be absolute."))
+      return .failure(.invalidFFmpegPath(L10n.string("Path must be absolute.")))
     }
 
     guard let resolvedCString = realpath(trimmed, nil) else {
-      return .failure(.invalidFFmpegPath("File does not exist."))
+      return .failure(.invalidFFmpegPath(L10n.string("File does not exist.")))
     }
     defer { free(resolvedCString) }
     let resolved = String(cString: resolvedCString)
 
     var info = stat()
     guard stat(resolved, &info) == 0 else {
-      return .failure(.invalidFFmpegPath("File cannot be inspected."))
+      return .failure(.invalidFFmpegPath(L10n.string("File cannot be inspected.")))
     }
     guard (info.st_mode & S_IFMT) == S_IFREG else {
-      return .failure(.invalidFFmpegPath("Path is not a regular executable file."))
+      return .failure(.invalidFFmpegPath(L10n.string("Path is not a regular executable file.")))
     }
     guard access(resolved, X_OK) == 0 else {
-      return .failure(.invalidFFmpegPath("File is not executable."))
+      return .failure(.invalidFFmpegPath(L10n.string("File is not executable.")))
     }
     return .success(resolved)
   }
@@ -94,7 +94,8 @@ public final class FFmpegRunner: Sendable {
     guard inputPath.hasPrefix("/"), !inputPath.utf8.contains(0),
       outputPath.hasPrefix("/"), !outputPath.utf8.contains(0)
     else {
-      throw ConversionError.conversionFailed("Invalid input or output path for ffmpeg.")
+      throw ConversionError.conversionFailed(
+        L10n.string("Invalid input or output path for ffmpeg."))
     }
 
     var args: [String] = [
@@ -222,7 +223,7 @@ public final class FFmpegRunner: Sendable {
     do {
       stderrPipe = try ProcessGroupSpawn.makePipe()
     } catch {
-      throw ConversionError.conversionFailed("Could not create stderr pipe.")
+      throw ConversionError.conversionFailed(L10n.string("Could not create stderr pipe."))
     }
     let readFD = stderrPipe.readFD
     let writeFD = stderrPipe.writeFD
@@ -252,11 +253,11 @@ public final class FFmpegRunner: Sendable {
       } catch ProcessSpawnError.spawnFailed(let rc) {
         stderrPipe.closeBoth()
         return .failure(
-          ConversionError.conversionFailed("Failed to launch process (errno \(rc))."))
+          ConversionError.conversionFailed(L10n.format("Failed to launch process (errno %d).", rc)))
       } catch {
         stderrPipe.closeBoth()
         return .failure(
-          ConversionError.conversionFailed("Failed to launch process."))
+          ConversionError.conversionFailed(L10n.string("Failed to launch process.")))
       }
     }
 
@@ -305,10 +306,11 @@ public final class FFmpegRunner: Sendable {
     }
     if let waitErrno {
       throw ConversionError.conversionFailed(
-        "Could not wait for ffmpeg to finish (errno \(waitErrno)).")
+        L10n.format("Could not wait for ffmpeg to finish (errno %d).", waitErrno))
     }
     if reaped.reaped != pid {
-      throw ConversionError.conversionFailed("Could not collect the ffmpeg exit status.")
+      throw ConversionError.conversionFailed(
+        L10n.string("Could not collect the ffmpeg exit status."))
     }
 
     let exitCode = ProcessGroupSpawn.decodeExitCode(reaped.status)

@@ -419,11 +419,13 @@ final class TasksPlannerModel {
   private func registerCommands() {
     context.setCommands([
       PluginCommand(
-        key: "add-task", title: "Add Task…", keywords: ["todo", "new", "quick", "inbox"],
+        key: "add-task", title: L10n.string("Add Task…"),
+        keywords: ["todo", "new", "quick", "inbox"],
         systemImage: "checklist"
       ) { [weak self] in self?.beginQuickAdd(.task) },
       PluginCommand(
-        key: "add-note", title: "Add Note…", keywords: ["memo", "jot", "quick", "write"],
+        key: "add-note", title: L10n.string("Add Note…"),
+        keywords: ["memo", "jot", "quick", "write"],
         systemImage: "note.text"
       ) { [weak self] in self?.beginQuickAdd(.note) },
     ])
@@ -637,7 +639,8 @@ final class TasksPlannerModel {
         self.reminderError =
           (error as? PlannerReminderError)?.message
           ?? (self.reminderAccess == .denied
-            ? PlannerReminderError.accessDenied.message : "Couldn't connect to Reminders.")
+            ? PlannerReminderError.accessDenied.message
+            : L10n.string("Couldn't connect to Reminders."))
         self.applyReminderAccess()
       }
     }

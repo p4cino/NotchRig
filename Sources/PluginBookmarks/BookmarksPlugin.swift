@@ -13,8 +13,8 @@ import NotchPluginSDK
 public final class BookmarksPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.bookmarks"),
-    name: "Bookmarks",
-    summary: "Save the active browser tab to the notch and find it again.",
+    name: L10n.string("Bookmarks"),
+    summary: L10n.string("Save the active browser tab to the notch and find it again."),
     category: .productivity,
     systemImage: "bookmark",
     isEnabledByDefault: false,

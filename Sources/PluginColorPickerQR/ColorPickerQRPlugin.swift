@@ -9,9 +9,10 @@ import NotchPluginSDK
 public final class ColorPickerQRPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.colorpickerqr"),
-    name: "Color & QR",
-    shortName: "Color",
-    summary: "Pick screen colors (HEX/RGB/HSL, WCAG contrast) and scan QR codes offline.",
+    name: L10n.string("Color & QR"),
+    shortName: L10n.string("Color"),
+    summary: L10n.string(
+      "Pick screen colors (HEX/RGB/HSL, WCAG contrast) and scan QR codes offline."),
     category: .productivity,
     systemImage: "eyedropper.halffull",
     isEnabledByDefault: false,

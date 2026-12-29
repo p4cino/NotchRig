@@ -155,12 +155,13 @@ public final class ShortcutsModel {
         case .succeeded(let output):
           self.lastStatus = .succeeded(name: validated.value, output: output)
         case .failed(let exitCode, let stderr):
-          let message = stderr.isEmpty ? "Exited with status \(exitCode)." : stderr
+          let message = stderr.isEmpty ? L10n.format("Exited with status %d.", exitCode) : stderr
           self.lastStatus = .failed(name: validated.value, message: message)
         case .cancelled:
           self.lastStatus = .cancelled(name: validated.value)
         case .binaryUnavailable:
-          self.lastStatus = .failed(name: validated.value, message: "/usr/bin/shortcuts not found.")
+          self.lastStatus = .failed(
+            name: validated.value, message: L10n.string("/usr/bin/shortcuts not found."))
         }
         self.registerCommands()
       } catch is CancellationError {
@@ -214,10 +215,10 @@ public final class ShortcutsModel {
         key: Self.runningActivityKey,
         title: name,
         systemImage: "play.fill",
-        content: .text("Running…"),
+        content: .text(L10n.string("Running…")),
         priority: .standard,
         action: LiveActivity.Action(
-          title: "Cancel",
+          title: L10n.string("Cancel"),
           commandKey: ShortcutsPlugin.CommandKey.cancelRunning
         )
       )
@@ -245,7 +246,7 @@ public final class ShortcutsModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: ShortcutsPlugin.CommandKey.refresh,
-        title: "Refresh Shortcuts",
+        title: L10n.string("Refresh Shortcuts"),
         keywords: ["shortcuts", "refresh", "reload", "list"],
         systemImage: "arrow.clockwise"
       ) { [weak self] in
@@ -257,7 +258,7 @@ public final class ShortcutsModel {
       commands.append(
         PluginCommand(
           key: ShortcutsPlugin.CommandKey.cancelRunning,
-          title: "Cancel Running Shortcut",
+          title: L10n.string("Cancel Running Shortcut"),
           keywords: ["shortcut", "cancel", "stop"],
           systemImage: "stop.fill"
         ) { [weak self] in
@@ -270,7 +271,7 @@ public final class ShortcutsModel {
       commands.append(
         PluginCommand(
           key: ValidatedShortcutName.commandKey(for: name),
-          title: "Run Shortcut: \(name)",
+          title: L10n.format("Run Shortcut: %@", name),
           keywords: ["shortcut", "run", name],
           systemImage: "command.square"
         ) { [weak self] in

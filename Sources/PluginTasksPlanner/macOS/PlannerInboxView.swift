@@ -15,12 +15,12 @@
       ScrollView(.vertical) {
         VStack(alignment: .leading, spacing: 4) {
           if !board.overdue.isEmpty {
-            section("Overdue", tint: .red)
+            section(L10n.string("Overdue"), tint: .red)
             ForEach(board.overdue) { PlannerTaskRow(model: model, task: $0) }
           }
-          section("Inbox", tint: .secondary)
+          section(L10n.string("Inbox"), tint: .secondary)
           if board.inbox.isEmpty {
-            Text("Nothing waiting. Add a task with +, or from the Command Palette.")
+            Text(L10n.string("Nothing waiting. Add a task with +, or from the Command Palette."))
               .font(.caption)
               .foregroundStyle(.secondary)
           }
@@ -53,13 +53,15 @@
     @ViewBuilder private func doneSection(_ done: [PlannerTask]) -> some View {
       if !done.isEmpty {
         HStack {
-          Button(showsDone ? "Hide Done" : "Done (\(done.count))") { showsDone.toggle() }
-            .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+          Button(
+            showsDone ? L10n.string("Hide Done") : L10n.format("Done (%lld)", done.count)
+          ) { showsDone.toggle() }
+          .buttonStyle(.plain)
+          .font(.caption)
+          .foregroundStyle(.secondary)
           Spacer()
           if showsDone {
-            Button("Clear Done") { model.attempt(model.clearDoneInbox) }
+            Button(L10n.string("Clear Done")) { model.attempt(model.clearDoneInbox) }
               .buttonStyle(.plain)
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -85,7 +87,8 @@
               Text(
                 model.isRemindersConnected && model.reminderAccess == .granted
                   && !reminders.isEmpty
-                  ? "Reminders (\(reminders.count))" : "Reminders"
+                  ? L10n.format("Reminders (%lld)", reminders.count)
+                  : L10n.string("Reminders")
               )
               .font(.caption.weight(.semibold))
             }
@@ -94,12 +97,12 @@
           .buttonStyle(.plain)
           Spacer(minLength: 4)
           if model.isRemindersConnected && model.reminderAccess == .granted {
-            Button("Add Reminder", systemImage: "plus") { isAddingReminder = true }
+            Button(L10n.string("Add Reminder"), systemImage: "plus") { isAddingReminder = true }
               .labelStyle(.iconOnly)
               .buttonStyle(.plain)
               .font(.caption)
               .foregroundStyle(.secondary)
-              .help("Add Reminder")
+              .help(L10n.string("Add Reminder"))
               .popover(isPresented: $isAddingReminder, arrowEdge: .bottom) {
                 ReminderQuickAddForm(model: model) { isAddingReminder = false }
                   .padding(12)
@@ -118,21 +121,22 @@
     @ViewBuilder private func remindersBody(_ reminders: [PlannerReminder]) -> some View {
       if !model.isRemindersConnected || model.reminderAccess == .undetermined {
         Button(
-          "Connect Reminders", systemImage: "list.bullet.circle", action: model.connectReminders
-        )
-        .buttonStyle(.notch)
-        .controlSize(.mini)
-        .help("Show and manage your Apple Reminders alongside your local tasks.")
-      } else if model.reminderAccess == .denied {
-        Button(
-          "Reminders Access…", systemImage: "exclamationmark.circle",
+          L10n.string("Connect Reminders"), systemImage: "list.bullet.circle",
           action: model.connectReminders
         )
         .buttonStyle(.notch)
         .controlSize(.mini)
-        .help("Reminders access is off. Open System Settings to allow it.")
+        .help(L10n.string("Show and manage your Apple Reminders alongside your local tasks."))
+      } else if model.reminderAccess == .denied {
+        Button(
+          L10n.string("Reminders Access…"), systemImage: "exclamationmark.circle",
+          action: model.connectReminders
+        )
+        .buttonStyle(.notch)
+        .controlSize(.mini)
+        .help(L10n.string("Reminders access is off. Open System Settings to allow it."))
       } else if reminders.isEmpty {
-        Text("No open reminders.")
+        Text(L10n.string("No open reminders."))
           .font(.caption)
           .foregroundStyle(.secondary)
       } else {
@@ -150,7 +154,7 @@
       let due = reminder.dueText(relativeTo: model.today, in: model.calendar)
       HStack(alignment: .top, spacing: 6) {
         Button(
-          reminder.isCompleted ? "Reopen Reminder" : "Complete Reminder",
+          reminder.isCompleted ? L10n.string("Reopen Reminder") : L10n.string("Complete Reminder"),
           systemImage: reminder.isCompleted ? "checkmark.circle.fill" : "circle"
         ) {
           model.toggleReminder(reminder.id, isCompleted: !reminder.isCompleted)
@@ -210,22 +214,22 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        TextField("New reminder", text: $title)
+        TextField(L10n.string("New reminder"), text: $title)
           .textFieldStyle(.plain)
           .font(.callout)
           .focused($isFocused)
           .onSubmit(save)
-        Picker("Due", selection: $dueChoice) {
-          Text("None").tag(DueChoice.none)
-          Text("Today").tag(DueChoice.today)
-          Text("Tomorrow").tag(DueChoice.tomorrow)
-          Text("Date").tag(DueChoice.custom)
+        Picker(L10n.string("Due"), selection: $dueChoice) {
+          Text(L10n.string("None")).tag(DueChoice.none)
+          Text(L10n.string("Today")).tag(DueChoice.today)
+          Text(L10n.string("Tomorrow")).tag(DueChoice.tomorrow)
+          Text(L10n.string("Date")).tag(DueChoice.custom)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         if dueChoice == .custom {
           DatePicker(
-            "Due date", selection: $customDate, displayedComponents: [.date]
+            L10n.string("Due date"), selection: $customDate, displayedComponents: [.date]
           )
           .datePickerStyle(.compact)
           .labelsHidden()
@@ -236,7 +240,7 @@
             .foregroundStyle(.red)
             .lineLimit(1)
           Spacer(minLength: 8)
-          Button("Add", action: save)
+          Button(L10n.string("Add"), action: save)
             .keyboardShortcut(.defaultAction)
             .disabled(isSaving)
         }
@@ -288,7 +292,7 @@
     var body: some View {
       HStack(spacing: 6) {
         Button(
-          task.isDone ? "Reopen" : "Complete",
+          task.isDone ? L10n.string("Reopen") : L10n.string("Complete"),
           systemImage: task.isDone ? "checkmark.circle.fill" : "circle"
         ) {
           model.attempt { try model.setDone(task.id, !task.isDone) }
@@ -319,8 +323,8 @@
 
     /// The same scheduling as a drag, for keyboard and VoiceOver users.
     @ViewBuilder private var menu: some View {
-      Menu("Schedule") {
-        Button("Inbox") { schedule(nil) }
+      Menu(L10n.string("Schedule")) {
+        Button(L10n.string("Inbox")) { schedule(nil) }
           .disabled(task.scheduledDay == nil)
         Divider()
         ForEach(model.week.days, id: \.self) { day in
@@ -332,10 +336,12 @@
           .disabled(task.scheduledDay == day)
         }
       }
-      Button("Rename…") { isRenaming = true }
-      Button("Move to Top") { model.attempt { try model.moveToTop(task.id) } }
+      Button(L10n.string("Rename…")) { isRenaming = true }
+      Button(L10n.string("Move to Top")) { model.attempt { try model.moveToTop(task.id) } }
       Divider()
-      Button("Delete", role: .destructive) { model.attempt { try model.deleteTask(task.id) } }
+      Button(L10n.string("Delete"), role: .destructive) {
+        model.attempt { try model.deleteTask(task.id) }
+      }
     }
 
     private func schedule(_ day: PlannerDay?) {

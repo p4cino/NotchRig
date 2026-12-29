@@ -35,13 +35,13 @@ extension PlannerError {
   /// What the user is told. Never contains a path or the input.
   var message: String {
     switch self {
-    case .empty: "Type something first."
-    case .tooLong: "That is too long."
-    case .limitReached: "There is no room for more items."
-    case .notFound: "That item no longer exists."
-    case .invalidDay: "That day can't be shown."
-    case .storageUnavailable: "Couldn't save to the local database."
-    case .notRunning: "Tasks & Planner is switched off."
+    case .empty: L10n.string("Type something first.")
+    case .tooLong: L10n.string("That is too long.")
+    case .limitReached: L10n.string("There is no room for more items.")
+    case .notFound: L10n.string("That item no longer exists.")
+    case .invalidDay: L10n.string("That day can't be shown.")
+    case .storageUnavailable: L10n.string("Couldn't save to the local database.")
+    case .notRunning: L10n.string("Tasks & Planner is switched off.")
     }
   }
 }

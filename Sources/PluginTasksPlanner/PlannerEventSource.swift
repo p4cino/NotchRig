@@ -20,7 +20,7 @@ struct PlannerEvent: Identifiable, Hashable, Sendable {
 
   init(id: String, title: String?, start: Date, end: Date, isAllDay: Bool = false) {
     self.id = id
-    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled Event"
+    self.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.string("Untitled Event")
     self.start = start
     self.end = max(start, end)
     self.isAllDay = isAllDay

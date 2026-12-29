@@ -72,8 +72,8 @@
 
       var errorDescription: String? {
         switch self {
-        case .noDisplaysFound: "No active displays found."
-        case .captureFailed(let message): "Screen capture failed: \(message)"
+        case .noDisplaysFound: L10n.string("No active displays found.")
+        case .captureFailed(let message): L10n.format("Screen capture failed: %@", message)
         }
       }
     }
@@ -152,7 +152,8 @@
           } else if let image = output?.sdrImage {
             continuation.resume(returning: image)
           } else {
-            continuation.resume(throwing: ScanError.captureFailed("Empty screenshot."))
+            continuation.resume(
+              throwing: ScanError.captureFailed(L10n.string("Empty screenshot.")))
           }
         }
       }

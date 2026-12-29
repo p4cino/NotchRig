@@ -94,11 +94,11 @@ public final class FileConverterModel {
     if let raw = ffmpegPath?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
       description =
         switch validation {
-        case .success(let path): "Ready (\(path))"
+        case .success(let path): L10n.format("Ready (%@)", path)
         case .failure(let error): error.localizedDescription
         }
     } else {
-      description = "Not configured (required only for MP3 output)"
+      description = L10n.string("Not configured (required only for MP3 output)")
     }
     return HostChecks(
       capabilities: ConversionCapabilities(
@@ -116,7 +116,7 @@ public final class FileConverterModel {
   public func receiveDroppedFiles(_ urls: [URL]) {
     guard !isStopped else { return }
     guard activeJob == nil else {
-      notice = "Finish or cancel the current conversion before adding more files."
+      notice = L10n.string("Finish or cancel the current conversion before adding more files.")
       return
     }
     guard !urls.isEmpty else { return }
@@ -131,11 +131,12 @@ public final class FileConverterModel {
 
     for url in urls {
       if remainingSlots == 0 {
-        skippedReasons.append("limit of \(ConverterFormat.maximumFileCount) files reached")
+        skippedReasons.append(
+          L10n.format("limit of %lld files reached", ConverterFormat.maximumFileCount))
         break
       }
       guard ConverterFormat.isSupportedInput(url) else {
-        skippedReasons.append("“\(url.lastPathComponent)” is unsupported")
+        skippedReasons.append(L10n.format("“%@” is unsupported", url.lastPathComponent))
         continue
       }
       let canonicalPath = url.standardizedFileURL.path
@@ -157,7 +158,8 @@ public final class FileConverterModel {
     if !skippedReasons.isEmpty {
       notice = skippedReasons.joined(separator: " ")
     } else if !added.isEmpty && availableTargets.isEmpty {
-      notice = "These files do not share a common output format. Remove items to convert."
+      notice = L10n.string(
+        "These files do not share a common output format. Remove items to convert.")
     } else {
       notice = nil
     }
@@ -189,7 +191,7 @@ public final class FileConverterModel {
     guard !isStopped, activeJob == nil else { return }
     guard !stagedInputs.isEmpty else { return }
     guard let target = selectedTarget else {
-      notice = "Choose a target format first."
+      notice = L10n.string("Choose a target format first.")
       return
     }
 
@@ -443,7 +445,8 @@ public final class FileConverterModel {
 
       try Task.checkCancellation()
       guard let byteCount = services.workspace.outputByteCount(for: outputURL) else {
-        throw ConversionError.conversionFailed("The converted output file could not be verified.")
+        throw ConversionError.conversionFailed(
+          L10n.string("The converted output file could not be verified."))
       }
 
       return .success(
@@ -494,17 +497,17 @@ public final class FileConverterModel {
     let content: LiveActivity.Content =
       job.totalCount > 1
       ? .progress(job.progress)
-      : .text("To \(job.target.displayName)")
+      : .text(L10n.format("To %@", job.target.displayName))
     context.publish(
       LiveActivity(
         key: Self.convertingActivityKey,
         title: job.totalCount > 1
-          ? "Converting \(job.completedCount + 1)/\(job.totalCount)"
-          : "Converting",
+          ? L10n.format("Converting %1$lld/%2$lld", job.completedCount + 1, job.totalCount)
+          : L10n.string("Converting"),
         systemImage: "arrow.triangle.2.circlepath",
         content: content,
         priority: .standard,
-        action: LiveActivity.Action(title: "Cancel", commandKey: "convert.cancel")
+        action: LiveActivity.Action(title: L10n.string("Cancel"), commandKey: "convert.cancel")
       )
     )
   }
@@ -513,7 +516,8 @@ public final class FileConverterModel {
     cancelDismissTimer()
     dismissGeneration &+= 1
     let currentDismissGeneration = dismissGeneration
-    let title = count == 1 ? "Converted" : "Converted \(count) files"
+    let title =
+      count == 1 ? L10n.string("Converted") : L10n.format("Converted %lld files", count)
 
     context.publish(
       LiveActivity(
@@ -558,7 +562,7 @@ public final class FileConverterModel {
       commands.append(
         PluginCommand(
           key: "convert.cancel",
-          title: "Cancel Conversion",
+          title: L10n.string("Cancel Conversion"),
           keywords: ["convert", "stop", "abort"],
           systemImage: "xmark.circle"
         ) { [weak self] in
@@ -569,7 +573,7 @@ public final class FileConverterModel {
       commands.append(
         PluginCommand(
           key: "convert.run",
-          title: "Convert Staged Files",
+          title: L10n.string("Convert Staged Files"),
           keywords: ["convert", "export", "offline"],
           systemImage: "arrow.triangle.2.circlepath"
         ) { [weak self] in
@@ -581,7 +585,7 @@ public final class FileConverterModel {
       commands.append(
         PluginCommand(
           key: "convert.clear",
-          title: "Clear Converter",
+          title: L10n.string("Clear Converter"),
           keywords: ["convert", "clear", "delete", "temp"],
           systemImage: "trash"
         ) { [weak self] in

@@ -15,50 +15,50 @@
     }
 
     var body: some View {
-      Picker("Save the tab of", selection: $settings.values.browser) {
+      Picker(L10n.string("Save the tab of"), selection: $settings.values.browser) {
         ForEach(BrowserPreference.allCases) { preference in
           Text(preference.displayName).tag(preference)
         }
       }
       .onChange(of: settings.values.browser) { model.refreshConnection() }
-      LabeledContent("Automation", value: accessSummary)
+      LabeledContent(L10n.string("Automation"), value: accessSummary)
       if let actionTitle = accessActionTitle {
         Button(actionTitle, action: { model.connect() })
       }
-      Section("Folders") {
+      Section(L10n.string("Folders")) {
         ForEach(model.library.folders) { folder in
           FolderRow(model: model, folder: folder, error: $error)
         }
         HStack {
-          TextField("New folder", text: $newFolder)
+          TextField(L10n.string("New folder"), text: $newFolder)
             .onSubmit(addFolder)
-          Button("Add", action: addFolder)
+          Button(L10n.string("Add"), action: addFolder)
             .disabled(newFolder.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         if let error {
           Text(error).foregroundStyle(.orange)
         }
-        Text("Deleting a folder keeps its bookmarks.").foregroundStyle(.secondary)
+        Text(L10n.string("Deleting a folder keeps its bookmarks.")).foregroundStyle(.secondary)
       }
       .onAppear(perform: model.refreshConnection)
     }
 
     private var accessSummary: String {
       switch model.connection {
-      case .ready(let browser): "Allowed for \(browser.displayName)"
-      case .needsConnection(let browser): "Not asked yet for \(browser.displayName)"
-      case .denied(let browser): "Off for \(browser.displayName)"
-      case .notRunning(let browser): "\(browser.displayName) is not running"
-      case .noBrowser: "No supported browser is running"
-      case .ambiguous: "Several browsers are running"
-      case .unknown: "Checking…"
+      case .ready(let browser): L10n.format("Allowed for %@", browser.displayName)
+      case .needsConnection(let browser): L10n.format("Not asked yet for %@", browser.displayName)
+      case .denied(let browser): L10n.format("Off for %@", browser.displayName)
+      case .notRunning(let browser): L10n.format("%@ is not running", browser.displayName)
+      case .noBrowser: L10n.string("No supported browser is running")
+      case .ambiguous: L10n.string("Several browsers are running")
+      case .unknown: L10n.string("Checking…")
       }
     }
 
     private var accessActionTitle: String? {
       switch model.connection {
-      case .needsConnection(let browser): "Connect \(browser.displayName)"
-      case .denied: "Open System Settings"
+      case .needsConnection(let browser): L10n.format("Connect %@", browser.displayName)
+      case .denied: L10n.string("Open System Settings")
       default: nil
       }
     }
@@ -90,10 +90,10 @@
 
     var body: some View {
       HStack {
-        TextField("Folder name", text: $name)
+        TextField(L10n.string("Folder name"), text: $name)
           .labelsHidden()
           .onSubmit(rename)
-        Button("Delete Folder", systemImage: "trash", role: .destructive) {
+        Button(L10n.string("Delete Folder"), systemImage: "trash", role: .destructive) {
           try? model.deleteFolder(folder.id)
         }
         .labelStyle(.iconOnly)
@@ -112,10 +112,10 @@
 
     static func message(for error: any Error) -> String {
       switch error as? BookmarkLibrary.Failure {
-      case .invalidFolderName: "Give the folder a name."
-      case .folderNameTaken: "A folder with this name exists."
-      case .tooManyFolders: "There are too many folders."
-      default: "Could not change the folder."
+      case .invalidFolderName: L10n.string("Give the folder a name.")
+      case .folderNameTaken: L10n.string("A folder with this name exists.")
+      case .tooManyFolders: L10n.string("There are too many folders.")
+      default: L10n.string("Could not change the folder.")
       }
     }
   }

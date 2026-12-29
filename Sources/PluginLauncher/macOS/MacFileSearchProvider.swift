@@ -72,8 +72,9 @@
           generation,
           .restricted(
             message:
-              "Spotlight file search could not start. Check System Settings › Spotlight or "
-              + "Privacy & Security › Files & Folders for Notch Hub."
+              L10n.string(
+                "Spotlight file search could not start. Check System Settings › Spotlight or Privacy & Security › Files & Folders for Notch Hub."
+              )
           )
         )
         return

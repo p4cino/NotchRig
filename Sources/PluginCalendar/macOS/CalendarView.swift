@@ -30,16 +30,16 @@
       HStack {
         NextMeetingView(model: model)
           .frame(maxWidth: .infinity, alignment: .leading)
-        Picker("Layout", selection: $model.preferences.layout) {
-          Text("Day").tag(CalendarPreferences.Layout.day)
-          Text("Week").tag(CalendarPreferences.Layout.week)
+        Picker(L10n.string("Layout"), selection: $model.preferences.layout) {
+          Text(L10n.string("Day")).tag(CalendarPreferences.Layout.day)
+          Text(L10n.string("Week")).tag(CalendarPreferences.Layout.week)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
         // Inline rather than a menu: the pointer would leave the notch and collapse it.
         Toggle(
-          "Choose Calendars", systemImage: "line.3.horizontal.decrease",
+          L10n.string("Choose Calendars"), systemImage: "line.3.horizontal.decrease",
           isOn: $isChoosingCalendars
         )
         .toggleStyle(.button)
@@ -90,18 +90,19 @@
             .buttonStyle(.notchProminent)
         }
       } else {
-        Text("No upcoming meetings")
+        Text(L10n.string("No upcoming meetings"))
           .foregroundStyle(.secondary)
       }
     }
 
-    private func timing(of event: CalendarEvent) -> Text {
+    @ViewBuilder private func timing(of event: CalendarEvent) -> some View {
       if event.start <= model.agenda.date {
-        Text("Now, until \(event.end, format: .dateTime.hour().minute())")
+        Text(L10n.format("Now, until %@", event.end.formatted(date: .omitted, time: .shortened)))
       } else if model.agenda.isUpcomingImminent {
-        Text(
-          "Starts in \(Text(timerInterval: event.start - model.preferences.leadTime...event.start))"
-        )
+        HStack(spacing: 0) {
+          Text(L10n.string("Starts in") + " ")
+          Text(timerInterval: event.start - model.preferences.leadTime...event.start)
+        }
       } else {
         Text(event.start, format: .dateTime.weekday(.wide).hour().minute())
       }
@@ -116,12 +117,13 @@
       VStack(spacing: 10) {
         Text(
           model.access == .denied
-            ? "Calendar access is turned off for Notch Hub."
-            : "See your next meeting here and join it with one click."
+            ? L10n.string("Calendar access is turned off for Notch Hub.")
+            : L10n.string("See your next meeting here and join it with one click.")
         )
         .foregroundStyle(.secondary)
         Button(
-          model.access == .denied ? "Open System Settings" : "Connect Calendar",
+          model.access == .denied
+            ? L10n.string("Open System Settings") : L10n.string("Connect Calendar"),
           systemImage: "calendar",
           action: model.connect
         )
@@ -137,9 +139,10 @@
 
     var body: some View {
       if let link = event.link, event.end > model.agenda.date {
-        Button("Join", systemImage: "video") { model.join(event) }
-          .help("Join with \(link.provider.displayName)")
-          .accessibilityLabel("Join \(event.title) with \(link.provider.displayName)")
+        Button(L10n.string("Join"), systemImage: "video") { model.join(event) }
+          .help(L10n.format("Join with %@", link.provider.displayName))
+          .accessibilityLabel(
+            L10n.format("Join %1$@ with %2$@", event.title, link.provider.displayName))
       }
     }
   }

@@ -27,7 +27,7 @@
         ScrollView {
           VStack(alignment: .leading, spacing: 4) {
             if events.isEmpty && tasks.isEmpty {
-              Text("Nothing planned. Drag a task here.")
+              Text(L10n.string("Nothing planned. Drag a task here."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -53,7 +53,7 @@
             .monospacedDigit()
             .foregroundStyle(.secondary)
         } else {
-          Text("All day")
+          Text(L10n.string("All day"))
             .foregroundStyle(.secondary)
         }
         Text(event.title)

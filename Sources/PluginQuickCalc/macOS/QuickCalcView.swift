@@ -37,7 +37,7 @@
         Button {
           model.presentQuickInput()
         } label: {
-          Label("Calculate…", systemImage: "function")
+          Label(L10n.string("Calculate…"), systemImage: "function")
         }
         .buttonStyle(.notchProminent)
 
@@ -45,7 +45,7 @@
           Button {
             model.copyText(result.copyText)
           } label: {
-            Label("Copy", systemImage: "doc.on.doc")
+            Label(L10n.string("Copy"), systemImage: "doc.on.doc")
           }
         }
 
@@ -64,7 +64,7 @@
           }
           .controlSize(.small)
           .disabled(model.isRefreshingRates)
-          .help("Refresh currency rates manually")
+          .help(L10n.string("Refresh currency rates manually"))
         }
       }
     }
@@ -96,10 +96,10 @@
 
     private var emptyCard: some View {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Press Calculate… to evaluate math, units, or currency offline.")
+        Text(L10n.string("Press Calculate… to evaluate math, units, or currency offline."))
           .font(.caption)
           .foregroundStyle(.secondary)
-        Text("Examples:  15% of 240  ·  0xff + 1  ·  1 GiB to MB  ·  50 USD to EUR")
+        Text(L10n.string("Examples:  15% of 240  ·  0xff + 1  ·  1 GiB to MB  ·  50 USD to EUR"))
           .font(.caption2.monospaced())
           .foregroundStyle(.tertiary)
       }
@@ -118,7 +118,7 @@
       }()
 
       return HStack(spacing: 6) {
-        Picker("Category", selection: $selectedCategory) {
+        Picker(L10n.string("Category"), selection: $selectedCategory) {
           ForEach(UnitCategory.allCases) { category in
             Text(category.displayName).tag(category)
           }
@@ -131,7 +131,7 @@
           toUnitID = nextUnits.dropFirst().first?.id ?? nextUnits.first?.id ?? ""
         }
 
-        Picker("From", selection: $fromUnitID) {
+        Picker(L10n.string("From"), selection: $fromUnitID) {
           ForEach(units) { unit in
             Text(unit.symbol).tag(unit.id)
           }
@@ -143,7 +143,7 @@
           .font(.caption2)
           .foregroundStyle(.secondary)
 
-        Picker("To", selection: $toUnitID) {
+        Picker(L10n.string("To"), selection: $toUnitID) {
           ForEach(units) { unit in
             Text(unit.symbol).tag(unit.id)
           }
@@ -169,11 +169,11 @@
     private var historyCard: some View {
       VStack(alignment: .leading, spacing: 4) {
         HStack {
-          Text("Recent")
+          Text(L10n.string("Recent"))
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
           Spacer()
-          Button("Clear", role: .destructive) {
+          Button(L10n.string("Clear"), role: .destructive) {
             model.clearHistory()
           }
           .controlSize(.small)

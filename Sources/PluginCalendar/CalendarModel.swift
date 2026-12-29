@@ -252,7 +252,9 @@ final class CalendarModel {
   private func refreshCommands() {
     guard access == .granted else {
       context.setCommands([
-        command(CommandKey.connect, "Connect Calendar", ["meeting", "permission"], "calendar") {
+        command(
+          CommandKey.connect, L10n.string("Connect Calendar"), ["meeting", "permission"], "calendar"
+        ) {
           $0.connect()
         }
       ])
@@ -260,16 +262,18 @@ final class CalendarModel {
     }
     var commands = [
       command(
-        CommandKey.refresh, "Refresh Calendar", ["sync", "reload", "meeting"], "arrow.clockwise"
+        CommandKey.refresh, L10n.string("Refresh Calendar"), ["sync", "reload", "meeting"],
+        "arrow.clockwise"
       ) { $0.refresh() }
     ]
     if let next = agenda.nextJoinable {
       commands.append(
-        joinCommand(CommandKey.joinNext, "Join Next Meeting", next, \.nextJoinable))
+        joinCommand(CommandKey.joinNext, L10n.string("Join Next Meeting"), next, \.nextJoinable))
     }
     if let current = agenda.current {
       commands.append(
-        joinCommand(CommandKey.joinCurrent, "Join Current Meeting", current, \.current))
+        joinCommand(CommandKey.joinCurrent, L10n.string("Join Current Meeting"), current, \.current)
+      )
     }
     context.setCommands(commands)
   }

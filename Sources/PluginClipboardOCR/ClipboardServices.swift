@@ -76,19 +76,19 @@ enum OCRError: Error, Equatable, LocalizedError, Sendable {
   var errorDescription: String? {
     switch self {
     case .emptyImageData:
-      "The selected image is empty."
+      L10n.string("The selected image is empty.")
     case .unreadableImage:
-      "Could not read image data."
+      L10n.string("Could not read image data.")
     case .noTextFound:
-      "No text found in image."
+      L10n.string("No text found in image.")
     case .imageTooLarge(let maxBytes):
-      "Image exceeds the \(maxBytes / (1024 * 1024)) MB size limit."
+      L10n.format("Image exceeds the %lld MB size limit.", maxBytes / (1024 * 1024))
     case .imageDimensionsTooLarge:
-      "Image dimensions exceed the safety limit."
+      L10n.string("Image dimensions exceed the safety limit.")
     case .unsupportedFileType:
-      "Unsupported image file."
+      L10n.string("Unsupported image file.")
     case .recognitionFailed(let reason):
-      "OCR failed: \(reason)"
+      L10n.format("OCR failed: %@", reason)
     }
   }
 }

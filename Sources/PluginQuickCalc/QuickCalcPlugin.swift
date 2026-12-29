@@ -8,9 +8,10 @@ import NotchPluginSDK
 public final class QuickCalcPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.quick-calc"),
-    name: "Quick Calc",
-    shortName: "Calc",
-    summary: "Offline math evaluator, unit converter, and currency conversion with 1-click copy.",
+    name: L10n.string("Quick Calc"),
+    shortName: L10n.string("Calc"),
+    summary: L10n.string(
+      "Offline math evaluator, unit converter, and currency conversion with 1-click copy."),
     category: .productivity,
     systemImage: "function",
     isEnabledByDefault: false,

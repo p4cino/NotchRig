@@ -12,14 +12,14 @@
 
       VStack(alignment: .leading, spacing: 12) {
         Toggle(
-          "Hide quick-input panel from screen capture",
+          L10n.string("Hide quick-input panel from screen capture"),
           isOn: $settings.values.hideInputFromScreenCapture)
 
         Divider()
 
         VStack(alignment: .leading, spacing: 6) {
           HStack {
-            Text("Currency rates (1 EUR = …)")
+            Text(L10n.string("Currency rates (1 EUR = …)"))
               .font(.headline)
             Spacer()
             Text(model.activeRates.dateLabel)
@@ -28,7 +28,9 @@
           }
 
           Text(
-            "Bundled static reference rates are used offline with zero network requests by default."
+            L10n.string(
+              "Bundled static reference rates are used offline with zero network requests by default."
+            )
           )
           .font(.caption)
           .foregroundStyle(.secondary)
@@ -48,7 +50,7 @@
               .textFieldStyle(.roundedBorder)
               .font(.caption.monospaced())
               .frame(width: 110)
-              Button("Save") {
+              Button(L10n.string("Save")) {
                 if let draft = rateDrafts[code] {
                   rateError = model.updateCustomRate(draft, for: code)
                   if rateError == nil {
@@ -67,7 +69,7 @@
           }
 
           HStack {
-            Button("Reset to Static Rates") {
+            Button(L10n.string("Reset to Static Rates")) {
               model.resetRatesToBundled()
               rateDrafts = [:]
               rateError = nil
@@ -80,9 +82,11 @@
 
         Toggle(isOn: $settings.values.allowManualCurrencyRefresh) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Allow manual currency refresh")
+            Text(L10n.string("Allow manual currency refresh"))
             Text(
-              "Off by default. Sends a single HTTPS GET to api.frankfurter.dev only when you click Refresh."
+              L10n.string(
+                "Off by default. Sends a single HTTPS GET to api.frankfurter.dev only when you click Refresh."
+              )
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -97,7 +101,7 @@
               ProgressView()
                 .controlSize(.small)
             } else {
-              Label("Refresh Rates Now", systemImage: "arrow.clockwise")
+              Label(L10n.string("Refresh Rates Now"), systemImage: "arrow.clockwise")
             }
           }
           .disabled(!settings.values.allowManualCurrencyRefresh || model.isRefreshingRates)

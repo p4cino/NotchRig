@@ -28,8 +28,8 @@ public enum WCAGGrade: String, Equatable, Sendable {
     switch self {
     case .aaa: "AAA"
     case .aa: "AA"
-    case .aaLarge: "AA Large"
-    case .fail: "Fail"
+    case .aaLarge: L10n.string("AA Large")
+    case .fail: L10n.string("Fail")
     }
   }
 

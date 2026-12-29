@@ -108,12 +108,12 @@
             .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)
           Spacer()
-          Text("Offline")
+          Text(L10n.string("Offline"))
             .font(.caption2)
             .foregroundStyle(.secondary)
         }
 
-        TextField("Type text to translate…", text: $text, axis: .vertical)
+        TextField(L10n.string("Type text to translate…"), text: $text, axis: .vertical)
           .textFieldStyle(.plain)
           .lineLimit(1...5)
           .font(.body)
@@ -122,9 +122,9 @@
 
         HStack {
           Spacer()
-          Button("Cancel", action: cancel)
+          Button(L10n.string("Cancel"), action: cancel)
             .keyboardShortcut(.cancelAction)
-          Button("Translate", action: submit)
+          Button(L10n.string("Translate"), action: submit)
             .keyboardShortcut(.defaultAction)
             .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

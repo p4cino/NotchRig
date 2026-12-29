@@ -18,7 +18,7 @@ public struct SystemSettingPane: Identifiable, Equatable, Hashable, Sendable {
       id: "setting:\(id)",
       kind: .systemSetting,
       title: title,
-      subtitle: "System Settings · \(section)",
+      subtitle: L10n.format("System Settings · %@", L10n.string(section)),
       keywords: keywords,
       systemImage: systemImage,
       payload: .systemSetting(urlString: urlString)

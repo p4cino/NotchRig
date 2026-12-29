@@ -13,7 +13,7 @@
           .font(.caption)
           .foregroundStyle(.secondary)
         if day.events.isEmpty {
-          Text("No events")
+          Text(L10n.string("No events"))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -76,7 +76,7 @@
         HStack(spacing: 3) {
           CalendarDot(color: model.color(of: event))
           if event.isAllDay {
-            Text("All day")
+            Text(L10n.string("All day"))
           } else {
             Text(event.start, format: .dateTime.hour(.defaultDigits(amPM: .narrow)).minute())
               .lineLimit(1)
@@ -102,7 +102,7 @@
 
     var body: some View {
       if event.isAllDay {
-        Text("All day")
+        Text(L10n.string("All day"))
       } else {
         Text(event.start..<event.end, format: .interval.hour().minute())
           .lineLimit(1)

@@ -10,7 +10,7 @@
       ScrollView {
         VStack(alignment: .leading, spacing: 6) {
           if notes.isEmpty {
-            Text("No notes yet. Add one with +, or from the Command Palette.")
+            Text(L10n.string("No notes yet. Add one with +, or from the Command Palette."))
               .font(.caption)
               .foregroundStyle(.secondary)
           }
@@ -43,8 +43,10 @@
       }
       .buttonStyle(.plain)
       .contextMenu {
-        Button("Edit…") { isEditing = true }
-        Button("Delete", role: .destructive) { model.attempt { try model.deleteNote(note.id) } }
+        Button(L10n.string("Edit…")) { isEditing = true }
+        Button(L10n.string("Delete"), role: .destructive) {
+          model.attempt { try model.deleteNote(note.id) }
+        }
       }
       .popover(isPresented: $isEditing, arrowEdge: .bottom) {
         TextEditForm(

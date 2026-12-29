@@ -137,7 +137,7 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
       }
       if count < 0 {
         if errno == EINTR { continue }
-        throw ConversionError.conversionFailed("Failed to read “\(name)”.")
+        throw ConversionError.conversionFailed(L10n.format("Failed to read “%@”.", name))
       }
       if count == 0 { break }
       if data.count + count > maxBytes {
@@ -159,7 +159,7 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
         throw ConversionError.symlinkRefused(outputURL.lastPathComponent)
       }
       throw ConversionError.conversionFailed(
-        "Failed to create output file “\(outputURL.lastPathComponent)”.")
+        L10n.format("Failed to create output file “%@”.", outputURL.lastPathComponent))
     }
 
     var writeSucceeded = false
@@ -178,7 +178,7 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
         if written < 0 {
           if errno == EINTR { continue }
           throw ConversionError.conversionFailed(
-            "Failed to write output file “\(outputURL.lastPathComponent)”.")
+            L10n.format("Failed to write output file “%@”.", outputURL.lastPathComponent))
         }
         offset += written
       }
@@ -238,17 +238,20 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
       if isOwnedRealDirectory(atPath: existing.path) {
         return existing
       }
-      throw ConversionError.conversionFailed("The private output folder is no longer valid.")
+      throw ConversionError.conversionFailed(
+        L10n.string("The private output folder is no longer valid."))
     }
 
     let name = sessionPrefix + UUID().uuidString.lowercased()
     let dir = baseDirectory.appending(component: name, directoryHint: .isDirectory)
     if mkdir(dir.path, 0o700) != 0 {
-      throw ConversionError.conversionFailed("Could not create a private output folder.")
+      throw ConversionError.conversionFailed(
+        L10n.string("Could not create a private output folder."))
     }
     guard isOwnedRealDirectory(atPath: dir.path) else {
       unlink(dir.path)
-      throw ConversionError.conversionFailed("Could not verify the private output folder.")
+      throw ConversionError.conversionFailed(
+        L10n.string("Could not verify the private output folder."))
     }
     state.sessionDirectory = dir
     return dir

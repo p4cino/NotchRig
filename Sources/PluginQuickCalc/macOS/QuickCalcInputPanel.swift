@@ -51,7 +51,7 @@
         HStack(spacing: 8) {
           Image(systemName: "function")
             .foregroundStyle(.secondary)
-          TextField("2+2, 10 km to mi, 50 USD to EUR", text: $expression)
+          TextField(L10n.string("2+2, 10 km to mi, 50 USD to EUR"), text: $expression)
             .textFieldStyle(.plain)
             .font(.system(.title3, design: .monospaced))
             .focused($isFocused)
@@ -71,7 +71,7 @@
                   .lineLimit(1)
               }
               Spacer(minLength: 4)
-              Text("↵ Copy")
+              Text(L10n.string("↵ Copy"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             }
@@ -81,7 +81,7 @@
               .foregroundStyle(.red)
               .lineLimit(1)
           default:
-            Text("Offline math, unit, and currency conversion")
+            Text(L10n.string("Offline math, unit, and currency conversion"))
               .font(.caption)
               .foregroundStyle(.secondary)
           }

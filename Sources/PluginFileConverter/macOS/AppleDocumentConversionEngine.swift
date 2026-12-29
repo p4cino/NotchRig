@@ -81,7 +81,7 @@
         at: input, maxBytes: LocalOutputWorkspace.maximumDocumentBytes)
       guard let document = PDFDocument(data: pdfBytes) else {
         throw ConversionError.conversionFailed(
-          "Could not open PDF “\(input.lastPathComponent)”.")
+          L10n.format("Could not open PDF “%@”.", input.lastPathComponent))
       }
       if document.isLocked {
         throw ConversionError.lockedDocument(input.lastPathComponent)
@@ -138,12 +138,13 @@
     ) throws -> Data {
       let outputData = NSMutableData()
       guard let consumer = CGDataConsumer(data: outputData) else {
-        throw ConversionError.conversionFailed("Could not initialize PDF writer.")
+        throw ConversionError.conversionFailed(L10n.string("Could not initialize PDF writer."))
       }
 
       var mediaBox = Self.pageRect
       guard let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else {
-        throw ConversionError.conversionFailed("Could not create PDF drawing context.")
+        throw ConversionError.conversionFailed(
+          L10n.string("Could not create PDF drawing context."))
       }
 
       let textRect = Self.pageRect.insetBy(dx: Self.pageMargin, dy: Self.pageMargin)
@@ -213,7 +214,7 @@
           documentAttributes: nil
         )
       } catch {
-        throw ConversionError.conversionFailed("Could not parse RTF “\(name)”.")
+        throw ConversionError.conversionFailed(L10n.format("Could not parse RTF “%@”.", name))
       }
     }
   }

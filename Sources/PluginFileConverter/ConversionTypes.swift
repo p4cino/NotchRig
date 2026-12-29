@@ -27,43 +27,47 @@ public enum ConversionError: Error, LocalizedError, Equatable, Sendable {
   public var errorDescription: String? {
     switch self {
     case .unsupportedInput(let name):
-      "“\(name)” is not a supported file type."
+      L10n.format("“%@” is not a supported file type.", name)
     case .unsupportedConversion(let ext, let target):
-      "Cannot convert .\(ext) to \(target.displayName)."
+      L10n.format("Cannot convert .%1$@ to %2$@.", ext, target.displayName)
     case .encoderUnavailable(let format):
-      "\(format.displayName) encoding is not available on this Mac."
+      L10n.format("%@ encoding is not available on this Mac.", format.displayName)
     case .ffmpegRequired(let format):
-      "\(format.displayName) conversion requires configuring a local ffmpeg path in Settings."
+      L10n.format(
+        "%@ conversion requires configuring a local ffmpeg path in Settings.", format.displayName)
     case .invalidFFmpegPath(let reason):
-      "Invalid ffmpeg path: \(reason)"
+      L10n.format("Invalid ffmpeg path: %@", reason)
     case .ffmpegFailed(let exitCode, let detail):
       detail.isEmpty
-        ? "ffmpeg exited with status \(exitCode)."
-        : "ffmpeg failed (\(exitCode)): \(detail)"
+        ? L10n.format("ffmpeg exited with status %d.", exitCode)
+        : L10n.format("ffmpeg failed (%1$d): %2$@", exitCode, detail)
     case .notARegularFile(let name):
-      "“\(name)” is not a regular file."
+      L10n.format("“%@” is not a regular file.", name)
     case .symlinkRefused(let name):
-      "Symbolic links are not accepted (“\(name)”)."
+      L10n.format("Symbolic links are not accepted (“%@”).", name)
     case .fileTooLarge(let name, let maxBytes):
-      "“\(name)” exceeds the \(ByteSizeFormat.string(from: maxBytes)) limit."
+      L10n.format("“%1$@” exceeds the %2$@ limit.", name, ByteSizeFormat.string(from: maxBytes))
     case .invalidOutputPath:
-      "Refused to access a path outside the converter's private output folder."
+      L10n.string("Refused to access a path outside the converter's private output folder.")
     case .workspaceClosed:
-      "The converter session has been closed."
+      L10n.string("The converter session has been closed.")
     case .lockedDocument(let name):
-      "“\(name)” is password-protected and cannot be extracted."
+      L10n.format("“%@” is password-protected and cannot be extracted.", name)
     case .invalidTextEncoding(let name):
-      "“\(name)” could not be decoded as UTF-8 text."
+      L10n.format("“%@” could not be decoded as UTF-8 text.", name)
     case .noVideoTrack(let name):
-      "“\(name)” does not contain a video track."
+      L10n.format("“%@” does not contain a video track.", name)
     case .emptyMedia(let name):
-      "“\(name)” has no playable frames or duration."
+      L10n.format("“%@” has no playable frames or duration.", name)
     case .imageTooLarge(let name, let width, let height, let maximumDimension, let maximumPixels):
-      "“\(name)” is \(width) × \(height) px, above the limit of \(maximumDimension) px per side and \(maximumPixels / 1_000_000) megapixels."
+      L10n.format(
+        "“%1$@” is %2$@ × %3$@ px, above the limit of %4$@ px per side and %5$@ megapixels.",
+        name, String(width), String(height), String(maximumDimension),
+        String(maximumPixels / 1_000_000))
     case .imageSizeUnreadable(let name):
-      "The pixel size of “\(name)” could not be read, so it was not opened."
+      L10n.format("The pixel size of “%@” could not be read, so it was not opened.", name)
     case .documentTooLong(let name, let maximumPages):
-      "“\(name)” would produce more than \(maximumPages) PDF pages."
+      L10n.format("“%1$@” would produce more than %2$lld PDF pages.", name, maximumPages)
     case .conversionFailed(let message):
       message
     }
@@ -86,10 +90,10 @@ public struct ConversionCapabilities: Sendable, Equatable {
   /// Whether `format` can currently run on this machine, returning a reason if unavailable.
   public func unavailabilityReason(for format: ConverterOutputFormat) -> String? {
     if format.requiresFFmpeg && !isFFmpegAvailable {
-      return "Requires configuring local ffmpeg in Settings"
+      return L10n.string("Requires configuring local ffmpeg in Settings")
     }
     if format.kind == .image && !availableImageOutputs.contains(format) {
-      return "\(format.displayName) encoder is unavailable on this Mac"
+      return L10n.format("%@ encoder is unavailable on this Mac", format.displayName)
     }
     return nil
   }

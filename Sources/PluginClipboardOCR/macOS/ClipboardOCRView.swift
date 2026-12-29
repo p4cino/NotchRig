@@ -36,12 +36,12 @@
         searchControl
         ocrControl
         screenOCRControl
-        Button("Clear", systemImage: "trash", action: model.clearHistory)
+        Button(L10n.string("Clear"), systemImage: "trash", action: model.clearHistory)
           .labelStyle(.iconOnly)
           .controlSize(.small)
           .buttonStyle(.notch)
           .disabled(model.items.isEmpty)
-          .help("Clear History")
+          .help(L10n.string("Clear History"))
       }
     }
 
@@ -86,24 +86,24 @@
           }
           .controlSize(.small)
           .buttonStyle(.notch)
-          .help("Edit Search")
+          .help(L10n.string("Edit Search"))
 
-          Button("Clear Search", systemImage: "xmark.circle.fill") {
+          Button(L10n.string("Clear Search"), systemImage: "xmark.circle.fill") {
             model.searchQuery = ""
           }
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .controlSize(.small)
           .foregroundStyle(.secondary)
-          .help("Clear Search")
+          .help(L10n.string("Clear Search"))
         } else {
-          Button("Search", systemImage: "magnifyingglass") {
+          Button(L10n.string("Search"), systemImage: "magnifyingglass") {
             isSearchPresented = true
           }
           .labelStyle(.iconOnly)
           .controlSize(.small)
           .buttonStyle(.notch)
-          .help("Search History & OCR")
+          .help(L10n.string("Search History & OCR"))
         }
       }
       .popover(isPresented: $isSearchPresented, arrowEdge: .bottom) {
@@ -115,12 +115,12 @@
       HStack(spacing: 6) {
         Image(systemName: "magnifyingglass")
           .foregroundStyle(.secondary)
-        TextField("Search history & OCR…", text: $model.searchQuery)
+        TextField(L10n.string("Search history & OCR…"), text: $model.searchQuery)
           .textFieldStyle(.plain)
           .focused($isSearchFocused)
           .onSubmit { isSearchPresented = false }
         if !model.searchQuery.isEmpty {
-          Button("Clear Search", systemImage: "xmark.circle.fill") {
+          Button(L10n.string("Clear Search"), systemImage: "xmark.circle.fill") {
             model.searchQuery = ""
           }
           .labelStyle(.iconOnly)
@@ -135,14 +135,14 @@
 
     private var screenOCRControl: some View {
       Button(
-        "Recognize Text from Screen", systemImage: "viewfinder.rectangular",
+        L10n.string("Recognize Text from Screen"), systemImage: "viewfinder.rectangular",
         action: model.screenOCR.recognizeFromScreen
       )
       .labelStyle(.iconOnly)
       .controlSize(.small)
       .buttonStyle(.notch)
       .disabled(model.screenOCR.state.isBusy)
-      .help("Recognize Text from Screen")
+      .help(L10n.string("Recognize Text from Screen"))
     }
 
     @ViewBuilder private var ocrControl: some View {
@@ -150,28 +150,31 @@
         HStack(spacing: 4) {
           ProgressView()
             .controlSize(.small)
-          Button("Cancel OCR", systemImage: "xmark", action: model.cancelOCR)
+          Button(L10n.string("Cancel OCR"), systemImage: "xmark", action: model.cancelOCR)
             .labelStyle(.iconOnly)
             .controlSize(.small)
             .buttonStyle(.notch)
-            .help("Cancel OCR")
+            .help(L10n.string("Cancel OCR"))
         }
       } else {
-        Button("Scan Image", systemImage: "text.viewfinder", action: model.ocrImageFilePicker)
-          .labelStyle(.iconOnly)
-          .controlSize(.small)
-          .buttonStyle(.notch)
-          .help("Scan Image with OCR")
+        Button(
+          L10n.string("Scan Image"), systemImage: "text.viewfinder",
+          action: model.ocrImageFilePicker
+        )
+        .labelStyle(.iconOnly)
+        .controlSize(.small)
+        .buttonStyle(.notch)
+        .help(L10n.string("Scan Image with OCR"))
       }
     }
 
     private var pauseBanner: some View {
       HStack(spacing: 8) {
-        Label("Capture paused", systemImage: "pause.circle.fill")
+        Label(L10n.string("Capture paused"), systemImage: "pause.circle.fill")
           .font(.caption)
           .foregroundStyle(.secondary)
         Spacer(minLength: 8)
-        Button("Resume", action: model.toggleCapturePaused)
+        Button(L10n.string("Resume"), action: model.toggleCapturePaused)
           .controlSize(.small)
           .buttonStyle(.notchProminent)
       }
@@ -191,12 +194,12 @@
           .lineLimit(1)
           .truncationMode(.tail)
         Spacer(minLength: 4)
-        Button("Dismiss", systemImage: "xmark", action: model.dismissNotice)
+        Button(L10n.string("Dismiss"), systemImage: "xmark", action: model.dismissNotice)
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .controlSize(.small)
           .foregroundStyle(.secondary)
-          .help("Dismiss")
+          .help(L10n.string("Dismiss"))
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 2)
@@ -227,10 +230,13 @@
         Image(systemName: model.items.isEmpty ? "clipboard" : "magnifyingglass")
           .font(.title3)
           .foregroundStyle(.tertiary)
-        Text(model.items.isEmpty ? "Clipboard is empty" : "No matching entries")
-          .font(.callout.weight(.medium))
-          .foregroundStyle(.secondary)
-        Text("Copy text, links, or images — or drop an image here for OCR.")
+        Text(
+          model.items.isEmpty
+            ? L10n.string("Clipboard is empty") : L10n.string("No matching entries")
+        )
+        .font(.callout.weight(.medium))
+        .foregroundStyle(.secondary)
+        Text(L10n.string("Copy text, links, or images — or drop an image here for OCR."))
           .font(.caption2)
           .foregroundStyle(.tertiary)
           .lineLimit(1)
@@ -329,39 +335,39 @@
 
     private var trailingActions: some View {
       HStack(spacing: 6) {
-        Button("Copy", systemImage: "doc.on.doc") {
+        Button(L10n.string("Copy"), systemImage: "doc.on.doc") {
           model.copyToPasteboard(item)
         }
-        .help("Copy")
+        .help(L10n.string("Copy"))
 
         if case .link(let url) = item.content {
-          Button("Open Link", systemImage: "arrow.up.right.square") {
+          Button(L10n.string("Open Link"), systemImage: "arrow.up.right.square") {
             model.openLink(url)
           }
-          .help("Open Link")
+          .help(L10n.string("Open Link"))
         }
 
         if item.isImage {
-          Button("Run OCR", systemImage: "text.viewfinder") {
+          Button(L10n.string("Run OCR"), systemImage: "text.viewfinder") {
             model.ocrItem(item)
           }
           .disabled(model.isRunningOCR)
-          .help("Extract Text with OCR")
+          .help(L10n.string("Extract Text with OCR"))
         }
 
         Button(
-          item.isPinned ? "Unpin" : "Pin",
+          item.isPinned ? L10n.string("Unpin") : L10n.string("Pin"),
           systemImage: item.isPinned ? "pin.fill" : "pin"
         ) {
           model.togglePin(item)
         }
         .foregroundStyle(item.isPinned ? .primary : .secondary)
-        .help(item.isPinned ? "Unpin" : "Pin")
+        .help(item.isPinned ? L10n.string("Unpin") : L10n.string("Pin"))
 
-        Button("Delete", systemImage: "trash") {
+        Button(L10n.string("Delete"), systemImage: "trash") {
           model.delete(item)
         }
-        .help("Delete")
+        .help(L10n.string("Delete"))
       }
       .labelStyle(.iconOnly)
       .buttonStyle(.borderless)
@@ -394,7 +400,7 @@
       }
       .frame(width: 28, height: 28)
       .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-      .accessibilityLabel("Clipboard image thumbnail")
+      .accessibilityLabel(L10n.string("Clipboard image thumbnail"))
     }
   }
 #endif

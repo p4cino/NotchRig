@@ -69,50 +69,50 @@ enum BookmarkFailure: Error, Equatable, Sendable {
   /// For a Live Activity, which is only a few words wide.
   var shortMessage: String {
     switch self {
-    case .noBrowserRunning: "No browser open"
-    case .browserNotRunning(let browser): "\(browser.displayName) is not open"
-    case .ambiguous: "Pick a browser"
-    case .needsConnection(let browser): "Allow access to \(browser.displayName)"
-    case .automationDenied: "Automation is off"
-    case .noWindow: "No window open"
-    case .noPage: "No page to save"
-    case .unsupportedPage(.tooLong): "Address too long"
-    case .unsupportedPage: "Not a web page"
-    case .timedOut: "No answer in time"
-    case .unreadableAnswer: "Unreadable answer"
-    case .scriptFailed: "Request refused"
-    case .libraryFull: "Library is full"
+    case .noBrowserRunning: L10n.string("No browser open")
+    case .browserNotRunning(let browser): L10n.format("%@ is not open", browser.displayName)
+    case .ambiguous: L10n.string("Pick a browser")
+    case .needsConnection(let browser): L10n.format("Allow access to %@", browser.displayName)
+    case .automationDenied: L10n.string("Automation is off")
+    case .noWindow: L10n.string("No window open")
+    case .noPage: L10n.string("No page to save")
+    case .unsupportedPage(.tooLong): L10n.string("Address too long")
+    case .unsupportedPage: L10n.string("Not a web page")
+    case .timedOut: L10n.string("No answer in time")
+    case .unreadableAnswer: L10n.string("Unreadable answer")
+    case .scriptFailed: L10n.string("Request refused")
+    case .libraryFull: L10n.string("Library is full")
     }
   }
 
   var message: String {
     switch self {
     case .noBrowserRunning:
-      "Open Safari, Chrome, Arc or Brave first."
+      L10n.string("Open Safari, Chrome, Arc or Brave first.")
     case .browserNotRunning(let browser):
-      "\(browser.displayName) is not running."
+      L10n.format("%@ is not running.", browser.displayName)
     case .ambiguous:
-      "Several browsers are open. Bring one forward, or pick one in Settings."
+      L10n.string("Several browsers are open. Bring one forward, or pick one in Settings.")
     case .needsConnection(let browser):
-      "Allow Notch Hub to read the tab of \(browser.displayName)."
+      L10n.format("Allow Notch Hub to read the tab of %@.", browser.displayName)
     case .automationDenied(let browser):
-      "Automation for \(browser.displayName) is off in System Settings."
+      L10n.format("Automation for %@ is off in System Settings.", browser.displayName)
     case .noWindow(let browser):
-      "\(browser.displayName) has no open window."
+      L10n.format("%@ has no open window.", browser.displayName)
     case .noPage(let browser):
-      "The front tab of \(browser.displayName) has no page to save."
+      L10n.format("The front tab of %@ has no page to save.", browser.displayName)
     case .unsupportedPage(.tooLong):
-      "This address is too long to save."
+      L10n.string("This address is too long to save.")
     case .unsupportedPage:
-      "Only http and https pages can be saved."
+      L10n.string("Only http and https pages can be saved.")
     case .timedOut(let browser):
-      "\(browser.displayName) did not answer in time."
+      L10n.format("%@ did not answer in time.", browser.displayName)
     case .unreadableAnswer(let browser):
-      "Could not read the page from \(browser.displayName)."
+      L10n.format("Could not read the page from %@.", browser.displayName)
     case .scriptFailed(let browser):
-      "\(browser.displayName) refused the request."
+      L10n.format("%@ refused the request.", browser.displayName)
     case .libraryFull:
-      "The bookmark library is full."
+      L10n.string("The bookmark library is full.")
     }
   }
 }

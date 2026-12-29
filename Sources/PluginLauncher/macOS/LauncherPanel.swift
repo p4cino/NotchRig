@@ -74,7 +74,7 @@
         HStack(spacing: 8) {
           Image(systemName: "magnifyingglass")
             .foregroundStyle(.secondary)
-          TextField("Search apps, files, settings, or snippets…", text: $model.query)
+          TextField(L10n.string("Search apps, files, settings, or snippets…"), text: $model.query)
             .textFieldStyle(.plain)
             .font(.title3)
             .focused($isSearchFocused)
@@ -97,7 +97,7 @@
             ProgressView().controlSize(.small)
           }
           if !model.query.isEmpty {
-            Button("Clear", systemImage: "xmark.circle.fill") {
+            Button(L10n.string("Clear"), systemImage: "xmark.circle.fill") {
               model.query = ""
             }
             .labelStyle(.iconOnly)
@@ -147,11 +147,11 @@
             .foregroundStyle(isFooterError ? .orange : .secondary)
             .lineLimit(1)
           Spacer(minLength: 8)
-          Button("Add Snippet") {
+          Button(L10n.string("Add Snippet")) {
             model.isPresentingAddSnippet = true
           }
           .controlSize(.small)
-          Text("↑↓ Navigate  ·  ↵ Open/Copy  ·  ⎋ Close")
+          Text(L10n.string("↑↓ Navigate  ·  ↵ Open/Copy  ·  ⎋ Close"))
             .font(.caption2)
             .foregroundStyle(.tertiary)
         }
@@ -161,20 +161,20 @@
     private var addSnippetForm: some View {
       VStack(alignment: .leading, spacing: 8) {
         HStack {
-          Label("Add Snippet", systemImage: "text.badge.plus")
+          Label(L10n.string("Add Snippet"), systemImage: "text.badge.plus")
             .font(.headline)
           Spacer()
-          Button("Back") {
+          Button(L10n.string("Back")) {
             model.isPresentingAddSnippet = false
           }
           .controlSize(.small)
         }
 
-        TextField("Title", text: $snippetTitle)
+        TextField(L10n.string("Title"), text: $snippetTitle)
           .textFieldStyle(.roundedBorder)
-        TextField("Optional keyword (e.g. ;sig)", text: $snippetKeyword)
+        TextField(L10n.string("Optional keyword (e.g. ;sig)"), text: $snippetKeyword)
           .textFieldStyle(.roundedBorder)
-        TextField("Snippet text", text: $snippetBody, axis: .vertical)
+        TextField(L10n.string("Snippet text"), text: $snippetBody, axis: .vertical)
           .textFieldStyle(.roundedBorder)
           .lineLimit(3...6)
 
@@ -186,11 +186,11 @@
 
         HStack {
           Spacer()
-          Button("Cancel") {
+          Button(L10n.string("Cancel")) {
             model.isPresentingAddSnippet = false
             onClose()
           }
-          Button("Save Snippet") {
+          Button(L10n.string("Save Snippet")) {
             let draft = LauncherSnippetDraft(
               title: snippetTitle,
               keyword: snippetKeyword,
@@ -210,9 +210,9 @@
     private var emptyStateText: String {
       if let message = model.fileSearchStatus.message { return message }
       if !model.query.isEmpty {
-        return "No matching apps, snippets, settings, or readable files."
+        return L10n.string("No matching apps, snippets, settings, or readable files.")
       }
-      return "Start typing to search apps, snippets, System Settings, and local files."
+      return L10n.string("Start typing to search apps, snippets, System Settings, and local files.")
     }
 
     private var footerText: String {

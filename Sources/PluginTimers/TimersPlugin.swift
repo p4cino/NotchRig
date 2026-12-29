@@ -8,8 +8,8 @@ import NotchPluginSDK
 public final class TimersPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.timers"),
-    name: "Timers",
-    summary: "Focus timer, Pomodoro and stopwatch.",
+    name: L10n.string("Timers"),
+    summary: L10n.string("Focus timer, Pomodoro and stopwatch."),
     category: .productivity,
     systemImage: "timer",
     isEnabledByDefault: true,

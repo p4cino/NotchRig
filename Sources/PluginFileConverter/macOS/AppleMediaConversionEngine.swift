@@ -119,7 +119,9 @@
               return
             }
             throw ConversionError.conversionFailed(
-              "Could not export “\(input.lastPathComponent)” to \(format.displayName): \(error.localizedDescription)"
+              L10n.format(
+                "Could not export “%1$@” to %2$@: %3$@", input.lastPathComponent,
+                format.displayName, error.localizedDescription)
             )
           }
         }
@@ -132,7 +134,9 @@
       }
 
       throw ConversionError.conversionFailed(
-        "Native export from .\(input.pathExtension.lowercased()) to \(format.displayName) is not supported without local ffmpeg."
+        L10n.format(
+          "Native export from .%1$@ to %2$@ is not supported without local ffmpeg.",
+          input.pathExtension.lowercased(), format.displayName)
       )
     }
 
@@ -197,7 +201,7 @@
       }
       guard CGImageDestinationFinalize(destination) else {
         throw ConversionError.conversionFailed(
-          "Failed to finalize animated GIF for “\(input.lastPathComponent)”.")
+          L10n.format("Failed to finalize animated GIF for “%@”.", input.lastPathComponent))
       }
     }
 
@@ -206,7 +210,7 @@
     private func convertGIFToMP4(input: URL, output: URL) async throws {
       guard let source = CGImageSourceCreateWithURL(input as CFURL, nil) else {
         throw ConversionError.conversionFailed(
-          "Could not decode GIF “\(input.lastPathComponent)”.")
+          L10n.format("Could not decode GIF “%@”.", input.lastPathComponent))
       }
       let totalFrames = CGImageSourceGetCount(source)
       guard totalFrames > 0 else {
@@ -249,13 +253,14 @@
       )
 
       guard writer.canAdd(inputWriter) else {
-        throw ConversionError.conversionFailed("Could not configure MP4 video encoder.")
+        throw ConversionError.conversionFailed(
+          L10n.string("Could not configure MP4 video encoder."))
       }
       writer.add(inputWriter)
 
       guard writer.startWriting() else {
         throw ConversionError.conversionFailed(
-          writer.error?.localizedDescription ?? "Could not start MP4 writer.")
+          writer.error?.localizedDescription ?? L10n.string("Could not start MP4 writer."))
       }
       writer.startSession(atSourceTime: .zero)
 
@@ -292,12 +297,13 @@
               ciContext: ciContext
             )
           else {
-            throw ConversionError.conversionFailed("Could not allocate video frame buffer.")
+            throw ConversionError.conversionFailed(
+              L10n.string("Could not allocate video frame buffer."))
           }
 
           if !adaptor.append(pixelBuffer, withPresentationTime: currentTime) {
             throw ConversionError.conversionFailed(
-              writer.error?.localizedDescription ?? "Failed to append video frame.")
+              writer.error?.localizedDescription ?? L10n.string("Failed to append video frame."))
           }
           currentTime = CMTimeAdd(currentTime, CMTime(seconds: delay, preferredTimescale: 600))
         }
@@ -311,7 +317,7 @@
       await writer.finishWriting()
       if writer.status != .completed {
         throw ConversionError.conversionFailed(
-          writer.error?.localizedDescription ?? "MP4 export did not complete.")
+          writer.error?.localizedDescription ?? L10n.string("MP4 export did not complete."))
       }
     }
 

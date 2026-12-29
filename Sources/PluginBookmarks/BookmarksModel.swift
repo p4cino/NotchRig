@@ -134,7 +134,8 @@ final class BookmarksModel {
         title: saved.outcome.bookmark.title, browser: saved.browser, isNew: saved.outcome.isNew)
       if origin == .palette {
         announce(
-          title: saved.outcome.isNew ? "Saved to Bookmarks" : "Bookmark updated",
+          title: saved.outcome.isNew
+            ? L10n.string("Saved to Bookmarks") : L10n.string("Bookmark updated"),
           systemImage: "bookmark.fill",
           text: saved.outcome.bookmark.title,
           action: nil
@@ -146,11 +147,12 @@ final class BookmarksModel {
       refreshCommands()
       if origin == .palette {
         announce(
-          title: "Bookmarks",
+          title: L10n.string("Bookmarks"),
           systemImage: "exclamationmark.triangle",
           text: failure.shortMessage,
           action: failure.isMissingConnection
-            ? LiveActivity.Action(title: "Connect", commandKey: BookmarksPlugin.CommandKey.connect)
+            ? LiveActivity.Action(
+              title: L10n.string("Connect"), commandKey: BookmarksPlugin.CommandKey.connect)
             : nil
         )
       }
@@ -327,11 +329,13 @@ final class BookmarksModel {
     switch connection {
     case .ready:
       announce(
-        title: "Bookmarks", systemImage: "checkmark.circle", text: "Allowed. Save the tab again.",
+        title: L10n.string("Bookmarks"), systemImage: "checkmark.circle",
+        text: L10n.string("Allowed. Save the tab again."),
         action: nil)
     case .denied:
       announce(
-        title: "Bookmarks", systemImage: "exclamationmark.triangle", text: "Automation is off",
+        title: L10n.string("Bookmarks"), systemImage: "exclamationmark.triangle",
+        text: L10n.string("Automation is off"),
         action: nil)
     default:
       break
@@ -357,11 +361,11 @@ final class BookmarksModel {
   func open(_ bookmark: Bookmark) {
     openFailure = nil
     guard let page = try? BookmarkURL.validate(bookmark.url) else {
-      openFailure = "This bookmark is not a web page that can be opened."
+      openFailure = L10n.string("This bookmark is not a web page that can be opened.")
       return
     }
     if !services.opener.open(page.url) {
-      openFailure = "Could not open the page."
+      openFailure = L10n.string("Could not open the page.")
     }
   }
 
@@ -419,7 +423,7 @@ final class BookmarksModel {
       try services.store.save(library)
       storageError = nil
     } catch {
-      storageError = "Could not save the bookmarks. Changes are kept until you quit."
+      storageError = L10n.string("Could not save the bookmarks. Changes are kept until you quit.")
     }
   }
 
@@ -429,7 +433,7 @@ final class BookmarksModel {
     var commands = [
       PluginCommand(
         key: BookmarksPlugin.CommandKey.saveCurrentTab,
-        title: "Save Current Tab to Bookmarks",
+        title: L10n.string("Save Current Tab to Bookmarks"),
         keywords: ["bookmark", "save", "tab", "page", "browser", "url", "link"],
         systemImage: "bookmark"
       ) { [weak self] in
@@ -440,7 +444,7 @@ final class BookmarksModel {
       commands.append(
         PluginCommand(
           key: BookmarksPlugin.CommandKey.connect,
-          title: "Connect Bookmarks to \(browser.displayName)",
+          title: L10n.format("Connect Bookmarks to %@", browser.displayName),
           keywords: ["bookmark", "allow", "automation", "permission"],
           systemImage: "lock.open"
         ) { [weak self] in

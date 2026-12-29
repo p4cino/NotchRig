@@ -8,8 +8,8 @@ import NotchPluginSDK
 public final class CalendarPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.calendar"),
-    name: "Calendar",
-    summary: "Countdown to the next meeting, one-click join and your week.",
+    name: L10n.string("Calendar"),
+    summary: L10n.string("Countdown to the next meeting, one-click join and your week."),
     category: .productivity,
     systemImage: "calendar",
     isEnabledByDefault: true,

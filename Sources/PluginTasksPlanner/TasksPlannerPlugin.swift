@@ -13,9 +13,10 @@ import NotchPluginSDK
 public final class TasksPlannerPlugin: NotchPlugin, TaskCapture {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.tasks-planner"),
-    name: "Tasks & Planner",
-    shortName: "Tasks",
-    summary: "Local tasks and notes, and a weekly planner next to your calendar and reminders.",
+    name: L10n.string("Tasks & Planner"),
+    shortName: L10n.string("Tasks"),
+    summary: L10n.string(
+      "Local tasks and notes, and a weekly planner next to your calendar and reminders."),
     category: .productivity,
     systemImage: "checklist",
     isEnabledByDefault: false,

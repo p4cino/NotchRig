@@ -12,19 +12,21 @@ public struct TranslationLanguage: Identifiable, Hashable, Codable, Sendable {
     self.displayName = displayName
   }
 
-  public static let english = TranslationLanguage(code: "en", displayName: "English")
-  public static let polish = TranslationLanguage(code: "pl", displayName: "Polish")
-  public static let german = TranslationLanguage(code: "de", displayName: "German")
-  public static let french = TranslationLanguage(code: "fr", displayName: "French")
-  public static let spanish = TranslationLanguage(code: "es", displayName: "Spanish")
-  public static let italian = TranslationLanguage(code: "it", displayName: "Italian")
-  public static let portuguese = TranslationLanguage(code: "pt", displayName: "Portuguese")
-  public static let dutch = TranslationLanguage(code: "nl", displayName: "Dutch")
-  public static let japanese = TranslationLanguage(code: "ja", displayName: "Japanese")
-  public static let korean = TranslationLanguage(code: "ko", displayName: "Korean")
+  public static let english = TranslationLanguage(code: "en", displayName: L10n.string("English"))
+  public static let polish = TranslationLanguage(code: "pl", displayName: L10n.string("Polish"))
+  public static let german = TranslationLanguage(code: "de", displayName: L10n.string("German"))
+  public static let french = TranslationLanguage(code: "fr", displayName: L10n.string("French"))
+  public static let spanish = TranslationLanguage(code: "es", displayName: L10n.string("Spanish"))
+  public static let italian = TranslationLanguage(code: "it", displayName: L10n.string("Italian"))
+  public static let portuguese = TranslationLanguage(
+    code: "pt", displayName: L10n.string("Portuguese"))
+  public static let dutch = TranslationLanguage(code: "nl", displayName: L10n.string("Dutch"))
+  public static let japanese = TranslationLanguage(code: "ja", displayName: L10n.string("Japanese"))
+  public static let korean = TranslationLanguage(code: "ko", displayName: L10n.string("Korean"))
   public static let chineseSimplified = TranslationLanguage(
-    code: "zh-Hans", displayName: "Chinese (Simplified)")
-  public static let ukrainian = TranslationLanguage(code: "uk", displayName: "Ukrainian")
+    code: "zh-Hans", displayName: L10n.string("Chinese (Simplified)"))
+  public static let ukrainian = TranslationLanguage(
+    code: "uk", displayName: L10n.string("Ukrainian"))
 
   public static let defaults: [TranslationLanguage] = [
     .english, .polish, .german, .french, .spanish, .italian,
@@ -54,23 +56,25 @@ public enum TranslationFailure: Error, Equatable, Sendable, LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .emptyInput:
-      "Enter text to translate."
+      L10n.string("Enter text to translate.")
     case .inputTooLong(let limit):
-      "Text exceeds the \(limit)-character offline limit."
+      L10n.format("Text exceeds the %@-character offline limit.", String(limit))
     case .sameLanguage:
-      "Choose two different languages."
+      L10n.string("Choose two different languages.")
     case .clipboardEmpty:
-      "Clipboard does not contain any text."
+      L10n.string("Clipboard does not contain any text.")
     case .languagePackNotInstalled(let source, let target):
-      "Offline pack for \(source) → \(target) is not installed. Download it in System Settings › General › Language & Region › Translation Languages."
+      L10n.format(
+        "Offline pack for %1$@ → %2$@ is not installed. Download it in System Settings › General › Language & Region › Translation Languages.",
+        source, target)
     case .unsupportedLanguagePair(let source, let target):
-      "Offline translation from \(source) to \(target) is not supported."
+      L10n.format("Offline translation from %1$@ to %2$@ is not supported.", source, target)
     case .unableToIdentifyLanguage:
-      "Could not identify the source language offline."
+      L10n.string("Could not identify the source language offline.")
     case .cancelled:
-      "Translation cancelled."
+      L10n.string("Translation cancelled.")
     case .engineFailed(let detail):
-      detail.isEmpty ? "Offline translation failed." : detail
+      detail.isEmpty ? L10n.string("Offline translation failed.") : detail
     }
   }
 }

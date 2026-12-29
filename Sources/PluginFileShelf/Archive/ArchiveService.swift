@@ -19,12 +19,14 @@ enum ArchiveError: LocalizedError, Equatable {
 
   var errorDescription: String? {
     switch self {
-    case .nothingToArchive: "There are no files left to archive."
-    case .empty: "The archive is empty."
-    case .malformed: "The archive is damaged or is not a ZIP file."
-    case .encrypted: "Password-protected archives are not supported."
-    case .unsafeEntry(let name): "The archive is unsafe: “\(name)” points outside its folder."
-    case .toolFailed(let tool, let status): "\(tool) failed with status \(status)."
+    case .nothingToArchive: L10n.string("There are no files left to archive.")
+    case .empty: L10n.string("The archive is empty.")
+    case .malformed: L10n.string("The archive is damaged or is not a ZIP file.")
+    case .encrypted: L10n.string("Password-protected archives are not supported.")
+    case .unsafeEntry(let name):
+      L10n.format("The archive is unsafe: “%@” points outside its folder.", name)
+    case .toolFailed(let tool, let status):
+      L10n.format("%1$@ failed with status %2$d.", tool, status)
     }
   }
 }

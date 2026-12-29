@@ -12,7 +12,7 @@
             model.pickColor()
           } label: {
             Label(
-              model.isPickingColor ? "Picking…" : "Pick Color",
+              model.isPickingColor ? L10n.string("Picking…") : L10n.string("Pick Color"),
               systemImage: "eyedropper"
             )
           }
@@ -23,7 +23,8 @@
             model.scanQR()
           } label: {
             Label(
-              model.scanState == .scanning ? "Scanning…" : "Scan QR on Screen",
+              model.scanState == .scanning
+                ? L10n.string("Scanning…") : L10n.string("Scan QR on Screen"),
               systemImage: "qrcode.viewfinder"
             )
           }
@@ -33,7 +34,7 @@
           Spacer(minLength: 4)
 
           if let copied = model.lastCopiedText {
-            Text("Copied")
+            Text(L10n.string("Copied"))
               .font(.caption2.weight(.medium))
               .foregroundStyle(.secondary)
               .help(copied)
@@ -75,8 +76,8 @@
               .font(.system(.callout, design: .monospaced).weight(.semibold))
               .textSelection(.enabled)
             HStack(spacing: 8) {
-              contrastBadge("vs White", ratio: color.contrastRatio(against: .white))
-              contrastBadge("vs Black", ratio: color.contrastRatio(against: .black))
+              contrastBadge(L10n.string("vs White"), ratio: color.contrastRatio(against: .white))
+              contrastBadge(L10n.string("vs Black"), ratio: color.contrastRatio(against: .black))
             }
           }
 
@@ -89,10 +90,10 @@
           }
           .buttonStyle(.notch)
           .controlSize(.small)
-          .help("Copy formatted color")
+          .help(L10n.string("Copy formatted color"))
         }
 
-        Picker("Format", selection: $model.selectedFormat) {
+        Picker(L10n.string("Format"), selection: $model.selectedFormat) {
           ForEach(ColorFormat.allCases, id: \.self) { format in
             Text(format.displayName).tag(format)
           }
@@ -105,7 +106,7 @@
 
     private func contrastBadge(_ label: String, ratio: Double) -> some View {
       let grade = WCAGGrade.grade(for: ratio)
-      return Text(String(format: "%@ %.1f:1 (%@)", label, ratio, grade.label))
+      return Text(L10n.format("%@ %.1f:1 (%@)", label, ratio, grade.label))
         .font(.caption2)
         .foregroundStyle(grade == .fail ? .orange : .secondary)
     }
@@ -128,7 +129,7 @@
               }
           }
           .buttonStyle(.plain)
-          .help("\(swatch.hex) — click to copy")
+          .help(L10n.format("%@ — click to copy", swatch.hex))
         }
         Spacer(minLength: 0)
       }
@@ -140,15 +141,15 @@
       case .idle:
         EmptyView()
       case .scanning:
-        Text("Scanning displays offline for QR codes…")
+        Text(L10n.string("Scanning displays offline for QR codes…"))
           .font(.caption)
           .foregroundStyle(.secondary)
       case .permissionDenied:
-        Text("Screen Recording permission is required to scan QR codes on screen.")
+        Text(L10n.string("Screen Recording permission is required to scan QR codes on screen."))
           .font(.caption)
           .foregroundStyle(.orange)
       case .noCodeFound:
-        Text("No QR codes found on screen.")
+        Text(L10n.string("No QR codes found on screen."))
           .font(.caption)
           .foregroundStyle(.secondary)
       case .failed(let message):
@@ -167,25 +168,25 @@
                   .lineLimit(2)
                   .textSelection(.enabled)
                 if let safeURL = result.safeURL, safeURL.isNonASCIIHost {
-                  Text("IDN host: \(safeURL.asciiHost)")
+                  Text(L10n.format("IDN host: %@", safeURL.asciiHost))
                     .font(.caption2)
                     .foregroundStyle(.orange)
                 }
                 if result.wasTruncated {
-                  Text("Payload truncated for display safety.")
+                  Text(L10n.string("Payload truncated for display safety."))
                     .font(.caption2)
                     .foregroundStyle(.orange)
                 }
               }
               Spacer(minLength: 4)
-              Button("Copy") {
+              Button(L10n.string("Copy")) {
                 model.copyQRPayload(result)
               }
               .buttonStyle(.notch)
               .controlSize(.small)
 
               if result.safeURL != nil && !result.wasTruncated {
-                Button("Open") {
+                Button(L10n.string("Open")) {
                   model.openQRURL(result)
                 }
                 .buttonStyle(.notchProminent)
@@ -204,20 +205,22 @@
 
     var body: some View {
       Form {
-        Picker("Default Format", selection: $model.selectedFormat) {
+        Picker(L10n.string("Default Format"), selection: $model.selectedFormat) {
           ForEach(ColorFormat.allCases, id: \.self) { format in
             Text(format.displayName).tag(format)
           }
         }
         LabeledContent(
-          "Recent Swatches",
+          L10n.string("Recent Swatches"),
           value: "\(model.recentSwatches.count) / \(ColorValue.maxRecentSwatches)")
-        Button("Clear Recent Swatches", role: .destructive) {
+        Button(L10n.string("Clear Recent Swatches"), role: .destructive) {
           model.clearSwatches()
         }
         .disabled(model.recentSwatches.isEmpty)
         Text(
-          "100% offline. Color picking uses the system eyedropper without Screen Recording permission. Screen Recording is requested only when you click Scan QR on Screen. Scanned URLs are never opened automatically."
+          L10n.string(
+            "100% offline. Color picking uses the system eyedropper without Screen Recording permission. Screen Recording is requested only when you click Scan QR on Screen. Scanned URLs are never opened automatically."
+          )
         )
         .font(.caption)
         .foregroundStyle(.secondary)

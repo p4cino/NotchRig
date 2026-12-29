@@ -13,9 +13,9 @@ import NotchPluginSDK
 public final class FileConverterPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.file-converter"),
-    name: "File Converter",
-    shortName: "Convert",
-    summary: "Offline conversion for images, video, audio, and documents.",
+    name: L10n.string("File Converter"),
+    shortName: L10n.string("Convert"),
+    summary: L10n.string("Offline conversion for images, video, audio, and documents."),
     category: .productivity,
     systemImage: "arrow.triangle.2.circlepath",
     isEnabledByDefault: false,
@@ -38,7 +38,7 @@ public final class FileConverterPlugin: NotchPlugin, FileDropReceiver {
 
   public var fileDropOffer: FileDropOffer {
     FileDropOffer(
-      title: "Convert",
+      title: L10n.string("Convert"),
       systemImage: "arrow.triangle.2.circlepath",
       accepted: .fileExtensions(ConverterFormat.supportedInputExtensions),
       maximumFileCount: ConverterFormat.maximumFileCount

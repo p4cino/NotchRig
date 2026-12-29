@@ -55,7 +55,7 @@ final class QuickCalcModel {
   func submit(_ input: String, copyToPasteboard: Bool = true) -> Result<
     QuickCalcResult, QuickCalcEngine.EngineError
   > {
-    guard !isStopped else { return .failure(.message("Plugin is stopped.")) }
+    guard !isStopped else { return .failure(.message(L10n.string("Plugin is stopped."))) }
     let outcome = evaluate(input)
     if case .success(let result) = outcome {
       record(result, copyToPasteboard: copyToPasteboard)
@@ -70,7 +70,7 @@ final class QuickCalcModel {
     services.presenter.present(
       hideFromScreenCapture: settings.values.hideInputFromScreenCapture,
       evaluate: { [weak self] text in
-        guard let self else { return .failure(.message("Plugin is stopped.")) }
+        guard let self else { return .failure(.message(L10n.string("Plugin is stopped."))) }
         return self.evaluate(text)
       },
       commit: { [weak self] result in
@@ -82,7 +82,7 @@ final class QuickCalcModel {
   func copyText(_ text: String) {
     guard !isStopped, !text.isEmpty else { return }
     services.pasteboard.copy(text)
-    statusMessage = "Copied \(text)."
+    statusMessage = L10n.format("Copied %@.", text)
   }
 
   func copyLastResult() {
@@ -94,7 +94,7 @@ final class QuickCalcModel {
     guard !isStopped else { return }
     history = []
     lastResult = nil
-    statusMessage = "History cleared."
+    statusMessage = L10n.string("History cleared.")
     publishCommands()
   }
 
@@ -102,7 +102,7 @@ final class QuickCalcModel {
   /// without modifying existing valid rates.
   @discardableResult
   func updateCustomRate(_ rawValue: String, for code: CurrencyCode) -> String? {
-    guard !isStopped else { return "Plugin is stopped." }
+    guard !isStopped else { return L10n.string("Plugin is stopped.") }
     guard code != .eur else { return nil }
     let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let value = Double(trimmed) else {
@@ -116,14 +116,14 @@ final class QuickCalcModel {
       return error.userMessage
     }
     settings.values.customRates = next
-    statusMessage = "Updated \(code.rawValue) rate."
+    statusMessage = L10n.format("Updated %@ rate.", code.rawValue)
     return nil
   }
 
   func resetRatesToBundled() {
     guard !isStopped else { return }
     settings.values.customRates = nil
-    statusMessage = "Reset to bundled static reference rates."
+    statusMessage = L10n.string("Reset to bundled static reference rates.")
   }
 
   /// Manually fetches latest EUR-based rates from `api.frankfurter.dev`.
@@ -140,7 +140,7 @@ final class QuickCalcModel {
     generation &+= 1
     let runGeneration = generation
     isRefreshingRates = true
-    statusMessage = "Refreshing rates from api.frankfurter.dev…"
+    statusMessage = L10n.string("Refreshing rates from api.frankfurter.dev…")
 
     let session = FrankfurterRateSession(client: services.httpClient)
     refreshTask = context.run { [weak self] in
@@ -150,7 +150,7 @@ final class QuickCalcModel {
         self.isRefreshingRates = false
         self.refreshTask = nil
         self.settings.values.customRates = fetched
-        self.statusMessage = "Rates updated (\(fetched.dateLabel))."
+        self.statusMessage = L10n.format("Rates updated (%@).", fetched.dateLabel)
       } catch is CancellationError {
         guard let self, !self.isStopped, self.generation == runGeneration else { return }
         self.isRefreshingRates = false
@@ -197,7 +197,7 @@ final class QuickCalcModel {
     }
     if copyToPasteboard {
       services.pasteboard.copy(result.copyText)
-      statusMessage = "Copied \(result.copyText)."
+      statusMessage = L10n.format("Copied %@.", result.copyText)
     } else {
       statusMessage = nil
     }
@@ -208,7 +208,7 @@ final class QuickCalcModel {
     var commands: [PluginCommand] = [
       PluginCommand(
         key: CommandKey.openCalculator,
-        title: "Quick Calc…",
+        title: L10n.string("Quick Calc…"),
         keywords: ["math", "calculator", "unit", "currency", "convert"],
         systemImage: "function"
       ) { [weak self] in
@@ -220,7 +220,7 @@ final class QuickCalcModel {
       commands.append(
         PluginCommand(
           key: CommandKey.copyResult,
-          title: "Copy Last Result (\(lastResult.copyText))",
+          title: L10n.format("Copy Last Result (%@)", lastResult.copyText),
           systemImage: "doc.on.doc"
         ) { [weak self] in
           self?.copyLastResult()
@@ -232,7 +232,7 @@ final class QuickCalcModel {
       commands.append(
         PluginCommand(
           key: CommandKey.clearHistory,
-          title: "Clear Calc History",
+          title: L10n.string("Clear Calc History"),
           systemImage: "trash"
         ) { [weak self] in
           self?.clearHistory()
@@ -244,7 +244,7 @@ final class QuickCalcModel {
       commands.append(
         PluginCommand(
           key: CommandKey.refreshRates,
-          title: "Refresh Currency Rates",
+          title: L10n.string("Refresh Currency Rates"),
           keywords: ["currency", "exchange", "rates", "frankfurter"],
           systemImage: "arrow.clockwise"
         ) { [weak self] in
