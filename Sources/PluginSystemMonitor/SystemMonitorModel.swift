@@ -14,6 +14,8 @@ final class SystemMonitorModel {
   static let preferencesKey = "preferences"
   static let activityKey = "overload"
   static let dismissCommandKey = "dismiss-overload"
+  static let thermalActivityKey = "thermal-pressure"
+  static let dismissThermalCommandKey = "dismiss-thermal"
   /// Points kept per sparkline: one minute at the foreground rate.
   static let historyCapacity = 60
 
@@ -28,6 +30,8 @@ final class SystemMonitorModel {
   private(set) var networkHistory = RingBuffer<Double>(capacity: historyCapacity)
   /// The metrics that are overloaded right now, with the percentage they were raised at.
   private(set) var overloads: [MonitorMetric: Int] = [:]
+  /// Latest qualitative thermal pressure reported by the OS (event-driven, zero polling).
+  private(set) var thermalState: ThermalState
 
   var preferences: MonitorPreferences {
     didSet {
@@ -40,6 +44,7 @@ final class SystemMonitorModel {
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let provider: any SystemMetricsProvider
   @ObservationIgnored private let clock: MonitorClock
+  @ObservationIgnored private let thermalMonitor: any ThermalStateMonitoring
   @ObservationIgnored private var isStopped = false
   @ObservationIgnored private var visibleViews: Set<UUID> = []
   @ObservationIgnored private var deriver = SampleDeriver()
@@ -47,20 +52,35 @@ final class SystemMonitorModel {
   @ObservationIgnored private var dismissed: Set<MonitorMetric> = []
   /// What the Live Activity currently shows; empty while none is published.
   @ObservationIgnored private var publishedMetrics: [MonitorMetric] = []
+  @ObservationIgnored private var isThermalDismissed = false
+  @ObservationIgnored private var publishedThermalState: ThermalState?
+  @ObservationIgnored private var publishedCommandKeys: Set<String> = []
   @ObservationIgnored private var plan: SamplingPlan?
   @ObservationIgnored private var task: Task<Void, Never>?
   /// Bumped whenever the loop is replaced or stopped, so a stale loop can recognise itself.
   @ObservationIgnored private var generation = 0
 
-  init(context: PluginContext, provider: any SystemMetricsProvider, clock: MonitorClock) {
+  init(
+    context: PluginContext,
+    provider: any SystemMetricsProvider,
+    clock: MonitorClock,
+    thermalMonitor: any ThermalStateMonitoring = StaticThermalStateMonitor()
+  ) {
     self.context = context
     self.provider = provider
     self.clock = clock
+    self.thermalMonitor = thermalMonitor
     preferences = context.preference(forKey: Self.preferencesKey) ?? MonitorPreferences()
+    thermalState = thermalMonitor.currentState
   }
 
   /// Arms the sampling the preferences ask for. Does no I/O unless an alert rule is enabled.
   func begin() {
+    thermalState = thermalMonitor.currentState
+    thermalMonitor.start { [weak self] state in
+      self?.handleThermalStateChange(state)
+    }
+    reconcileThermalActivity()
     reconcilePlan()
   }
 
@@ -86,6 +106,13 @@ final class SystemMonitorModel {
     publishActivity()
   }
 
+  /// Hides the thermal pressure alert until pressure drops below serious or escalates to critical.
+  func dismissThermalAlert() {
+    guard !isStopped, thermalState.isElevated else { return }
+    isThermalDismissed = true
+    reconcileThermalActivity()
+  }
+
   func stop() {
     guard !isStopped else { return }
     isStopped = true
@@ -94,8 +121,13 @@ final class SystemMonitorModel {
     task = nil
     plan = nil
     visibleViews.removeAll()
+    thermalMonitor.stop()
     publishedMetrics = []
+    publishedThermalState = nil
+    isThermalDismissed = false
+    publishedCommandKeys = []
     context.endActivity(key: Self.activityKey)
+    context.endActivity(key: Self.thermalActivityKey)
     context.setCommands([])
   }
 
@@ -193,6 +225,15 @@ final class SystemMonitorModel {
     }
   }
 
+  private func handleThermalStateChange(_ newState: ThermalState) {
+    guard !isStopped, newState != thermalState else { return }
+    thermalState = newState
+    if !newState.isElevated || newState == .critical {
+      isThermalDismissed = false
+    }
+    reconcileThermalActivity()
+  }
+
   private func applyPreferences() {
     var changed = false
     for metric in MonitorMetric.alertable where !preferences.rule(for: metric).isEnabled {
@@ -203,6 +244,10 @@ final class SystemMonitorModel {
     if changed {
       publishActivity()
     }
+    if !preferences.thermalAlertEnabled {
+      isThermalDismissed = false
+    }
+    reconcileThermalActivity()
     reconcilePlan()
   }
 
@@ -216,25 +261,14 @@ final class SystemMonitorModel {
       }
   }
 
-  /// Publishes only when the set of shown metrics changed, never once per sample.
-  private func publishActivity() {
-    guard !isStopped else { return }
-    let shown = shownMetrics
-    guard shown != publishedMetrics else { return }
-    let hadCommand = !publishedMetrics.isEmpty
-    publishedMetrics = shown
-
-    guard let worst = shown.first else {
-      context.endActivity(key: Self.activityKey)
-      if hadCommand { context.setCommands([]) }
-      return
-    }
-    let text =
-      shown.count > 1
-      ? "\(worst.shortTitle) +\(shown.count - 1)"
-      : "\(worst.shortTitle) \(overloads[worst] ?? 0)%"
-    if !hadCommand {
-      context.setCommands([
+  /// Keeps dismiss commands in sync for both overload and thermal activities without either
+  /// clobbering the other.
+  private func syncCommands() {
+    var commands: [PluginCommand] = []
+    var keys: Set<String> = []
+    if !publishedMetrics.isEmpty {
+      keys.insert(Self.dismissCommandKey)
+      commands.append(
         PluginCommand(
           key: Self.dismissCommandKey,
           title: "Dismiss System Overload Alert",
@@ -242,9 +276,41 @@ final class SystemMonitorModel {
           systemImage: "xmark.circle"
         ) { [weak self] in
           self?.dismissOverload()
-        }
-      ])
+        })
     }
+    if publishedThermalState != nil {
+      keys.insert(Self.dismissThermalCommandKey)
+      commands.append(
+        PluginCommand(
+          key: Self.dismissThermalCommandKey,
+          title: "Dismiss Thermal Pressure Alert",
+          keywords: ["thermal", "heat", "temperature", "pressure", "alert", "monitor"],
+          systemImage: "xmark.circle"
+        ) { [weak self] in
+          self?.dismissThermalAlert()
+        })
+    }
+    guard keys != publishedCommandKeys else { return }
+    publishedCommandKeys = keys
+    context.setCommands(commands)
+  }
+
+  /// Publishes only when the set of shown metrics changed, never once per sample.
+  private func publishActivity() {
+    guard !isStopped else { return }
+    let shown = shownMetrics
+    guard shown != publishedMetrics else { return }
+    publishedMetrics = shown
+    syncCommands()
+
+    guard let worst = shown.first else {
+      context.endActivity(key: Self.activityKey)
+      return
+    }
+    let text =
+      shown.count > 1
+      ? "\(worst.shortTitle) +\(shown.count - 1)"
+      : "\(worst.shortTitle) \(overloads[worst] ?? 0)%"
     context.publish(
       LiveActivity(
         key: Self.activityKey,
@@ -254,6 +320,29 @@ final class SystemMonitorModel {
         priority: .standard,
         action: LiveActivity.Action(title: "Dismiss", commandKey: Self.dismissCommandKey)
       ))
+  }
+
+  private func reconcileThermalActivity() {
+    let target: ThermalState? =
+      (!isStopped && preferences.thermalAlertEnabled && thermalState.isElevated
+        && !isThermalDismissed) ? thermalState : nil
+    guard target != publishedThermalState else { return }
+    publishedThermalState = target
+    syncCommands()
+
+    if let state = target {
+      context.publish(
+        LiveActivity(
+          key: Self.thermalActivityKey,
+          title: "Thermal Pressure",
+          systemImage: state.systemImage,
+          content: .text("Thermal: \(state.label)"),
+          priority: state == .critical ? .timeSensitive : .standard,
+          action: LiveActivity.Action(title: "Dismiss", commandKey: Self.dismissThermalCommandKey)
+        ))
+    } else {
+      context.endActivity(key: Self.thermalActivityKey)
+    }
   }
 
   private func savePreferences() {
