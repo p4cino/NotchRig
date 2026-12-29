@@ -29,7 +29,7 @@
 
 **Status (29 Dec 2026):** All of Waves 0, 0.5, 1, 2, 3, 4, 5, 6 and 7 are merged (`#48`–`#94`), as
 are the P1 batch (`#102`–`#110`), the P2 batch (`#112`–`#126`), deterministic test hardening
-(`#128`), UX & search polish (`#129`–`#133`), and Wave 1 (`#134`–`#136`), with 48 built-in plugins
+(`#128`), UX & search polish (`#129`–`#133`), Wave 1 (`#134`–`#136`), and Wave 2 (`#138`–`#145`), with 48 built-in plugins
 plus isolated out-of-process `.notchplugin` support on `NotchPluginSDK 1.1.0` (compatible with
 `1.0.0` bundles). Nothing from the P2 batch or Wave 1
 has met a real account, device, microphone, screen capture, live Music.app/YouTube Music queue,
@@ -96,6 +96,21 @@ before treating a leftover in `BACKLOG.md` as open.
 | `#134` | `PLG-SYS-02` Apple Silicon thermals & fans spike | Docs RFC | ✅ [`spikes/apple-silicon-thermals-fans.md`](spikes/apple-silicon-thermals-fans.md): **NO-GO** for undocumented die temps / fan RPM; **Scoped GO** for `ProcessInfo.thermalState`; live `Mac17,8` probe recorded |
 | `#135` | `PLG-MEDIA-09` (`#70`) compact music visualizer | `NotchPluginSDK`, `NotchCore`, `PluginAudioWaveform` | ✅ 🟡 `NotchPluginSDK 1.1.0`, lock-free `AudioLevelSink`, `CALayer` `CompactVisualizerView`, `CompactVisualizerMode` default `.off` (`priority: .ambient`, `relevantContexts: []`) |
 | `#136` | `PLG-MEDIA-08` (`#69`) Playing Next & click-to-skip | `PluginMediaCore`, `PluginAppleMusic`, `PluginYouTubeMusic` | ✅ 🟡 Closes `#69`. Apple Music (honest empty on shuffle, `apple-music-db:<int>`, cap `50`) and YouTube Music (single-call DOM queue, fallback clears); Spotify stays read-only |
+
+---
+
+## Wave 2 (PRs `#138`–`#145`)
+
+| PR | Commit | Item | Modules | Notes |
+| --- | --- | --- | --- | --- |
+| `#138` | `b5c70c8` | `PLG-SYS-02` Scoped GO thermal state | `PluginSystemMonitor` | ✅ Event-driven `ProcessInfo.processInfo.thermalState` (`0%` idle polling, `thermalAlertEnabled` default `false`, `SamplingPolicy` untouched, `syncCommands()`, compact thermal footer with honest `"no °C or fan RPM"` disclosure) |
+| `#139` | `210ff6c` | Track artwork thumbnail | `NotchPluginSDK`, `NotchCore`, `PluginMediaCore` | ✅ `LiveActivity.thumbnailData`, `LiveActivityIcon` `16 × 16 pt` off-main-actor decoder + LRU cache, `MediaCoordinator.loadActiveArtworkIfNeeded()` with zero retry-loop / zero Automation prompts |
+| `#140` | `2ed6aec` | Tab-bar frame-0 scroll-edge fade | `NotchCore` | ✅ `ScrollOverflow.estimatedTabBar`, removed `.animation(..., value: overflow)`, `ScrollViewReader` active-tab snap on open |
+| `#141` | `7dd948f` | Collapsible *Settings › Plugins* | `NotchCore` | ✅ `PluginSettingsExpansionState`, collapsible category `Section` cards, single-level per-plugin `DisclosureGroup`, *Expand All / Collapse All*, `"No matching plugins."`, EN/PL strings |
+| `#142` | `1ba2dae` | Shared OAuth PKCE & SHA-256 | `OAuthLoopback`, `PluginCloudUpload`, `PluginSpotify` | ✅ Shared `OAuthPKCE`, FIPS 180-4 `OAuthSHA256`, and `OAuthEncoding` in `Sources/OAuthLoopback/OAuthPKCE.swift` |
+| `#143` | `45df4fa` | `SDK-03` serverless Git community catalog | `NotchCore`, `Catalog/plugins.json`, `docs/COMMUNITY_CATALOG.md` | ✅ 🟡 `ExternalPluginCatalogLoader`, manual-only `ExternalPluginCatalogStore` + `URLSessionExternalPluginCatalogFetcher`, collapsed-by-default *Community Catalog* inside *Settings › Plugins › External Plugins* (live GitHub HTTPS fetch unverified) |
+| `#144` | `df933c8` | Spoken focus timer duration | `PluginVoiceCapture`, `VoiceCaptureWiring`, `PluginTimers` | ✅ PL + EN, clamps `1...180`, never mutates saved `focusMinutes` |
+| `#145` | `0a8660c` | Shared `ProcessSpawn` module | `ProcessSpawn` + 5 runners | ✅ `Sources/ProcessSpawn/ProcessGroupSpawn.swift` migrated across `ExternalPluginProcessRunner`, `FFmpegRunner`, `MacTerminalProcessRunner`, `ProcessShortcutsRunner`, `WhisperProcessRunner` |
 
 ---
 
@@ -260,14 +275,14 @@ description. The decisions that nobody has taken yet:
 
 | Decision | State |
 | --- | --- |
-| Shared process-runner module | Five hand-rolled `posix_spawn` + `waitid(WNOWAIT)` runners next to `DevHubCore`'s `ProcessRunner`. Hardening 1 (`#125`) fixed each copy instead. Open |
-| Shared Core Audio Process Tap module | Waveform, Per-App Audio and the Equalizer each carry a backend; none has run a real tap. Wait for the hardware checklist |
-| One shared call detector | Breaks, the Equalizer and Meeting Status each infer a call differently (§28.3 of `ARCHITECTURE.md`). A behaviour change for the first two, so it needs hardware checks first |
+| Shared process-runner module | ✅ Resolved (`#145`, `0a8660c`): `Sources/ProcessSpawn/ProcessGroupSpawn.swift` migrated across all 5 `posix_spawn` runners |
+| Shared Core Audio Process Tap module | Deferred pending hardware verification (Waveform, Per-App Audio and the Equalizer each carry a backend; none has run a real tap) |
+| One shared call detector | Deferred pending hardware verification (Breaks, the Equalizer and Meeting Status each infer a call differently; §28.3 of `ARCHITECTURE.md`) |
 | Spotify portless loopback redirect | Spotify's documents disagree on whether `http://127.0.0.1/callback` without a port is accepted. If the dashboard refuses it, sign-in cannot succeed until a fixed-port setting exists |
 | Google Desktop client secret | Google's token endpoint may still demand the secret with PKCE; the optional field exists, unconfirmed |
 | Dropbox `sharing.read` | Needed only by the rare `list_shared_links` fallback; today that case ends in `forbidden` |
-| PKCE convergence | Spotify (CryptoKit, `SecRandomCopyBytes`) and Cloud Upload (pure Swift) differ; only the redirect listener is shared |
-| Voice timer duration | The timer command starts the configured focus length, not the spoken one; needs a parameterised command |
+| PKCE convergence | ✅ Resolved (`#142`, `1ba2dae`): shared `OAuthPKCE`, FIPS 180-4 `OAuthSHA256`, and `OAuthEncoding` in `Sources/OAuthLoopback/OAuthPKCE.swift` used by `PluginCloudUpload` and `PluginSpotify` |
+| Voice timer duration | ✅ Resolved (`#144`, `df933c8`): `PluginVoiceCapture` → `VoiceCaptureWiring` → `PluginTimers` (PL + EN, clamps `1...180`, never mutates saved `focusMinutes`) |
 
 Open GitHub issues remaining: `#66` (`CORE-12` camera island spike, waiting for hardware) and `#71`
 (`PLG-COM-08` iPhone/Android companion spike). `#69` was closed by PR `#136`.

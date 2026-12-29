@@ -378,6 +378,7 @@ leave (your voice, your text, your files) with what actually happens:
 | Meeting Status, Disks, Breaks | Nothing. They have no network code. Meeting Status only reads whether a microphone or camera is in use (never any audio, video or content) and keeps minutes in memory unless you opt in to saving daily totals. Disks reads names, sizes and file system types of mounted volumes. Breaks keeps its schedule in memory | nobody |
 | Teleprompter | Nothing. The script is a local file. Whether a screen-sharing app can see it is a separate question; see the Teleprompter bullet above | nobody |
 | Local API / `notchctl` | Local-only same-UID `AF_UNIX` socket (`0700` dir, `0600` socket). Zero network traffic | nobody (local machine only) |
+| Community Catalog | Opt-in manual fetch of `Catalog/plugins.json` only when you click *Refresh Catalog* inside *Settings › Plugins › External Plugins › Community Catalog*. Never auto-fetches or auto-trusts | `raw.githubusercontent.com` |
 
 Tokens and keys are kept in the Keychain, and a plugin that needs one makes no request until you
 save it or sign in. Things you start yourself can use the network without Notch Hub's help: a Shortcut you run,
@@ -575,7 +576,8 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginSystemHUD`, `Sources/PluginKeepAwake`, `Sources/PluginBattery` | System plugins |
 | `Sources/PluginBluetoothBattery`, `Sources/PluginSystemMonitor`, `Sources/PluginHardwareAlerts` | Accessories, load and hardware warnings |
 | `Sources/PluginKeychain` | Keychain access that every plugin may use; Cloud Upload, Spotify and Slack keep their tokens there |
-| `Sources/OAuthLoopback` | The `127.0.0.1` redirect listener that OAuth sign-ins share (Spotify, Cloud Upload); not a plugin |
+| `Sources/OAuthLoopback` | The `127.0.0.1` redirect listener and shared `OAuthPKCE` / FIPS 180-4 `OAuthSHA256` / `OAuthEncoding` (`OAuthPKCE.swift`) that OAuth sign-ins share (Spotify, Cloud Upload); not a plugin |
+| `Sources/ProcessSpawn` | Shared `ProcessGroupSpawn.swift` helper used by all five `posix_spawn` process-group runners; not a plugin |
 | `Sources/VoiceCaptureWiring` | Not a plugin: the Voice Capture dispatcher and the route table from a spoken command to the command key of Timers, Bookmarks and Keep Awake, plus the hand-off of a note to the AI agents, all testable |
 | `Sources/DevHubCore` | Contracts, process runner and Keychain access shared by the Dev Hub plugins |
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
