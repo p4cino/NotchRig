@@ -294,11 +294,15 @@
         )
       )
 
+      // `AVAudioEngine` is not `Sendable` in every SDK, so the notification is matched by identity.
+      let engineID = ObjectIdentifier(engine)
       let observerTask = Task { @MainActor in
-        for await _ in NotificationCenter.default.notifications(
-          named: .AVAudioEngineConfigurationChange, object: engine)
+        for await note in NotificationCenter.default.notifications(
+          named: .AVAudioEngineConfigurationChange)
         {
           guard !Task.isCancelled else { return }
+          guard let source = note.object as? AVAudioEngine, ObjectIdentifier(source) == engineID
+          else { continue }
           capture.finish(cancelled: false)
           return
         }
@@ -339,7 +343,10 @@
         guard let outBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: outFrames)
         else { return }
 
-        var consumed = false
+        // The input block runs synchronously inside `convert`; some SDKs mark it `@Sendable`, which
+        // cannot see that, so the one-shot state and the buffer are exempted from the capture check.
+        nonisolated(unsafe) var consumed = false
+        nonisolated(unsafe) let input = buffer
         var conversionError: NSError?
         converter.convert(to: outBuffer, error: &conversionError) { _, outStatus in
           if consumed {
@@ -348,7 +355,7 @@
           }
           consumed = true
           outStatus.pointee = .haveData
-          return buffer
+          return input
         }
         guard conversionError == nil, outBuffer.frameLength > 0,
           let int16Data = outBuffer.int16ChannelData

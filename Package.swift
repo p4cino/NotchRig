@@ -172,6 +172,144 @@ let pluginTargets: [Target] = pluginNames.map { name in
     swiftSettings: swiftSettings)
 }
 
+let coreTargets: [Target] = [
+  .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
+  .target(name: "NotchSHA256", swiftSettings: swiftSettings),
+  .target(name: "CallActivityCore", swiftSettings: swiftSettings),
+  .target(name: "CoreAudioTapCore", swiftSettings: swiftSettings),
+  .target(name: "MacInputPanelCore", swiftSettings: swiftSettings),
+  .target(name: "NotchHTTP", swiftSettings: swiftSettings),
+  .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
+  .target(
+    name: "NotchCore",
+    dependencies: [
+      "MacInputPanelCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256", "ProcessSpawn",
+    ],
+    exclude: localizedExcludes,
+    resources: localizedResources, swiftSettings: swiftSettings),
+  .target(name: "PluginKeychain", swiftSettings: swiftSettings),
+  .target(
+    name: "OAuthLoopback", dependencies: ["NotchSHA256"], swiftSettings: swiftSettings),
+  .target(
+    name: "PluginMediaCore", dependencies: ["NotchHTTP", "NotchPluginSDK"],
+    exclude: localizedExcludes,
+    resources: localizedResources,
+    swiftSettings: swiftSettings),
+  .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
+  // Voice Capture may not import the plugins it drives, so this module holds the wiring that
+  // needs them (the dispatcher, its command-key routes and the AI Agents handoff). It exists so
+  // that tests can import that wiring: the app target is not importable.
+  .target(
+    name: "VoiceCaptureWiring",
+    dependencies: [
+      "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginBookmarks", "PluginKeepAwake",
+      "PluginTasksPlanner", "PluginTimers", "PluginVoiceCapture",
+    ],
+    swiftSettings: swiftSettings),
+]
+
+let toolTargets: [Target] = [
+  .executableTarget(
+    name: "NotchCTL",
+    dependencies: ["PluginLocalAPI"],
+    swiftSettings: swiftSettings
+  ),
+  .target(
+    name: "NotchTestSupport",
+    dependencies: ["NotchCore", "NotchPluginSDK"],
+    path: "Tests/NotchTestSupport",
+    swiftSettings: swiftSettings
+  ),
+  .target(
+    name: "DevHubTestSupport",
+    dependencies: ["DevHubCore", "NotchTestSupport"],
+    path: "Tests/DevHubTestSupport",
+    swiftSettings: swiftSettings
+  ),
+]
+
+// Each dependency list is its own statement: one `Package(...)` literal holding all of them made
+// the Swift 6.2 manifest type-checker give up ("unable to type-check this expression in
+// reasonable time").
+let notchCoreTestDependencies: [Target.Dependency] = [
+  "DevHubCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
+  "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
+]
+
+let mediaTestBase: [Target.Dependency] = [
+  "CoreAudioTapCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
+  "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore",
+  "ProcessSpawn",
+]
+let mediaTestDependencies: [Target.Dependency] = mediaTestBase + mediaPlugins
+
+let devTestBase: [Target.Dependency] = [
+  "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore", "NotchHTTP",
+  "NotchPluginSDK", "NotchTestSupport", "PluginKeychain", "ProcessSpawn",
+]
+let devTestDependencies: [Target.Dependency] = devTestBase + devPlugins
+
+let systemTestBase: [Target.Dependency] = [
+  "CallActivityCore", "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore",
+  "NotchHTTP", "NotchPluginSDK", "NotchTestSupport", "PluginKeychain",
+]
+let systemTestDependencies: [Target.Dependency] = systemTestBase + systemPlugins
+
+let utilityTestBase: [Target.Dependency] = [
+  "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
+  "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
+]
+let utilityTestDependencies: [Target.Dependency] = utilityTestBase + utilityPlugins
+
+let integrationTestBase: [Target.Dependency] = [
+  "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "DevHubTestSupport",
+  "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
+  "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn",
+  "VoiceCaptureWiring",
+]
+let integrationTestDependencies: [Target.Dependency] = integrationTestBase + plugins
+
+let testTargets: [Target] = [
+  .testTarget(
+    name: "NotchCoreTests",
+    dependencies: notchCoreTestDependencies,
+    path: "Tests/NotchCoreTests",
+    swiftSettings: swiftSettings
+  ),
+  .testTarget(
+    name: "MediaPluginTests",
+    dependencies: mediaTestDependencies,
+    path: "Tests/MediaPluginTests",
+    swiftSettings: swiftSettings
+  ),
+  .testTarget(
+    name: "DevPluginTests",
+    dependencies: devTestDependencies,
+    path: "Tests/DevPluginTests",
+    swiftSettings: swiftSettings
+  ),
+  .testTarget(
+    name: "SystemPluginTests",
+    dependencies: systemTestDependencies,
+    path: "Tests/SystemPluginTests",
+    swiftSettings: swiftSettings
+  ),
+  .testTarget(
+    name: "UtilityPluginTests",
+    dependencies: utilityTestDependencies,
+    path: "Tests/UtilityPluginTests",
+    swiftSettings: swiftSettings
+  ),
+  .testTarget(
+    name: "NotchIntegrationTests",
+    dependencies: integrationTestDependencies,
+    path: "Tests/NotchIntegrationTests",
+    swiftSettings: swiftSettings
+  ),
+]
+
+let allTargets: [Target] = coreTargets + pluginTargets + toolTargets + testTargets
+
 let package = Package(
   name: "NotchRig",
   defaultLocalization: "en",
@@ -180,116 +318,7 @@ let package = Package(
     .library(name: "NotchPluginSDK", targets: ["NotchPluginSDK"]),
     .executable(name: "notchctl", targets: ["NotchCTL"]),
   ],
-  targets: [
-    .target(name: "NotchPluginSDK", swiftSettings: swiftSettings),
-    .target(name: "NotchSHA256", swiftSettings: swiftSettings),
-    .target(name: "CallActivityCore", swiftSettings: swiftSettings),
-    .target(name: "CoreAudioTapCore", swiftSettings: swiftSettings),
-    .target(name: "MacInputPanelCore", swiftSettings: swiftSettings),
-    .target(name: "NotchHTTP", swiftSettings: swiftSettings),
-    .target(name: "ProcessSpawn", swiftSettings: swiftSettings),
-    .target(
-      name: "NotchCore",
-      dependencies: [
-        "MacInputPanelCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256", "ProcessSpawn",
-      ],
-      exclude: localizedExcludes,
-      resources: localizedResources, swiftSettings: swiftSettings),
-    .target(name: "PluginKeychain", swiftSettings: swiftSettings),
-    .target(
-      name: "OAuthLoopback", dependencies: ["NotchSHA256"], swiftSettings: swiftSettings),
-    .target(
-      name: "PluginMediaCore", dependencies: ["NotchHTTP", "NotchPluginSDK"],
-      exclude: localizedExcludes,
-      resources: localizedResources,
-      swiftSettings: swiftSettings),
-    .target(name: "DevHubCore", dependencies: ["PluginKeychain"], swiftSettings: swiftSettings),
-    // Voice Capture may not import the plugins it drives, so this module holds the wiring that
-    // needs them (the dispatcher, its command-key routes and the AI Agents handoff). It exists so
-    // that tests can import that wiring: the app target is not importable.
-    .target(
-      name: "VoiceCaptureWiring",
-      dependencies: [
-        "DevHubCore", "NotchCore", "NotchPluginSDK", "PluginBookmarks", "PluginKeepAwake",
-        "PluginTasksPlanner", "PluginTimers", "PluginVoiceCapture",
-      ],
-      swiftSettings: swiftSettings),
-  ] + pluginTargets + [
-    .executableTarget(
-      name: "NotchCTL",
-      dependencies: ["PluginLocalAPI"],
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "NotchTestSupport",
-      dependencies: ["NotchCore", "NotchPluginSDK"],
-      path: "Tests/NotchTestSupport",
-      swiftSettings: swiftSettings
-    ),
-    .target(
-      name: "DevHubTestSupport",
-      dependencies: ["DevHubCore", "NotchTestSupport"],
-      path: "Tests/DevHubTestSupport",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "NotchCoreTests",
-      dependencies: [
-        "DevHubCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
-        "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
-      ],
-      path: "Tests/NotchCoreTests",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "MediaPluginTests",
-      dependencies: [
-        "CoreAudioTapCore", "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK",
-        "NotchSHA256", "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore",
-        "ProcessSpawn",
-      ] + mediaPlugins,
-      path: "Tests/MediaPluginTests",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "DevPluginTests",
-      dependencies: [
-        "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore", "NotchHTTP",
-        "NotchPluginSDK", "NotchTestSupport", "PluginKeychain", "ProcessSpawn",
-      ] + devPlugins,
-      path: "Tests/DevPluginTests",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "SystemPluginTests",
-      dependencies: [
-        "CallActivityCore", "DevHubCore", "DevHubTestSupport", "MacInputPanelCore", "NotchCore",
-        "NotchHTTP", "NotchPluginSDK", "NotchTestSupport", "PluginKeychain",
-      ] + systemPlugins,
-      path: "Tests/SystemPluginTests",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "UtilityPluginTests",
-      dependencies: [
-        "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
-        "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "ProcessSpawn",
-      ] + utilityPlugins,
-      path: "Tests/UtilityPluginTests",
-      swiftSettings: swiftSettings
-    ),
-    .testTarget(
-      name: "NotchIntegrationTests",
-      dependencies: [
-        "CallActivityCore", "CoreAudioTapCore", "DevHubCore", "DevHubTestSupport",
-        "MacInputPanelCore", "NotchCore", "NotchHTTP", "NotchPluginSDK", "NotchSHA256",
-        "NotchTestSupport", "OAuthLoopback", "PluginKeychain", "PluginMediaCore", "ProcessSpawn",
-        "VoiceCaptureWiring",
-      ] + plugins,
-      path: "Tests/NotchIntegrationTests",
-      swiftSettings: swiftSettings
-    ),
-  ]
+  targets: allTargets
 )
 
 // The app target is AppKit/SwiftUI only; leaving it out elsewhere keeps `swift build` and

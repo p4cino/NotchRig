@@ -194,11 +194,15 @@
         block: Self.makeAppendTap(request: request)
       )
 
+      // `AVAudioEngine` is not `Sendable` in every SDK, so the notification is matched by identity.
+      let engineID = ObjectIdentifier(engine)
       let observerTask = Task { @MainActor in
-        for await _ in NotificationCenter.default.notifications(
-          named: .AVAudioEngineConfigurationChange, object: engine)
+        for await note in NotificationCenter.default.notifications(
+          named: .AVAudioEngineConfigurationChange)
         {
           guard !Task.isCancelled else { return }
+          guard let source = note.object as? AVAudioEngine, ObjectIdentifier(source) == engineID
+          else { continue }
           session.finishRecording()
           return
         }
