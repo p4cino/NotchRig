@@ -253,6 +253,9 @@ struct FileConverterModelTests {
 
     hub.plugins.setEnabled(false, for: id)
     await settle()
+    // The directory is removed by work that runs off the main actor, so a few yields are not
+    // enough on a slow runner.
+    try await waitUntil { !FileManager.default.fileExists(atPath: sessionDir.path) }
 
     #expect(mediaEngine.cancelAllCount >= 1)
     #expect(!FileManager.default.fileExists(atPath: sessionDir.path))
