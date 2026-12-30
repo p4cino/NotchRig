@@ -82,7 +82,7 @@ private func ssd(_ entryID: UInt64, speed: USBSpeed, name: String = "Portable SS
 struct HardwareAlertsLifecycleTests {
   @Test func manifestIsPromptFreeAndOnByDefault() {
     let manifest = HardwareAlertsPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.hardware-alerts"))
+    #expect(manifest.id == PluginID("dev.notchrig.hardware-alerts"))
     #expect(manifest.permissions.isEmpty)
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .system)
@@ -781,13 +781,13 @@ struct HardwareAlertsPreferenceChangeTests {
     harness.start()
     #expect(try harness.model.preferences == preferences)
     #expect(
-      harness.store.storage.keys.contains("plugin.dev.notchhub.hardware-alerts.preferences"))
+      harness.store.storage.keys.contains("plugin.dev.notchrig.hardware-alerts.preferences"))
   }
 
   @Test func aCorruptStoredValueFallsBackToDefaults() async throws {
     let harness = try ModelHarness()
     harness.store.setData(
-      Data("{not json".utf8), forKey: "plugin.dev.notchhub.hardware-alerts.preferences")
+      Data("{not json".utf8), forKey: "plugin.dev.notchrig.hardware-alerts.preferences")
     harness.start()
     #expect(try harness.model.preferences == HardwareAlertsPreferences())
   }
@@ -797,13 +797,13 @@ struct HardwareAlertsPreferenceChangeTests {
 struct HardwareAlertsHostIntegrationTests {
   @Test func theHostEnablesAndDisablesThePluginCleanly() async throws {
     let store = InMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let source = FakeHardwareEventSource()
     let clock = ManualAlertClock()
     var preferences = HardwareAlertsPreferences()
     preferences.baselines.learn(key: ModelHarness.ssdKey, name: "Portable SSD", speed: .superSpeed)
     try store.setValue(
-      preferences, forKey: "plugin.dev.notchhub.hardware-alerts.preferences")
+      preferences, forKey: "plugin.dev.notchrig.hardware-alerts.preferences")
 
     try hub.plugins.register(HardwareAlertsPlugin.self) {
       HardwareAlertsPlugin(source: source, clock: clock.alertClock)

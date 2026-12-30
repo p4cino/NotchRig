@@ -14,14 +14,14 @@ import Testing
 @MainActor
 struct ThermalStateTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let provider = FakeMetricsProvider()
   private let time = ManualMonitorClock()
   private let thermal = FakeThermalStateMonitor()
   private let id = SystemMonitorPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   private func start(_ preferences: MonitorPreferences? = nil) async throws -> SystemMonitorModel {

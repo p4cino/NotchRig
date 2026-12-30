@@ -17,12 +17,12 @@ struct PluginCameraMirrorTests {
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
 
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let opened = OpenedURLs()
   private let id = CameraMirrorPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   @discardableResult
@@ -56,7 +56,7 @@ struct PluginCameraMirrorTests {
 
   @Test func manifestIsEnabledByDefaultAndDeclaresOnlyCamera() {
     let manifest = CameraMirrorPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.camera-mirror"))
+    #expect(manifest.id == PluginID("dev.notchrig.camera-mirror"))
     #expect(manifest.shortName == "Mirror")
     #expect(manifest.category == .communication)
     #expect(!manifest.isEnabledByDefault)

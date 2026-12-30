@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import NotchCore
@@ -11,14 +12,31 @@ struct HomebrewCaskManifestTests {
     let manifest = try spec.render()
 
     try HomebrewCaskValidator.validate(manifest)
-    #expect(manifest.contains(#"cask "notch-hub" do"#))
+    #expect(manifest.contains(#"cask "notchrig" do"#))
     #expect(manifest.contains(#"arch arm: "arm64""#))
     #expect(manifest.contains(#"version "1.2.3""#))
     #expect(manifest.contains(#"sha256 "\#(validSHA)""#))
     #expect(manifest.contains("depends_on arch: :arm64"))
     #expect(manifest.contains(#"depends_on macos: ">= :tahoe""#))
-    #expect(manifest.contains(#"app "NotchHub.app""#))
+    #expect(
+      manifest.contains(
+        #"url "https://github.com/p4cino/NotchRig/releases/download/v#{version}/NotchRig-#{version}-#{arch}.dmg""#
+      ))
+    #expect(manifest.contains(#"name "NotchRig""#))
+    #expect(manifest.contains(#"homepage "https://github.com/p4cino/NotchRig""#))
+    #expect(manifest.contains(#"app "NotchRig.app""#))
     #expect(manifest.contains("zap trash: ["))
+    for entry in [
+      "~/Library/Application Support/NotchRig",
+      "~/Library/Application Support/dev.notchrig.NotchRig",
+      "~/Library/Caches/NotchRig",
+      "~/Library/Caches/dev.notchrig.NotchRig",
+      "~/Library/HTTPStorages/dev.notchrig.NotchRig",
+      "~/Library/Preferences/dev.notchrig.NotchRig.plist",
+      "~/Library/Saved Application State/dev.notchrig.NotchRig.savedState",
+    ] {
+      #expect(manifest.contains(#""\#(entry)""#))
+    }
   }
 
   @Test func placeholderChecksumHandling() throws {
@@ -77,7 +95,7 @@ struct HomebrewCaskManifestTests {
     for directive in [
       "depends_on arch: :arm64",
       #"depends_on macos: ">= :tahoe""#,
-      #"app "NotchHub.app""#,
+      #"app "NotchRig.app""#,
       "zap trash: [",
     ] {
       #expect(throws: (any Error).self) {
@@ -88,7 +106,7 @@ struct HomebrewCaskManifestTests {
 
     // Ruby interpolation / injection payloads rejected.
     let interpolated = validManifest.replacingOccurrences(
-      of: #"name "Notch Hub""#,
+      of: #"name "NotchRig""#,
       with: #"name "Notch #{system('id')}""#
     )
     #expect(throws: (any Error).self) {
@@ -99,5 +117,18 @@ struct HomebrewCaskManifestTests {
     #expect(throws: (any Error).self) {
       try HomebrewCaskValidator.validate(backtickPayload)
     }
+  }
+
+  @Test func checkedInCaskMatchesRenderedManifest() throws {
+    let repoRoot = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+    let caskURL = repoRoot.appending(path: "Packaging/Homebrew/Casks/notchrig.rb")
+    let checkedIn = try String(contentsOf: caskURL, encoding: .utf8)
+    let rendered = try HomebrewCaskSpec(version: "0.1.0", sha256: placeholderSHA)
+      .render(allowPlaceholderChecksum: true)
+    #expect(checkedIn == rendered)
   }
 }

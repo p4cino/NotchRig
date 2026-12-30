@@ -34,7 +34,7 @@ protocol SpotifyTokenStore: Sendable {
 
 /// Keeps the tokens as one JSON secret in the Keychain, behind the plugin's Keychain permission.
 struct KeychainSpotifyTokenStore: SpotifyTokenStore {
-  static let item = KeychainItem(service: "dev.notchhub.spotify", account: "oauth-session")
+  static let item = KeychainItem(service: "dev.notchrig.spotify", account: "oauth-session")
 
   private let keychain: any KeychainStore
   private let context: PluginContext

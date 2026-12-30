@@ -76,7 +76,7 @@
 
       let engine = AppleDocumentConversionEngine()
       let srcTXT = root.appending(component: "hello.txt")
-      try Data("Notch Hub offline converter round-trip!".utf8).write(to: srcTXT)
+      try Data("NotchRig offline converter round-trip!".utf8).write(to: srcTXT)
 
       let outPDF = try workspace.allocateOutputURL(for: "hello.txt", target: .pdf)
       try await engine.convert(input: srcTXT, to: .pdf, output: outPDF, workspace: workspace)
@@ -86,7 +86,7 @@
       let outTXT = try workspace.allocateOutputURL(for: "hello.pdf", target: .txt)
       try await engine.convert(input: outPDF, to: .txt, output: outTXT, workspace: workspace)
       let extracted = try String(contentsOf: outTXT, encoding: .utf8)
-      #expect(extracted.contains("Notch Hub offline converter"))
+      #expect(extracted.contains("NotchRig offline converter"))
     }
 
     @Test func rtfToTXTRoundTrip() async throws {

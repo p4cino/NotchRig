@@ -9,13 +9,13 @@ import Testing
 @MainActor
 struct FocusPluginHidingTests {
   private let store: InMemoryStore
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let probeID = ProbePlugin.manifest.id
   private let optInID = OptInPlugin.manifest.id
 
   init() throws {
     store = InMemoryStore()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     hub.host.displays = [.macBook]
     hub.host.pointer = CGPoint(x: 700, y: 500)
     try hub.plugins.register(ProbePlugin.self) { ProbePlugin(probe: Probe()) }

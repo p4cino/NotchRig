@@ -29,7 +29,7 @@ struct ExternalPluginDiscoveryTests {
   @Test("Missing plugins directory returns empty result cleanly")
   func missingDirectory() {
     let missing = FileManager.default.temporaryDirectory
-      .appending(path: "NotchHub-NonExistent-\(UUID().uuidString)", directoryHint: .isDirectory)
+      .appending(path: "NotchRig-NonExistent-\(UUID().uuidString)", directoryHint: .isDirectory)
     let result = ExternalPluginDiscovery.scan(directory: missing)
     #expect(result.plugins.isEmpty)
     #expect(result.errors.isEmpty)
@@ -166,7 +166,7 @@ struct ExternalPluginDiscoveryTests {
     let folder = try TemporaryFolder()
     let pluginsDir = folder.url.appending(path: "plugins", directoryHint: .isDirectory)
     try folder.write(
-      manifestJSON(id: "com.notchhub.timers"),
+      manifestJSON(id: "com.notchrig.timers"),
       to: "plugins/Spoof.notchplugin/manifest.json"
     )
     try folder.write("#!/bin/sh\n", to: "plugins/Spoof.notchplugin/run.sh", isExecutable: true)
@@ -174,11 +174,11 @@ struct ExternalPluginDiscoveryTests {
     let result = ExternalPluginDiscovery.scan(
       directory: pluginsDir,
       currentSDKVersion: NotchPluginSDKVersion(major: 1, minor: 0, patch: 0),
-      reservedIDs: [PluginID("com.notchhub.timers")]
+      reservedIDs: [PluginID("com.notchrig.timers")]
     )
 
     #expect(result.plugins.isEmpty)
     #expect(result.errors.count == 1)
-    #expect(result.errors.first?.kind == .reservedID(PluginID("com.notchhub.timers")))
+    #expect(result.errors.first?.kind == .reservedID(PluginID("com.notchrig.timers")))
   }
 }

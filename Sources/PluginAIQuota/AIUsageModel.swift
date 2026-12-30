@@ -267,7 +267,7 @@ final class AIUsageModel {
     guard phase == .ready || phase == .idle, summary.isEmpty, let report else { return nil }
     let statuses = report.sourceStatus.filter { sourceFilter == nil || $0.key == sourceFilter }
     if statuses.values.contains(.accessDenied) {
-      return L10n.string("Notch Hub cannot read the data folder of an AI tool.")
+      return L10n.string("NotchRig cannot read the data folder of an AI tool.")
     }
     if !statuses.isEmpty, statuses.values.allSatisfy({ $0 == .notInstalled }) {
       return L10n.string("No supported AI tool was found on this Mac.")

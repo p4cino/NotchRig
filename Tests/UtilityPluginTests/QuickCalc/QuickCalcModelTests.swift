@@ -12,7 +12,7 @@ struct QuickCalcModelTests {
   @Test("Disabled plugin is never built, zero network calls at start() and while OFF")
   func zeroNetworkByDefaultAndDisabledGate() async throws {
     var built = 0
-    let disabledHub = NotchHub(store: InMemoryStore())
+    let disabledHub = NotchRig(store: InMemoryStore())
     disabledHub.settings.setEnabled(false, for: QuickCalcPlugin.manifest.id)
     try disabledHub.plugins.register(QuickCalcPlugin.self) {
       QuickCalcPlugin(services: {

@@ -4,7 +4,7 @@ import Foundation
 /// Prepares a new worktree once: copies ignored files such as `.env` and runs the allowlisted
 /// hook.
 struct WorktreeSetup: Sendable {
-  private static let markerName = "notch-hub-setup-done"
+  private static let markerName = "notchrig-setup-done"
 
   let git: GitWorktreeManager
 

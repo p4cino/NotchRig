@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release metadata parsing and validation for Notch Hub."""
+"""Release metadata parsing and validation for NotchRig."""
 
 from __future__ import annotations
 
@@ -12,8 +12,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
+DEFAULT_REPO = "p4cino/NotchRig"
 DEFAULT_FEED_URL = (
-    "https://github.com/p4cino/cmw-ai-apple/releases/download/appcast/appcast.xml"
+    f"https://github.com/{DEFAULT_REPO}/releases/download/appcast/appcast.xml"
 )
 
 _PRERELEASE_PATTERN = r"[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*"
@@ -113,7 +115,7 @@ def parse_release_tag(tag: str) -> ReleaseMetadata:
         prerelease=prerelease,
         channel=channel,
         is_prerelease=is_prerelease,
-        dmg_filename=f"NotchHub-{short_version}-arm64.dmg",
+        dmg_filename=f"NotchRig-{short_version}-arm64.dmg",
     )
 
 
@@ -177,7 +179,7 @@ def _format_github_output(meta: ReleaseMetadata) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Parse and validate Notch Hub release tag metadata."
+        description="Parse and validate NotchRig release tag metadata."
     )
     parser.add_argument("--tag", required=True, help="Release tag or semver string")
     parser.add_argument(

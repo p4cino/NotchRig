@@ -12,7 +12,7 @@
       Toggle(L10n.string("List mounted disk images"), isOn: $model.preferences.includesDiskImages)
       Text(
         L10n.string(
-          "Notch Hub reads only the name, format and free space of a volume, never its contents. "
+          "NotchRig reads only the name, format and free space of a volume, never its contents. "
             + "Eject never forces: a volume that is in use stays mounted and macOS says why."
         )
       )

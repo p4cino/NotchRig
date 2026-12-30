@@ -4,7 +4,7 @@ import NotchPluginSDK
 enum L10n {
   #if os(macOS)
     private static let resourceBundle: Bundle = PluginStrings.resourceBundle(
-      named: "NotchHub_PluginTeleprompter",
+      named: "NotchRig_PluginTeleprompter",
       fallback: .module
     )
 

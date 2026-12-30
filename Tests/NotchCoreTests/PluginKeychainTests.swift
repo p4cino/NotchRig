@@ -4,9 +4,9 @@ import Testing
 
 struct PluginKeychainTests {
   @Test func keychainItemSupportsEqualityAndHashing() {
-    let a = KeychainItem(service: "dev.notchhub.test", account: "user")
-    let b = KeychainItem(service: "dev.notchhub.test", account: "user")
-    let c = KeychainItem(service: "dev.notchhub.other", account: "user")
+    let a = KeychainItem(service: "dev.notchrig.test", account: "user")
+    let b = KeychainItem(service: "dev.notchrig.test", account: "user")
+    let c = KeychainItem(service: "dev.notchrig.other", account: "user")
 
     #expect(a == b)
     #expect(a != c)

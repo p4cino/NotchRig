@@ -62,7 +62,7 @@ struct PluginKeepAwakeTests {
   private let clock = TestClock()
   private let driver = FakeSleepAssertionDriver()
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let id = KeepAwakePlugin.manifest.id
 
   private var timeSource: KeepAwakeTimeSource {
@@ -70,7 +70,7 @@ struct PluginKeepAwakeTests {
   }
 
   init() throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     try hub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }
@@ -344,7 +344,7 @@ struct PluginKeepAwakeTests {
 
   @Test func disabledPluginInStoreNeverInstantiatesOrAcquires() throws {
     let localDriver = FakeSleepAssertionDriver()
-    let localHub = NotchHub(store: InMemoryStore())
+    let localHub = NotchRig(store: InMemoryStore())
     var factoryCalls = 0
     localHub.settings.values = try JSONDecoder().decode(
       NotchSettings.Values.self,
@@ -377,7 +377,7 @@ struct PluginKeepAwakeTests {
       Data(#"{"defaultPreset": "unknown", "mode": 42}"#.utf8),
       forKey: "plugin.\(id).\(KeepAwakeModel.preferencesKey)"
     )
-    let corruptHub = NotchHub(store: corruptStore)
+    let corruptHub = NotchRig(store: corruptStore)
     try corruptHub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }
@@ -391,7 +391,7 @@ struct PluginKeepAwakeTests {
       Data(#"{"defaultPreset": "fifteenMinutes", "mode": "bogus"}"#.utf8),
       forKey: "plugin.\(id).\(KeepAwakeModel.preferencesKey)"
     )
-    let partialHub = NotchHub(store: partialStore)
+    let partialHub = NotchRig(store: partialStore)
     try partialHub.plugins.register(KeepAwakePlugin.self) { [driver, timeSource] in
       KeepAwakePlugin(driver: driver, time: timeSource)
     }

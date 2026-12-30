@@ -1,7 +1,7 @@
 import Observation
 
 /// Snapshot of the hub state cached by `NotchWindowController` so pointer events run in O(1)
-/// without reading observable properties on `NotchHub`.
+/// without reading observable properties on `NotchRig`.
 struct NotchWindowState: Equatable, Sendable {
   let presentation: NotchPresentation?
   let hoverZones: HoverZones?
@@ -17,12 +17,12 @@ struct NotchWindowState: Equatable, Sendable {
 /// miscompiles main-actor closures passed to it.
 @MainActor
 final class PresentationObserver {
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let apply: @MainActor (NotchWindowState) -> Void
   private var latest: NotchWindowState?
 
   /// Observation ends when the observer is released.
-  init(hub: NotchHub, apply: @escaping @MainActor (NotchWindowState) -> Void) {
+  init(hub: NotchRig, apply: @escaping @MainActor (NotchWindowState) -> Void) {
     self.hub = hub
     self.apply = apply
     let initial = track()
@@ -31,7 +31,7 @@ final class PresentationObserver {
   }
 
   /// Convenience initializer delivering only presentation changes.
-  convenience init(hub: NotchHub, apply: @escaping @MainActor (NotchPresentation?) -> Void) {
+  convenience init(hub: NotchRig, apply: @escaping @MainActor (NotchPresentation?) -> Void) {
     var hasDelivered = false
     var lastPresentation: NotchPresentation?
     self.init(hub: hub) { state in

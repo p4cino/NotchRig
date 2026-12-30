@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Instant offline math evaluator, unit converter, and static/optional-manual currency converter.
 public final class QuickCalcPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.quick-calc"),
+    id: PluginID("dev.notchrig.quick-calc"),
     name: L10n.string("Quick Calc"),
     shortName: L10n.string("Calc"),
     summary: L10n.string(

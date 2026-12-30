@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Transient notch HUD overlays for system volume, display brightness and keyboard backlight.
 public final class SystemHUDPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.system-hud"),
+    id: PluginID("dev.notchrig.system-hud"),
     name: L10n.string("System HUD"),
     shortName: L10n.string("HUD"),
     summary: L10n.string(

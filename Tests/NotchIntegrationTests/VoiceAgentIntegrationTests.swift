@@ -14,7 +14,7 @@ import VoiceCaptureWiring
 /// and only as the value of the `{prompt}` argument.
 @MainActor
 struct VoiceAgentIntegrationTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let devHub = DevHub()
   private let folder: TemporaryFolder
   private let tool: String

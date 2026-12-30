@@ -47,7 +47,7 @@
         axis: .vertical)
       Toggle(isOn: $model.configuration.transitionsOnRun) {
         Text(L10n.string("Change the ticket's status when a run starts"))
-        Text(L10n.string("Off by default. Notch Hub never changes a ticket otherwise."))
+        Text(L10n.string("Off by default. NotchRig never changes a ticket otherwise."))
       }
       if model.configuration.transitionsOnRun {
         TextField(L10n.string("New status"), text: $model.configuration.transitionName)

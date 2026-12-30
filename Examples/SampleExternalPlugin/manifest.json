@@ -1,8 +1,8 @@
 {
-  "id": "com.example.notchhub.sample",
+  "id": "com.example.notchrig.sample",
   "name": "Sample External Plugin",
   "shortName": "Sample",
-  "summary": "Demonstrates an isolated out-of-process Notch Hub plugin using NDJSON IPC.",
+  "summary": "Demonstrates an isolated out-of-process NotchRig plugin using NDJSON IPC.",
   "category": "productivity",
   "systemImage": "sparkles",
   "version": "1.2.0",

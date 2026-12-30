@@ -46,14 +46,14 @@ final class FileTeleprompterScriptStore: TeleprompterScriptStore {
 
   private let directory: URL
 
-  /// - Parameter directory: Defaults to `Application Support/NotchHub/PluginTeleprompter`.
+  /// - Parameter directory: Defaults to `Application Support/NotchRig/PluginTeleprompter`.
   init(directory: URL = FileTeleprompterScriptStore.defaultDirectory) {
     self.directory = directory
   }
 
   static var defaultDirectory: URL {
     URL.applicationSupportDirectory
-      .appending(path: "NotchHub", directoryHint: .isDirectory)
+      .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginTeleprompter", directoryHint: .isDirectory)
   }
 

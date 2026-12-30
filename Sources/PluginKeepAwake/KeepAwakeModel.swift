@@ -206,7 +206,7 @@ final class KeepAwakeModel {
   }
 
   private static func assertionReason(preset: KeepAwakePreset, mode: KeepAwakeMode) -> String {
-    "Notch Hub Keep Awake (\(preset.shortLabel), \(mode.title))"
+    "NotchRig Keep Awake (\(preset.shortLabel), \(mode.title))"
   }
 
   private static func errorMessage(for error: any Error) -> String {

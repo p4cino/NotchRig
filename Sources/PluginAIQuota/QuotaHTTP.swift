@@ -34,7 +34,7 @@ struct QuotaHTTPSession: Sendable {
     for (name, value) in headers {
       request.setValue(value, forHTTPHeaderField: name)
     }
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     // No compression: the byte cap then counts what was actually sent.
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
 

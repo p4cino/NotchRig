@@ -12,7 +12,7 @@ import NotchPluginSDK
 /// network request and reads no page: it keeps the address and title the browser reports.
 public final class BookmarksPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.bookmarks"),
+    id: PluginID("dev.notchrig.bookmarks"),
     name: L10n.string("Bookmarks"),
     summary: L10n.string("Save the active browser tab to the notch and find it again."),
     category: .productivity,

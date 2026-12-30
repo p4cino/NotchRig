@@ -49,7 +49,7 @@ struct BookmarksPluginTests {
 
   @Test func aDisabledPluginIsNeverBuilt() throws {
     var built = 0
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     hub.settings.setEnabled(false, for: BookmarksPlugin.manifest.id)
     try hub.plugins.register(BookmarksPlugin.self) {
       BookmarksPlugin(services: {

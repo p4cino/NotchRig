@@ -149,7 +149,7 @@
         )
         Text(
           L10n.string(
-            "Off by default. For apps that do not accept text through Accessibility, Notch Hub briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so Notch Hub then relies on macOS Secure Input, which password fields normally switch on."
+            "Off by default. For apps that do not accept text through Accessibility, NotchRig briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so NotchRig then relies on macOS Secure Input, which password fields normally switch on."
           )
         )
         .font(.caption2)

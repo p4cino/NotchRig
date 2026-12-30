@@ -26,7 +26,7 @@ struct UpdateChannelTests {
     #expect(stable.prerelease == nil)
     #expect(stable.channel == .stable)
     #expect(stable.bundleVersion == "1.2.39999")
-    #expect(stable.dmgFilename == "NotchHub-1.2.3-arm64.dmg")
+    #expect(stable.dmgFilename == "NotchRig-1.2.3-arm64.dmg")
 
     let unprefixed = try #require(ReleaseTag(tag: "0.0.0"))
     #expect(unprefixed.rawTag == "v0.0.0")
@@ -39,7 +39,7 @@ struct UpdateChannelTests {
     #expect(beta.prerelease == "beta.4")
     #expect(beta.channel == .beta)
     #expect(beta.bundleVersion == "1.2.34004")
-    #expect(beta.dmgFilename == "NotchHub-1.2.3-beta.4-arm64.dmg")
+    #expect(beta.dmgFilename == "NotchRig-1.2.3-beta.4-arm64.dmg")
 
     let rc = try #require(ReleaseTag(tag: "2.0.0-rc.1"))
     #expect(rc.channel == .beta)
@@ -47,7 +47,7 @@ struct UpdateChannelTests {
 
     #expect(
       ReleaseTag.defaultFeedURLString
-        == "https://github.com/p4cino/cmw-ai-apple/releases/download/appcast/appcast.xml")
+        == "https://github.com/p4cino/NotchRig/releases/download/appcast/appcast.xml")
   }
 
   @Test func deterministicBundleVersionOrdering() throws {
@@ -157,7 +157,7 @@ struct UpdateChannelTests {
 
     let supported = UpdateEnvironment(
       bundlePathExtension: "app",
-      bundleIdentifier: "dev.notchhub.NotchHub",
+      bundleIdentifier: "dev.notchrig.NotchRig",
       feedURLString: validFeed,
       publicEDKey: validKey,
       isRunningTests: false
@@ -171,7 +171,7 @@ struct UpdateChannelTests {
     #expect(
       !UpdateEnvironment(
         bundlePathExtension: "app",
-        bundleIdentifier: "dev.notchhub.NotchHub",
+        bundleIdentifier: "dev.notchrig.NotchRig",
         feedURLString: validFeed,
         publicEDKey: validKey,
         isRunningTests: true
@@ -181,7 +181,7 @@ struct UpdateChannelTests {
     #expect(
       !UpdateEnvironment(
         bundlePathExtension: "",
-        bundleIdentifier: "dev.notchhub.NotchHub",
+        bundleIdentifier: "dev.notchrig.NotchRig",
         feedURLString: validFeed,
         publicEDKey: validKey,
         isRunningTests: false
@@ -201,7 +201,7 @@ struct UpdateChannelTests {
     #expect(
       !UpdateEnvironment(
         bundlePathExtension: "app",
-        bundleIdentifier: "dev.notchhub.NotchHub",
+        bundleIdentifier: "dev.notchrig.NotchRig",
         feedURLString: "http://example.com/appcast.xml",
         publicEDKey: validKey,
         isRunningTests: false
@@ -213,7 +213,7 @@ struct UpdateChannelTests {
     #expect(
       !UpdateEnvironment(
         bundlePathExtension: "app",
-        bundleIdentifier: "dev.notchhub.NotchHub",
+        bundleIdentifier: "dev.notchrig.NotchRig",
         feedURLString: validFeed,
         publicEDKey: Data(repeating: 0xAB, count: 31).base64EncodedString(),
         isRunningTests: false

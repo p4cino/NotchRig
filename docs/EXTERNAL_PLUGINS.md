@@ -1,6 +1,6 @@
 # External Plugins & `NotchPluginSDK` Guide
 
-Notch Hub exposes `NotchPluginSDK` as a standalone Swift package library and supports community
+NotchRig exposes `NotchPluginSDK` as a standalone Swift package library and supports community
 external plugins packaged as `.notchplugin` bundles running in isolated child processes.
 
 ---
@@ -51,7 +51,7 @@ Compatibility rules (`current.isCompatible(with: required)`):
 External plugins live in:
 
 ```text
-~/Library/Application Support/NotchHub/ExternalPlugins/
+~/Library/Application Support/NotchRig/ExternalPlugins/
 ```
 
 Each plugin is a directory ending in `.notchplugin`:
@@ -66,10 +66,10 @@ Example `manifest.json`:
 
 ```json
 {
-  "id": "com.example.notchhub.sample",
+  "id": "com.example.notchrig.sample",
   "name": "Sample External Plugin",
   "shortName": "Sample",
-  "summary": "Demonstrates an isolated out-of-process Notch Hub plugin using NDJSON IPC.",
+  "summary": "Demonstrates an isolated out-of-process NotchRig plugin using NDJSON IPC.",
   "category": "productivity",
   "systemImage": "sparkles",
   "version": "1.0.0",
@@ -108,19 +108,19 @@ Discovery also enforces:
 
 ## 4. NDJSON Wire Protocol (stdin / stdout)
 
-External plugins communicate with Notch Hub using **newline-delimited UTF-8 JSON (NDJSON)** over
+External plugins communicate with NotchRig using **newline-delimited UTF-8 JSON (NDJSON)** over
 `stdin` (host → plugin) and `stdout` (plugin → host). Every line must be **≤ 64 KiB** (`65536`
 bytes). `stderr` is drained and discarded so verbose diagnostics never stall the pipe.
 
 ### Lifecycle
 
-1. Notch Hub spawns the executable directly (zero shell) and starts a handshake timer (default
+1. NotchRig spawns the executable directly (zero shell) and starts a handshake timer (default
    5 seconds).
 2. The plugin MUST emit `ready` as its first message with a compatible `sdkVersion`.
-3. Notch Hub cancels the handshake timer, marks the plugin `running`, and sends `start`.
+3. NotchRig cancels the handshake timer, marks the plugin `running`, and sends `start`.
 4. The plugin publishes Live Activities, commands, and optional expanded card text in response to
    events (zero idle polling).
-5. On disable or quit, Notch Hub sends `stop` (best-effort) and synchronously terminates the
+5. On disable or quit, NotchRig sends `stop` (best-effort) and synchronously terminates the
    plugin's process group.
 
 ### Host → Plugin Messages
@@ -211,7 +211,7 @@ separators.
   same user.) Launched directly (no `/bin/sh -c`) in its own process group (`POSIX_SPAWN_SETPGROUP`,
   `pgroup = 0`) with `POSIX_SPAWN_CLOEXEC_DEFAULT` and a minimal environment (`LC_ALL=C.UTF-8`,
   `PATH`, `HOME`, `TMPDIR` only). Host stdin sets `F_SETNOSIGPIPE` and `O_NONBLOCK` so a dead or
-  stalled child can never crash or block Notch Hub.
+  stalled child can never crash or block NotchRig.
 - **Crash, flood & protocol safety:** Events flow through a single bounded FIFO `AsyncStream` (256
   events) with a 500 lines/s stdout rate limit so a flooding plugin cannot exhaust `@MainActor`
   tasks or reorder messages. On exit/crash, the runner unconditionally kills the process group after
@@ -222,7 +222,7 @@ separators.
 - **Focus Filters:** Running external plugins respect the active Focus filter policy just like
   built-in plugins.
 
-> **Note:** Out-of-process isolation prevents plugin crashes from taking down Notch Hub and limits
+> **Note:** Out-of-process isolation prevents plugin crashes from taking down NotchRig and limits
 > accidental descriptor/environment leakage, but external executables still run as the current user.
 > Only trust plugins from authors you verify.
 
@@ -240,7 +240,7 @@ cd Examples/SampleExternalPlugin
 Then install the assembled bundle:
 
 ```bash
-INSTALL_DIR="$HOME/Library/Application Support/NotchHub/ExternalPlugins"
+INSTALL_DIR="$HOME/Library/Application Support/NotchRig/ExternalPlugins"
 mkdir -p "$INSTALL_DIR"
 rm -rf "$INSTALL_DIR/SampleExternalPlugin.notchplugin"
 cp -R SampleExternalPlugin.notchplugin "$INSTALL_DIR/"
@@ -248,7 +248,7 @@ cp -R SampleExternalPlugin.notchplugin "$INSTALL_DIR/"
 
 Finally:
 
-1. Open Notch Hub › **Settings › Plugins › External Plugins**.
+1. Open NotchRig › **Settings › Plugins › External Plugins**.
 2. Click **Rescan**.
 3. Click **Trust & Enable…** on *Sample External Plugin* and confirm the SHA-256 digest.
 4. Expand the notch to view the *Sample* tab, or open the Command Palette and run

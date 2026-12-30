@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// Temporary shelf for files dropped on the notch, with AirDrop, pinned folders and ZIP archives.
 public final class FileShelfPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.file-shelf"),
+    id: PluginID("dev.notchrig.file-shelf"),
     name: L10n.string("File Shelf"),
     shortName: L10n.string("Shelf"),
     summary: L10n.string(

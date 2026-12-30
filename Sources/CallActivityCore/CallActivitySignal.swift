@@ -56,7 +56,7 @@ public struct CallActivitySnapshot: Equatable, Sendable {
 
   public var isActive: Bool { isMicrophoneInUse || isCameraInUse }
 
-  /// Decides from the raw facts. `ownProcessID` is Notch Hub itself: its own dictation, voice
+  /// Decides from the raw facts. `ownProcessID` is NotchRig itself: its own dictation, voice
   /// capture or mic test is not a call, so it never counts and is never named.
   ///
   /// When `includeCamera` is `false`, `isCameraInUse` is forced to `false` so audio-only consumers

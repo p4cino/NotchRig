@@ -15,26 +15,26 @@ import Testing
 struct FileShelfTests {
   private let folder: TemporaryFolder
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let airDrop = FakeAirDrop()
   private let workspace = FakeWorkspace()
   private let id = FileShelfPlugin.manifest.id
 
   init() throws {
     folder = try TemporaryFolder()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     try register(in: hub)
   }
 
   private func register(
-    in hub: NotchHub,
+    in hub: NotchRig,
     archive: any ArchiveService = ZipArchiveService()
   ) throws {
     let services = FileShelfServices(archive: archive, airDrop: airDrop, workspace: workspace)
     try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin(services: services) }
   }
 
-  private func activeModel(in hub: NotchHub? = nil) throws -> FileShelfModel {
+  private func activeModel(in hub: NotchRig? = nil) throws -> FileShelfModel {
     let plugin = try #require((hub ?? self.hub).plugins.activePlugin(id) as? FileShelfPlugin)
     return try #require(plugin.model)
   }
@@ -198,14 +198,14 @@ struct FileShelfTests {
     await model.pin([work, file, work]).value
     #expect(model.pinnedFolders.map(\.name) == ["work"], "only folders, and each only once")
 
-    let relaunched = NotchHub(store: store)
+    let relaunched = NotchRig(store: store)
     try register(in: relaunched)
     let restored = try activeModel(in: relaunched)
     #expect(restored.pinnedFolders.map(\.id) == model.pinnedFolders.map(\.id))
     #expect(restored.items.isEmpty, "staged files are temporary")
 
     restored.unpin(try #require(restored.pinnedFolders.first))
-    let relaunchedAgain = NotchHub(store: store)
+    let relaunchedAgain = NotchRig(store: store)
     try register(in: relaunchedAgain)
     #expect(try activeModel(in: relaunchedAgain).pinnedFolders.isEmpty)
   }
@@ -213,7 +213,7 @@ struct FileShelfTests {
   @Test func damagedPinnedFoldersFallBackToNone() throws {
     let store = InMemoryStore()
     store.setData(Data("{}".utf8), forKey: "plugin.\(id).\(FileShelfModel.pinnedFoldersKey)")
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     try register(in: hub)
     #expect(try activeModel(in: hub).pinnedFolders.isEmpty)
   }
@@ -222,7 +222,7 @@ struct FileShelfTests {
     let store = InMemoryStore()
     let paths = ["", "relative/dir", "/tmp/work", "/tmp/work/"]
     try store.setValue(paths, forKey: "plugin.\(id).\(FileShelfModel.pinnedFoldersKey)")
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     try register(in: hub)
     #expect(try activeModel(in: hub).pinnedFolders.map(\.id) == ["/tmp/work"])
   }
@@ -277,7 +277,7 @@ struct FileShelfTests {
 
   @Test func cancelledJobLeavesShelfReadyForTheNextOne() async throws {
     let archive = StalledArchive()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try register(in: hub, archive: archive)
     let model = try activeModel(in: hub)
     model.stage([try folder.file("a.txt")])
@@ -299,7 +299,7 @@ struct FileShelfTests {
 
   @Test func disablingStopsEverything() async throws {
     let archive = StalledArchive()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try register(in: hub, archive: archive)
     weak var model: FileShelfModel?
     try {
@@ -339,7 +339,7 @@ struct FileShelfTests {
     }
 
     @Test func systemServicesDoNothingUntilUsed() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(FileShelfPlugin.self) { FileShelfPlugin() }
       #expect(hub.plugins.entries.map(\.state) == [.active])
       #expect(hub.plugins.activePlugin(id)?.makeExpandedView() != nil)

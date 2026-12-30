@@ -1,6 +1,6 @@
 import Foundation
 
-/// Universal injectable clock shared across Notch Hub and its plugins.
+/// Universal injectable clock shared across NotchRig and its plugins.
 ///
 /// Defaults keep call sites concise:
 /// - `NotchClock(now: { ... }, sleep: { ... })` for wall-clock polling plugins.

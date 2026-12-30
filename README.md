@@ -1,4 +1,4 @@
-# Notch Hub
+# NotchRig
 
 A free, open-source hub that lives in the MacBook notch, or in a floating pill on displays without
 one. No paywall, no account, no telemetry. Your data stays on your Mac; the few features that need
@@ -107,7 +107,7 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   your own plugin tie-breaking order in *Settings › General › Live Activities › Priority Order*, and
   most recently started.
 - **English and Polish UI** for the core and app chrome via String Catalogs (`Localizable.xcstrings`
-  in `NotchCore` and `NotchHubApp`, falling back to English on Linux or missing keys).
+  in `NotchCore` and `NotchRigApp`, falling back to English on Linux or missing keys).
 - **Command Palette** for every action of every active plugin, with an optional configurable global
   shortcut (no Accessibility permission required).
 - **Focus filter** that limits which activities appear during a macOS Focus, and can hide chosen
@@ -273,10 +273,10 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   lookup, from the notch, a small input window or the clipboard. It uses only language packs that are
   already installed and never starts a download; if one is missing it says where to install it.
 - **Shortcuts plugin**: lists your Apple Shortcuts, runs them from the notch or the Command Palette
-  and pins your favorites. A shortcut that you run may itself use the network; Notch Hub only starts
+  and pins your favorites. A shortcut that you run may itself use the network; NotchRig only starts
   it.
 - **LAN Share plugin** (off by default): drop one file to share it with a phone or another computer on
-  the same Wi-Fi. The notch shows a QR code and a link to a temporary web server that Notch Hub runs
+  the same Wi-Fi. The notch shows a QR code and a link to a temporary web server that NotchRig runs
   for the file only. It stops after the first download (a setting, on by default) or after a timeout
   that you choose from 1 to 60 minutes (5 by default). macOS asks for the Local Network permission the
   first time. See
@@ -335,8 +335,8 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
   store), with an optional `⌥⇧L` global shortcut (off by default, no Accessibility permission
   required).
 - **Local API plugin & `notchctl` CLI**: publish Live Activities from shell scripts over a
-  same-UID `AF_UNIX` NDJSON socket (default `~/Library/Application Support/NotchHub/api.sock` on
-  macOS, `$XDG_RUNTIME_DIR/notchhub/api.sock` or `~/.local/share/notchhub/api.sock` on Linux;
+  same-UID `AF_UNIX` NDJSON socket (default `~/Library/Application Support/NotchRig/api.sock` on
+  macOS, `$XDG_RUNTIME_DIR/notchrig/api.sock` or `~/.local/share/notchrig/api.sock` on Linux;
   override with `--socket <path>` or `NOTCH_API_SOCKET`). Local-only with zero network access. The
   `notchctl` executable (`swift build --product notchctl`) also builds on Linux and supports:
 
@@ -358,7 +358,7 @@ with [`Scripts/compress-screenshots.sh`](Scripts/compress-screenshots.sh).
 
 ## What leaves your Mac
 
-Notch Hub has no account, no analytics and no crash reporting. Most plugins never touch the
+NotchRig has no account, no analytics and no crash reporting. Most plugins never touch the
 network. The table lists those that do, and the plugins that handle something you might expect to
 leave (your voice, your text, your files) with what actually happens:
 
@@ -368,19 +368,19 @@ leave (your voice, your text, your files) with what actually happens:
 | Lyrics | The title, artist, album and length of the track that is playing, while the plugin is on | `lrclib.net` |
 | Weather | Your coordinates rounded to two decimals, or the city you typed, only while the Weather tab is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
 | Spotify, Apple Music and YouTube Music | Nothing about you; a cover is downloaded over HTTPS (no cookies, no cache, redirects only to HTTPS) from the address the player or the YouTube Music page gives, once per playing track, also while the Music tab is closed, because the compact notch shows it. Apple Music reads its cover locally and downloads nothing | the image servers Spotify or YouTube Music name (Spotify's CDN, Google/YouTube image hosts) |
-| Spotify (Playing Next) | Only after you press *Sign in to Spotify*. Your browser opens the consent page; Notch Hub then sends the authorization code and its PKCE verifier, later the refresh token, with your own Client ID (there is no client secret anywhere), and reads your playback queue with a Bearer token while the *Playing Next* list is on screen (once when it appears, then about every 20 s while a track plays). Nothing is sent before sign-in. Scopes: `user-read-playback-state`, `user-read-currently-playing`. During sign-in a listener on `127.0.0.1` (random port, one accepted request, closed after at most 180 s) receives the redirect; it is not reachable from outside the Mac | `accounts.spotify.com`, `api.spotify.com` |
+| Spotify (Playing Next) | Only after you press *Sign in to Spotify*. Your browser opens the consent page; NotchRig then sends the authorization code and its PKCE verifier, later the refresh token, with your own Client ID (there is no client secret anywhere), and reads your playback queue with a Bearer token while the *Playing Next* list is on screen (once when it appears, then about every 20 s while a track plays). Nothing is sent before sign-in. Scopes: `user-read-playback-state`, `user-read-currently-playing`. During sign-in a listener on `127.0.0.1` (random port, one accepted request, closed after at most 180 s) receives the redirect; it is not reachable from outside the Mac | `accounts.spotify.com`, `api.spotify.com` |
 | Pull Requests (GitHub) | Your GitHub token and the repositories you list, to read pull requests and checks, only after you save a token | `api.github.com` |
 | Pull Requests (GitLab) | Your GitLab PAT (`PRIVATE-TOKEN` header) and the projects you list, via REST API v4 (`/api/v4/user`, `/api/v4/merge_requests`, `/api/v4/projects/:id/merge_requests`), redirects refused, only after you save a token | `gitlab.com` (default) or your configured HTTPS GitLab host |
 | AI Quota | Your key, to read usage: GitHub Copilot billing and Claude API organization costs. Codex is read from local files and sends nothing | `api.github.com`, `api.anthropic.com` |
 | Jira | Your token and your queries, to read tickets | your own Jira site |
-| Dev Hub agents | The ticket text goes to the CLI you chose (Claude Code, Cursor, Antigravity, Codex), which runs on your Mac and talks to its own provider as it always does | that provider, not Notch Hub |
-| Custom agents | What your own command template puts into the program's arguments (ticket key, title, description, the prompt, the worktree path), only after you approved that exact command once. Nothing goes through a shell, stdin or the environment, and the program gets only `PATH`, `HOME` and a few other basic variables, the names you listed and the git push guard. What the program then sends is up to it | the program you chose, not Notch Hub |
-| Voice Capture (hand-off to agents) | Only when you press *Send to Agent…*: the transcript or summary of a note you recorded, as the prompt of the AI agent you picked (the working folder is the one you chose). It runs on your Mac and may talk to its own provider, with the approvals that agent has (a built-in agent started with `--force`, `--mode auto` or `exec` asks for none in the notch). Summaries themselves are made on the Mac | the agent CLI you chose, not Notch Hub |
-| Voice Capture (insert into the active app) | Nothing is sent by Notch Hub. The text is written into the app that was in front, by Accessibility, or (only if you turned the fallback on) through the clipboard for about a second, marked transient and concealed so clipboard managers skip it (whether Universal Clipboard honours those marks is unverified) | nobody |
-| Cloud Upload (sign-in) | Only after you press *Connect* in the plugin's settings. The browser opens the provider's consent page with your own client ID and a PKCE challenge; when you approve, Notch Hub sends the authorization code, the PKCE verifier and the redirect address (and the client secret, if you entered your own Google one) to the token endpoint, later the refresh token, and on *Disconnect* the token to revoke it (best effort). Tokens are kept in the Keychain. A listener on `127.0.0.1` (random port, one accepted request, closed after at most 2 minutes) receives the redirect and is not reachable from outside the Mac. Dropbox may keep a grant valid after Disconnect, because the revoke uses an access token that has usually expired | the browser: `accounts.google.com`, `www.dropbox.com`; the app: `oauth2.googleapis.com`, `api.dropboxapi.com` |
+| Dev Hub agents | The ticket text goes to the CLI you chose (Claude Code, Cursor, Antigravity, Codex), which runs on your Mac and talks to its own provider as it always does | that provider, not NotchRig |
+| Custom agents | What your own command template puts into the program's arguments (ticket key, title, description, the prompt, the worktree path), only after you approved that exact command once. Nothing goes through a shell, stdin or the environment, and the program gets only `PATH`, `HOME` and a few other basic variables, the names you listed and the git push guard. What the program then sends is up to it | the program you chose, not NotchRig |
+| Voice Capture (hand-off to agents) | Only when you press *Send to Agent…*: the transcript or summary of a note you recorded, as the prompt of the AI agent you picked (the working folder is the one you chose). It runs on your Mac and may talk to its own provider, with the approvals that agent has (a built-in agent started with `--force`, `--mode auto` or `exec` asks for none in the notch). Summaries themselves are made on the Mac | the agent CLI you chose, not NotchRig |
+| Voice Capture (insert into the active app) | Nothing is sent by NotchRig. The text is written into the app that was in front, by Accessibility, or (only if you turned the fallback on) through the clipboard for about a second, marked transient and concealed so clipboard managers skip it (whether Universal Clipboard honours those marks is unverified) | nobody |
+| Cloud Upload (sign-in) | Only after you press *Connect* in the plugin's settings. The browser opens the provider's consent page with your own client ID and a PKCE challenge; when you approve, NotchRig sends the authorization code, the PKCE verifier and the redirect address (and the client secret, if you entered your own Google one) to the token endpoint, later the refresh token, and on *Disconnect* the token to revoke it (best effort). Tokens are kept in the Keychain. A listener on `127.0.0.1` (random port, one accepted request, closed after at most 2 minutes) receives the redirect and is not reachable from outside the Mac. Dropbox may keep a grant valid after Disconnect, because the revoke uses an access token that has usually expired | the browser: `accounts.google.com`, `www.dropbox.com`; the app: `oauth2.googleapis.com`, `api.dropboxapi.com` |
 | Cloud Upload (upload) | The file you drop (its name, type and contents; one file, up to 100 MiB) and your OAuth access token, immediately when you drop it, and only after you connected or saved a token for the provider you picked. For Dropbox it then asks for a share link for the uploaded file, which gets your account's default link settings. For Google Drive it creates no sharing permission | `www.googleapis.com` (Google Drive), or `content.dropboxapi.com` and `api.dropboxapi.com` (Dropbox) |
 | Slack | Opt-in, needs a user token you create. Requests carrying the token, only to `https://slack.com/api/`: `auth.test`, `search.messages`, `users.info`, `users.profile.set`, `users.setPresence`. They run while the Slack tab is open (about every 30 s), every 2 minutes if you turn on mention alerts, and when you set a status or presence (or, if you turn it on, when a call starts or ends). The searches contain only your Slack user ID and `to:me`; a status request contains the status you chose. Message text is kept in memory and never written to disk; the token is only in the Keychain | `slack.com` |
-| LAN Share | The file you drop, to whoever opens the link while the share is on. The link is plain HTTP on a private (RFC 1918) address of one of your network interfaces (such as 192.168.x.x on `en0`, then other private ones; non-private addresses are never used) and contains a random 256-bit token; anyone who can reach that address and sees the link, or the traffic, can download the file. Notch Hub sends nothing to the internet or to any server of ours. Off by default; the server exists only during a share, which ends after the first download (a setting, on by default), after a timeout of 1 to 60 minutes (5 by default) or when you press *Stop* | devices on your local network |
+| LAN Share | The file you drop, to whoever opens the link while the share is on. The link is plain HTTP on a private (RFC 1918) address of one of your network interfaces (such as 192.168.x.x on `en0`, then other private ones; non-private addresses are never used) and contains a random 256-bit token; anyone who can reach that address and sees the link, or the traffic, can download the file. NotchRig sends nothing to the internet or to any server of ours. Off by default; the server exists only during a share, which ends after the first download (a setting, on by default), after a timeout of 1 to 60 minutes (5 by default) or when you press *Stop* | devices on your local network |
 | Quick Calc | A request for euro exchange rates (the base currency and the currency codes, nothing else), only when you press *Refresh* after turning manual refresh on in the plugin's settings. Off by default | `api.frankfurter.dev` |
 | Translate | Nothing. Text is translated on the Mac with language packs that are already installed, and the plugin never starts a language download. The clipboard is read only when you press *Translate Clipboard*; results are kept in memory and cleared when the plugin stops | nobody |
 | Voice Capture (transcription) | Nothing. The microphone is read only while you capture; Apple's recognizer is forced to on-device recognition and refuses to run without its on-device model, and a `whisper.cpp` that you chose runs as a local process. The recording is not kept (a `whisper.cpp` run writes a temporary file that is deleted when it ends). What you confirm is written to Reminders or Calendar, which sync the way those apps do (for example with iCloud) | nobody (Reminders and Calendar are Apple's own sync) |
@@ -392,7 +392,7 @@ leave (your voice, your text, your files) with what actually happens:
 | Community Catalog | Opt-in manual fetch of `Catalog/plugins.json` only when you click *Refresh Catalog* inside *Settings › Plugins › External Plugins › Community Catalog*. Never auto-fetches or auto-trusts | `raw.githubusercontent.com` |
 
 Tokens and keys are kept in the Keychain, and a plugin that needs one makes no request until you
-save it or sign in. Things you start yourself can use the network without Notch Hub's help: a Shortcut you run,
+save it or sign in. Things you start yourself can use the network without NotchRig's help: a Shortcut you run,
 a command you type into Notch Terminal, or an `ffmpeg` you point File Converter to (File Converter
 passes it a local file only). Everything else (timers and completion alerts/persistence, shelf,
 calendar, Reminders via on-device EventKit, clipboard and OCR, camera, microphone and its global
@@ -405,7 +405,7 @@ executables that you chose to install.
 
 ## Permissions
 
-Notch Hub asks macOS for nothing when it starts, and the first-run window never asks either. Each
+NotchRig asks macOS for nothing when it starts, and the first-run window never asks either. Each
 permission below is requested only when you press the button or run the command that needs it, and
 only by a plugin that is turned on:
 
@@ -483,7 +483,7 @@ Intel Macs and earlier versions of macOS are not supported.
 ```bash
 swift build
 swift test
-swift run NotchHubApp
+swift run NotchRigApp
 ```
 
 Look for the icon in the menu bar: it opens the Command Palette and Settings, and quits the app.
@@ -498,8 +498,8 @@ also work on Linux with Swift 6.2 or later and the `zip` and `unzip` packages. T
 `.app` bundle:
 
 ```bash
-Scripts/build-app.sh --version 0.1.0     # dist/NotchHub.app
-Scripts/build-dmg.sh --app dist/NotchHub.app --version 0.1.0
+Scripts/build-app.sh --version 0.1.0     # dist/NotchRig.app
+Scripts/build-dmg.sh --app dist/NotchRig.app --version 0.1.0
 ```
 
 Pushing a tag `v*` runs the release workflow, which publishes the `.dmg`, a `.sha256` checksum, a
@@ -515,20 +515,20 @@ block the first launch of a downloaded unsigned app.
 1. Verify the checksum before opening the disk image:
 
    ```bash
-   shasum -a 256 -c NotchHub-<version>-arm64.dmg.sha256
+   shasum -a 256 -c NotchRig-<version>-arm64.dmg.sha256
    ```
 
-2. Drag **NotchHub.app** into `/Applications` and try to open it once. Dismiss the Gatekeeper
+2. Drag **NotchRig.app** into `/Applications` and try to open it once. Dismiss the Gatekeeper
    warning.
 3. Open **System Settings › Privacy & Security**, scroll to **Security**, click **Open Anyway**
-   next to the notice for NotchHub, and confirm with Touch ID or your password. (On macOS 26/27,
+   next to the notice for NotchRig, and confirm with Touch ID or your password. (On macOS 26/27,
    right-clicking the app and choosing **Open** no longer bypasses Gatekeeper for unnotarized
    builds.)
 4. *Optional CLI alternative:* after verifying the `.sha256` checksum against the GitHub Release,
    you can remove the quarantine attribute from the installed app bundle:
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/NotchHub.app
+   xattr -dr com.apple.quarantine /Applications/NotchRig.app
    ```
 
    Only run this for a build you verified or built yourself, because removing quarantine disables
@@ -549,7 +549,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `APPLE_NOTARY_ISSUER_ID` | App Store Connect API Issuer ID (UUID) |
 
 - **0 of 6 set:** builds and publishes an ad-hoc signed `.dmg` with its `.sha256` checksum.
-- **6 of 6 set:** imports the certificate into an ephemeral keychain, signs `NotchHub.app` and the
+- **6 of 6 set:** imports the certificate into an ephemeral keychain, signs `NotchRig.app` and the
   `.dmg`, submits to `xcrun notarytool`, staples and validates the ticket, checks `spctl`, then
   recomputes `.sha256`, the Sparkle EdDSA signature/appcast, and the Homebrew cask SHA-256 against
   the final stapled `.dmg`.
@@ -594,7 +594,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `Sources/PluginJira`, `Sources/PluginWorktreeOpenSpec`, `Sources/PluginAIAgents` | Dev Hub plugins |
 | `Sources/PluginGitPRMonitor` | Pull Requests plugin: GitHub PRs and GitLab MRs (REST API v4), CI status and review requests |
 | `Sources/PluginAIQuota` | AI Quota plugin: usage of Copilot, Claude API organizations and Codex |
-| `Sources/NotchHubApp` | App entry point and `Resources/Localizable.xcstrings` (`en`/`pl`); `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
+| `Sources/NotchRigApp` | App entry point and `Resources/Localizable.xcstrings` (`en`/`pl`); `BuiltInPlugins.swift` is the only place that knows which built-in plugins exist |
 | `Examples/SampleExternalPlugin` | Standalone SwiftPM template for building a `.notchplugin` bundle |
 | `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.1.0` (`1.0.0`-compatible) versioning, wire protocol and external plugin guide |
 | `docs/spikes` | Go / No-Go spike reports: `#39` (notifications / inline reply), `#42` (Lock Screen), `#66` (camera island), `#70` (compact music visualizer), and `PLG-SYS-02` (Apple Silicon thermals & fans) |
@@ -606,7 +606,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 1. Add a directory `Sources/Plugin<Name>` that depends only on `NotchPluginSDK`. `Package.swift`
    finds it by itself; it needs an entry only for a dependency beyond the SDK.
 2. Implement `NotchPlugin`; `Sources/PluginTimers` is a complete example.
-3. Register it in `Sources/NotchHubApp/BuiltInPlugins.swift`, at the end of the group of its kind.
+3. Register it in `Sources/NotchRigApp/BuiltInPlugins.swift`, at the end of the group of its kind.
 4. To take dropped files, adopt `FileDropReceiver` and declare a `FileDropOffer` that is as narrow as
    what the plugin can read. The notch offers it a drop only if it takes every file, and lets the
    user choose when several plugins qualify (or when the offer sets `requiresChooser`, as Cloud
@@ -620,4 +620,4 @@ documented in [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md).
 
 ## License
 
-Notch Hub is free and open-source software licensed under the [MIT License](LICENSE).
+NotchRig is free and open-source software licensed under the [MIT License](LICENSE).

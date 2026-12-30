@@ -12,7 +12,7 @@ import NotchPluginSDK
 /// in use stays mounted and the reason macOS gives is shown.
 public final class DisksPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.disks"),
+    id: PluginID("dev.notchrig.disks"),
     name: L10n.string("Disks"),
     shortName: L10n.string("Disks"),
     summary: L10n.string("See external drives when they connect and eject them safely."),

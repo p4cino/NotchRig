@@ -174,7 +174,7 @@ struct JiraClientTests {
     #expect(
       account.keychainItem
         == KeychainItem(
-          service: "dev.notchhub.jira", account: "me@example.com@example.atlassian.net"))
+          service: "dev.notchrig.jira", account: "me@example.com@example.atlassian.net"))
     for site in ["", "localhost", "http://a.b", "a.b:80", "user@evil.com", "a..b", "-a.b", "a.b?x"]
     {
       #expect(JiraAccount(site: site, email: "me@example.com") == nil)

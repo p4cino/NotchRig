@@ -79,7 +79,7 @@ enum WhisperTempFileManager {
     throws -> (handle: TempWAVHandle, fd: Int32)
   {
     let dirURL = parentDirectory.appendingPathComponent(
-      "notchhub-voice-\(UUID().uuidString)", isDirectory: true)
+      "notchrig-voice-\(UUID().uuidString)", isDirectory: true)
     let dirPath = dirURL.path
     guard mkdir(dirPath, 0o700) == 0 else {
       throw VoiceCaptureError.audioEngineFailed("Could not create temporary directory.")

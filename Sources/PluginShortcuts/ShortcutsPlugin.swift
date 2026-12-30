@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// notch or Command Palette, with a transient Live Activity while executing.
 public final class ShortcutsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.shortcuts"),
+    id: PluginID("dev.notchrig.shortcuts"),
     name: L10n.string("Shortcuts"),
     summary: L10n.string("Run pinned Apple Shortcuts from the notch or Command Palette."),
     category: .productivity,

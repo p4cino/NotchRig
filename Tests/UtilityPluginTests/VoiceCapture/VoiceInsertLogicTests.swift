@@ -9,8 +9,8 @@ struct VoiceInsertLogicTests {
   private let mail = VoiceInsertTarget(
     processID: 502, bundleIdentifier: "com.example.mail", name: "Mail")
   private let hub = VoiceInsertTarget(
-    processID: 1, bundleIdentifier: "dev.notchhub.app", name: "Notch Hub")
-  private let own = VoiceInsertOwnIdentity(processID: 1, bundleIdentifier: "dev.notchhub.app")
+    processID: 1, bundleIdentifier: "dev.notchrig.app", name: "NotchRig")
+  private let own = VoiceInsertOwnIdentity(processID: 1, bundleIdentifier: "dev.notchrig.app")
 
   // MARK: Manifest
 
@@ -54,7 +54,7 @@ struct VoiceInsertLogicTests {
         == .refuseOwnApp)
     // Matched by bundle identifier alone, for a helper process.
     let helper = VoiceInsertTarget(
-      processID: 999, bundleIdentifier: "dev.notchhub.app", name: "Helper")
+      processID: 999, bundleIdentifier: "dev.notchrig.app", name: "Helper")
     #expect(
       VoiceInsertTargetPolicy.evaluate(
         remembered: notes, current: helper, own: own, confirmed: helper)

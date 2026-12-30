@@ -202,7 +202,7 @@ extension AppKit::NSScreen {
 
 ---
 
-## 4. What Notch Hub Does Today (`origin/main` `eeea384`)
+## 4. What NotchRig Does Today (`origin/main` `eeea384`)
 
 ### 4.1 Source Locations Verified on `origin/main`
 
@@ -245,7 +245,7 @@ Both displays behave correctly today — `Mi Monitor` as a floating `.pill` (`24
 
 Because no camera-island Mac was available, every plausible `NSScreen` reporting contract must be considered before writing code:
 
-| Case | Hypothetical `NSScreen` report | What Notch Hub does today | Failure mode / ambiguity |
+| Case | Hypothetical `NSScreen` report | What NotchRig does today | Failure mode / ambiguity |
 | --- | --- | --- | --- |
 | **A1** — Flush-top report masking an inset pill | `safeAreaInsets.top > 0`, `auxLeft` & `auxRight` span `[frame.maxY - safeAreaTop, frame.maxY]` flush to `frame.maxY` | Treated as `.notch` covering full `safeAreaTop` height down from `frame.maxY`, with concave bezel ears (`earRadius = 6` / `14`) and `roundsTopCorners = false` | **Indistinguishable from a physical notch** via public AppKit APIs (`NSScreen` exposes no gap height or corner radius). Visually safe (covers the camera), though bezel ears and flat top edge would cover the thin strip of active pixels above the pill. |
 | **A2** — Genuine flush-top notch (wider/shorter) | Same as A1, e.g. narrower pill attached to top bezel | Treated as `.notch` wrapping exact `housing` | Works as designed (may only need corner radius tuning if Apple changes housing corners). |

@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Notch Hub</string>
+	<string>NotchRig</string>
 	<key>CFBundleExecutable</key>
-	<string>NotchHub</string>
+	<string>NotchRig</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.notchhub.NotchHub</string>
+	<string>dev.notchrig.NotchRig</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -20,7 +20,7 @@
 		<string>pl</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Notch Hub</string>
+	<string>NotchRig</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -38,37 +38,37 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Notch Hub uses Apple Events to control media playback and integrate with supported desktop applications.</string>
+	<string>NotchRig uses Apple Events to control media playback and integrate with supported desktop applications.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Notch Hub records the system audio output only after you press Connect in the Audio Waveform, Per-App Audio, or Equalizer plugin, and only to draw the live waveform or adjust playback audio. Nothing is stored or sent anywhere.</string>
+	<string>NotchRig records the system audio output only after you press Connect in the Audio Waveform, Per-App Audio, or Equalizer plugin, and only to draw the live waveform or adjust playback audio. Nothing is stored or sent anywhere.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Notch Hub uses Bluetooth to monitor connected accessories and audio devices.</string>
+	<string>NotchRig uses Bluetooth to monitor connected accessories and audio devices.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Notch Hub accesses your calendars to display upcoming events and meeting reminders in the notch.</string>
+	<string>NotchRig accesses your calendars to display upcoming events and meeting reminders in the notch.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Notch Hub accesses your calendars to display upcoming events and meeting reminders in the notch.</string>
+	<string>NotchRig accesses your calendars to display upcoming events and meeting reminders in the notch.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Notch Hub uses the camera only when explicitly enabled for notch preview or mirror features.</string>
+	<string>NotchRig uses the camera only when explicitly enabled for notch preview or mirror features.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Notch Hub reads the names and sizes of files in your Downloads folder, only after you press Connect in the Downloads plugin, to show download progress in the notch. It never reads their contents. Nothing is stored or sent anywhere.</string>
+	<string>NotchRig reads the names and sizes of files in your Downloads folder, only after you press Connect in the Downloads plugin, to show download progress in the notch. It never reads their contents. Nothing is stored or sent anywhere.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © Notch Hub Contributors.</string>
+	<string>Copyright © NotchRig Contributors.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Notch Hub accesses your local network to communicate with local developer tools and companion services, and to serve a file you chose to share from the LAN Share plugin to a device on your Wi-Fi.</string>
+	<string>NotchRig accesses your local network to communicate with local developer tools and companion services, and to serve a file you chose to share from the LAN Share plugin to a device on your Wi-Fi.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>Notch Hub uses your location to provide context-aware status and local weather or schedule information.</string>
+	<string>NotchRig uses your location to provide context-aware status and local weather or schedule information.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Notch Hub uses your location while active to provide context-aware status and local weather or schedule information.</string>
+	<string>NotchRig uses your location while active to provide context-aware status and local weather or schedule information.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Notch Hub uses the microphone only when explicitly enabled for audio metering or voice input features.</string>
+	<string>NotchRig uses the microphone only when explicitly enabled for audio metering or voice input features.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Notch Hub accesses your reminders to show upcoming tasks and deadlines in the notch.</string>
+	<string>NotchRig accesses your reminders to show upcoming tasks and deadlines in the notch.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Notch Hub accesses your reminders to show upcoming tasks and deadlines in the notch.</string>
+	<string>NotchRig accesses your reminders to show upcoming tasks and deadlines in the notch.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Notch Hub uses speech recognition only when explicitly enabled for voice commands or quick capture.</string>
+	<string>NotchRig uses speech recognition only when explicitly enabled for voice commands or quick capture.</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
@@ -76,7 +76,7 @@
 	<key>SUEnableSystemProfiling</key>
 	<false/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/p4cino/cmw-ai-apple/releases/download/appcast/appcast.xml</string>
+	<string>https://github.com/p4cino/NotchRig/releases/download/appcast/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string></string>
 </dict>

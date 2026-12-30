@@ -16,7 +16,7 @@
     private static let tolerance: CGFloat = 0.5
 
     @Test func emptyStateFitsExpandedNotch() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(NotificationsPlugin.self) {
         NotificationsPlugin(
           ingestorFactory: { NotificationsFakeIngestor() },
@@ -36,7 +36,7 @@
     @Test func fivePopulatedNotificationsFitExpandedNotch() throws {
       let ingestor = NotificationsFakeIngestor()
       let clock = NotificationsManualClock()
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(NotificationsPlugin.self) {
         NotificationsPlugin(
           ingestorFactory: { ingestor },

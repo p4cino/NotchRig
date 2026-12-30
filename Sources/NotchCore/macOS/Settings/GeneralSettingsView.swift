@@ -16,9 +16,9 @@
     private let launchAtLogin: LaunchAtLoginController
     private let globalShortcut: GlobalShortcutController
     private let activities: LiveActivityCoordinator
-    private let hub: NotchHub
+    private let hub: NotchRig
 
-    init(hub: NotchHub) {
+    init(hub: NotchRig) {
       self.hub = hub
       _settings = Bindable(hub.settings)
       host = hub.host
@@ -100,7 +100,7 @@
           }
         case .notFound:
           Text(
-            NotchStrings.string("Available when running Notch Hub from an installed app bundle.")
+            NotchStrings.string("Available when running NotchRig from an installed app bundle.")
           )
           .font(.footnote)
           .foregroundStyle(.secondary)

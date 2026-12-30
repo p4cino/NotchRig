@@ -50,7 +50,7 @@ protocol EqualizerCaptureAccess: Sendable {
 
 /// One Core Audio call per method for the global EQ tap session.
 protocol EqualizerTapBackend: AnyObject {
-  /// Creates a global stereo tap excluding Notch Hub's own process (plus any processes currently
+  /// Creates a global stereo tap excluding NotchRig's own process (plus any processes currently
   /// re-routed by `PluginPerAppAudio`) to prevent feedback loops and doubled audio.
   func createGlobalTapExcludingSelf(additionalExcludedProcessObjectIDs: [UInt32])
     throws(EqualizerError)

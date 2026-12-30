@@ -9,10 +9,10 @@ import Foundation
 public enum AudioTapExclusionChannel {
   /// Posted by Per-App Audio whenever the set of process objects it taps changes.
   public static let changedNotification = Notification.Name(
-    "dev.notchhub.audio.perAppTappedProcesses")
+    "dev.notchrig.audio.perAppTappedProcesses")
   /// Posted by the Equalizer when it starts, to ask a running Per-App Audio to publish its set once.
   public static let requestNotification = Notification.Name(
-    "dev.notchhub.audio.requestPerAppTappedProcesses")
+    "dev.notchrig.audio.requestPerAppTappedProcesses")
   /// The `userInfo` key of `changedNotification`, whose value is a sorted `[UInt32]`.
   public static let objectIDsKey = "objectIDs"
 

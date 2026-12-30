@@ -11,7 +11,7 @@ struct CustomAgentDefinition: Identifiable, Hashable, Codable, Sendable {
   var executable: String
   /// One template per argument. See `AgentPlaceholder` for what they may contain.
   var arguments: [String]
-  /// Names of variables copied from Notch Hub's own environment. Everything else is left out.
+  /// Names of variables copied from NotchRig's own environment. Everything else is left out.
   var environmentNames: [String]
 
   init(

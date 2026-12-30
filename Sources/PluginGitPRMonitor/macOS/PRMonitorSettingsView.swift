@@ -82,9 +82,9 @@
 
     private var tokenHelpText: String {
       isGitLab
-        ? L10n.string("A personal access token with read_api scope. Notch Hub only reads.")
+        ? L10n.string("A personal access token with read_api scope. NotchRig only reads.")
         : L10n.string(
-          "A fine-grained or classic token that can read pull requests, checks and commit statuses. Notch Hub only reads."
+          "A fine-grained or classic token that can read pull requests, checks and commit statuses. NotchRig only reads."
         )
     }
 

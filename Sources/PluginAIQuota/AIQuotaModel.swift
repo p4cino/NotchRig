@@ -41,8 +41,8 @@ final class AIQuotaModel {
   /// Where a provider's secret lives. These service names belong to this plugin alone.
   nonisolated static func keychainItem(for provider: QuotaProviderID) -> KeychainItem? {
     switch provider {
-    case .claude: KeychainItem(service: "dev.notchhub.aiquota.claude", account: "admin-key")
-    case .copilot: KeychainItem(service: "dev.notchhub.aiquota.copilot", account: "token")
+    case .claude: KeychainItem(service: "dev.notchrig.aiquota.claude", account: "admin-key")
+    case .copilot: KeychainItem(service: "dev.notchrig.aiquota.copilot", account: "token")
     case .codex, .cursor, .gemini: nil
     }
   }
@@ -148,7 +148,7 @@ final class AIQuotaModel {
     for provider in ready where state(of: provider).status != .loading {
       if let until = retryNotBefore[provider], until > now {
         notice = L10n.format(
-          "%1$@ is limiting requests. Notch Hub will ask again at %2$@.",
+          "%1$@ is limiting requests. NotchRig will ask again at %2$@.",
           provider.title,
           until.formatted(date: .omitted, time: .shortened))
         continue

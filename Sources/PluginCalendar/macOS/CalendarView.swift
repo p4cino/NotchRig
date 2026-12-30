@@ -117,7 +117,7 @@
       VStack(spacing: 10) {
         Text(
           model.access == .denied
-            ? L10n.string("Calendar access is turned off for Notch Hub.")
+            ? L10n.string("Calendar access is turned off for NotchRig.")
             : L10n.string("See your next meeting here and join it with one click.")
         )
         .foregroundStyle(.secondary)

@@ -11,7 +11,7 @@ import Testing
 struct EqualizerPluginTests {
   @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = EqualizerPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.equalizer"))
+    #expect(manifest.id == PluginID("dev.notchrig.equalizer"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
@@ -202,7 +202,7 @@ struct EqualizerPluginTests {
       playerPresets: ["spotify": .electronic],
       autoBypassCalls: true
     )
-    try store.setValue(saved, forKey: "plugin.dev.notchhub.equalizer.\(EqualizerPreferences.key)")
+    try store.setValue(saved, forKey: "plugin.dev.notchrig.equalizer.\(EqualizerPreferences.key)")
 
     let fixture = EqualizerFixture(store: store, buildIdentity: "new-build")
     try fixture.register()

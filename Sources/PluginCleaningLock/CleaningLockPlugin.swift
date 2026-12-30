@@ -10,7 +10,7 @@ import NotchPluginSDK
 /// (`30...300` s), and immediate fail-open on tap disable, sleep, or plugin teardown.
 public final class CleaningLockPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.cleaning-lock"),
+    id: PluginID("dev.notchrig.cleaning-lock"),
     name: L10n.string("Cleaning Lock"),
     shortName: L10n.string("Clean Lock"),
     summary: L10n.string(

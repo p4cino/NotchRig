@@ -36,7 +36,7 @@ struct PipeReader: Sendable {
     let thread = Thread { [wakeReader] in
       Self.read([(output, .output), (errorOutput, .error)], until: wakeReader, onEvent)
     }
-    thread.name = "dev.notchhub.process-output"
+    thread.name = "dev.notchrig.process-output"
     thread.start()
   }
 

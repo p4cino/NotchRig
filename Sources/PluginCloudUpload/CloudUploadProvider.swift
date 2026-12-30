@@ -17,8 +17,8 @@ public enum CloudProviderID: String, CaseIterable, Codable, Sendable, Identifiab
 
   public var keychainService: String {
     switch self {
-    case .googleDrive: "dev.notchhub.cloudupload.gdrive"
-    case .dropbox: "dev.notchhub.cloudupload.dropbox"
+    case .googleDrive: "dev.notchrig.cloudupload.gdrive"
+    case .dropbox: "dev.notchrig.cloudupload.dropbox"
     }
   }
 
@@ -298,7 +298,7 @@ public enum CloudUploadError: Error, Hashable, Sendable, CustomStringConvertible
       L10n.string("The sign-in response was not valid and was ignored.")
     case .oauthInsufficientScope(let provider):
       L10n.format(
-        "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all.",
+        "%@ did not grant the permissions NotchRig needs. Connect again and allow them all.",
         provider.title)
     case .oauthRejected(let code):
       code.description

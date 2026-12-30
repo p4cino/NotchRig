@@ -61,7 +61,7 @@
     }
   }
 
-  /// Captures active displays via `ScreenCaptureKit` (excluding Notch Hub itself) and runs
+  /// Captures active displays via `ScreenCaptureKit` (excluding NotchRig itself) and runs
   /// offline `Vision` QR barcode detection.
   struct MacScreenQRScanner: ScreenQRScanner {
     private static let maxCaptureWidth = 2560

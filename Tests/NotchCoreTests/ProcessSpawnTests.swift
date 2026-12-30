@@ -148,7 +148,7 @@ struct ProcessSpawnTests {
 
   @Test("Spawning a missing executable throws ProcessSpawnError.spawnFailed(ENOENT)")
   func missingExecutableReportsError() {
-    let missingPath = "/nonexistent/notchhub-missing-binary-\(UUID().uuidString)"
+    let missingPath = "/nonexistent/notchrig-missing-binary-\(UUID().uuidString)"
     do {
       _ = try ProcessGroupSpawn.spawn(
         executablePath: missingPath,

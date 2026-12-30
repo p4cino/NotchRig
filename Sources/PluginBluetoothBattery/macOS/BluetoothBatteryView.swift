@@ -50,11 +50,11 @@
         L10n.string(
           "See when headphones, mice and keyboards connect, and how much battery they have left.")
       case .denied:
-        L10n.string("Bluetooth access is turned off for Notch Hub.")
+        L10n.string("Bluetooth access is turned off for NotchRig.")
       case .restricted:
         L10n.string("Bluetooth access is restricted on this Mac.")
       case .unavailable:
-        L10n.string("Bluetooth is not available in this build of Notch Hub.")
+        L10n.string("Bluetooth is not available in this build of NotchRig.")
       case .granted:
         ""
       }

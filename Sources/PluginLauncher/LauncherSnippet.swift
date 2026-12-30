@@ -223,7 +223,7 @@ public final class FileSnippetStore: SnippetStore {
       ?? FileManager.default.temporaryDirectory
     return
       base
-      .appending(path: "NotchHub", directoryHint: .isDirectory)
+      .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginLauncher", directoryHint: .isDirectory)
   }
 

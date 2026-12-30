@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Render and validate the Homebrew Cask manifest for Notch Hub."""
+"""Render and validate the Homebrew Cask manifest for NotchRig."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -15,11 +14,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release_metadata import parse_release_tag, validate_sha256  # noqa: E402
+from release_metadata import (  # noqa: E402
+    DEFAULT_REPO,
+    REPO_RE,
+    parse_release_tag,
+    validate_sha256,
+)
 
-REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
-DEFAULT_REPO = "p4cino/cmw-ai-apple"
-DEFAULT_OUTPUT = "Packaging/Homebrew/Casks/notch-hub.rb"
+DEFAULT_OUTPUT = "Packaging/Homebrew/Casks/notchrig.rb"
 
 
 def validate_repo(repo: str) -> str:
@@ -43,16 +45,16 @@ def compute_file_sha256(path: Path) -> str:
 def render_cask_manifest(short_version: str, sha256: str, repo: str) -> str:
     """Render deterministic Homebrew Cask Ruby manifest."""
     return (
-        'cask "notch-hub" do\n'
+        'cask "notchrig" do\n'
         '  arch arm: "arm64"\n'
         "\n"
         f'  version "{short_version}"\n'
         "  # Updated automatically by Scripts/update_cask.py during stable releases.\n"
         f'  sha256 "{sha256}"\n'
         "\n"
-        f'  url "https://github.com/{repo}/releases/download/v#{{version}}/NotchHub-#{{version}}-#{{arch}}.dmg"\n'
-        '  name "Notch Hub"\n'
-        '  desc "Open-source macOS notch hub with Live Activities and plugins"\n'
+        f'  url "https://github.com/{repo}/releases/download/v#{{version}}/NotchRig-#{{version}}-#{{arch}}.dmg"\n'
+        '  name "NotchRig"\n'
+        '  desc "Open-source macOS notch utility rig with Live Activities and plugins"\n'
         f'  homepage "https://github.com/{repo}"\n'
         "\n"
         "  livecheck do\n"
@@ -64,14 +66,16 @@ def render_cask_manifest(short_version: str, sha256: str, repo: str) -> str:
         "  depends_on arch: :arm64\n"
         '  depends_on macos: ">= :tahoe"\n'
         "\n"
-        '  app "NotchHub.app"\n'
+        '  app "NotchRig.app"\n'
         "\n"
         "  zap trash: [\n"
-        '    "~/Library/Application Support/dev.notchhub.NotchHub",\n'
-        '    "~/Library/Caches/dev.notchhub.NotchHub",\n'
-        '    "~/Library/HTTPStorages/dev.notchhub.NotchHub",\n'
-        '    "~/Library/Preferences/dev.notchhub.NotchHub.plist",\n'
-        '    "~/Library/Saved Application State/dev.notchhub.NotchHub.savedState",\n'
+        '    "~/Library/Application Support/NotchRig",\n'
+        '    "~/Library/Application Support/dev.notchrig.NotchRig",\n'
+        '    "~/Library/Caches/NotchRig",\n'
+        '    "~/Library/Caches/dev.notchrig.NotchRig",\n'
+        '    "~/Library/HTTPStorages/dev.notchrig.NotchRig",\n'
+        '    "~/Library/Preferences/dev.notchrig.NotchRig.plist",\n'
+        '    "~/Library/Saved Application State/dev.notchrig.NotchRig.savedState",\n'
         "  ]\n"
         "end\n"
     )
@@ -121,7 +125,7 @@ def verify_ruby_syntax(path: Path) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Update the Notch Hub Homebrew Cask manifest."
+        description="Update the NotchRig Homebrew Cask manifest."
     )
     parser.add_argument(
         "--version",

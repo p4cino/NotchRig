@@ -4,7 +4,7 @@ import NotchPluginSDK
 enum L10n {
   #if os(macOS)
     private static let resourceBundle: Bundle = PluginStrings.resourceBundle(
-      named: "NotchHub_PluginAppleMusic",
+      named: "NotchRig_PluginAppleMusic",
       fallback: .module
     )
 

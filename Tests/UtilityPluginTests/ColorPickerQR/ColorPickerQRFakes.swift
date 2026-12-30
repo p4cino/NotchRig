@@ -120,7 +120,7 @@ final class ColorPickerQRFixture {
   let permission = ColorPickerQRFakePermissionPrompt()
   let scannerState = ColorPickerQRFakeScannerState()
   let urlOpener = ColorPickerQRFakeURLOpener()
-  let hub: NotchHub
+  let hub: NotchRig
   var now = Date(timeIntervalSince1970: 1_700_000_000)
   private var nextID = 1
 
@@ -131,7 +131,7 @@ final class ColorPickerQRFixture {
     prepareStore: (InMemoryStore) throws -> Void = { _ in }
   ) throws {
     try prepareStore(store)
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     if !isEnabledInitially {
       hub.settings.setEnabled(false, for: ColorPickerQRPlugin.manifest.id)
     }

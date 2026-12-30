@@ -171,19 +171,19 @@
         }
       }
     },
-    "Allow Notch Hub to read the tab of %@." : {
+    "Allow NotchRig to read the tab of %@." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Notch Hub to read the tab of %@."
+            "value" : "Allow NotchRig to read the tab of %@."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zezwól aplikacji Notch Hub na odczyt karty z %@."
+            "value" : "Zezwól aplikacji NotchRig na odczyt karty z %@."
           }
         }
       }

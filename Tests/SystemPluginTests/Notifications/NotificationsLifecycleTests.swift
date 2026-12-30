@@ -24,7 +24,7 @@ struct NotificationsLifecycleTests {
     )
   }
 
-  private func activeModel(in hub: NotchHub) throws -> NotificationsModel {
+  private func activeModel(in hub: NotchRig) throws -> NotificationsModel {
     let plugin = try #require(hub.plugins.activePlugin(id) as? NotificationsPlugin)
     return try #require(plugin.model)
   }
@@ -34,7 +34,7 @@ struct NotificationsLifecycleTests {
     #expect(NotificationsPlugin.manifest.category == .communication)
     #expect(NotificationsPlugin.manifest.permissions.isEmpty)
 
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) { NotificationsPlugin() }
     #expect(hub.plugins.activePlugin(id) == nil)
 
@@ -47,7 +47,7 @@ struct NotificationsLifecycleTests {
 
   @Test func disabledPluginNeverCreatesOrStartsIngestor() throws {
     let store = InMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     var factoryCalls = 0
     let ingestor = NotificationsFakeIngestor()
 
@@ -73,7 +73,7 @@ struct NotificationsLifecycleTests {
     #expect(hub.commands.search("").isEmpty)
 
     // Registering when already disabled must never instantiate the plugin.
-    let disabledHub = NotchHub(store: store)
+    let disabledHub = NotchRig(store: store)
     var disabledFactoryCalls = 0
     let disabledIngestor = NotificationsFakeIngestor()
     try disabledHub.plugins.register(NotificationsPlugin.self) {
@@ -90,7 +90,7 @@ struct NotificationsLifecycleTests {
   @Test func liveActivityPublishesAndAutoExpiresWithManualClock() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -132,7 +132,7 @@ struct NotificationsLifecycleTests {
   @Test func liveActivityDisabledSettingSuppressesAndEndsActiveActivity() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -162,7 +162,7 @@ struct NotificationsLifecycleTests {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
     var suppressed = true
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -194,7 +194,7 @@ struct NotificationsLifecycleTests {
   }
 
   @Test func publicFocusSuppressedInitFollowsHubFocusPolicy() async throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) { [weak hub] in
       NotificationsPlugin {
         guard let hub else { return false }
@@ -231,7 +231,7 @@ struct NotificationsLifecycleTests {
     let store = InMemoryStore()
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -280,7 +280,7 @@ struct NotificationsLifecycleTests {
 
     // Re-enable and verify persisted filter policy loaded from KeyValueStore.
     let reloadedIngestor = NotificationsFakeIngestor()
-    let reloadedHub = NotchHub(store: store)
+    let reloadedHub = NotchRig(store: store)
     try reloadedHub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { reloadedIngestor },
@@ -297,7 +297,7 @@ struct NotificationsLifecycleTests {
   @Test func stopCancelsPendingExpiryTaskAndEndsActivity() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -329,7 +329,7 @@ struct NotificationsLifecycleTests {
   @Test func dismissAllCommandClearsQueueAndActivity() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -358,7 +358,7 @@ struct NotificationsLifecycleTests {
   @Test func simultaneousOutOfRangeNormalizationAndDisableEndsLiveActivity() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -433,7 +433,7 @@ struct NotificationsLifecycleTests {
   @Test func shrinkingQueueSizeEvictsActiveActivityAndEndsIt() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -482,7 +482,7 @@ struct NotificationsLifecycleTests {
   @Test func dismissAndMarkReadTargetActiveVersusNonActiveActivity() async throws {
     let clock = NotificationsManualClock()
     let ingestor = NotificationsFakeIngestor()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },
@@ -529,7 +529,7 @@ struct NotificationsLifecycleTests {
   @Test func stopIsIdempotent() async throws {
     let ingestor = NotificationsFakeIngestor()
     let clock = NotificationsManualClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(NotificationsPlugin.self) {
       NotificationsPlugin(
         ingestorFactory: { ingestor },

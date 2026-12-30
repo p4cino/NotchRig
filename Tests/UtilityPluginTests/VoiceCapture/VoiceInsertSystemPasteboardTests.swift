@@ -10,7 +10,7 @@
   @MainActor
   struct VoiceInsertSystemPasteboardTests {
     private func makePasteboard() -> NSPasteboard {
-      NSPasteboard(name: NSPasteboard.Name("dev.notchhub.tests.voice-insert.\(UUID().uuidString)"))
+      NSPasteboard(name: NSPasteboard.Name("dev.notchrig.tests.voice-insert.\(UUID().uuidString)"))
     }
 
     @Test func transientTextCarriesTheConcealmentMarkers() throws {

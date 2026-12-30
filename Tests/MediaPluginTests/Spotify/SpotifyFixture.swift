@@ -16,7 +16,7 @@ final class SpotifyFixture {
 
   let clock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let media: MediaCoordinator
   let bridge = FakePlayerBridge()
   let http = SpotifyFakeHTTP()
@@ -34,7 +34,7 @@ final class SpotifyFixture {
     self.store = store
     self.keychain = keychain
     self.random = random
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
   }
 

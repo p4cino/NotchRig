@@ -11,7 +11,7 @@ enum PipeWriter {
   /// Closes `handle` when `input` ends, when the program stops reading, or on cancellation.
   static func start(copying input: AsyncStream<Data>, to handle: FileHandle) -> Task<Void, Never> {
     ignoreBrokenPipe(of: handle)
-    let queue = DispatchQueue(label: "dev.notchhub.process-input")
+    let queue = DispatchQueue(label: "dev.notchrig.process-input")
     return Task {
       for await data in input {
         guard await write(data, to: handle, on: queue) else { break }

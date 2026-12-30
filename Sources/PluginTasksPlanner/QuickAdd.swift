@@ -49,7 +49,7 @@ extension PlannerError {
 /// The text of a dragged task. Only this process can read it (see `TaskDragItem`), and anything
 /// else that arrives as text is ignored.
 enum TaskDragPayload {
-  static let prefix = "notchhub.task:"
+  static let prefix = "notchrig.task:"
 
   static func encode(_ id: UUID) -> String {
     prefix + id.uuidString

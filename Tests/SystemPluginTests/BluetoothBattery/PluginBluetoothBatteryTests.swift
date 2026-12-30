@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct PluginBluetoothBatteryTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let source = FakeBluetoothSource()
   private let battery = FakeBatteryReader()
   private let clock = TestClock()
@@ -17,7 +17,7 @@ struct PluginBluetoothBatteryTests {
   private let id = BluetoothBatteryPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   private func makePlugin() -> BluetoothBatteryPlugin {
@@ -62,7 +62,7 @@ struct PluginBluetoothBatteryTests {
 
   @Test func manifestDeclaresBluetooth() {
     let manifest = BluetoothBatteryPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.bluetoothbattery"))
+    #expect(manifest.id == PluginID("dev.notchrig.bluetoothbattery"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .system)
     #expect(manifest.permissions == [.bluetooth])
@@ -108,7 +108,7 @@ struct PluginBluetoothBatteryTests {
     try hub.plugins.register(BluetoothBatteryPlugin.self) { makePlugin() }
     hub.plugins.setEnabled(true, for: id)
     hub.plugins.setEnabled(false, for: id)
-    let secondHub = NotchHub(store: store)
+    let secondHub = NotchRig(store: store)
     var created = 0
     try secondHub.plugins.register(BluetoothBatteryPlugin.self) {
       created += 1
@@ -467,7 +467,7 @@ struct PluginBluetoothBatteryTests {
     model.preferences.showsConnectActivity = false
     model.preferences.showsLowBatteryAlerts = false
 
-    let secondHub = NotchHub(store: store)
+    let secondHub = NotchRig(store: store)
     try secondHub.plugins.register(BluetoothBatteryPlugin.self) { makePlugin() }
     secondHub.plugins.setEnabled(true, for: id)
     let restored = try #require(

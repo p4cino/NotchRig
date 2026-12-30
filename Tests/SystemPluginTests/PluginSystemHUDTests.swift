@@ -76,10 +76,10 @@ struct PluginSystemHUDTests {
   private let provider = FakeSystemHUDProvider()
   private let store = InMemoryStore()
   private let id = SystemHUDPlugin.manifest.id
-  private let hub: NotchHub
+  private let hub: NotchRig
 
   init() throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     let timeSource = SystemHUDTimeSource(
       now: { [clock] in clock.now },
       sleep: { [clock] in try await clock.sleep($0) }
@@ -358,7 +358,7 @@ struct PluginSystemHUDTests {
       Data(#"{"pluginOverrides":{"\#(id.rawValue)":false}}"#.utf8),
       forKey: "core.settings"
     )
-    let freshHub = NotchHub(store: disabledStore)
+    let freshHub = NotchRig(store: disabledStore)
     let freshProvider = FakeSystemHUDProvider()
     let timeSource = SystemHUDTimeSource(
       now: { [clock] in clock.now },
@@ -395,7 +395,7 @@ struct PluginSystemHUDTests {
       Data(#"{"showVolumeHUD": "nope", "autoHideSeconds": 99}"#.utf8),
       forKey: "plugin.\(id).\(SystemHUDModel.preferencesKey)"
     )
-    let clampedHub = NotchHub(store: clampedStore)
+    let clampedHub = NotchRig(store: clampedStore)
     let clampedProvider = FakeSystemHUDProvider()
     try clampedHub.plugins.register(SystemHUDPlugin.self) { [clock] in
       SystemHUDPlugin(
@@ -417,7 +417,7 @@ struct PluginSystemHUDTests {
       Data("{not valid json".utf8),
       forKey: "plugin.\(id).\(SystemHUDModel.preferencesKey)"
     )
-    let corruptHub = NotchHub(store: corruptStore)
+    let corruptHub = NotchRig(store: corruptStore)
     let corruptProvider = FakeSystemHUDProvider()
     try corruptHub.plugins.register(SystemHUDPlugin.self) { [clock] in
       SystemHUDPlugin(

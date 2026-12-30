@@ -7,7 +7,7 @@
   struct SystemKeychainTests {
     @Test func storesReplacesAndRemovesASecret() async throws {
       let keychain = SystemKeychain()
-      let item = KeychainItem(service: "dev.notchhub.tests.\(UUID().uuidString)", account: "a@b.c")
+      let item = KeychainItem(service: "dev.notchrig.tests.\(UUID().uuidString)", account: "a@b.c")
       do {
         #expect(try await keychain.secret(for: item) == nil)
         try await keychain.setSecret("first", for: item)

@@ -20,7 +20,7 @@ struct VoiceInsertTarget: Equatable, Sendable {
   }
 }
 
-/// Identity of Notch Hub itself, so that nothing is ever inserted into its own windows.
+/// Identity of NotchRig itself, so that nothing is ever inserted into its own windows.
 struct VoiceInsertOwnIdentity: Equatable, Sendable {
   let processID: Int32
   let bundleIdentifier: String?
@@ -39,7 +39,7 @@ enum VoiceInsertTargetDecision: Equatable, Sendable {
   case proceed(VoiceInsertTarget)
   /// The frontmost app differs from the dictation-time app: ask the user first.
   case requiresConfirmation(current: VoiceInsertTarget)
-  /// The frontmost app is Notch Hub itself: refuse.
+  /// The frontmost app is NotchRig itself: refuse.
   case refuseOwnApp
   /// There is no frontmost app to insert into.
   case noFrontmostApp
@@ -48,7 +48,7 @@ enum VoiceInsertTargetDecision: Equatable, Sendable {
 enum VoiceInsertTargetPolicy {
   /// Decides whether the current frontmost app may receive the text.
   ///
-  /// - `remembered`: frontmost app when dictation started (nil when it was Notch Hub or unknown).
+  /// - `remembered`: frontmost app when dictation started (nil when it was NotchRig or unknown).
   /// - `confirmed`: an app the user explicitly confirmed after a "Target changed" prompt.
   static func evaluate(
     remembered: VoiceInsertTarget?,
@@ -163,14 +163,14 @@ enum VoiceInsertError: Error, Equatable, Sendable {
       L10n.string("Press Insert to grant the Accessibility access this needs.")
     case .accessibilityNotGranted:
       L10n.string(
-        "Allow Notch Hub in System Settings › Privacy & Security › Accessibility, then press Insert again."
+        "Allow NotchRig in System Settings › Privacy & Security › Accessibility, then press Insert again."
       )
     case .accessibilityPromptShown:
       L10n.string("Grant Accessibility access in the system prompt, then press Insert again.")
     case .noFrontmostApp:
       L10n.string("No app to insert into. Click into a text field of another app first.")
     case .ownApplication:
-      L10n.string("Notch Hub never inserts text into its own windows. Switch to the target app.")
+      L10n.string("NotchRig never inserts text into its own windows. Switch to the target app.")
     case .secureField:
       L10n.string("That is a password field. Nothing was inserted.")
     case .secureInputActive:

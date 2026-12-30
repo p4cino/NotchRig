@@ -14,7 +14,7 @@ protocol BookmarkStore: AnyObject {
   func save(_ library: BookmarkLibrary) throws
 }
 
-/// The library as one JSON file in `~/Library/Application Support/NotchHub/PluginBookmarks`.
+/// The library as one JSON file in `~/Library/Application Support/NotchRig/PluginBookmarks`.
 ///
 /// Reads and writes are synchronous on the main actor. The file stays well under a megabyte at the
 /// 5000-bookmark limit and is written only after a user action.
@@ -49,7 +49,7 @@ final class FileBookmarkStore: BookmarkStore {
       ?? FileManager.default.temporaryDirectory
     return
       base
-      .appending(path: "NotchHub", directoryHint: .isDirectory)
+      .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginBookmarks", directoryHint: .isDirectory)
   }
 

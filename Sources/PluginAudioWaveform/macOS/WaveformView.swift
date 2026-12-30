@@ -69,7 +69,7 @@
     private var statusText: String {
       switch model.phase {
       case .notConnected:
-        L10n.string("Press Connect to let Notch Hub listen to system audio.")
+        L10n.string("Press Connect to let NotchRig listen to system audio.")
       case .connecting:
         L10n.string("Waiting for your answer in the macOS prompt…")
       case .hidden:

@@ -159,6 +159,6 @@ struct LauncherSnippetStoreTests {
 
   @Test func defaultDirectoryIsUnderApplicationSupport() {
     let path = FileSnippetStore.defaultDirectory().path(percentEncoded: false)
-    #expect(path.hasSuffix("NotchHub/PluginLauncher/"))
+    #expect(path.hasSuffix("NotchRig/PluginLauncher/"))
   }
 }

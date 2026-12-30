@@ -159,7 +159,7 @@ struct SlackConfiguration: Codable, Equatable, Sendable {
   /// Off by default: sets a status by itself while the Meeting Status plugin sees a call.
   var callStatusEnabled = false
   /// The preset used during a call. It is also the safety net: its duration ends the status even
-  /// if Notch Hub quits before the call ends.
+  /// if NotchRig quits before the call ends.
   var callPresetID: UUID?
   var presets = SlackStatusPreset.defaults {
     didSet { if presets.count > Self.maximumPresets { presets = Array(oldValue) } }
@@ -211,11 +211,11 @@ enum SlackToken {
     }
     if token.hasPrefix("xoxb-") {
       return L10n.string(
-        "That is a bot token. Notch Hub needs a user token (it starts with xoxp-).")
+        "That is a bot token. NotchRig needs a user token (it starts with xoxp-).")
     }
     if token.hasPrefix("xapp-") {
       return L10n.string(
-        "That is an app-level token. Notch Hub needs a user token (it starts with xoxp-).")
+        "That is an app-level token. NotchRig needs a user token (it starts with xoxp-).")
     }
     guard token.hasPrefix("xoxp-"), token.utf8.count >= 20 else {
       return L10n.string("That is not a Slack user token. It starts with xoxp-.")

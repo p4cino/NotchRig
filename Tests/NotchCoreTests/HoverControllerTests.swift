@@ -16,7 +16,7 @@ struct HoverControllerTests {
     static let housing = CGPoint(x: 756, y: 982)
   }
 
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let clock = TestClock()
   private let mouse = Mouse()
   private let controller: HoverController

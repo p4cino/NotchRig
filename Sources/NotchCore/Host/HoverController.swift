@@ -28,14 +28,14 @@ final class HoverController {
     var isInteracting = false
   }
 
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let clock: NotchClock
   private let samplePointer: @MainActor () -> Pointer
   private var machine: HoverStateMachine
   private var timer: Task<Void, Never>?
   private var timerDeadline: TimeInterval?
 
-  init(hub: NotchHub, clock: NotchClock = .suspending, pointer: @escaping @MainActor () -> Pointer)
+  init(hub: NotchRig, clock: NotchClock = .suspending, pointer: @escaping @MainActor () -> Pointer)
   {
     self.hub = hub
     self.clock = clock

@@ -36,7 +36,7 @@ public final class VoiceModelManager {
         "Library/Application Support", isDirectory: true)
     return
       appSupport
-      .appendingPathComponent("NotchHub", isDirectory: true)
+      .appendingPathComponent("NotchRig", isDirectory: true)
       .appendingPathComponent("VoiceModels", isDirectory: true)
   }
 

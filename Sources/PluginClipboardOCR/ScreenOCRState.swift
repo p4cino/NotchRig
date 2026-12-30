@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything that can stop a screen recognition, as a message the user can act on.
 enum ScreenOCRFailure: Error, Equatable, Sendable {
-  /// Screen Recording is not allowed for Notch Hub.
+  /// Screen Recording is not allowed for NotchRig.
   case permissionDenied
   /// The display the selection was made on is gone.
   case noDisplay
@@ -18,7 +18,7 @@ enum ScreenOCRFailure: Error, Equatable, Sendable {
     switch self {
     case .permissionDenied:
       L10n.string(
-        "Screen Recording is off for Notch Hub. Allow it in System Settings, then try again.")
+        "Screen Recording is off for NotchRig. Allow it in System Settings, then try again.")
     case .noDisplay:
       L10n.string("The display is no longer available.")
     case .captureFailed(let reason):

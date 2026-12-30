@@ -39,7 +39,7 @@
       content.title = title
       content.body = body
       let request = UNNotificationRequest(
-        identifier: "dev.notchhub.timers.\(UUID().uuidString)",
+        identifier: "dev.notchrig.timers.\(UUID().uuidString)",
         content: content,
         trigger: nil
       )

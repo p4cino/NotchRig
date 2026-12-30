@@ -42,7 +42,7 @@ struct LauncherModelTests {
 
   @Test func disabledPluginIsNeverConstructedAndHasZeroOverhead() throws {
     var factoryCalls = 0
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     hub.settings.setEnabled(false, for: LauncherPlugin.manifest.id)
     try hub.plugins.register(LauncherPlugin.self) {
       factoryCalls += 1

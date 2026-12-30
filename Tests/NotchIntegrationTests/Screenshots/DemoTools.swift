@@ -20,7 +20,7 @@
   /// search is touched.
   @MainActor
   final class DemoTools {
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let store: InMemoryStore
 
     // Disks
@@ -50,7 +50,7 @@
     private let spotifyOpened = SpotifyOpenedURLs()
     private var media: MediaCoordinator?
 
-    init(hub: NotchHub, store: InMemoryStore) {
+    init(hub: NotchRig, store: InMemoryStore) {
       self.hub = hub
       self.store = store
     }
@@ -267,7 +267,7 @@
 
     private static let applications = [
       LauncherApplication(name: "Notes", path: "/System/Applications/Notes.app"),
-      LauncherApplication(name: "Notch Hub", path: "/Applications/Notch Hub.app"),
+      LauncherApplication(name: "NotchRig", path: "/Applications/NotchRig.app"),
       LauncherApplication(name: "Safari", path: "/Applications/Safari.app"),
       LauncherApplication(name: "Mail", path: "/System/Applications/Mail.app"),
       LauncherApplication(name: "Xcode", path: "/Applications/Xcode.app"),
@@ -278,7 +278,7 @@
         name: "Notion-Roadmap-2027.pdf", path: "/Users/demo/Documents/Notion-Roadmap-2027.pdf"),
       LauncherFileMatch(
         name: "notes-design-review.md",
-        path: "/Users/demo/Projects/notch-hub/notes-design-review.md"
+        path: "/Users/demo/Projects/notchrig/notes-design-review.md"
       ),
     ]
 

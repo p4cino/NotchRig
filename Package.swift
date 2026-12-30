@@ -173,7 +173,7 @@ let pluginTargets: [Target] = pluginNames.map { name in
 }
 
 let package = Package(
-  name: "NotchHub",
+  name: "NotchRig",
   defaultLocalization: "en",
   platforms: [.macOS(.v26)],
   products: [
@@ -298,10 +298,10 @@ let package = Package(
   package.dependencies.append(
     .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
   )
-  package.products.append(.executable(name: "NotchHubApp", targets: ["NotchHubApp"]))
+  package.products.append(.executable(name: "NotchRigApp", targets: ["NotchRigApp"]))
   package.targets.append(
     .executableTarget(
-      name: "NotchHubApp",
+      name: "NotchRigApp",
       dependencies: [
         "DevHubCore",
         "NotchCore",

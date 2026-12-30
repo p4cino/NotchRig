@@ -242,7 +242,7 @@
         }
         Self.readLoop(readFD: readFD, wakeReadFD: wakeReadFD, handle: self)
       }
-      thread.name = "dev.notchhub.terminal-reader"
+      thread.name = "dev.notchrig.terminal-reader"
       thread.start()
     }
 
@@ -250,7 +250,7 @@
       let thread = Thread { [weak self] in
         Self.waitLoop(pid: pid, handle: self)
       }
-      thread.name = "dev.notchhub.terminal-wait"
+      thread.name = "dev.notchrig.terminal-wait"
       thread.start()
     }
 

@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// than it did before.
 public final class HardwareAlertsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.hardware-alerts"),
+    id: PluginID("dev.notchrig.hardware-alerts"),
     name: L10n.string("Hardware Alerts"),
     shortName: L10n.string("Hardware"),
     summary: L10n.string(

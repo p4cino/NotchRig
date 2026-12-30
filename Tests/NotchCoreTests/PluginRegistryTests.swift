@@ -9,14 +9,14 @@ import Testing
 struct PluginRegistryTests {
   private let store = InMemoryStore()
   private let probe = Probe()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let probeID = ProbePlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
-  private func registerProbe(in hub: NotchHub? = nil) throws {
+  private func registerProbe(in hub: NotchRig? = nil) throws {
     try (hub ?? self.hub).plugins.register(ProbePlugin.self) { [probe] in ProbePlugin(probe: probe)
     }
   }
@@ -114,7 +114,7 @@ struct PluginRegistryTests {
     hub.plugins.setEnabled(false, for: probeID)
     #expect(probe.instancesCreated == 1)
 
-    let relaunched = NotchHub(store: store)
+    let relaunched = NotchRig(store: store)
     try registerProbe(in: relaunched)
 
     #expect(!relaunched.plugins.isEnabled(probeID))

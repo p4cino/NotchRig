@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// One-click switching of the default sound output, from the expanded notch or the Command Palette.
 public final class AudioOutputPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.audio-output"),
+    id: PluginID("dev.notchrig.audio-output"),
     name: L10n.string("Audio Output"),
     shortName: L10n.string("Output"),
     summary: L10n.string(

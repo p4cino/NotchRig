@@ -8,7 +8,7 @@ import Testing
 
 @MainActor
 struct PluginScreenOCRTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let id = ClipboardOCRPlugin.manifest.id
   private let clock = FakeClipboardClock()
   private let screen: ScreenOCRFakes

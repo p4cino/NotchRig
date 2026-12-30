@@ -325,7 +325,7 @@ struct AIUsageModelTests {
       usage.report?.sourceStatus[.antigravity] == .accessDenied && usage.phase == .ready
     }
     #expect(
-      usage.emptyReason == L10n.string("Notch Hub cannot read the data folder of an AI tool."))
+      usage.emptyReason == L10n.string("NotchRig cannot read the data folder of an AI tool."))
     #expect(usage.problem == L10n.format("%@ cannot be read: access denied.", "Antigravity"))
 
     fixture.source.setError(.unreadable)

@@ -29,7 +29,7 @@
           TerminalHistoryEntry(
             id: UUID(),
             command: "git log --oneline -\(index)",
-            workingDirectory: "/Users/tester/notch-hub",
+            workingDirectory: "/Users/tester/notchrig",
             usedShellMode: false,
             startedAt: now.addingTimeInterval(Double(-index * 60)),
             durationSeconds: 0.12,
@@ -42,7 +42,7 @@
         }
       )
 
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(NotchTerminalPlugin.self) {
         NotchTerminalPlugin(services: {
           TerminalServices(
@@ -51,11 +51,11 @@
             pasteboard: NotchTerminalFakePasteboard(),
             presenter: NotchTerminalFakePresenter(),
             directoryValidator: NotchTerminalFakeDirectoryValidator(
-              directories: ["/Users/tester/notch-hub"],
+              directories: ["/Users/tester/notchrig"],
               executables: ["/usr/bin/git"]
             ),
             hostEnvironment: {
-              ["HOME": "/Users/tester/notch-hub", "USER": "tester", "PATH": "/usr/bin"]
+              ["HOME": "/Users/tester/notchrig", "USER": "tester", "PATH": "/usr/bin"]
             },
             now: { now },
             makeID: { UUID() },
@@ -110,10 +110,10 @@
 
     @Test func fileConverterFitsExpandedNotch() async throws {
       let files = LayoutBoundsTempFiles()
-      let workspace = LocalOutputWorkspace(sessionPrefix: "notchhub-layout-bounds-")
+      let workspace = LocalOutputWorkspace(sessionPrefix: "notchrig-layout-bounds-")
       defer { workspace.cleanup() }
 
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(FileConverterPlugin.self) {
         FileConverterPlugin(
           services: FileConverterServices(
@@ -165,7 +165,7 @@
       }
 
       await fixture.scannerState.setPayloads([
-        "https://example.com/notch-hub/qr?token=abcdef0123456789"
+        "https://example.com/notchrig/qr?token=abcdef0123456789"
       ])
       model.scanQR()
       try await waitUntil {
@@ -183,7 +183,7 @@
     @Test func lanShareFitsExpandedNotch() async throws {
       let files = LayoutBoundsTempFiles()
       let server = LANShareFakeServer()
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(LANSharePlugin.self) {
         LANSharePlugin(
           services: LANShareServices(
@@ -248,7 +248,7 @@
   @MainActor
   private final class LayoutBoundsTempFiles {
     private let folder = FileManager.default.temporaryDirectory
-      .appending(path: "NotchHubLayoutBounds-\(UUID().uuidString)", directoryHint: .isDirectory)
+      .appending(path: "NotchRigLayoutBounds-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     func make(_ specs: [(name: String, bytes: UInt64)]) throws -> [URL] {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

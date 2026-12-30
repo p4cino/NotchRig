@@ -30,14 +30,14 @@
   /// them is a fake from the plugins' own tests, so nothing here touches the machine it runs on.
   @MainActor
   final class DemoUtilities {
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let files = DemoUtilitiesFiles()
 
     // Converter
     private let converterImages = FileConverterFakeImageEngine()
     private let converterMedia = FileConverterFakeMediaEngine()
     private let converterDocuments = FileConverterFakeDocumentEngine()
-    private let converterWorkspace = LocalOutputWorkspace(sessionPrefix: "notchhub-demo-")
+    private let converterWorkspace = LocalOutputWorkspace(sessionPrefix: "notchrig-demo-")
 
     // Calculator and terminal
     private let calcHTTP = QuickCalcFakeHTTPClient()
@@ -96,7 +96,7 @@
       ],
       currentFrame: .success(SnapRect(x: 220, y: 180, width: 700, height: 460)))
 
-    init(hub: NotchHub) {
+    init(hub: NotchRig) {
       self.hub = hub
       mixerProcesses = PerAppAudioFakeProcessObserver(recorder: mixerRecorder)
       mixerRoutes = PerAppAudioFakeRouteObserver(recorder: mixerRecorder)
@@ -257,9 +257,9 @@
             runner: runner, historyStore: history, pasteboard: NotchTerminalFakePasteboard(),
             presenter: NotchTerminalFakePresenter(),
             directoryValidator: NotchTerminalFakeDirectoryValidator(
-              directories: ["/Users/demo/notch-hub"], executables: ["/usr/bin/git"]),
+              directories: ["/Users/demo/notchrig"], executables: ["/usr/bin/git"]),
             hostEnvironment: {
-              ["HOME": "/Users/demo/notch-hub", "USER": "demo", "PATH": "/usr/bin"]
+              ["HOME": "/Users/demo/notchrig", "USER": "demo", "PATH": "/usr/bin"]
             },
             now: { Date() }, makeID: { UUID() },
             sleep: { try await Task.sleep(for: .seconds($0)) })
@@ -560,7 +560,7 @@
   @MainActor
   private final class DemoUtilitiesFiles {
     private let folder = FileManager.default.temporaryDirectory
-      .appending(path: "NotchHubDemoWaves-\(UUID().uuidString)", directoryHint: .isDirectory)
+      .appending(path: "NotchRigDemoWaves-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     func make(_ specs: [(name: String, bytes: UInt64)]) throws -> [URL] {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

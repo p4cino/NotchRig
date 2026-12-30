@@ -267,13 +267,13 @@
     /// Long enough for every animation, and for artwork and tickets to load.
     private static let settlingTime = Duration.seconds(2)
 
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let screen: NSScreen
     private let backdrop: NSWindow
     private let panel = NotchPanel()
 
     init(
-      hub: NotchHub, wallpaper: GlassDarknessWallpaper = .dusk, content: NSView? = nil
+      hub: NotchRig, wallpaper: GlassDarknessWallpaper = .dusk, content: NSView? = nil
     ) async throws {
       self.hub = hub
       // Without a trackpad, as on most build machines, scroll bars would be wide and permanent.
@@ -356,7 +356,7 @@
       let window = NSWindow(
         contentViewController: NSHostingController(rootView: SettingsView(hub: hub)))
       window.styleMask = [.titled, .closable]
-      window.title = "Notch Hub Settings"
+      window.title = "NotchRig Settings"
       window.isReleasedWhenClosed = false
       window.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 3)
       window.setFrameTopLeftPoint(
@@ -405,7 +405,7 @@
       let window = NSWindow(
         contentViewController: NSHostingController(
           rootView: OnboardingView(controller: controller) {}))
-      window.title = NotchStrings.string("Welcome to Notch Hub")
+      window.title = NotchStrings.string("Welcome to NotchRig")
       window.styleMask = [.titled, .closable]
       window.isReleasedWhenClosed = false
       window.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 3)

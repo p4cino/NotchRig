@@ -42,11 +42,11 @@ struct PRMonitorKeychainFailureTests {
   private let store = InMemoryStore()
   private let clock = TestClock()
   private let calls = ProviderCallCounter()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let id = GitPRMonitorPlugin.manifest.id
 
   init() throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     var configuration = PRMonitorConfiguration()
     configuration.isConnected = true
     try store.setValue(configuration, forKey: "plugin.\(id).configuration")

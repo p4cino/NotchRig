@@ -1,6 +1,6 @@
 import Foundation
 
-/// Outcome of routing an action to a sibling Notch Hub plugin via `NotchHubApp`.
+/// Outcome of routing an action to a sibling NotchRig plugin via `NotchRigApp`.
 public enum VoiceDispatchResult: Equatable, Sendable {
   case performed
   case unavailable(pluginName: String)

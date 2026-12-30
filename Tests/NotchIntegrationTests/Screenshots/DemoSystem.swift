@@ -159,7 +159,7 @@
   @MainActor
   final class DemoDocuments {
     private let folder = FileManager.default.temporaryDirectory
-      .appending(path: "NotchHubDemo-\(UUID().uuidString)", directoryHint: .isDirectory)
+      .appending(path: "NotchRigDemo-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     func files() throws -> [URL] {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

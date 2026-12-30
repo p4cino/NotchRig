@@ -27,10 +27,10 @@
     private static let bounds = CGSize(width: 608, height: 192)
 
     private let store = InMemoryStore()
-    private let hub: NotchHub
+    private let hub: NotchRig
 
     init() {
-      hub = NotchHub(store: store)
+      hub = NotchRig(store: store)
     }
 
     /// Builds the tab of a plugin and measures it against the content area of the notch.

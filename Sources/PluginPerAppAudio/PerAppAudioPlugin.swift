@@ -10,7 +10,7 @@ import NotchPluginSDK
 /// pressed Connect on this build.
 public final class PerAppAudioPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.per-app-audio"),
+    id: PluginID("dev.notchrig.per-app-audio"),
     name: L10n.string("Per-App Audio"),
     shortName: L10n.string("Mixer"),
     summary: L10n.string(

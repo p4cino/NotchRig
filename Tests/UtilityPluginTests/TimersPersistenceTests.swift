@@ -45,15 +45,15 @@ struct TimersPersistenceTests {
     store: InMemoryStore,
     clock: TestClock,
     notifier: SpyTimerNotifier
-  ) throws -> NotchHub {
-    let hub = NotchHub(store: store)
+  ) throws -> NotchRig {
+    let hub = NotchRig(store: store)
     try hub.plugins.register(TimersPlugin.self) {
       TimersPlugin(time: clock.timeSource, notifier: notifier)
     }
     return hub
   }
 
-  private func activeModel(in hub: NotchHub) throws -> TimersModel {
+  private func activeModel(in hub: NotchRig) throws -> TimersModel {
     let plugin = try #require(hub.plugins.activePlugin(id) as? TimersPlugin)
     return try #require(plugin.model)
   }

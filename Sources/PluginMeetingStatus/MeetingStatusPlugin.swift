@@ -10,7 +10,7 @@ import NotchPluginSDK
 /// running, which needs no permission.
 public final class MeetingStatusPlugin: NotchPlugin, MeetingStatusProviding {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.meeting-status"),
+    id: PluginID("dev.notchrig.meeting-status"),
     name: L10n.string("Meeting Status"),
     shortName: L10n.string("Call"),
     summary: L10n.string(

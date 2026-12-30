@@ -1,7 +1,7 @@
 #if os(macOS)
   import SwiftUI
 
-  /// Settings rows for the Lyrics plugin inside NotchHub Settings.
+  /// Settings rows for the Lyrics plugin inside NotchRig Settings.
   struct LyricsSettingsView: View {
     @Bindable var model: LyricsModel
 

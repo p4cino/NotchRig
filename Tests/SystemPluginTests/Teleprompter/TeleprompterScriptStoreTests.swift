@@ -122,6 +122,6 @@ struct TeleprompterScriptStoreTests {
   @Test func theDefaultFolderIsOurOwnFolderOfTheUsersApplicationSupport() {
     let directory = FileTeleprompterScriptStore.defaultDirectory
     #expect(directory.lastPathComponent == "PluginTeleprompter")
-    #expect(directory.deletingLastPathComponent().lastPathComponent == "NotchHub")
+    #expect(directory.deletingLastPathComponent().lastPathComponent == "NotchRig")
   }
 }

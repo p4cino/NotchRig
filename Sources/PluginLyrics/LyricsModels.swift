@@ -176,7 +176,7 @@ enum LyricsSurfaceStyle: String, CaseIterable, Codable, Sendable {
   case classicBlack
 }
 
-/// User preferences persisted under `plugin.dev.notchhub.lyrics.preferences`.
+/// User preferences persisted under `plugin.dev.notchrig.lyrics.preferences`.
 struct LyricsPreferences: Equatable, Codable, Sendable {
   var showsLiveStrip = true
   var showsLiveActivity = true

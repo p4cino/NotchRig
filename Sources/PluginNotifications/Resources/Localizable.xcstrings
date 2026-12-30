@@ -409,19 +409,19 @@
         }
       }
     },
-    "macOS provides no public API to read third-party app notifications. Notch Hub requests no Accessibility permission and uses no private APIs." : {
+    "macOS provides no public API to read third-party app notifications. NotchRig requests no Accessibility permission and uses no private APIs." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS provides no public API to read third-party app notifications. Notch Hub requests no Accessibility permission and uses no private APIs."
+            "value" : "macOS provides no public API to read third-party app notifications. NotchRig requests no Accessibility permission and uses no private APIs."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS nie udostępnia publicznego API do odczytu powiadomień z aplikacji firm trzecich. Notch Hub nie prosi o uprawnienia Dostępności i nie używa prywatnych API."
+            "value" : "macOS nie udostępnia publicznego API do odczytu powiadomień z aplikacji firm trzecich. NotchRig nie prosi o uprawnienia Dostępności i nie używa prywatnych API."
           }
         }
       }

@@ -160,7 +160,7 @@
 
     @Test func theDefaultFolderIsInApplicationSupport() throws {
       let path = try SwiftDataTaskStore.defaultDirectory().path
-      #expect(path.hasSuffix("/Library/Application Support/NotchHub/PluginTasksPlanner"))
+      #expect(path.hasSuffix("/Library/Application Support/NotchRig/PluginTasksPlanner"))
     }
 
     // MARK: Versioning

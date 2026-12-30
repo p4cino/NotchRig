@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct PluginAudioOutputTests {
   private let provider = FakeAudioOutputProvider(state: .typical)
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let id = AudioOutputPlugin.manifest.id
 
   init() throws {
@@ -33,7 +33,7 @@ struct PluginAudioOutputTests {
 
   @Test func manifestIsEnabledByDefaultAndDeclaresNoPermission() {
     let manifest = AudioOutputPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.audio-output"))
+    #expect(manifest.id == PluginID("dev.notchrig.audio-output"))
     #expect(manifest.isEnabledByDefault)
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.shortName.count <= 6)
@@ -76,7 +76,7 @@ struct PluginAudioOutputTests {
     let device = FakeAudioOutputProvider(state: .typical)
     device.stateAtSubscription = AudioOutputState(
       devices: [.airPods, .monitor, .speakers], defaultID: AudioOutputDevice.airPods.id)
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     let model = try #require(
@@ -90,7 +90,7 @@ struct PluginAudioOutputTests {
 
   @Test func noDevicesOffersNothing() throws {
     let device = FakeAudioOutputProvider(state: .empty)
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     #expect(launched.commands.search("").isEmpty)
@@ -100,7 +100,7 @@ struct PluginAudioOutputTests {
   @Test func onlyTheCurrentDeviceOffersNothing() throws {
     let device = FakeAudioOutputProvider(
       state: AudioOutputState(devices: [.speakers], defaultID: AudioOutputDevice.speakers.id))
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     #expect(launched.commands.search("").isEmpty)
@@ -109,7 +109,7 @@ struct PluginAudioOutputTests {
   @Test func unknownDefaultOffersEveryDevice() throws {
     let device = FakeAudioOutputProvider(
       state: AudioOutputState(devices: [.airPods, .speakers], defaultID: nil))
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     #expect(launched.commands.search("").count == 2)
@@ -121,7 +121,7 @@ struct PluginAudioOutputTests {
     }
     let device = FakeAudioOutputProvider(
       state: AudioOutputState(devices: many, defaultID: "uid-0"))
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     #expect(AudioOutputModel.maxCommands == 10)
@@ -307,14 +307,14 @@ struct PluginAudioOutputTests {
 
   @Test func aDisabledPluginHoldsNoObservation() throws {
     let store = InMemoryStore()
-    let first = NotchHub(store: store)
+    let first = NotchRig(store: store)
     try first.plugins.register(AudioOutputPlugin.self) { [provider] in
       AudioOutputPlugin(provider: provider)
     }
     first.plugins.setEnabled(false, for: id)
 
     let device = FakeAudioOutputProvider(state: .typical)
-    let relaunched = NotchHub(store: store)
+    let relaunched = NotchRig(store: store)
     try relaunched.plugins.register(AudioOutputPlugin.self) { AudioOutputPlugin(provider: device) }
 
     #expect(!relaunched.plugins.isEnabled(id))
@@ -390,7 +390,7 @@ struct AudioOutputTransportTests {
   @Test func hiddenAndPrivateDevicesAreNotListable() {
     #expect(AudioOutputDevice.isListable(uid: "BuiltInSpeakerDevice", isHidden: false))
     #expect(!AudioOutputDevice.isListable(uid: "BuiltInSpeakerDevice", isHidden: true))
-    #expect(!AudioOutputDevice.isListable(uid: "dev.notchhub.waveform.tap-1", isHidden: false))
-    #expect(AudioOutputDevice.isListable(uid: "com.example.dev.notchhub.", isHidden: false))
+    #expect(!AudioOutputDevice.isListable(uid: "dev.notchrig.waveform.tap-1", isHidden: false))
+    #expect(AudioOutputDevice.isListable(uid: "com.example.dev.notchrig.", isHidden: false))
   }
 }

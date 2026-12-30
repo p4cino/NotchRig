@@ -27,12 +27,12 @@
           .foregroundStyle(.tint)
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 6) {
-          Text(NotchStrings.string("Welcome to Notch Hub"))
+          Text(NotchStrings.string("Welcome to NotchRig"))
             .font(.title2.bold())
             .accessibilityAddTraits(.isHeader)
           Text(
             NotchStrings.string(
-              "Notch Hub turns the notch of your Mac into a small hub. Hover over it or click it "
+              "NotchRig turns the notch of your Mac into a small hub. Hover over it or click it "
                 + "to open it. Each plugin is a tab, and some show a short Live Activity in the "
                 + "compact notch.")
           )

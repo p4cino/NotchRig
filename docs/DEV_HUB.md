@@ -24,7 +24,7 @@ any of this.
 | `openspec` | 2.4.2 | 2.4 or later. It needs Node 22.20 or later |
 | `claude`, `agent` or `agy` | 2.1.358, 2026.12.23, 1.6.4 | Install and sign in to at least one |
 
-An app started from Finder does not see your shell's `PATH`. Notch Hub therefore also looks in the
+An app started from Finder does not see your shell's `PATH`. NotchRig therefore also looks in the
 usual places (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, …). Add other folders, such as
 the one of a Node version manager, under *Extra tool folders*. Worktrees & OpenSpec and AI Agents
 each have their own list. Your shell profile is never executed.
@@ -39,14 +39,14 @@ each have their own list. Your shell profile is never executed.
 
 ## Keychain schema
 
-The Jira API token is the only secret Notch Hub stores.
+The Jira API token is the only secret NotchRig stores.
 
 | Attribute | Value |
 | --- | --- |
 | Class | Generic password (`kSecClassGenericPassword`) |
-| Service | `dev.notchhub.jira` |
+| Service | `dev.notchrig.jira` |
 | Account | `<email>@<host>`, for example `me@example.com@example.atlassian.net` |
-| Label | `Notch Hub (dev.notchhub.jira)` |
+| Label | `NotchRig (dev.notchrig.jira)` |
 | Synchronizable | `false`: never sent to iCloud Keychain |
 | Accessible | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` |
 | Data | The token as UTF-8 |
@@ -59,14 +59,14 @@ The Jira API token is the only secret Notch Hub stores.
   to preferences or logs.
 - Until the app is signed, macOS may ask for permission again after every rebuild.
 
-To inspect or delete the item without Notch Hub:
+To inspect or delete the item without NotchRig:
 
 ```bash
-security find-generic-password -s dev.notchhub.jira
-security delete-generic-password -s dev.notchhub.jira -a me@example.com@example.atlassian.net
+security find-generic-password -s dev.notchrig.jira
+security delete-generic-password -s dev.notchrig.jira -a me@example.com@example.atlassian.net
 ```
 
-New features use their own service name, `dev.notchhub.<feature>`.
+New features use their own service name, `dev.notchrig.<feature>`.
 
 ## Repository mapping
 
@@ -134,10 +134,10 @@ in the ticket's commit.
 
 | Setting | Effect when on |
 | --- | --- |
-| *Push the branch after a successful apply* | The agent is told to commit, then Notch Hub pushes the ticket's branch |
+| *Push the branch after a successful apply* | The agent is told to commit, then NotchRig pushes the ticket's branch |
 | *Change the ticket's status when a run starts* | Moves the ticket to the status you name |
 
-Notch Hub never opens pull requests.
+NotchRig never opens pull requests.
 
 ## Clean up a worktree
 

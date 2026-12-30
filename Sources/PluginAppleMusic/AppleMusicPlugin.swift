@@ -8,7 +8,7 @@ import PluginMediaCore
 /// Shows and controls what the Music app is playing.
 public final class AppleMusicPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.apple-music"),
+    id: PluginID("dev.notchrig.apple-music"),
     name: L10n.string("Apple Music"),
     shortName: L10n.string("Music"),
     summary: L10n.string("Shows and controls what the Music app is playing."),

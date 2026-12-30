@@ -16,7 +16,7 @@
       .leftMouseUp, .rightMouseUp, .otherMouseUp,
     ]
 
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let panel = NotchPanel()
     /// Transparent and never click-through. Created while an active plugin accepts file drops
     /// (and the Command Palette is closed) or while click-only compact mode needs a click target
@@ -40,7 +40,7 @@
         isInteracting: NSEvent.pressedMouseButtons != 0 || (self?.hasOpenMenuOrPopover ?? false))
     }
 
-    public init(hub: NotchHub) {
+    public init(hub: NotchRig) {
       self.hub = hub
       surface = NotchSurfaceView(content: NotchHostingView(hub: hub))
       super.init()
@@ -489,10 +489,10 @@
   /// Keeps registered audio level channels synchronized with the compact notch visibility rules.
   @MainActor
   private final class VisualizerVisibilityObserver {
-    private let hub: NotchHub
+    private let hub: NotchRig
     private var isStopped = false
 
-    init(hub: NotchHub) {
+    init(hub: NotchRig) {
       self.hub = hub
       update()
     }

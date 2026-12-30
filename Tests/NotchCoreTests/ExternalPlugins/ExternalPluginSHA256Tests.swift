@@ -42,7 +42,7 @@ struct ExternalPluginSHA256Tests {
   @Test("File descriptor hashing matches in-memory digest")
   func fileDescriptorMatchesData() throws {
     let folder = try TemporaryFolder()
-    let payload = "notch-hub-sha256-fd-test"
+    let payload = "notchrig-sha256-fd-test"
     let url = try folder.file("sample.bin", payload)
     let handle = try FileHandle(forReadingFrom: url)
     defer { try? handle.close() }

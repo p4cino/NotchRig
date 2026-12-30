@@ -2,17 +2,17 @@
   import AppKit
   import SwiftUI
 
-  /// Owns the single Settings window so both the menu bar item and plugins (via `NotchHub`) can
+  /// Owns the single Settings window so both the menu bar item and plugins (via `NotchRig`) can
   /// open and focus specific sections reliably.
   @MainActor
   public final class SettingsWindowController<UpdatesContent: View>: NSObject, NSWindowDelegate {
-    private let frameAutosaveName = "NotchHubSettingsWindow"
+    private let frameAutosaveName = "NotchRigSettingsWindow"
 
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let updatesContent: () -> UpdatesContent
     private var window: NSWindow?
 
-    public init(hub: NotchHub, @ViewBuilder updatesContent: @escaping () -> UpdatesContent) {
+    public init(hub: NotchRig, @ViewBuilder updatesContent: @escaping () -> UpdatesContent) {
       self.hub = hub
       self.updatesContent = updatesContent
     }

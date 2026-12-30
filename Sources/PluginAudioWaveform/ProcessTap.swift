@@ -24,7 +24,7 @@ struct TapFormat: Hashable, Sendable {
 /// Where the system's private aggregate device of this plugin is named. `PluginAudioOutput` hides
 /// every device whose UID starts with this prefix from its list. Keep the two in step.
 enum ProcessTapNaming {
-  static let aggregateUIDPrefix = "dev.notchhub.waveform."
+  static let aggregateUIDPrefix = "dev.notchrig.waveform."
 }
 
 /// One Core Audio call per method, so that a fake can record the order. A backend serves exactly one

@@ -58,13 +58,13 @@ import VoiceCaptureWiring
 /// never touch the same lines. Its module needs no entry in `Package.swift`; see there.
 @MainActor
 struct BuiltInPlugins {
-  let hub: NotchHub
+  let hub: NotchRig
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   let media: MediaCoordinator
   /// Shared by the Dev Hub plugins.
   private let devHub = DevHub()
 
-  init(hub: NotchHub, media: MediaCoordinator) {
+  init(hub: NotchRig, media: MediaCoordinator) {
     self.hub = hub
     self.media = media
   }

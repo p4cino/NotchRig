@@ -19,7 +19,7 @@ public enum ExternalPluginProcessEvent: Sendable {
   case launchFailed(String)
 }
 
-/// Launches external plugin processes outside the Notch Hub host process.
+/// Launches external plugin processes outside the NotchRig host process.
 @MainActor
 public protocol ExternalPluginProcessHost: AnyObject {
   func launch(

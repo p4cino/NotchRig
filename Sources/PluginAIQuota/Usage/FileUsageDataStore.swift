@@ -27,7 +27,7 @@ struct FileUsageDataStore: UsageDataStore {
       ?? FileManager.default.temporaryDirectory
     return
       base
-      .appending(path: "NotchHub", directoryHint: .isDirectory)
+      .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginAIQuota", directoryHint: .isDirectory)
   }
 

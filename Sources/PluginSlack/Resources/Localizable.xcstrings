@@ -528,36 +528,36 @@
         }
       }
     },
-    "Notch Hub could not read the token from the Keychain. Press Refresh to retry." : {
+    "NotchRig could not read the token from the Keychain. Press Refresh to retry." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub could not read the token from the Keychain. Press Refresh to retry."
+            "value" : "NotchRig could not read the token from the Keychain. Press Refresh to retry."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie mógł odczytać tokenu z pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
+            "value" : "NotchRig nie mógł odczytać tokenu z pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
           }
         }
       }
     },
-    "Notch Hub refused to send a request to an unexpected address." : {
+    "NotchRig refused to send a request to an unexpected address." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub refused to send a request to an unexpected address."
+            "value" : "NotchRig refused to send a request to an unexpected address."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub odmówił wysłania żądania pod nieoczekiwany adres."
+            "value" : "NotchRig odmówił wysłania żądania pod nieoczekiwany adres."
           }
         }
       }
@@ -834,36 +834,36 @@
         }
       }
     },
-    "Slack is limiting requests. Notch Hub will ask again at %@." : {
+    "Slack is limiting requests. NotchRig will ask again at %@." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack is limiting requests. Notch Hub will ask again at %@."
+            "value" : "Slack is limiting requests. NotchRig will ask again at %@."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack ogranicza liczbę żądań. Notch Hub spróbuje ponownie o %@."
+            "value" : "Slack ogranicza liczbę żądań. NotchRig spróbuje ponownie o %@."
           }
         }
       }
     },
-    "Slack is limiting requests. Notch Hub will retry automatically." : {
+    "Slack is limiting requests. NotchRig will retry automatically." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack is limiting requests. Notch Hub will retry automatically."
+            "value" : "Slack is limiting requests. NotchRig will retry automatically."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack ogranicza liczbę żądań. Notch Hub spróbuje ponownie automatycznie."
+            "value" : "Slack ogranicza liczbę żądań. NotchRig spróbuje ponownie automatycznie."
           }
         }
       }
@@ -953,19 +953,19 @@
         }
       }
     },
-    "Slack sent more data than Notch Hub accepts." : {
+    "Slack sent more data than NotchRig accepts." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack sent more data than Notch Hub accepts."
+            "value" : "Slack sent more data than NotchRig accepts."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack wysłał więcej danych, niż akceptuje Notch Hub."
+            "value" : "Slack wysłał więcej danych, niż akceptuje NotchRig."
           }
         }
       }
@@ -1106,36 +1106,36 @@
         }
       }
     },
-    "That is a bot token. Notch Hub needs a user token (it starts with xoxp-)." : {
+    "That is a bot token. NotchRig needs a user token (it starts with xoxp-)." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That is a bot token. Notch Hub needs a user token (it starts with xoxp-)."
+            "value" : "That is a bot token. NotchRig needs a user token (it starts with xoxp-)."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To jest token bota. Notch Hub wymaga tokenu użytkownika (zaczyna się od xoxp-)."
+            "value" : "To jest token bota. NotchRig wymaga tokenu użytkownika (zaczyna się od xoxp-)."
           }
         }
       }
     },
-    "That is an app-level token. Notch Hub needs a user token (it starts with xoxp-)." : {
+    "That is an app-level token. NotchRig needs a user token (it starts with xoxp-)." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That is an app-level token. Notch Hub needs a user token (it starts with xoxp-)."
+            "value" : "That is an app-level token. NotchRig needs a user token (it starts with xoxp-)."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To jest token poziomu aplikacji. Notch Hub wymaga tokenu użytkownika (zaczyna się od xoxp-)."
+            "value" : "To jest token poziomu aplikacji. NotchRig wymaga tokenu użytkownika (zaczyna się od xoxp-)."
           }
         }
       }

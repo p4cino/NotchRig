@@ -26,9 +26,9 @@ final class PRMonitorModel {
   static let configurationKey = "configuration"
   static let seenKey = "seen-reviews"
   static let keychainItem = KeychainItem(
-    service: "dev.notchhub.gitprmonitor", account: "github.com")
+    service: "dev.notchrig.gitprmonitor", account: "github.com")
   static let gitlabKeychainItem = KeychainItem(
-    service: "dev.notchhub.gitprmonitor.gitlab", account: "gitlab")
+    service: "dev.notchrig.gitprmonitor.gitlab", account: "gitlab")
 
   static func keychainItem(for provider: PRProviderKind) -> KeychainItem {
     switch provider {

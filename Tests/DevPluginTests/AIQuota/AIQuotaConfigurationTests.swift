@@ -202,7 +202,7 @@ struct QuotaProviderCatalogTests {
     let items = QuotaProviderID.allCases.compactMap { AIQuotaModel.keychainItem(for: $0) }
     #expect(items.count == 2)
     #expect(Set(items.map(\.service)).count == 2)
-    #expect(items.allSatisfy { $0.service.hasPrefix("dev.notchhub.aiquota.") })
+    #expect(items.allSatisfy { $0.service.hasPrefix("dev.notchrig.aiquota.") })
     #expect(AIQuotaModel.keychainItem(for: .codex) == nil)
     #expect(AIQuotaModel.keychainItem(for: .cursor) == nil)
     #expect(AIQuotaModel.keychainItem(for: .gemini) == nil)

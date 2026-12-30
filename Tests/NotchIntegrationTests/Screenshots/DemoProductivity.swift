@@ -41,7 +41,7 @@
         "https://www.hackingwithswift.com/", "Hacking with Swift", folder: reading,
         tags: ["swift", "learning"], ago: 30)
       try save(
-        "https://github.com/p4cino/cmw-ai-apple", "p4cino/cmw-ai-apple", folder: work,
+        "https://github.com/p4cino/NotchRig", "p4cino/NotchRig", folder: work,
         tags: ["notch"], ago: 6)
       try save(
         "https://open-meteo.com/en/docs", "Open-Meteo Weather Forecast API", tags: ["api"],
@@ -195,7 +195,7 @@
         width: 1_284, height: 862, byteCount: 412_000, thumbnailPNG: thumbnail,
         ocrText: "Invoice 2026/12/0417\nTotal due: 1 249,00 PLN\nPayment by 2027-01-15")
       let storage = InMemoryClipboardStorage(items: [
-        item(.text("brew install --cask notch-hub"), minutes: 2, app: "com.apple.Terminal"),
+        item(.text("brew install --cask notchrig"), minutes: 2, app: "com.apple.Terminal"),
         item(
           .link(URL(string: "https://github.com/acme/mobile-app/pull/482")!), minutes: 9,
           app: "com.apple.Safari"),

@@ -16,10 +16,10 @@
     private static let tolerance: CGFloat = 0.5
 
     @Test func emptyStateFitsExpandedNotch() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(LocalAPIPlugin.self) {
         LocalAPIPlugin(
-          socketPathProvider: { "/Users/example/Library/Application Support/NotchHub/api.sock" },
+          socketPathProvider: { "/Users/example/Library/Application Support/NotchRig/api.sock" },
           serverFactory: { _ in LayoutFakeServer() }
         )
       }
@@ -32,7 +32,7 @@
     }
 
     @Test func errorStateFitsExpandedNotch() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(LocalAPIPlugin.self) {
         LocalAPIPlugin(
           socketPathProvider: { "/tmp/very/long/example/path/to/socket.sock" },
@@ -56,7 +56,7 @@
     }
 
     @Test func populatedActivitiesFitExpandedNotch() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(LocalAPIPlugin.self) {
         LocalAPIPlugin(
           socketPathProvider: { "/tmp/nh-layout.sock" },

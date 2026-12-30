@@ -209,7 +209,7 @@ struct PluginSettingsExpansionTests {
 
   @MainActor
   @Test func hubAndContextOpenPluginSettingsRespectLifecycle() throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     var presented = 0
     hub.settingsPresenter = { presented += 1 }
     hub.host.expand()
@@ -249,7 +249,7 @@ struct PluginSettingsExpansionTests {
   #if os(macOS)
     @MainActor
     @Test func settingsViewHostsAndLaysOutCleanly() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       let controller = NSHostingController(rootView: SettingsView(hub: hub))
       let size = controller.sizeThatFits(in: CGSize(width: 540, height: 520))
       #expect(size.width > 0)
@@ -270,7 +270,7 @@ struct PluginSettingsExpansionTests {
 
     @MainActor
     @Test func settingsViewLaysOutDisabledHighlightedPluginCleanly() throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       try hub.plugins.register(DisabledZeroPermissionPlugin.self) {
         DisabledZeroPermissionPlugin()
       }
@@ -296,7 +296,7 @@ struct PluginSettingsExpansionTests {
 
     @MainActor
     @Test func settingsWindowControllerWindowWillCloseCallsDismiss() {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       var dismissed = 0
       hub.settingsNavigation.onDismiss = { dismissed += 1 }
       hub.settingsNavigation.focusPlugin(alpha, reason: "Turn on Alpha.", isCurrentlyEnabled: false)

@@ -9,14 +9,14 @@ import Testing
 @MainActor
 struct DisksPluginTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let source = DisksFakeSource()
   private let ejector = DisksFakeEjector()
   private let clock = TestClock()
   private let id = DisksPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   private func makePlugin() -> DisksPlugin {
@@ -50,7 +50,7 @@ struct DisksPluginTests {
 
   @Test func manifestNeedsNoPermission() {
     let manifest = DisksPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.disks"))
+    #expect(manifest.id == PluginID("dev.notchrig.disks"))
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.category == .system)
     #expect(!manifest.isEnabledByDefault)
@@ -77,7 +77,7 @@ struct DisksPluginTests {
     try hub.plugins.register(DisksPlugin.self) { makePlugin() }
     hub.plugins.setEnabled(true, for: id)
     hub.plugins.setEnabled(false, for: id)
-    let secondHub = NotchHub(store: store)
+    let secondHub = NotchRig(store: store)
     var created = 0
     try secondHub.plugins.register(DisksPlugin.self) {
       created += 1
@@ -134,7 +134,7 @@ struct DisksPluginTests {
     model.preferences.includesNetworkVolumes = true
     model.preferences.showsConnectActivity = false
 
-    let secondHub = NotchHub(store: store)
+    let secondHub = NotchRig(store: store)
     try secondHub.plugins.register(DisksPlugin.self) { makePlugin() }
     secondHub.plugins.setEnabled(true, for: id)
     await settle()

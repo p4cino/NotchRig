@@ -9,7 +9,7 @@ import PluginMediaCore
 /// Synchronized live lyrics fetched from LRCLIB for the active media track.
 public final class LyricsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.lyrics"),
+    id: PluginID("dev.notchrig.lyrics"),
     name: L10n.string("Lyrics"),
     summary: L10n.string("Synchronized live lyrics for the active track via LRCLIB."),
     category: .media,
@@ -74,7 +74,7 @@ public final class LyricsPlugin: NotchPlugin {
       hostGlass: @escaping @MainActor () -> LyricsHostGlass = { LyricsHostGlass() }
     ) {
       let cacheRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appending(path: "NotchHub/PluginLyrics", directoryHint: .isDirectory)
+        .appending(path: "NotchRig/PluginLyrics", directoryHint: .isDirectory)
       self.init(
         media: media,
         transport: URLSessionLyricsTransport(),

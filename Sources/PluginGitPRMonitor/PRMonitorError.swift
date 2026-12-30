@@ -31,7 +31,7 @@ enum PRMonitorError: UserFacingError, Hashable, Sendable {
       return L10n.format("Save a %@ token in Settings › Plugins.", name)
     case .keychain:
       return L10n.string(
-        "Notch Hub could not read the token from the Keychain. Press Refresh to retry.")
+        "NotchRig could not read the token from the Keychain. Press Refresh to retry.")
     case .invalidBaseURL:
       return L10n.string(
         "GitLab base URL must be a valid https:// host with no path, query, or credentials.")
@@ -49,7 +49,7 @@ enum PRMonitorError: UserFacingError, Hashable, Sendable {
     case .notFound:
       return L10n.format("%@ could not find it, or the token may not see it.", name)
     case .rateLimited:
-      return L10n.format("%@ is limiting requests. Notch Hub will retry automatically.", name)
+      return L10n.format("%@ is limiting requests. NotchRig will retry automatically.", name)
     case .server(let status, let message):
       return message.isEmpty
         ? L10n.format("%1$@ answered with status %2$lld.", name, status) : message

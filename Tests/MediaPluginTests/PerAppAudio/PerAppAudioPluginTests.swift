@@ -24,7 +24,7 @@ struct PerAppAudioPluginTests {
 
   @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = PerAppAudioPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.per-app-audio"))
+    #expect(manifest.id == PluginID("dev.notchrig.per-app-audio"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
@@ -159,7 +159,7 @@ struct PerAppAudioPluginTests {
       appPreferences: [spotify.bundleID: AppVolumePreference(volume: 0.5, isMuted: true)]
     )
     try store.setValue(
-      saved, forKey: "plugin.dev.notchhub.per-app-audio.\(PerAppAudioPreferences.key)")
+      saved, forKey: "plugin.dev.notchrig.per-app-audio.\(PerAppAudioPreferences.key)")
 
     let fixture = PerAppAudioFixture(store: store, buildIdentity: "new-build")
     fixture.processes.processes = [spotify]

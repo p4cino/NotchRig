@@ -1,6 +1,6 @@
 # Spike: Notification Mirroring & Inline Replies (`PLG-COMM-02` / `PLG-COMM-02b`)
 
-- **Issue:** [#39](https://github.com/p4cino/cmw-ai-apple/issues/39)
+- **Issue:** [#39](https://github.com/p4cino/NotchRig/issues/39)
 - **Status:** Completed — Go/No-Go decisions recorded below
 - **Environment verified:** macOS `27.3.1` (`26C91`, `arm64`), `MacOSX27.3.sdk`
 - **Hard policy (`BACKLOG.md` E6 decision rule):** Features requiring private APIs or Full Disk Access do not enter the default plugin set. No fragile Accessibility hacks are shipped silently.
@@ -20,7 +20,7 @@ Inspected the public notification frameworks shipped in `MacOSX27.3.sdk`:
 
 1. **`UNUserNotificationCenter` is strictly app-scoped.**
    - `UNUserNotificationCenter.current()` only accesses the calling application's own notification requests and responses.
-   - `getDeliveredNotifications(completionHandler:)` returns only notifications delivered by *Notch Hub itself* — never notifications from other apps.
+   - `getDeliveredNotifications(completionHandler:)` returns only notifications delivered by *NotchRig itself* — never notifications from other apps.
    - `removeDeliveredNotifications(withIdentifiers:)` and `delegate` (`userNotificationCenter(_:willPresent:withCompletionHandler:)`, `userNotificationCenter(_:didReceive:withCompletionHandler:)`) likewise apply solely to the host app's own notifications.
 2. **`NotificationCenter.framework` exposes no read API for banners or alerts.**
    - Public headers contain only legacy widget protocols (`NCWidgetController`, `NCWidgetProviding`, `NCWidgetListViewController`, `NCWidgetSearchViewController`). There is no API to enumerate, observe, or subscribe to third-party app notifications.

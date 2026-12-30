@@ -11,7 +11,7 @@ import Testing
 
 @MainActor
 struct FileDropTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let receiver = DropLog()
   private let files = [URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")]
 

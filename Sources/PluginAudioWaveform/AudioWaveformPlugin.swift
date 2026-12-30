@@ -14,7 +14,7 @@ import PluginMediaCore
 /// frame.
 public final class AudioWaveformPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.audio-waveform"),
+    id: PluginID("dev.notchrig.audio-waveform"),
     name: L10n.string("Audio Waveform"),
     shortName: L10n.string("Wave"),
     summary: L10n.string(

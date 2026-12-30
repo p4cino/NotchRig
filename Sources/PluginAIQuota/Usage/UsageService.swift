@@ -178,7 +178,7 @@ actor UsageService {
     }
     var request = URLRequest(url: Self.priceTableURL)
     request.httpMethod = "GET"
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
     let data: Data
     let response: HTTPURLResponse

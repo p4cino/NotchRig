@@ -15,7 +15,7 @@ struct LyricsPluginTests {
 
   @Test func manifestMatchesIssueContract() {
     let manifest = LyricsPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.lyrics"))
+    #expect(manifest.id == PluginID("dev.notchrig.lyrics"))
     #expect(manifest.name == "Lyrics")
     #expect(manifest.category == .media)
     #expect(!manifest.isEnabledByDefault)
@@ -93,7 +93,7 @@ struct LyricsPluginTests {
     }
     let clock = TestClock()
     let store = InMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let provider = StubMediaProvider(
       source: MediaSource(id: MediaSource.ID("rate"), name: "Rate", systemImage: "play"))
@@ -434,7 +434,7 @@ private final class LyricsFixture {
   /// Isolates `ScriptedPlayerProvider`'s resync/readback timers from `LyricsModel` sleeper counts.
   private let providerClock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let media: MediaCoordinator
   let spotifyBridge = FakePlayerBridge()
   let musicBridge = FakePlayerBridge()
@@ -457,7 +457,7 @@ private final class LyricsFixture {
     makeHooks: (() -> any LyricsWindowHooks)? = nil
   ) {
     self.store = store
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     let sharedClock = clock
     let isolatedProviderClock = providerClock
     let providerMediaClock = MediaClock(

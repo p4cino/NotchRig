@@ -55,7 +55,7 @@
       let device: AudioOutputDevice
     }
 
-    /// Devices with output streams, minus hidden ones and Notch Hub's own private devices.
+    /// Devices with output streams, minus hidden ones and NotchRig's own private devices.
     static func outputDevices() -> [Entry] {
       allDeviceIDs().compactMap { deviceID in
         guard hasOutputStreams(deviceID), let uid = uid(of: deviceID) else { return nil }

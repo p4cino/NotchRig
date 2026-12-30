@@ -3,10 +3,10 @@ import Synchronization
 
 /// Shared naming contract with `PluginAudioOutput`.
 ///
-/// `PluginAudioOutput` hides every device whose UID starts with `"dev.notchhub."`. Plugins cannot
+/// `PluginAudioOutput` hides every device whose UID starts with `"dev.notchrig."`. Plugins cannot
 /// import each other, so keep both constants in step.
 enum PerAppAudioNaming {
-  static let aggregateUIDPrefix = "dev.notchhub.per-app-audio."
+  static let aggregateUIDPrefix = "dev.notchrig.per-app-audio."
 }
 
 enum PerAppAudioError: Error, Hashable, Sendable {

@@ -218,7 +218,7 @@ struct FrankfurterRateSession: Sendable {
     var request = URLRequest(url: url)
     request.httpMethod = "GET"
     request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     // Disable compression so the streaming cap measures actual bytes sent.
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")

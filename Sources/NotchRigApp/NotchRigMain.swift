@@ -2,15 +2,15 @@ import NotchCore
 import SwiftUI
 
 #if !arch(arm64)
-  #error("Notch Hub supports Apple silicon only.")
+  #error("NotchRig supports Apple silicon only.")
 #endif
 
 @main
-struct NotchHubMain: App {
+struct NotchRigMain: App {
   @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
   var body: some Scene {
-    MenuBarExtra("Notch Hub", systemImage: "rectangle.topthird.inset.filled") {
+    MenuBarExtra("NotchRig", systemImage: "rectangle.topthird.inset.filled") {
       MenuBarContent(
         openCommandPalette: delegate.openCommandPalette,
         openSettings: delegate.openSettings,
@@ -38,7 +38,7 @@ private struct MenuBarContent: View {
     Button(AppStrings.string("Check for Updates…"), action: updater.checkForUpdates)
       .disabled(!updater.canCheckForUpdates)
     Divider()
-    Button(AppStrings.string("Quit Notch Hub")) {
+    Button(AppStrings.string("Quit NotchRig")) {
       NSApp.terminate(nil)
     }
     .keyboardShortcut("q")

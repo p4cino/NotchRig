@@ -12,7 +12,7 @@ import NotchPluginSDK
 /// Calendar in the planner. Reminders appear only after the user presses Connect Reminders.
 public final class TasksPlannerPlugin: NotchPlugin, TaskCapture {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.tasks-planner"),
+    id: PluginID("dev.notchrig.tasks-planner"),
     name: L10n.string("Tasks & Planner"),
     shortName: L10n.string("Tasks"),
     summary: L10n.string(

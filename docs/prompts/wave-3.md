@@ -67,7 +67,7 @@ Decisions to make in the plan and defend:
   `file:` and the like). Add a test that a title with quotes, newlines or AppleScript syntax cannot
   change what runs, and that a malicious URL is refused. Look at `PluginYouTubeMusic` for the
   Automation permission pattern (`context.requestAccess`, the Connect button, "no Automation
-  granted" state) and `Packaging/NotchHub.entitlements` (apple-events is there). Only a browser
+  granted" state) and `Packaging/NotchRig.entitlements` (apple-events is there). Only a browser
   that is running is asked; never launch a browser.
 - Which browser: the frontmost supported browser, or the one the user picked in the plugin's
   settings. Say what happens with none running and with a browser that has no open window.

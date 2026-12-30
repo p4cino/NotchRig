@@ -1,6 +1,6 @@
 # Community Plugin Catalog
 
-Notch Hub uses a serverless, Git-based community catalog stored at [`Catalog/plugins.json`](../Catalog/plugins.json).
+NotchRig uses a serverless, Git-based community catalog stored at [`Catalog/plugins.json`](../Catalog/plugins.json).
 There is no central backend or telemetry service: entries are reviewed in Git pull requests, and the app fetches the catalog only when you explicitly click **Refresh Catalog**.
 
 ## Schema (`schemaVersion: 1`)
@@ -45,8 +45,8 @@ Catalog files must be valid UTF-8 JSON and no larger than **256 KiB** (`262,144`
 
 - The catalog is **informational only**. Refreshing or browsing the catalog never downloads binaries, never installs `.notchplugin` bundles, and never grants trust.
 - External plugins stay disabled and untrusted until you place the bundle in the External Plugins folder and explicitly approve its executable's SHA-256 digest in **Settings › Plugins › External Plugins**.
-- If an approved executable changes on disk, Notch Hub automatically invalidates its trust record and disables the plugin until you explicitly re-approve the new digest.
-- When a catalog entry includes `sha256`, you can compare it against the SHA-256 prefix shown in Notch Hub's trust dialog before approving.
+- If an approved executable changes on disk, NotchRig automatically invalidates its trust record and disables the plugin until you explicitly re-approve the new digest.
+- When a catalog entry includes `sha256`, you can compare it against the SHA-256 prefix shown in NotchRig's trust dialog before approving.
 
 ## Browsing or Fetching a Custom Catalog URL
 

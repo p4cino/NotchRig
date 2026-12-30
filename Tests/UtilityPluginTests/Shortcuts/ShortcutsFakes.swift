@@ -103,13 +103,13 @@ final class ShortcutsFixture {
   let store = InMemoryStore()
   let runnerState = ShortcutsFakeRunnerState()
   let runner: ShortcutsFakeRunner
-  let hub: NotchHub
+  let hub: NotchRig
 
   var id: PluginID { ShortcutsPlugin.manifest.id }
 
   init(prepareStore: (InMemoryStore) throws -> Void = { _ in }) throws {
     try prepareStore(store)
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     runner = ShortcutsFakeRunner(state: runnerState)
     try hub.plugins.register(ShortcutsPlugin.self) { [self] in
       ShortcutsPlugin(runner: { [self] in runner })

@@ -6,7 +6,7 @@
   struct PerDisplaySettingsSection: View {
     let settings: NotchSettings
     let host: NotchHostModel
-    let hub: NotchHub
+    let hub: NotchRig
 
     @State private var selectedDisplayID: String?
 

@@ -2,7 +2,7 @@
   import SwiftUI
 #endif
 
-/// A self-contained Notch Hub feature.
+/// A self-contained NotchRig feature.
 ///
 /// The host creates an instance when the plugin is enabled and releases it when the plugin is
 /// disabled, so a disabled plugin occupies no memory beyond its manifest and factory.

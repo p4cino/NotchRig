@@ -18,7 +18,7 @@ import Testing
 @MainActor
 struct UnifiedMusicTabTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let media: MediaCoordinator
   private let clock = TestClock()
 
@@ -29,7 +29,7 @@ struct UnifiedMusicTabTests {
   private let youtubeMusicID = YouTubeMusicPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     hub.host.displays = [.macBook]
     hub.host.pointer = CGPoint(x: 700, y: 500)
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }

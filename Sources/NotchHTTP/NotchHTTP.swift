@@ -86,7 +86,7 @@ public enum NotchHTTPDownloadError: Error, Equatable, Sendable {
   case network(String)
 }
 
-/// Cross-platform URL and redirect validator shared by every HTTP transport in Notch Hub.
+/// Cross-platform URL and redirect validator shared by every HTTP transport in NotchRig.
 public enum NotchHTTPURLValidator {
   /// Validates `url` against `policy` before sending a request or accepting a final response URL.
   public static func validate(_ url: URL, against policy: NotchHTTPPolicy) throws(NotchHTTPError) {
@@ -420,7 +420,7 @@ public enum NotchHTTPURLValidator {
 
       let configuration = makeConfiguration(policy: policy)
       let queue = OperationQueue()
-      queue.name = "dev.notchhub.http.download"
+      queue.name = "dev.notchrig.http.download"
       queue.maxConcurrentOperationCount = 1
 
       let delegate = DownloadDelegate(

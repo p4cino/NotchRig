@@ -184,16 +184,16 @@ struct MicMuteGlobalHotkeyLifecycleTests {
     state: MicrophoneState = .live,
     registrar: MockGlobalHotkeyRegistrar = MockGlobalHotkeyRegistrar(),
     store: InMemoryStore = InMemoryStore()
-  ) throws -> (NotchHub, MockMicrophone, MockGlobalHotkeyRegistrar, InMemoryStore) {
+  ) throws -> (NotchRig, MockMicrophone, MockGlobalHotkeyRegistrar, InMemoryStore) {
     let mic = MockMicrophone(state: state)
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     try hub.plugins.register(MicMutePlugin.self) {
       MicMutePlugin(control: mic, makeHotkeyRegistrar: { registrar })
     }
     return (hub, mic, registrar, store)
   }
 
-  private func activeModel(in hub: NotchHub) throws -> MicMuteModel {
+  private func activeModel(in hub: NotchRig) throws -> MicMuteModel {
     let plugin = try #require(hub.plugins.activePlugin(id) as? MicMutePlugin)
     return try #require(plugin.model)
   }
@@ -214,7 +214,7 @@ struct MicMuteGlobalHotkeyLifecycleTests {
 
   @Test func unavailableRegistrarSetsUnavailableStatusAndNeverRegisters() throws {
     let mic = MockMicrophone(state: .live)
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: mic) }
 
     let model = try activeModel(in: hub)

@@ -67,7 +67,7 @@ struct ExternalPluginSupervisorTests {
     let folder: TemporaryFolder
     let pluginsURL: URL
     let store: InMemoryStore
-    let hub: NotchHub
+    let hub: NotchRig
     let processHost: FakeProcessHost
     let supervisor: ExternalPluginSupervisor
     let trustStore: ExternalPluginTrustStore
@@ -108,7 +108,7 @@ struct ExternalPluginSupervisorTests {
     let pluginsURL = folder.url.appending(path: "plugins", directoryHint: .isDirectory)
     let store = InMemoryStore()
     let processHost = FakeProcessHost()
-    let hub = NotchHub(store: store, externalPluginProcessHost: processHost)
+    let hub = NotchRig(store: store, externalPluginProcessHost: processHost)
     let trustStore = ExternalPluginTrustStore(store: store)
     let supervisor = ExternalPluginSupervisor(
       pluginsDirectory: pluginsURL,
@@ -331,15 +331,15 @@ struct ExternalPluginSupervisorTests {
 
   @Test("trustAndEnable rejects stale SHA-256 and reserved built-in IDs")
   func rejectsStaleApprovalAndReservedIDs() throws {
-    let harness = try makeHarness(reservedIDs: [PluginID("com.notchhub.timers")])
+    let harness = try makeHarness(reservedIDs: [PluginID("com.notchrig.timers")])
     try writeBundle(in: harness.folder, folderName: "Demo.notchplugin", id: "com.example.demo")
-    try writeBundle(in: harness.folder, folderName: "Spoof.notchplugin", id: "com.notchhub.timers")
+    try writeBundle(in: harness.folder, folderName: "Spoof.notchplugin", id: "com.notchrig.timers")
 
     harness.supervisor.rescan()
     #expect(harness.supervisor.discovered.map(\.id) == [PluginID("com.example.demo")])
     #expect(
       harness.supervisor.discoveryErrors.contains {
-        $0.kind == .reservedID(PluginID("com.notchhub.timers"))
+        $0.kind == .reservedID(PluginID("com.notchrig.timers"))
       })
 
     let demoID = PluginID("com.example.demo")
@@ -349,7 +349,7 @@ struct ExternalPluginSupervisorTests {
     #expect(harness.processHost.launched.isEmpty)
 
     #expect(
-      !harness.supervisor.trustAndEnable(PluginID("com.notchhub.timers"), expectedSHA256: staleHash)
+      !harness.supervisor.trustAndEnable(PluginID("com.notchrig.timers"), expectedSHA256: staleHash)
     )
     #expect(harness.processHost.launched.isEmpty)
   }

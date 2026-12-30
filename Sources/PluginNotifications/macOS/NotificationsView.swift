@@ -73,7 +73,7 @@
         }
         Text(
           L10n.string(
-            "macOS provides no public API to read third-party app notifications. Notch Hub requests no Accessibility permission and uses no private APIs."
+            "macOS provides no public API to read third-party app notifications. NotchRig requests no Accessibility permission and uses no private APIs."
           )
         )
         .font(.caption)

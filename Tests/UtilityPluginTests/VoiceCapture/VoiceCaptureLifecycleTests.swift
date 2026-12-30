@@ -84,7 +84,7 @@ struct VoiceCaptureLifecycleTests {
 
   @Test func disabledPluginIsNeverInstantiated() throws {
     let store = VoiceCaptureMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     hub.settings.setEnabled(false, for: VoiceCapturePlugin.manifest.id)
     var instantiated = false
     try hub.plugins.register(VoiceCapturePlugin.self) {

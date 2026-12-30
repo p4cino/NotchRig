@@ -500,7 +500,7 @@ struct SpotifyQueueModelTests {
       #expect(!text.contains("TOPSECRET"), "\(key)")
     }
     let secrets = await fixture.keychain.secrets
-    #expect(secrets.keys.map(\.service) == ["dev.notchhub.spotify"])
+    #expect(secrets.keys.map(\.service) == ["dev.notchrig.spotify"])
   }
 
   @Test func theManifestDeclaresWhatThePluginMayAskFor() {

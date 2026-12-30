@@ -12,11 +12,11 @@ import Testing
 private struct PollingHarness {
   private let store = InMemoryStore()
   let clock = TestClock()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let id = GitPRMonitorPlugin.manifest.id
 
   init(provider: any PullRequestProvider) throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     var configuration = PRMonitorConfiguration()
     configuration.isConnected = true
     try store.setValue(configuration, forKey: "plugin.\(id).configuration")

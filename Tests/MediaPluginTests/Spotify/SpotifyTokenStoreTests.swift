@@ -23,7 +23,7 @@ struct SpotifyTokenStoreTests {
   private func context(permissions: Set<PluginPermission> = [.keychain]) -> PluginContext {
     PluginContext(
       manifest: PluginManifest(
-        id: PluginID("dev.notchhub.spotify.test"), name: "T", summary: "T", category: .media,
+        id: PluginID("dev.notchrig.spotify.test"), name: "T", summary: "T", category: .media,
         systemImage: "waveform", permissions: permissions),
       host: host, store: InMemoryStore())
   }
@@ -35,7 +35,7 @@ struct SpotifyTokenStoreTests {
     try await store.save(tokens)
     #expect(try await store.load() == tokens)
     #expect(await keychain.secrets.count == 1)
-    #expect(await keychain.secrets.keys.first?.service == "dev.notchhub.spotify")
+    #expect(await keychain.secrets.keys.first?.service == "dev.notchrig.spotify")
     try await store.save(nil)
     #expect(try await store.load() == nil)
     #expect(await keychain.secrets.isEmpty)

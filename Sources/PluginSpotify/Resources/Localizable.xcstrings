@@ -86,19 +86,19 @@
         }
       }
     },
-    "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain." : {
+    "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. NotchRig sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
+            "value" : "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. NotchRig sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utwórz aplikację w panelu deweloperskim Spotify, dodaj do niej adres przekierowania http://127.0.0.1/callback i wklej tutaj jej Client ID. Logowanie otworzy przeglądarkę. Notch Hub wysyła żądania wyłącznie do accounts.spotify.com i api.spotify.com, nie przechowuje client secret i zapisuje sesję w Pęku kluczy."
+            "value" : "Utwórz aplikację w panelu deweloperskim Spotify, dodaj do niej adres przekierowania http://127.0.0.1/callback i wklej tutaj jej Client ID. Logowanie otworzy przeglądarkę. NotchRig wysyła żądania wyłącznie do accounts.spotify.com i api.spotify.com, nie przechowuje client secret i zapisuje sesję w Pęku kluczy."
           }
         }
       }
@@ -120,36 +120,36 @@
         }
       }
     },
-    "Notch Hub could not use the Keychain for the Spotify session." : {
+    "NotchRig could not use the Keychain for the Spotify session." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub could not use the Keychain for the Spotify session."
+            "value" : "NotchRig could not use the Keychain for the Spotify session."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie mógł użyć Pęku kluczy dla sesji Spotify."
+            "value" : "NotchRig nie mógł użyć Pęku kluczy dla sesji Spotify."
           }
         }
       }
     },
-    "Notch Hub could not wait for Spotify on this Mac." : {
+    "NotchRig could not wait for Spotify on this Mac." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub could not wait for Spotify on this Mac."
+            "value" : "NotchRig could not wait for Spotify on this Mac."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie mógł oczekiwać na odpowiedź Spotify na tym Macu."
+            "value" : "NotchRig nie mógł oczekiwać na odpowiedź Spotify na tym Macu."
           }
         }
       }
@@ -443,19 +443,19 @@
         }
       }
     },
-    "Spotify sent an answer Notch Hub does not understand." : {
+    "Spotify sent an answer NotchRig does not understand." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotify sent an answer Notch Hub does not understand."
+            "value" : "Spotify sent an answer NotchRig does not understand."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotify wysłał odpowiedź niezrozumiałą dla Notch Hub."
+            "value" : "Spotify wysłał odpowiedź niezrozumiałą dla NotchRig."
           }
         }
       }

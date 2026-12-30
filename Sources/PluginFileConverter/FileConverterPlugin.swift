@@ -12,7 +12,7 @@ import NotchPluginSDK
 /// written into a private per-session `0700` temporary directory and deleted on Clear or `stop()`.
 public final class FileConverterPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.file-converter"),
+    id: PluginID("dev.notchrig.file-converter"),
     name: L10n.string("File Converter"),
     shortName: L10n.string("Convert"),
     summary: L10n.string("Offline conversion for images, video, audio, and documents."),

@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Filtered, bounded notification queue with zero unsolicited permissions or private APIs.
 public final class NotificationsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.notifications"),
+    id: PluginID("dev.notchrig.notifications"),
     name: L10n.string("Notifications"),
     summary: L10n.string("Filtered notification queue without private APIs."),
     category: .communication,

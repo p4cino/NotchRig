@@ -17,7 +17,7 @@ public protocol MiniPlayerControlling: AnyObject {
 /// `ungive/mediaremote-adapter` fallback for generic Now Playing sources.
 public final class YouTubeMusicPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.youtube-music"),
+    id: PluginID("dev.notchrig.youtube-music"),
     name: L10n.string("YouTube Music"),
     shortName: L10n.string("YT Music"),
     summary: L10n.string(

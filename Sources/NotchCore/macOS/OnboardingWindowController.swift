@@ -6,11 +6,11 @@
   /// it from Settings. Closing the window counts as Skip, so plugin activation never stays deferred.
   @MainActor
   public final class OnboardingWindowController: NSObject, NSWindowDelegate {
-    private let hub: NotchHub
+    private let hub: NotchRig
     private var window: NSWindow?
     private var controller: OnboardingController?
 
-    public init(hub: NotchHub) {
+    public init(hub: NotchRig) {
       self.hub = hub
     }
 
@@ -24,7 +24,7 @@
       let controller = hub.makeOnboardingController()
       let view = OnboardingView(controller: controller) { [weak self] in self?.window?.close() }
       let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-      window.title = NotchStrings.string("Welcome to Notch Hub")
+      window.title = NotchStrings.string("Welcome to NotchRig")
       window.styleMask = [.titled, .closable]
       window.isReleasedWhenClosed = false
       window.delegate = self

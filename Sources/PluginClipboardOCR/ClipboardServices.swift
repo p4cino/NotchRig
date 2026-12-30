@@ -195,7 +195,7 @@ final class FileClipboardStorage: ClipboardStorage {
       ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
     return
       base
-      .appendingPathComponent("NotchHub", isDirectory: true)
+      .appendingPathComponent("NotchRig", isDirectory: true)
       .appendingPathComponent("PluginClipboardOCR", isDirectory: true)
   }
 

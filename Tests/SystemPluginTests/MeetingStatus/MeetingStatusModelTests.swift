@@ -35,7 +35,7 @@ struct MeetingStatusModelTests {
 
   @Test func manifestIsDisabledByDefaultAndNeedsNoPermission() {
     let manifest = MeetingStatusPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.meeting-status"))
+    #expect(manifest.id == PluginID("dev.notchrig.meeting-status"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .calls)
     #expect(manifest.permissions.isEmpty)
@@ -209,7 +209,7 @@ struct MeetingStatusModelTests {
       await clock.advance(by: 60)
     }
     #expect(model.weekTotalMinutes() == 45)
-    #expect(store.data(forKey: "plugin.dev.notchhub.meeting-status.dailyTotals") == nil)
+    #expect(store.data(forKey: "plugin.dev.notchrig.meeting-status.dailyTotals") == nil)
     #expect(!model.persistsDailyTotals)
   }
 
@@ -236,7 +236,7 @@ struct MeetingStatusModelTests {
     await clock.advance(by: 8)
     model.shutDown()
 
-    let raw = try #require(store.data(forKey: "plugin.dev.notchhub.meeting-status.dailyTotals"))
+    let raw = try #require(store.data(forKey: "plugin.dev.notchrig.meeting-status.dailyTotals"))
     let stored = try JSONDecoder().decode([String: Int].self, from: raw)
     #expect(stored == ["2026-12-28": 25 * 60])
     let text = String(decoding: raw, as: UTF8.self)
@@ -262,14 +262,14 @@ struct MeetingStatusModelTests {
     await clock.advance(by: 600)
     source.set(microphone: false)
     await clock.advance(by: 8)
-    #expect(store.data(forKey: "plugin.dev.notchhub.meeting-status.dailyTotals") != nil)
+    #expect(store.data(forKey: "plugin.dev.notchrig.meeting-status.dailyTotals") != nil)
 
     model.setPersistsDailyTotals(false)
     let remaining = makeContext().preference(
       [String: Int].self, forKey: MeetingStatusModel.totalsPreferenceKey)
     #expect(remaining == nil)
     // Nothing but an empty marker is left behind, not a single day.
-    let raw = store.data(forKey: "plugin.dev.notchhub.meeting-status.dailyTotals")
+    let raw = store.data(forKey: "plugin.dev.notchrig.meeting-status.dailyTotals")
     #expect(raw == nil || String(decoding: raw ?? Data(), as: UTF8.self) == "null")
     #expect(!model.persistsDailyTotals)
     // The minutes stay in memory for this session.
@@ -397,7 +397,7 @@ struct MeetingStatusModelTests {
     model.shutDown()
     model.setPersistsDailyTotals(true)
     #expect(!model.persistsDailyTotals)
-    #expect(store.data(forKey: "plugin.dev.notchhub.meeting-status.persistDailyTotals") == nil)
+    #expect(store.data(forKey: "plugin.dev.notchrig.meeting-status.persistDailyTotals") == nil)
   }
 
   @Test func aCallAcrossMidnightIsSplitBetweenTwoDays() async {
@@ -478,7 +478,7 @@ struct MeetingStatusModelTests {
   // MARK: Plugin and host
 
   @Test func disabledPluginIsNotInstantiatedAndEnablingStartsItAgain() throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let id = MeetingStatusPlugin.manifest.id
     let fakeSource = MeetingStatusFakeSource()
     var created = 0
@@ -503,14 +503,14 @@ struct MeetingStatusModelTests {
   @Test func pluginTheUserDisabledIsNotInstantiatedAtTheNextLaunch() throws {
     let sharedStore = InMemoryStore()
     let id = MeetingStatusPlugin.manifest.id
-    let first = NotchHub(store: sharedStore)
+    let first = NotchRig(store: sharedStore)
     try first.plugins.register(MeetingStatusPlugin.self) { [source, clock] in
       MeetingStatusPlugin(source: source, clock: clock.clock)
     }
     first.plugins.setEnabled(false, for: id)
     let observedBefore = source.observeCount
 
-    let relaunched = NotchHub(store: sharedStore)
+    let relaunched = NotchRig(store: sharedStore)
     var created = 0
     let secondSource = MeetingStatusFakeSource()
     try relaunched.plugins.register(MeetingStatusPlugin.self) { [clock] in
@@ -523,7 +523,7 @@ struct MeetingStatusModelTests {
   }
 
   @Test func otherPartsOfTheAppCanReadTheStateAndNothingElse() async throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let id = MeetingStatusPlugin.manifest.id
     try hub.plugins.register(MeetingStatusPlugin.self) { [source, clock] in
       MeetingStatusPlugin(source: source, clock: clock.clock)

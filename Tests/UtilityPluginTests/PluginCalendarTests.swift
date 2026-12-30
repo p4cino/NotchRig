@@ -16,12 +16,12 @@ struct PluginCalendarTests {
 
   private let clock = TestClock()
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let opened = OpenedURLs()
   private let id = CalendarPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   /// Registers the plugin, which starts it, and waits until it has loaded.
@@ -357,7 +357,7 @@ struct PluginCalendarTests {
   @Test func disablingLeavesNothingBehind() async throws {
     weak var source: MockCalendarSource?
     weak var model: CalendarModel?
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(CalendarPlugin.self) { [clock] in
       let mock = MockCalendarSource(access: .granted)
       mock.snapshot.events = [.stub("a", from: -5, to: 30), .stub("b", from: 5, to: 30)]

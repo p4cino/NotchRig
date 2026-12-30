@@ -8,7 +8,7 @@ import PluginMediaCore
 /// Shows and controls what Spotify is playing.
 public final class SpotifyPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.spotify"),
+    id: PluginID("dev.notchrig.spotify"),
     name: L10n.string("Spotify"),
     summary: L10n.string(
       "Shows and controls what the Spotify app is playing, and what plays next."),

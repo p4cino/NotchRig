@@ -332,7 +332,7 @@ do {
   )
 
   let tempDir = fm.temporaryDirectory.appendingPathComponent(
-    "notchhub-icon-\(UUID().uuidString)",
+    "notchrig-icon-\(UUID().uuidString)",
     isDirectory: true
   )
   let iconsetURL = tempDir.appendingPathComponent("AppIcon.iconset", isDirectory: true)

@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Displays live battery percentage, charging status, low-power mode and time remaining.
 public final class BatteryPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.battery"),
+    id: PluginID("dev.notchrig.battery"),
     name: L10n.string("Battery"),
     shortName: L10n.string("Battery"),
     summary: L10n.string(

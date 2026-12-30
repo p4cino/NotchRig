@@ -1,6 +1,6 @@
 /// Identifies one secret. Neither part is secret itself.
 public struct KeychainItem: Hashable, Sendable {
-  /// Reverse-DNS name of the feature, for example `dev.notchhub.jira`.
+  /// Reverse-DNS name of the feature, for example `dev.notchrig.jira`.
   public let service: String
   public let account: String
 

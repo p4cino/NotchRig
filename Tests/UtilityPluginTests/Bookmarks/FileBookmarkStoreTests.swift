@@ -167,6 +167,6 @@ struct FileBookmarkStoreTests {
 
   @Test func defaultLocationIsInsideApplicationSupport() {
     let path = FileBookmarkStore.defaultDirectory().path(percentEncoded: false)
-    #expect(path.hasSuffix("NotchHub/PluginBookmarks/"))
+    #expect(path.hasSuffix("NotchRig/PluginBookmarks/"))
   }
 }

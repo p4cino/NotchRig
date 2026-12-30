@@ -193,7 +193,7 @@ final class BoundedPipeDrain: Sendable {
         onEvent: onEvent
       )
     }
-    thread.name = "dev.notchhub.process-spawn.pipe-drain"
+    thread.name = "dev.notchrig.process-spawn.pipe-drain"
     thread.start()
   }
 
@@ -543,7 +543,7 @@ public final class BoundedSubprocess {
       SpawnBridge.startExitWaiter(
         pid: pid,
         handle: handle,
-        name: "dev.notchhub.process-spawn.waiter"
+        name: "dev.notchrig.process-spawn.waiter"
       ) { status in
         if collector.markExited(status: status) {
           doneContinuation.yield(())
@@ -821,7 +821,7 @@ public final class AdapterStreamProcess {
     SpawnBridge.startExitWaiter(
       pid: pid,
       handle: registered.handle,
-      name: "dev.notchhub.process-spawn.stream-waiter"
+      name: "dev.notchrig.process-spawn.stream-waiter"
     ) { status in
       state.handleExit(status: status)
     }

@@ -29,7 +29,7 @@ enum SlackError: Error, Hashable, Sendable, CustomStringConvertible {
     case .missingToken: L10n.string("Save a Slack user token in Settings › Plugins.")
     case .keychain:
       L10n.string(
-        "Notch Hub could not read the token from the Keychain. Press Refresh to retry.")
+        "NotchRig could not read the token from the Keychain. Press Refresh to retry.")
     case .unauthorized:
       L10n.string("Slack rejected the token. Save a new one in Settings › Plugins.")
     case .missingScope:
@@ -39,15 +39,15 @@ enum SlackError: Error, Hashable, Sendable, CustomStringConvertible {
     case .forbidden:
       L10n.string("Slack refused the request. The workspace may not allow user tokens.")
     case .rateLimited:
-      L10n.string("Slack is limiting requests. Notch Hub will retry automatically.")
+      L10n.string("Slack is limiting requests. NotchRig will retry automatically.")
     case .api(let code): L10n.format("Slack answered with the error “%@”.", code)
     case .server(let status): L10n.format("Slack answered with status %lld.", status)
     case .network: L10n.string("Could not reach Slack.")
     case .unreadableResponse:
       L10n.string("Slack sent a response this version does not understand.")
-    case .responseTooLarge: L10n.string("Slack sent more data than Notch Hub accepts.")
+    case .responseTooLarge: L10n.string("Slack sent more data than NotchRig accepts.")
     case .blockedRequest:
-      L10n.string("Notch Hub refused to send a request to an unexpected address.")
+      L10n.string("NotchRig refused to send a request to an unexpected address.")
     }
   }
 

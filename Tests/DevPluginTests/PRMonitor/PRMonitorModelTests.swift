@@ -57,11 +57,11 @@ private final class PRModelOpenLog: Sendable {
 /// A hub with the monitor plugin registered on a fake clock. An enabled plugin polls at once.
 @MainActor
 private final class PRModelFixture {
-  static let configurationKey = "plugin.dev.notchhub.gitprmonitor.configuration"
-  static let seenKey = "plugin.dev.notchhub.gitprmonitor.seen-reviews"
+  static let configurationKey = "plugin.dev.notchrig.gitprmonitor.configuration"
+  static let seenKey = "plugin.dev.notchrig.gitprmonitor.seen-reviews"
 
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let keychain: InMemoryKeychain
   let clock: TestClock
   let probe: PRModelProbe
@@ -82,7 +82,7 @@ private final class PRModelFixture {
     let probe = PRModelProbe(provider: provider)
     let keychain = InMemoryKeychain(secrets)
     let opened = PRModelOpenLog()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let pollClock = PollClock(now: { testClock.now }, sleep: { try await testClock.sleep($0) })
     try hub.plugins.register(GitPRMonitorPlugin.self) {
       GitPRMonitorPlugin(
@@ -756,7 +756,7 @@ struct PRMonitorModelTests {
     #expect(PRMonitorModel.keychainItem != PRMonitorModel.gitlabKeychainItem)
     #expect(PRMonitorModel.keychainItem(for: .github) == PRMonitorModel.keychainItem)
     #expect(PRMonitorModel.keychainItem(for: .gitlab) == PRMonitorModel.gitlabKeychainItem)
-    #expect(PRMonitorModel.gitlabKeychainItem.service == "dev.notchhub.gitprmonitor.gitlab")
+    #expect(PRMonitorModel.gitlabKeychainItem.service == "dev.notchrig.gitprmonitor.gitlab")
   }
 
   @Test func savingAndRemovingGitLabTokenNeverOverwritesGitHubToken() async throws {

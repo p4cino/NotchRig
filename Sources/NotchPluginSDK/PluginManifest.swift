@@ -120,7 +120,7 @@ public struct PluginTabGroup: Hashable, Codable, Sendable {
 extension PluginTabGroup {
   /// Shared tab group uniting built-in music plugins under one expanded notch tab.
   public static let music = PluginTabGroup(
-    id: "dev.notchhub.group.music",
+    id: "dev.notchrig.group.music",
     name: "Music",
     shortName: "Music",
     systemImage: "music.note",
@@ -128,42 +128,42 @@ extension PluginTabGroup {
   )
   /// Shared tab group uniting audio output and processing plugins.
   public static let audio = PluginTabGroup(
-    id: "dev.notchhub.group.audio",
+    id: "dev.notchrig.group.audio",
     name: "Audio",
     shortName: "Audio",
     systemImage: "speaker.wave.2"
   )
   /// Shared tab group uniting call, meeting, and communication plugins.
   public static let calls = PluginTabGroup(
-    id: "dev.notchhub.group.calls",
+    id: "dev.notchrig.group.calls",
     name: "Calls",
     shortName: "Calls",
     systemImage: "video"
   )
   /// Shared tab group uniting file shelf, downloads, conversion, and sharing plugins.
   public static let files = PluginTabGroup(
-    id: "dev.notchhub.group.files",
+    id: "dev.notchrig.group.files",
     name: "Files",
     shortName: "Files",
     systemImage: "tray.full"
   )
   /// Shared tab group uniting developer hub, git, AI, and terminal plugins.
   public static let devHub = PluginTabGroup(
-    id: "dev.notchhub.group.dev-hub",
+    id: "dev.notchrig.group.dev-hub",
     name: "Dev Hub",
     shortName: "Dev",
     systemImage: "hammer"
   )
   /// Shared tab group uniting everyday utility plugins.
   public static let tools = PluginTabGroup(
-    id: "dev.notchhub.group.tools",
+    id: "dev.notchrig.group.tools",
     name: "Tools",
     shortName: "Tools",
     systemImage: "wrench.and.screwdriver"
   )
   /// Shared tab group uniting macOS system, power, hardware, and window plugins.
   public static let system = PluginTabGroup(
-    id: "dev.notchhub.group.system",
+    id: "dev.notchrig.group.system",
     name: "System",
     shortName: "System",
     systemImage: "macbook"

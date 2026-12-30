@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct PluginDownloadsActivityTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let clock = TestClock()
   private let folder: FakeDownloadsFolder
   private let opened = OpenedURLs()
@@ -17,7 +17,7 @@ struct PluginDownloadsActivityTests {
   private let id = DownloadsActivityPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     folder = FakeDownloadsFolder(clock: clock)
   }
 
@@ -70,7 +70,7 @@ struct PluginDownloadsActivityTests {
 
   @Test func manifestDeclaresTheDownloadsFolder() {
     let manifest = DownloadsActivityPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.downloads-activity"))
+    #expect(manifest.id == PluginID("dev.notchrig.downloads-activity"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .files)
     #expect(manifest.permissions == [.downloadsFolder])

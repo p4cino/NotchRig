@@ -190,7 +190,7 @@ private final class StubFallbackProvider: MediaProvider {
 
 @MainActor
 struct PlayingNextQueueTests {
-  private func makeContext(id: String = "dev.notchhub.queue-test") -> PluginContext {
+  private func makeContext(id: String = "dev.notchrig.queue-test") -> PluginContext {
     PluginContext(
       manifest: PluginManifest(
         id: PluginID(id),
@@ -317,7 +317,7 @@ struct PlayingNextQueueTests {
       appleMusicRecord(id: "202", title: "Next Two", artist: "A2", durationMs: "95000"),
     ].joined(separator: String(AppleMusicPlayer.recordSeparator))
 
-    let context = makeContext(id: "dev.notchhub.apple-music")
+    let context = makeContext(id: "dev.notchrig.apple-music")
     let provider = ScriptedPlayerProvider(
       player: AppleMusicPlayer(),
       bridge: bridge,
@@ -367,10 +367,10 @@ struct PlayingNextQueueTests {
     let provider = ScriptedPlayerProvider(
       player: SpotifyPlayer(),
       bridge: bridge,
-      context: makeContext(id: "dev.notchhub.spotify-test"),
+      context: makeContext(id: "dev.notchrig.spotify-test"),
       clock: clock.mediaClock
     )
-    media.attach(provider, context: makeContext(id: "dev.notchhub.spotify-test"))
+    media.attach(provider, context: makeContext(id: "dev.notchrig.spotify-test"))
     media.setQueueVisible(true, for: SpotifyPlayer().source.id)
     await settle()
 
@@ -389,11 +389,11 @@ struct PlayingNextQueueTests {
     let provider = ScriptedPlayerProvider(
       player: AppleMusicPlayer(),
       bridge: bridge,
-      context: makeContext(id: "dev.notchhub.apple-music-perm"),
+      context: makeContext(id: "dev.notchrig.apple-music-perm"),
       clock: clock.mediaClock
     )
     let source = AppleMusicPlayer().source.id
-    media.attach(provider, context: makeContext(id: "dev.notchhub.apple-music-perm"))
+    media.attach(provider, context: makeContext(id: "dev.notchrig.apple-music-perm"))
     bridge.notify(["Player State": "Playing", "Name": "Now"])
     media.setQueueVisible(true, for: source)
     await settle()
@@ -502,7 +502,7 @@ struct PlayingNextQueueTests {
         ]
       }
       """
-    let context = makeContext(id: "dev.notchhub.ytm-queue")
+    let context = makeContext(id: "dev.notchrig.ytm-queue")
     let provider = YouTubeMusicProvider(
       bridge: bridge,
       context: context,
@@ -546,7 +546,7 @@ struct PlayingNextQueueTests {
       isFallbackEnabled: true
     )
     let source = primary.source.id
-    media.attach(composite, context: makeContext(id: "dev.notchhub.ytm-fallback"))
+    media.attach(composite, context: makeContext(id: "dev.notchrig.ytm-fallback"))
 
     let track = MediaTrack(id: "q1", title: "Browser Next", artist: "Artist", duration: 180)
     primary.report?([track])
@@ -589,8 +589,8 @@ struct PlayingNextQueueTests {
     let media = MediaCoordinator { _ in Data() }
     let writable = QueueRecordingProvider(id: "writable", name: "Writable", canPlay: true)
     let readOnly = QueueRecordingProvider(id: "readonly", name: "ReadOnly", canPlay: false)
-    media.attach(writable, context: makeContext(id: "dev.notchhub.writable"))
-    media.attach(readOnly, context: makeContext(id: "dev.notchhub.readonly"))
+    media.attach(writable, context: makeContext(id: "dev.notchrig.writable"))
+    media.attach(readOnly, context: makeContext(id: "dev.notchrig.readonly"))
 
     let trackA = MediaTrack(id: "a", title: "A", artist: "Artist", duration: 100)
     let trackB = MediaTrack(id: "b", title: "B", artist: "Artist", duration: 120)
@@ -636,7 +636,7 @@ struct PlayingNextQueueTests {
       player: ScriptedPlayerProvider(
         player: SpotifyPlayer(),
         bridge: QueueAwarePlayerBridge(),
-        context: makeContext(id: "dev.notchhub.spotify-ro")
+        context: makeContext(id: "dev.notchrig.spotify-ro")
       ),
       model: try #require(fixture.queue)
     )
@@ -681,7 +681,7 @@ struct PlayingNextQueueTests {
       let bounds = CGSize(width: 608, height: 192)
       let media = MediaCoordinator { _ in Data() }
       let provider = QueueRecordingProvider(id: "apple-music", name: "Apple Music", canPlay: true)
-      media.attach(provider, context: makeContext(id: "dev.notchhub.layout-queue"))
+      media.attach(provider, context: makeContext(id: "dev.notchrig.layout-queue"))
       provider.report?(
         (1...6).map {
           MediaTrack(

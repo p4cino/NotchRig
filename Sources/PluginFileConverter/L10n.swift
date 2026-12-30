@@ -4,7 +4,7 @@ import NotchPluginSDK
 enum L10n {
   #if os(macOS)
     private static let resourceBundle: Bundle = PluginStrings.resourceBundle(
-      named: "NotchHub_PluginFileConverter",
+      named: "NotchRig_PluginFileConverter",
       fallback: .module
     )
 

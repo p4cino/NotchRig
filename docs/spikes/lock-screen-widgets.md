@@ -15,18 +15,18 @@
 
 ### Verdict: **NO-GO** for Lock Screen overlay widgets on macOS 26 / 27
 
-There is **no public, supported macOS 26 or macOS 27 API** that permits a third-party app (or an SPM plugin module inside Notch Hub) to render interactive or glanceable widgets over the macOS Lock Screen without relying on private WindowServer/SkyLight APIs or weakening System Integrity Protection (SIP).
+There is **no public, supported macOS 26 or macOS 27 API** that permits a third-party app (or an SPM plugin module inside NotchRig) to render interactive or glanceable widgets over the macOS Lock Screen without relying on private WindowServer/SkyLight APIs or weakening System Integrity Protection (SIP).
 
-Under Notch Hub's hard constraints (`BACKLOG.md` E6 decision rule, `docs/prompts/common.md`, and issue `#42`):
+Under NotchRig's hard constraints (`BACKLOG.md` E6 decision rule, `docs/prompts/common.md`, and issue `#42`):
 - **No private APIs** (no SkyLight / private `CGSSetWindowLevel` / private space flags).
 - **No SIP weakening** or tampering with `loginwindow` / `ScreenSaverEngine`.
 - **No misleading or dummy `PluginLockScreen` module** that cannot actually appear on the locked screen.
 
 **Recommendation:**
 1. Close `#42` as **deferred / won't-build via public APIs**.
-2. Do **not** create `Sources/PluginLockScreen/` and do **not** register anything in `Sources/NotchHubApp/BuiltInPlugins.swift` or `Package.swift`.
+2. Do **not** create `Sources/PluginLockScreen/` and do **not** register anything in `Sources/NotchRigApp/BuiltInPlugins.swift` or `Package.swift`.
 3. Continue using safe lock/unlock lifecycle observers (as already done in `PluginEyeBreak` and `PluginCleaningLock`) to pause/resume timers, alerts, and overlays cleanly.
-4. Track the **separate** macOS 27.3 SDK addition of `ActivityKit` / `WidgetKit.ActivityConfiguration` (Section 4.2) as a potential future issue for **Menu Bar / Notification Center** Live Activities only — not Lock Screen overlay widgets — once Notch Hub considers raising its deployment target above macOS 26.0 and adding a `.appex` Widget Extension target.
+4. Track the **separate** macOS 27.3 SDK addition of `ActivityKit` / `WidgetKit.ActivityConfiguration` (Section 4.2) as a potential future issue for **Menu Bar / Notification Center** Live Activities only — not Lock Screen overlay widgets — once NotchRig considers raising its deployment target above macOS 26.0 and adding a `.appex` Widget Extension target.
 
 ---
 
@@ -127,7 +127,7 @@ macOS treats the Lock Screen as a **security boundary** protecting authenticatio
    - Setting `NSWindow.level` to `.statusBar` (`25`, used by `Sources/NotchCore/macOS/NotchPanel.swift:24`) or `.screenSaver` (`1000`, used by `Sources/PluginCleaningLock/macOS/SystemCleaningLockGuard.swift:380`) only orders windows relative to other windows within the user's normal desktop session.
    - Higher public levels (`kCGAssistiveTechHighWindowLevel = 1500` or `kCGMaximumWindowLevel = 2147483631`) still belong to the user session and do **not** grant a third-party `NSPanel` permission to appear above `loginwindow`'s secure Lock Screen surface.
    - The top 16 levels (`2147483632` … `2147483647`) are explicitly reserved by Apple (`kCGNumReservedWindowLevels = 16`).
-   - Even if an unlocked overlay briefly sits at `.screenSaver`, `loginwindow` isolates the screen upon lock; Notch Hub's own `PluginCleaningLock` intentionally tears down its `.screenSaver` overlay when `com.apple.screenIsLocked` or `NSWorkspace.sessionDidResignActiveNotification` fires so it can never interfere with unlocking.
+   - Even if an unlocked overlay briefly sits at `.screenSaver`, `loginwindow` isolates the screen upon lock; NotchRig's own `PluginCleaningLock` intentionally tears down its `.screenSaver` overlay when `com.apple.screenIsLocked` or `NSWorkspace.sessionDidResignActiveNotification` fires so it can never interfere with unlocking.
 3. **Why `ScreenSaver.framework` is not a viable workaround:**
    - `ScreenSaver/ScreenSaverView.h` exposes an abstract `NSView` subclass (`initWithFrame:isPreview:`, `drawRect:`, `animateOneFrame`, `performGammaFade`) loaded inside a system-managed `ScreenSaverEngine` bundle.
    - It is designed for passive visual screen savers, requires user selection in System Settings › Screen Saver (replacing the user's chosen screen saver), cannot render persistent interactive widgets on top of the active Lock Screen authentication UI, and breaks down when the display sleeps or the user unlocks immediately with Touch ID.
@@ -161,16 +161,16 @@ In `MacOSX.sdk 27.3`, Apple **introduced** `ActivityKit` and `WidgetKit.Activity
 
 **Why this does NOT turn `#42` into a Go:**
 1. **No Lock Screen placement API:** Searching `ActivityKit.swiftinterface` for `lock`, `screen`, `menuBar`, `island`, `desktop`, and `login` yields **zero matches**. On macOS 27.3, native Live Activities are surfaced via the **Menu Bar / Notification Center** (and Continuity/iPhone Mirroring), not as third-party interactive widget panels over the macOS Lock Screen.
-2. **Deployment target mismatch:** Notch Hub targets `platforms: [.macOS(.v26)]` (`Package.swift:54`) and forbids `#available` fallback hacks under project conventions (`docs/prompts/common.md`). `ActivityKit` is unavailable on macOS 26.0–27.2.
+2. **Deployment target mismatch:** NotchRig targets `platforms: [.macOS(.v26)]` (`Package.swift:54`) and forbids `#available` fallback hacks under project conventions (`docs/prompts/common.md`). `ActivityKit` is unavailable on macOS 26.0–27.2.
 3. **Packaging architecture:** `ActivityKit` + `ActivityConfiguration` require a signed Widget Extension (`.appex`) target with App Group IPC, not a standalone SwiftPM `Sources/Plugin*` target.
 
-If Notch Hub later raises its minimum OS target to macOS 27.3+ (or ships an optional `.appex` extension), mirroring Notch Hub's internal `LiveActivity` items into macOS Menu Bar Live Activities via `ActivityKit` would be a clean, separate feature issue.
+If NotchRig later raises its minimum OS target to macOS 27.3+ (or ships an optional `.appex` extension), mirroring NotchRig's internal `LiveActivity` items into macOS Menu Bar Live Activities via `ActivityKit` would be a clean, separate feature issue.
 
 ---
 
 ## 5. Public-API Alternatives That Work Safely Today
 
-| Capability | API / Mechanism | Header status | Already used in Notch Hub? |
+| Capability | API / Mechanism | Header status | Already used in NotchRig? |
 | --- | --- | --- | --- |
 | Sleep / wake detection | `NSWorkspace.willSleepNotification`, `.didWakeNotification`, `.screensDidSleepNotification`, `.screensDidWakeNotification` | Public (`AppKit/NSWorkspace.h:322–326`) | Yes (`PluginEyeBreak`, `PluginCleaningLock`) |
 | Console session switch | `NSWorkspace.sessionDidResignActiveNotification`, `.sessionDidBecomeActiveNotification` | Public (`AppKit/NSWorkspace.h:329–330`) | Yes (`PluginCleaningLock`) |
@@ -179,7 +179,7 @@ If Notch Hub later raises its minimum OS target to macOS 27.3+ (or ships an opti
 | Desktop / Notification Center widgets | `WidgetKit` (`systemSmall`–`systemExtraLargePortrait`) in a separate `.appex` | Public (`macOS 11.0+` / `27.0+`) | No (not Lock Screen) |
 | Native macOS Live Activities | `ActivityKit` + `ActivityConfiguration` | Public (`macOS 27.3+` only) | No (separate future evaluation) |
 
-**Safe patterns for Notch Hub:**
+**Safe patterns for NotchRig:**
 - Pause break timers, stop overlays, release camera/audio capture, and suppress transient prompts on lock (`com.apple.screenIsLocked` + `NSWorkspace.sessionDidResignActiveNotification` + `NSWorkspace.willSleepNotification`).
 - Preserve in-memory session state cleanly across lock/unlock and refresh views immediately when unlocked (`com.apple.screenIsUnlocked` / `NSWorkspace.didWakeNotification`).
 - Keep `Plugin*` modules strictly free of screen-lock overlay hacks.
@@ -190,7 +190,7 @@ If Notch Hub later raises its minimum OS target to macOS 27.3+ (or ships an opti
 
 | Approach | Why rejected | Risk profile |
 | --- | --- | --- |
-| Private SkyLight / WindowServer calls (e.g., private `CGSSetWindowLevel`, private space creation/tagging, privileged CGS connections) | Violates Notch Hub's hard rule (zero private APIs); undocumented across macOS 26/27 | Breaks silently or crashes on OS updates; cannot be reliably tested in CI; undermines trust with security-conscious users |
+| Private SkyLight / WindowServer calls (e.g., private `CGSSetWindowLevel`, private space creation/tagging, privileged CGS connections) | Violates NotchRig's hard rule (zero private APIs); undocumented across macOS 26/27 | Breaks silently or crashes on OS updates; cannot be reliably tested in CI; undermines trust with security-conscious users |
 | Injecting into `loginwindow` / `ScreenSaverEngine` or weakening SIP (`csrutil disable`) | Violates OS security boundary and project policy | Disables platform protections globally; exposes credentials/Touch ID flow to spoofing or overlay attacks; completely unsuitable for an open-source utility |
 | Abusing Accessibility (`AXUIElement`) or Event Taps over the Lock Screen | Not designed for rendering Lock Screen widgets; TCC permissions do not bypass `loginwindow` | Fragile, invasive permission prompt, and blocked by secure desktop isolation |
 
@@ -201,8 +201,8 @@ If Notch Hub later raises its minimum OS target to macOS 27.3+ (or ships an opti
 - **Immediate action for `#42`:** Close as **deferred / won't-build via public APIs**. No production code, no `BuiltInPlugins.swift` registration, no permissions requested.
 - **Re-open / supersede `#42` only if:**
   1. Apple ships a public macOS Lock Screen widget API (e.g., `WidgetLocation.lockScreen` and `accessory*` families enabled on macOS), **or**
-  2. Apple exposes a documented, sandbox-safe Lock Screen Live Activity / notch extension API that works across supported Notch Hub macOS versions.
-- **Optional separate issue:** Evaluate native `ActivityKit` Live Activities (Menu Bar / Notification Center) once Notch Hub evaluates macOS 27.3+ adoption and Widget Extension (`.appex`) packaging.
+  2. Apple exposes a documented, sandbox-safe Lock Screen Live Activity / notch extension API that works across supported NotchRig macOS versions.
+- **Optional separate issue:** Evaluate native `ActivityKit` Live Activities (Menu Bar / Notification Center) once NotchRig evaluates macOS 27.3+ adoption and Widget Extension (`.appex`) packaging.
 
 ---
 
@@ -211,4 +211,4 @@ If Notch Hub later raises its minimum OS target to macOS 27.3+ (or ships an opti
 - No live screen lock / unlock transition was executed (per spike safety rules — the user's real session was never locked and no fullscreen or elevated-level windows were created).
 - Behavior on **macOS 26.x** hardware/SDK was not empirically tested locally (this machine runs `macOS 27.3.1` with `MacOSX.sdk 27.3`).
 - External display / clamshell / Fast User Switching / FileVault pre-boot lock screen behaviors were not exercised.
-- `ActivityKit` runtime behavior in a signed `.appex` Widget Extension on macOS 27.3 (including exact appearance on the Menu Bar vs Lock Screen during an active session) was not tested because Notch Hub is currently SwiftPM-only (`platforms: [.macOS(.v26)]`).
+- `ActivityKit` runtime behavior in a signed `.appex` Widget Extension on macOS 27.3 (including exact appearance on the Menu Bar vs Lock Screen during an active session) was not tested because NotchRig is currently SwiftPM-only (`platforms: [.macOS(.v26)]`).

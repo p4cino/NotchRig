@@ -41,7 +41,7 @@
   /// world behind them (calendar, player, Jira, agent) is replaced.
   @MainActor
   final class DemoHub {
-    let hub: NotchHub
+    let hub: NotchRig
     /// The plugins of Waves 4 and 5.
     let utilities: DemoUtilities
     /// Launcher, Meeting Status, Slack, Disks and the Spotify queue.
@@ -66,7 +66,7 @@
     private let repository: TemporaryRepository
 
     init() async throws {
-      hub = NotchHub(store: store)
+      hub = NotchRig(store: store)
       utilities = DemoUtilities(hub: hub)
       tools = DemoTools(hub: hub, store: store)
       downloads = FakeDownloadsFolder(clock: TestClock())
@@ -448,7 +448,7 @@
     private func registerDeveloper() throws {
       let devHub = DevHub()
       let account = KeychainItem(
-        service: "dev.notchhub.jira", account: "me@example.com@example.atlassian.net")
+        service: "dev.notchrig.jira", account: "me@example.com@example.atlassian.net")
       try hub.plugins.register(JiraPlugin.self) {
         JiraPlugin(
           hub: devHub, keychain: InMemoryKeychain([account: "demo"]),

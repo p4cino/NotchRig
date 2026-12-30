@@ -69,6 +69,6 @@ enum PushGuard {
     "GIT_CONFIG_KEY_0": "remote.origin.pushurl",
     "GIT_CONFIG_VALUE_0": "",
     "GIT_CONFIG_KEY_1": "remote.origin.pushurl",
-    "GIT_CONFIG_VALUE_1": "/dev/null/push-disabled-by-notch-hub",
+    "GIT_CONFIG_VALUE_1": "/dev/null/push-disabled-by-notchrig",
   ]
 }

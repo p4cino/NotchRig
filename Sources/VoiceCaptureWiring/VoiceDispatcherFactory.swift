@@ -13,7 +13,7 @@ import PluginVoiceCapture
 /// `unavailable(pluginName:)`. Every closure holds the hub weakly.
 public enum VoiceDispatcherFactory {
   @MainActor
-  public static func make(hub: NotchHub) -> VoicePluginDispatcher {
+  public static func make(hub: NotchRig) -> VoicePluginDispatcher {
     VoicePluginDispatcher(
       addTask: { [weak hub] title, scheduledOn in
         guard

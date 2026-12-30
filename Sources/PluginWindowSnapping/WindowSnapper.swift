@@ -30,7 +30,7 @@ public enum WindowSnapError: Error, Hashable, Sendable, CustomStringConvertible 
   public var description: String {
     switch self {
     case .noFocusedWindow: L10n.string("No focused window to snap.")
-    case .selfWindowSkipped: L10n.string("Notch Hub does not snap its own window.")
+    case .selfWindowSkipped: L10n.string("NotchRig does not snap its own window.")
     case .windowMinimized: L10n.string("Restore the minimized window before snapping.")
     case .windowFullScreen: L10n.string("Exit full-screen mode before snapping this window.")
     case .windowNotResizable: L10n.string("The focused window does not support resizing.")

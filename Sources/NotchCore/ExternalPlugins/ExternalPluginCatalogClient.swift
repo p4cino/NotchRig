@@ -35,7 +35,7 @@ public enum ExternalPluginCatalogClientError: Error, Equatable, Sendable, Custom
 /// Shared constants for fetching the serverless Git-based community plugin catalog.
 public enum ExternalPluginCatalogClient {
   public static let defaultCatalogURL = URL(
-    string: "https://raw.githubusercontent.com/p4cino/cmw-ai-apple/main/Catalog/plugins.json")!
+    string: "https://raw.githubusercontent.com/p4cino/NotchRig/main/Catalog/plugins.json")!
 }
 
 /// Fallback fetcher used on non-macOS platforms when no custom fetcher is injected.

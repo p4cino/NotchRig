@@ -13,11 +13,11 @@ import Testing
 @MainActor
 struct NotchHostTests {
   private let store: InMemoryStore
-  private let hub: NotchHub
+  private let hub: NotchRig
 
   init() {
     store = InMemoryStore()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     hub.host.displays = [.macBook, .external]
     hub.host.pointer = CGPoint(x: 700, y: 500)
   }
@@ -413,7 +413,7 @@ struct SwipeRecognizerTests {
 
     @Test(arguments: [T0.id, T10.id])
     func expandingNotchDoesNotDriftTabBarScrollOffset(selectedID: String) throws {
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       hub.settings.values.theme = .classicBlack
       hub.host.displays = [.external]
       hub.host.pointer = CGPoint(x: -100, y: 500)

@@ -45,11 +45,11 @@ struct PluginBatteryTests {
   }
 
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let id = BatteryPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   @discardableResult
@@ -76,7 +76,7 @@ struct PluginBatteryTests {
   // MARK: Manifest
 
   @Test func manifestDefaults() {
-    #expect(BatteryPlugin.manifest.id == PluginID("dev.notchhub.battery"))
+    #expect(BatteryPlugin.manifest.id == PluginID("dev.notchrig.battery"))
     #expect(BatteryPlugin.manifest.isEnabledByDefault)
     #expect(BatteryPlugin.manifest.permissions.isEmpty)
     #expect(BatteryPlugin.manifest.category == .system)

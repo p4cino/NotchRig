@@ -12,7 +12,7 @@ struct NotchTerminalModelTests {
   @Test("Disabled plugin is never built and start() runs no command")
   func idleStartAndDisabled() throws {
     var built = 0
-    let disabledHub = NotchHub(store: InMemoryStore())
+    let disabledHub = NotchRig(store: InMemoryStore())
     disabledHub.settings.setEnabled(false, for: NotchTerminalPlugin.manifest.id)
     try disabledHub.plugins.register(NotchTerminalPlugin.self) {
       NotchTerminalPlugin(services: {

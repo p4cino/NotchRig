@@ -33,7 +33,7 @@ final class SlackModel {
   static let presetCommandPrefix = "preset."
   /// Where the token lives. These names belong to this plugin alone.
   nonisolated static let keychainItem = KeychainItem(
-    service: "dev.notchhub.slack", account: "user-token")
+    service: "dev.notchrig.slack", account: "user-token")
   /// Author names that are looked up per poll, so a busy channel cannot cause a burst.
   static let maximumNameLookupsPerPoll = 5
   static let maximumCachedNames = 200
@@ -106,7 +106,7 @@ final class SlackModel {
   /// What the call signal said last. Meaningful only while the call status is switched on.
   @ObservationIgnored private var isCallOn = false
   /// True once Slack confirmed the status a call set, until the user changes it or it is cleared.
-  /// A clear is only ever sent for a status Notch Hub knows it set.
+  /// A clear is only ever sent for a status NotchRig knows it set.
   @ObservationIgnored private var isCallStatusSent = false
   /// The user chose a status during this call: it is theirs, the call does not set or clear one.
   @ObservationIgnored private var isCallStatusOverridden = false
@@ -271,7 +271,7 @@ final class SlackModel {
     }
     if let pause = pauseRemaining() {
       notice = L10n.format(
-        "Slack is limiting requests. Notch Hub will ask again at %@.",
+        "Slack is limiting requests. NotchRig will ask again at %@.",
         clock.now().addingTimeInterval(pause).formatted(date: .omitted, time: .shortened)
       )
       return

@@ -120,19 +120,19 @@
         }
       }
     },
-    "Quit Notch Hub" : {
+    "Quit NotchRig" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quit Notch Hub"
+            "value" : "Quit NotchRig"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zakończ Notch Hub"
+            "value" : "Zakończ NotchRig"
           }
         }
       }

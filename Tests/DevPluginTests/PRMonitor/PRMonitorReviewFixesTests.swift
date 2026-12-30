@@ -26,14 +26,14 @@ private actor DeniedKeychain: KeychainStore {
 private struct FixesHarness {
   let store = InMemoryStore()
   let clock = TestClock()
-  let hub: NotchHub
+  let hub: NotchRig
   let id = GitPRMonitorPlugin.manifest.id
 
   init(
     keychain: any KeychainStore, repositories: String = "",
     provider: @escaping @Sendable () -> any PullRequestProvider
   ) throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     var configuration = PRMonitorConfiguration()
     configuration.isConnected = true
     configuration.repositories = repositories

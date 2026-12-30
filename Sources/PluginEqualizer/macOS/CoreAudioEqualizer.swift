@@ -30,7 +30,7 @@
 
   // MARK: Global EQ Tap Backend
 
-  /// Private global Core Audio Process Tap using `.mutedWhenTapped` and excluding Notch Hub's own
+  /// Private global Core Audio Process Tap using `.mutedWhenTapped` and excluding NotchRig's own
   /// process so EQ output is never re-captured in a feedback loop.
   final class CoreAudioEqualizerTap: EqualizerTapBackend {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
@@ -53,7 +53,7 @@
         Set([selfObjectID] + additionalExcludedProcessObjectIDs.map { AudioObjectID($0) })
       ).sorted()
       let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
-      description.name = "Notch Hub Equalizer"
+      description.name = "NotchRig Equalizer"
       description.muteBehavior = .mutedWhenTapped
       description.isPrivate = true
       do {
@@ -83,7 +83,7 @@
       do {
         // Because `.mutedWhenTapped` requires a safe output sub-device, refuse duplex/composite outputs.
         aggregateID = try CoreAudioTapUtilities.createPrivateAggregateDevice(
-          name: "Notch Hub Equalizer",
+          name: "NotchRig Equalizer",
           uidPrefix: EqualizerNaming.aggregateUIDPrefix,
           tapUUID: tapUUID,
           output: output,
@@ -182,8 +182,8 @@
   /// macOS System Audio Recording prompt without briefly muting system audio.
   struct CoreAudioEqualizerCaptureAccess: EqualizerCaptureAccess {
     private let probe = CoreAudioCaptureAccessProbe(
-      label: "dev.notchhub.equalizer.probe",
-      name: "Notch Hub Equalizer Probe"
+      label: "dev.notchrig.equalizer.probe",
+      name: "NotchRig Equalizer Probe"
     )
 
     func promptForAccess() async -> Bool {
@@ -194,7 +194,7 @@
   // MARK: Active Call Detector (No Microphone Permission)
 
   /// Detects active microphone usage across input devices and audio processes via the shared
-  /// `CallActivityCore` observer (with camera observation disabled and Notch Hub's own PID
+  /// `CallActivityCore` observer (with camera observation disabled and NotchRig's own PID
   /// excluded). Requires **no microphone permission**.
   @MainActor
   final class CoreAudioCallActivityDetector: CallActivityDetector {

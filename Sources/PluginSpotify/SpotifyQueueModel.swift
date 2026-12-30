@@ -14,7 +14,7 @@ import PluginMediaCore
 final class SpotifyQueueModel {
   enum Connection: Equatable {
     case disconnected
-    /// The browser is open and Notch Hub waits for Spotify's answer.
+    /// The browser is open and NotchRig waits for Spotify's answer.
     case connecting
     case connected
   }

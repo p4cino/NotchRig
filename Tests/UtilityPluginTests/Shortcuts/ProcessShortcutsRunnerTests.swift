@@ -10,7 +10,7 @@
   struct ShortcutsProcessRunnerTests {
     @Test func drainsLargeOutputBeyondPipeBufferWithoutDeadlock() async throws {
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-test-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-test-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -35,7 +35,7 @@
 
     @Test func cancelAllKillsGrandchildProcessGroupWithSIGKILL() async throws {
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-pgroup-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-pgroup-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -77,7 +77,7 @@
     }
 
     @Test func missingExecutableReportsBinaryUnavailable() async throws {
-      let runner = ProcessShortcutsRunner(executablePath: "/nonexistent/notchhub/shortcuts")
+      let runner = ProcessShortcutsRunner(executablePath: "/nonexistent/notchrig/shortcuts")
       let name = try ValidatedShortcutName.validate("Any")
       let result = try await runner.runShortcut(named: name)
       #expect(result == .binaryUnavailable)

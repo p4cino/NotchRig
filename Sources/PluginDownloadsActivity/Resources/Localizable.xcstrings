@@ -35,19 +35,19 @@
         }
       }
     },
-    "Allow Notch Hub under Privacy & Security › Files & Folders › Downloads Folder, then check again." : {
+    "Allow NotchRig under Privacy & Security › Files & Folders › Downloads Folder, then check again." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Notch Hub under Privacy & Security › Files & Folders › Downloads Folder, then check again."
+            "value" : "Allow NotchRig under Privacy & Security › Files & Folders › Downloads Folder, then check again."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zezwól aplikacji Notch Hub w sekcji Prywatność i ochrona › Pliki i foldery › Folder Pobrane, a następnie sprawdź ponownie."
+            "value" : "Zezwól aplikacji NotchRig w sekcji Prywatność i ochrona › Pliki i foldery › Folder Pobrane, a następnie sprawdź ponownie."
           }
         }
       }
@@ -460,19 +460,19 @@
         }
       }
     },
-    "macOS protects the Downloads folder, so it asks once. Notch Hub then watches only the names and sizes of files being downloaded. It never reads their contents." : {
+    "macOS protects the Downloads folder, so it asks once. NotchRig then watches only the names and sizes of files being downloaded. It never reads their contents." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS protects the Downloads folder, so it asks once. Notch Hub then watches only the names and sizes of files being downloaded. It never reads their contents."
+            "value" : "macOS protects the Downloads folder, so it asks once. NotchRig then watches only the names and sizes of files being downloaded. It never reads their contents."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS chroni folder Pobrane, więc zapyta jednorazowo o zgodę. Notch Hub sprawdza tylko nazwy i rozmiary pobieranych plików i nigdy nie odczytuje ich zawartości."
+            "value" : "macOS chroni folder Pobrane, więc zapyta jednorazowo o zgodę. NotchRig sprawdza tylko nazwy i rozmiary pobieranych plików i nigdy nie odczytuje ich zawartości."
           }
         }
       }

@@ -4,11 +4,11 @@ import Foundation
 // `macOS/VoiceInsertSystem*.swift`; tests replace every one of them with a fake, so no test ever
 // posts a key event, touches the real pasteboard or asks for Accessibility.
 
-/// Which app is frontmost, and who Notch Hub is.
+/// Which app is frontmost, and who NotchRig is.
 @MainActor
 protocol VoiceInsertAppProvider: AnyObject {
   var ownIdentity: VoiceInsertOwnIdentity { get }
-  /// `true` while one of Notch Hub's own windows is the key window, so a posted key event would
+  /// `true` while one of NotchRig's own windows is the key window, so a posted key event would
   /// land in it.
   var isOwnWindowKey: Bool { get }
   /// Reads the frontmost app. It must never activate or focus anything.

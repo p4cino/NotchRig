@@ -267,11 +267,11 @@ final class SlackFakeCall {
 /// A hub with the plugin registered on a fake clock.
 @MainActor
 final class SlackFixture {
-  static let configurationKey = "plugin.dev.notchhub.slack.configuration"
-  static let seenKey = "plugin.dev.notchhub.slack.seen"
+  static let configurationKey = "plugin.dev.notchrig.slack.configuration"
+  static let seenKey = "plugin.dev.notchrig.slack.seen"
 
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let keychain: any KeychainStore
   let memoryKeychain: InMemoryKeychain?
   let clock: TestClock
@@ -303,7 +303,7 @@ final class SlackFixture {
       keychain == nil
       ? InMemoryKeychain(hasToken ? [SlackModel.keychainItem: slackToken] : [:]) : nil
     let keychain: any KeychainStore = keychain ?? memory!
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let slackClock = SlackClock(now: { testClock.now }, sleep: { try await testClock.sleep($0) })
     try hub.plugins.register(SlackPlugin.self) {
       SlackPlugin(

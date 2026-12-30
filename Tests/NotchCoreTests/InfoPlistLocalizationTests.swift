@@ -11,7 +11,7 @@ struct InfoPlistLocalizationTests {
 
   private static let catalogPaths = [
     "Sources/NotchCore/Resources/Localizable.xcstrings",
-    "Sources/NotchHubApp/Resources/Localizable.xcstrings",
+    "Sources/NotchRigApp/Resources/Localizable.xcstrings",
   ]
 
   private static func template() throws -> [String: Any] {

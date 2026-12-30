@@ -3,17 +3,17 @@
 
   /// The app's Settings window.
   public struct SettingsView<UpdatesContent: View>: View {
-    private let hub: NotchHub
+    private let hub: NotchRig
     private let updatesContent: UpdatesContent?
     @Bindable private var navigation: SettingsNavigation
 
-    public init(hub: NotchHub, @ViewBuilder updatesContent: () -> UpdatesContent) {
+    public init(hub: NotchRig, @ViewBuilder updatesContent: () -> UpdatesContent) {
       self.hub = hub
       self.updatesContent = updatesContent()
       _navigation = Bindable(hub.settingsNavigation)
     }
 
-    public init(hub: NotchHub) where UpdatesContent == EmptyView {
+    public init(hub: NotchRig) where UpdatesContent == EmptyView {
       self.hub = hub
       self.updatesContent = nil
       _navigation = Bindable(hub.settingsNavigation)

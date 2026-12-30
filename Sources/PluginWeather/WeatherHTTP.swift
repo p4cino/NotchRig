@@ -71,7 +71,7 @@ struct WeatherHTTPSession: Sendable {
   /// A forecast is a few kilobytes and eight geocoding rows are about the same.
   static let maximumResponseBytes = 262_144
   static let timeout: TimeInterval = 15
-  static let userAgent = "NotchHub"
+  static let userAgent = "NotchRig"
 
   let client: any WeatherHTTPClient
 

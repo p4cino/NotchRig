@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct PluginTimersTests {
   private let clock = TestClock()
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let id = TimersPlugin.manifest.id
 
   init() throws {
@@ -223,7 +223,7 @@ struct PluginTimersTests {
       Data(#"{"focusMinutes": -10, "shortBreakMinutes": 999, "roundsBeforeLongBreak": 0}"#.utf8),
       forKey: "plugin.\(id).\(TimersModel.configurationKey)"
     )
-    let persistedHub = NotchHub(store: store)
+    let persistedHub = NotchRig(store: store)
     try persistedHub.plugins.register(TimersPlugin.self) { [clock] in
       TimersPlugin(time: clock.timeSource)
     }
@@ -262,7 +262,7 @@ struct PluginTimersTests {
 
   @Test func configurationDoesNotPersistWhenUnchanged() throws {
     let store = InMemoryStore()
-    let freshHub = NotchHub(store: store)
+    let freshHub = NotchRig(store: store)
     try freshHub.plugins.register(TimersPlugin.self) { [clock] in
       TimersPlugin(time: clock.timeSource)
     }

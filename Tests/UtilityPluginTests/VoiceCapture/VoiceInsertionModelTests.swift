@@ -256,7 +256,7 @@ struct VoiceInsertionModelTests {
     #expect(h.model.state == .needsConfirmation(current: VoiceInsertFakePlatform.notes))
   }
 
-  @Test func neverInsertsIntoNotchHubItself() async throws {
+  @Test func neverInsertsIntoNotchRigItself() async throws {
     let h = try makeHarness { $0.frontmost = VoiceInsertFakePlatform.hubSelf }
     h.model.beginDictation()
     h.model.receive(transcript: "hello")
@@ -275,7 +275,7 @@ struct VoiceInsertionModelTests {
     #expect(h.platform.setCalls.isEmpty)
   }
 
-  @Test func dictationStartedInsideNotchHubRemembersNoTarget() async throws {
+  @Test func dictationStartedInsideNotchRigRemembersNoTarget() async throws {
     let h = try makeHarness { $0.frontmost = VoiceInsertFakePlatform.hubSelf }
     h.model.beginDictation()
     h.model.receive(transcript: "hello")
@@ -551,7 +551,7 @@ struct VoiceInsertionModelTests {
     #expect(h.platform.writes.isEmpty && h.platform.keystrokes == 0)
   }
 
-  @Test func pasteWaitsForNotchHubsOwnKeyWindowToResign() async throws {
+  @Test func pasteWaitsForNotchRigsOwnKeyWindowToResign() async throws {
     let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
     {
       $0.probe = VoiceInsertFakePlatform.notWritableProbe
@@ -569,7 +569,7 @@ struct VoiceInsertionModelTests {
     #expect(h.platform.keystrokes == 1)
   }
 
-  @Test func pasteIsRefusedWhenNotchHubsOwnWindowStaysKey() async throws {
+  @Test func pasteIsRefusedWhenNotchRigsOwnWindowStaysKey() async throws {
     let h = try makeHarness(preferences: VoiceInsertPreferences(allowClipboardPasteFallback: true))
     {
       $0.probe = VoiceInsertFakePlatform.notWritableProbe

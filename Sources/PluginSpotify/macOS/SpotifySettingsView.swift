@@ -28,7 +28,7 @@
         }
         Text(
           L10n.string(
-            "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. Notch Hub sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
+            "Create an app in the Spotify developer dashboard, add the redirect URI http://127.0.0.1/callback to it and paste its Client ID here. Signing in opens your browser. NotchRig sends requests to accounts.spotify.com and api.spotify.com only, keeps no client secret, and stores the session in your Keychain."
           )
         )
         .font(.caption)

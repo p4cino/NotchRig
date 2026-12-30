@@ -19,7 +19,7 @@ public enum LocalCLICommand: Equatable, Sendable {
 
     Options:
       --socket <path>      Override socket path (defaults to NOTCH_API_SOCKET or
-                           ~/Library/Application Support/NotchHub/api.sock).
+                           ~/Library/Application Support/NotchRig/api.sock).
       --key <k>            Activity identifier ([A-Za-z0-9][A-Za-z0-9._-]*, max 64 chars).
       --title <t>          Display title (max 80 chars).
       --icon <sym>         SF Symbol name (default: terminal).

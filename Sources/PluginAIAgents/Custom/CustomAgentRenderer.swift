@@ -61,9 +61,9 @@ struct RenderedAgentCommand: Hashable, Sendable {
     lines.append(
       environmentNames.isEmpty
         ? L10n.string(
-          "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets")
+          "Environment: PATH, HOME and a few basics, plus variables NotchRig itself sets")
         : L10n.format(
-          "Environment: PATH, HOME and a few basics, plus %@, plus variables Notch Hub itself sets",
+          "Environment: PATH, HOME and a few basics, plus %@, plus variables NotchRig itself sets",
           environmentNames.joined(separator: ", ")))
     if !cutPlaceholders.isEmpty {
       lines.append(
@@ -126,7 +126,7 @@ struct RenderedAgentCommand: Hashable, Sendable {
 enum CustomAgentRenderer {
   /// Longer text is cut, so one ticket cannot exceed what the system accepts for one run.
   static let maximumValueBytes = 100_000
-  static let cutMarker = L10n.string("… [cut by Notch Hub]")
+  static let cutMarker = L10n.string("… [cut by NotchRig]")
 
   /// Validates the definition and fills in its placeholders.
   ///

@@ -70,7 +70,7 @@
       try folder.write(script, to: "plugins/PyCrash.notchplugin/plugin.py", isExecutable: true)
 
       let store = InMemoryStore()
-      let hub = NotchHub(
+      let hub = NotchRig(
         store: store,
         externalPluginsDirectory: folder.url.appending(
           path: "plugins", directoryHint: .isDirectory),
@@ -150,7 +150,7 @@
         script, to: "plugins/PySleep.notchplugin/sleep_plugin.py", isExecutable: true)
 
       let store = InMemoryStore()
-      let hub = NotchHub(
+      let hub = NotchRig(
         store: store,
         externalPluginsDirectory: folder.url.appending(
           path: "plugins", directoryHint: .isDirectory),
@@ -227,7 +227,7 @@
       try folder.write(script, to: "plugins/PyOrphan.notchplugin/orphan.py", isExecutable: true)
 
       let store = InMemoryStore()
-      let hub = NotchHub(
+      let hub = NotchRig(
         store: store,
         externalPluginsDirectory: folder.url.appending(
           path: "plugins", directoryHint: .isDirectory),
@@ -292,7 +292,7 @@
         cleanScript, to: "plugins/PyTOCTOU.notchplugin/plugin.py", isExecutable: true)
 
       let store = InMemoryStore()
-      let hub = NotchHub(
+      let hub = NotchRig(
         store: store,
         externalPluginsDirectory: folder.url.appending(
           path: "plugins", directoryHint: .isDirectory),
@@ -354,7 +354,7 @@
       try folder.write(script, to: "plugins/PyFlood.notchplugin/flood.py", isExecutable: true)
 
       let store = InMemoryStore()
-      let hub = NotchHub(
+      let hub = NotchRig(
         store: store,
         externalPluginsDirectory: folder.url.appending(
           path: "plugins", directoryHint: .isDirectory),

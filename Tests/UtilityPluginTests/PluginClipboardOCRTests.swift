@@ -16,11 +16,11 @@ import Testing
 @MainActor
 struct PluginClipboardOCRTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let id = ClipboardOCRPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   private func register(
@@ -378,8 +378,8 @@ struct PluginClipboardOCRTests {
         == .link(URL(string: "http://example.com")!)
     )
     #expect(
-      ClipboardItem.classifyText("https://notchhub.dev/docs")
-        == .link(URL(string: "https://notchhub.dev/docs")!)
+      ClipboardItem.classifyText("https://notchrig.dev/docs")
+        == .link(URL(string: "https://notchrig.dev/docs")!)
     )
     #expect(ClipboardItem.classifyText("javascript:alert(1)") == .text("javascript:alert(1)"))
     #expect(ClipboardItem.classifyText("file:///etc/passwd") == .text("file:///etc/passwd"))
@@ -623,7 +623,7 @@ struct PluginClipboardOCRTests {
       + #""ignoredBundleIDs": ["com.a"]}"#
     customStore.setData(Data(json.utf8), forKey: key)
 
-    let customHub = NotchHub(store: customStore)
+    let customHub = NotchRig(store: customStore)
     let (services, _) = makeFakeClipboardServices()
     try customHub.plugins.register(ClipboardOCRPlugin.self) {
       ClipboardOCRPlugin(services: services)
@@ -638,7 +638,7 @@ struct PluginClipboardOCRTests {
     #expect(model.configuration.ignoredBundleIDs == ["com.a"])
 
     let cleanStore = InMemoryStore()
-    let cleanHub = NotchHub(store: cleanStore)
+    let cleanHub = NotchRig(store: cleanStore)
     let (cleanServices, _) = makeFakeClipboardServices()
     try cleanHub.plugins.register(ClipboardOCRPlugin.self) {
       ClipboardOCRPlugin(services: cleanServices)
@@ -660,7 +660,7 @@ struct PluginClipboardOCRTests {
     let textItem = try #require(model.items.first)
     model.togglePin(textItem)
 
-    fakes.pasteboard.stage(payload: .text("https://notchhub.dev/polish"))
+    fakes.pasteboard.stage(payload: .text("https://notchrig.dev/polish"))
     model.checkPasteboardNow()
 
     fakes.pasteboard.stage(payload: .image(Data("receipt".utf8)))
@@ -680,7 +680,7 @@ struct PluginClipboardOCRTests {
     model.searchQuery = "zabka"
     #expect(model.filteredItems.map(\.id) == [imageItem.id])
 
-    model.searchQuery = "notchhub.dev"
+    model.searchQuery = "notchrig.dev"
     #expect(model.filteredItems.count == 1)
     #expect(model.filteredItems.first?.isLink == true)
 
@@ -1115,7 +1115,7 @@ struct PluginClipboardOCRTests {
       }
 
       let pngData = try renderTextPNG(
-        lines: ["Zażółć gęślą jaźń", "Notch Hub OCR"],
+        lines: ["Zażółć gęślą jaźń", "NotchRig OCR"],
         width: 800,
         height: 240,
         fontSize: 44

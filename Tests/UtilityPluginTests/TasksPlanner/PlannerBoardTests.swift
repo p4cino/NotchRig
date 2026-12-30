@@ -95,7 +95,7 @@ struct PlannerBoardTests {
     let id = UUID()
     #expect(TaskDragPayload.decode(TaskDragPayload.encode(id)) == id)
     #expect(TaskDragPayload.decode(id.uuidString) == nil)
-    #expect(TaskDragPayload.decode("notchhub.task:not-a-uuid") == nil)
+    #expect(TaskDragPayload.decode("notchrig.task:not-a-uuid") == nil)
     #expect(TaskDragPayload.decode("hello world") == nil)
     #expect(TaskDragPayload.decode("") == nil)
     #expect(TaskDragPayload.decode("file:///etc/passwd") == nil)

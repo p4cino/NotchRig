@@ -13,7 +13,7 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   static let mail = VoiceInsertTarget(
     processID: 502, bundleIdentifier: "com.example.mail", name: "Mail")
   static let hubSelf = VoiceInsertTarget(
-    processID: 1, bundleIdentifier: "dev.notchhub.app", name: "Notch Hub")
+    processID: 1, bundleIdentifier: "dev.notchrig.app", name: "NotchRig")
   static let notWritableProbe = VoiceInsertFocusProbe.element(
     VoiceInsertFocusInfo(
       processID: 501, role: "AXWebArea", subrole: nil, isSelectedTextSettable: false))
@@ -29,7 +29,7 @@ final class VoiceInsertFakePlatform: VoiceInsertAppProvider, VoiceInsertAccessib
   )
 
   // App provider
-  var ownIdentity = VoiceInsertOwnIdentity(processID: 1, bundleIdentifier: "dev.notchhub.app")
+  var ownIdentity = VoiceInsertOwnIdentity(processID: 1, bundleIdentifier: "dev.notchrig.app")
   var frontmost: VoiceInsertTarget? = VoiceInsertFakePlatform.notes
   var isOwnWindowKey = false
   private(set) var frontmostReads = 0

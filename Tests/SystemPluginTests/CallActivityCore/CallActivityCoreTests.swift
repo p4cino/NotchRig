@@ -20,7 +20,7 @@ struct CallActivityCoreTests {
   @Test func ownProcessOnlyInputIsExcludedEvenWhenDeviceRunning() {
     let raw = CallRawSignals(
       inputDeviceRunning: true,
-      inputClients: [client(ownPID, "Notch Hub")],
+      inputClients: [client(ownPID, "NotchRig")],
       cameraInUse: false
     )
     let snapshot = CallActivitySnapshot.interpret(raw, ownProcessID: ownPID)
@@ -33,7 +33,7 @@ struct CallActivityCoreTests {
   @Test func ownProcessAlongsideOtherProcessNamesOnlyOther() {
     let raw = CallRawSignals(
       inputDeviceRunning: true,
-      inputClients: [client(ownPID, "Notch Hub"), client(99, "Zoom")],
+      inputClients: [client(ownPID, "NotchRig"), client(99, "Zoom")],
       cameraInUse: false
     )
     let snapshot = CallActivitySnapshot.interpret(raw, ownProcessID: ownPID)

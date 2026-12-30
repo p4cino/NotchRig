@@ -23,7 +23,7 @@
 
   /// Root of the notch window's content. Draws the notch at its place on the window's canvas.
   struct NotchHostView: View {
-    let hub: NotchHub
+    let hub: NotchRig
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var searchMorph
@@ -275,7 +275,7 @@
   }
 
   private struct ExpandedNotchView: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let geometry: NotchGeometry
     let searchNamespace: Namespace.ID
 
@@ -649,7 +649,7 @@
 
   /// Live Activities of the expanded notch, on both sides of the camera housing.
   private struct ActivityStrip: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let activities: [PublishedActivity]
     let obscuredWidth: CGFloat
 
@@ -663,7 +663,7 @@
   }
 
   private struct ActivityRow: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let activities: ArraySlice<PublishedActivity>
     let alignment: UnitPoint
 
@@ -690,7 +690,7 @@
   /// Shown while files are dragged over the notch and more than one plugin takes them: a tile per
   /// plugin, and the files go to the one they are dropped on.
   private struct FileDropChooserView: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let choices: [FileDropChoice]
 
     var body: some View {
@@ -724,7 +724,7 @@
   }
 
   private struct FileDropTile: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let choice: FileDropChoice
     @State private var isTargeted = false
 
@@ -756,7 +756,7 @@
   }
 
   private struct FileDropTileDelegate: DropDelegate {
-    let hub: NotchHub
+    let hub: NotchRig
     let id: PluginID
     @Binding var isTargeted: Bool
 

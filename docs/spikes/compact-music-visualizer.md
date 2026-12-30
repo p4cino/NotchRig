@@ -18,7 +18,7 @@
 
 ### Verdict: **SCOPED GO — Option 2 (`CALayer` renderer mandated; SwiftUI `TimelineView` / `Canvas` / `HStack` rejected)**
 
-A compact 5-bar music visualizer is **feasible well inside Notch Hub's CPU budget**, but **only** if `NotchCore` renders the bars directly with **Core Animation (`CALayer`)** rather than SwiftUI's `TimelineView` / `Canvas` / `HStack`.
+A compact 5-bar music visualizer is **feasible well inside NotchRig's CPU budget**, but **only** if `NotchCore` renders the bars directly with **Core Animation (`CALayer`)** rather than SwiftUI's `TimelineView` / `Canvas` / `HStack`.
 
 Two Release-mode benchmark passes inside the real `NotchWindowController` / `NotchPanel` / `NotchHostView` on `Mac17,8` (`macOS 27.3.1`) established:
 
@@ -430,7 +430,7 @@ When the follow-up implementation PR lands, `ARCHITECTURE.md` will receive these
      - Explicitly compare `S7b_fixed_idle_expanded` with **`.liquidGlass` vs `.classicBlack`** to isolate whether Pass 2's `1.253%` came purely from global mouse-monitor activity or also from macOS 27.3 `Liquid Glass` recompositing.
 4. **Real-hardware checklist (append to `docs/ORCHESTRATION_PLAN.md` at implementation time):**
    - Test on a physical notched MacBook with live Spotify/Apple Music playback and granted *System Audio Recording*.
-   - Confirm no `dev.notchhub.waveform.*` aggregate device leaks on disable, eviction, sleep, lock, or quit (matches `Sources/PluginAudioWaveform/ProcessTap.swift:27`).
+   - Confirm no `dev.notchrig.waveform.*` aggregate device leaks on disable, eviction, sleep, lock, or quit (matches `Sources/PluginAudioWaveform/ProcessTap.swift:27`).
    - Confirm duplex Bluetooth/USB headset refusal keeps microphone indicator off.
    - Confirm Reduce Motion stops animation immediately and decorative mode displays honest Settings & Accessibility labels.
 

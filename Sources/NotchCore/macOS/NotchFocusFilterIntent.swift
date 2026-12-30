@@ -2,12 +2,12 @@
   import AppIntents
   import NotchPluginSDK
 
-  /// Lets the user attach Notch Hub behaviour to a macOS Focus in System Settings › Focus.
+  /// Lets the user attach NotchRig behaviour to a macOS Focus in System Settings › Focus.
   ///
   /// The system performs it with the user's values when the Focus turns on, and with the default
   /// values when it turns off.
   public struct NotchFocusFilterIntent: SetFocusFilterIntent {
-    public static let title: LocalizedStringResource = "Set Notch Hub Filter"
+    public static let title: LocalizedStringResource = "Set NotchRig Filter"
     public static let description: IntentDescription? = IntentDescription(
       "Choose which plugins and Live Activities appear in the notch during this Focus.")
 
@@ -30,7 +30,7 @@
     @Parameter(title: "Only show plugins")
     public var allowedPlugins: [FocusPluginEntity]?
 
-    @Dependency private var hub: NotchHub
+    @Dependency private var hub: NotchRig
 
     public init() {}
 
@@ -186,7 +186,7 @@
   }
 
   public struct FocusPluginQuery: EntityQuery {
-    @Dependency private var hub: NotchHub
+    @Dependency private var hub: NotchRig
 
     public init() {}
 

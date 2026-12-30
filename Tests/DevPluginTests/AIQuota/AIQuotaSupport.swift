@@ -250,11 +250,11 @@ func quotaConfiguration(
 /// A hub with the plugin registered on a fake clock. A configured provider polls at once.
 @MainActor
 final class AIQuotaFixture {
-  static let configurationKey = "plugin.dev.notchhub.aiquota.configuration"
-  static let alertsKey = "plugin.dev.notchhub.aiquota.alerts"
+  static let configurationKey = "plugin.dev.notchrig.aiquota.configuration"
+  static let alertsKey = "plugin.dev.notchrig.aiquota.alerts"
 
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let keychain: any KeychainStore
   /// The default Keychain, when the test did not bring its own.
   let memoryKeychain: InMemoryKeychain?
@@ -283,7 +283,7 @@ final class AIQuotaFixture {
           }))
       : nil
     let keychain: any KeychainStore = keychain ?? memory!
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let quotaClock = QuotaClock(now: { testClock.now }, sleep: { try await testClock.sleep($0) })
     try hub.plugins.register(AIQuotaPlugin.self) {
       AIQuotaPlugin(keychain: keychain, makeProvider: probe.factory, clock: quotaClock)

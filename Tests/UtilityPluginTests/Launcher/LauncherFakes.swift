@@ -177,7 +177,7 @@ final class LauncherFixture {
   let presenter = FakeLauncherPresenter()
   let hotkeyRegistrar = FakeLauncherHotkeyRegistrar()
   let store = InMemoryStore()
-  let hub: NotchHub
+  let hub: NotchRig
 
   private var nextDate = Date(timeIntervalSinceReferenceDate: 1000)
   private var nextIDCounter = 1
@@ -185,7 +185,7 @@ final class LauncherFixture {
   var id: PluginID { LauncherPlugin.manifest.id }
 
   init(configure: (LauncherFixture) -> Void = { _ in }) throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     configure(self)
     try hub.plugins.register(LauncherPlugin.self) { [self] in
       LauncherPlugin(services: { [self] in

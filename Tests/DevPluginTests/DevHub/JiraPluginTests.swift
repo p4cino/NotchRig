@@ -41,10 +41,10 @@ private final class AgentStub: AgentService {
 @MainActor
 struct JiraPluginTests {
   private static let item = KeychainItem(
-    service: "dev.notchhub.jira", account: "me@example.com@example.atlassian.net")
+    service: "dev.notchrig.jira", account: "me@example.com@example.atlassian.net")
 
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let devHub = DevHub()
   private let keychain = InMemoryKeychain([Self.item: "top-secret"])
   private let http = StubHTTPClient { request in
@@ -60,7 +60,7 @@ struct JiraPluginTests {
   private let id = JiraPlugin.manifest.id
 
   init() throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     try hub.plugins.register(JiraPlugin.self) { [devHub, keychain, http] in
       JiraPlugin(hub: devHub, keychain: keychain, http: http)
     }

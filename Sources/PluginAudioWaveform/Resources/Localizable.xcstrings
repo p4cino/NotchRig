@@ -426,19 +426,19 @@
         }
       }
     },
-    "Press Connect to let Notch Hub listen to system audio." : {
+    "Press Connect to let NotchRig listen to system audio." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press Connect to let Notch Hub listen to system audio."
+            "value" : "Press Connect to let NotchRig listen to system audio."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kliknij Połącz, aby pozwolić Notch Hub nasłuchiwać dźwięku systemowego."
+            "value" : "Kliknij Połącz, aby pozwolić NotchRig nasłuchiwać dźwięku systemowego."
           }
         }
       }

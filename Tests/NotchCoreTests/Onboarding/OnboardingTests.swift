@@ -212,10 +212,10 @@ struct OnboardingSettingsTests {
 struct OnboardingControllerTests {
   private let store = InMemoryStore()
   private let log = OnboardingLog()
-  private let hub: NotchHub
+  private let hub: NotchRig
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   @Test func deferredRegistrationStartsNothing() throws {
@@ -382,7 +382,7 @@ struct OnboardingControllerTests {
 struct OnboardingStaleSelectionTests {
   @Test func doneDoesNotUndoAToggleMadeMeanwhileInSettings() throws {
     let log = OnboardingLog()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(OnboardingFakePlugin<OnboardingQuietTag>.self) {
       OnboardingFakePlugin(log: log)
     }

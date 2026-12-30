@@ -3,17 +3,17 @@
   "updatedAt": "2026-12-29",
   "plugins": [
     {
-      "id": "com.example.notchhub.sample",
+      "id": "com.example.notchrig.sample",
       "name": "Sample External Plugin",
       "shortName": "Sample",
-      "summary": "Demonstrates an isolated out-of-process Notch Hub plugin using NDJSON IPC.",
-      "author": "Notch Hub Maintainers",
+      "summary": "Demonstrates an isolated out-of-process NotchRig plugin using NDJSON IPC.",
+      "author": "NotchRig Maintainers",
       "category": "productivity",
       "systemImage": "sparkles",
       "version": "1.0.0",
       "minSDKVersion": "1.0.0",
-      "repositoryURL": "https://github.com/p4cino/cmw-ai-apple",
-      "homepageURL": "https://github.com/p4cino/cmw-ai-apple/tree/main/Examples/SampleExternalPlugin",
+      "repositoryURL": "https://github.com/p4cino/NotchRig",
+      "homepageURL": "https://github.com/p4cino/NotchRig/tree/main/Examples/SampleExternalPlugin",
       "license": "MIT",
       "permissions": []
     }

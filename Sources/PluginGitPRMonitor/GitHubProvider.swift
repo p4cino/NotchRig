@@ -151,7 +151,7 @@ actor GitHubProvider: PullRequestProvider {
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
     request.setValue(Self.apiVersion, forHTTPHeaderField: "X-GitHub-Api-Version")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     if sendingETag, let etag = cache[url.absoluteString]?.etag {
       request.setValue(etag, forHTTPHeaderField: "If-None-Match")
     }

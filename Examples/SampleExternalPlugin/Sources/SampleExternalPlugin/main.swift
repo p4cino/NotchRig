@@ -1,6 +1,6 @@
 import Foundation
 
-/// Minimal standalone Notch Hub external plugin speaking newline-delimited JSON over stdin/stdout.
+/// Minimal standalone NotchRig external plugin speaking newline-delimited JSON over stdin/stdout.
 ///
 /// Demonstrates `NotchPluginSDK` 1.2.0 features while keeping the wire format simple and
 /// dependency-free:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate and merge a Sparkle 2 appcast.xml feed for Notch Hub."""
+"""Generate and merge a Sparkle 2 appcast.xml feed for NotchRig."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from xml.sax.saxutils import escape, quoteattr
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from release_metadata import (  # noqa: E402
+    DEFAULT_REPO,
+    REPO_RE,
     ReleaseMetadata,
     parse_release_tag,
     validate_ed25519_signature,
@@ -27,11 +29,9 @@ from release_metadata import (  # noqa: E402
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 
-REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 DOTTED_NUMERIC_VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,2}\Z")
 FORBIDDEN_XML_DECL_RE = re.compile(r"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
 
-DEFAULT_REPO = "p4cino/cmw-ai-apple"
 DEFAULT_MIN_SYSTEM_VERSION = "26.0"
 DEFAULT_MAX_ITEMS = 20
 
@@ -166,7 +166,7 @@ def parse_existing_appcast(path: Path) -> list[AppcastItem]:
             else default_pub_date()
         )
 
-        title = _child_text(item_el, "title") or f"Notch Hub {meta.short_version}"
+        title = _child_text(item_el, "title") or f"NotchRig {meta.short_version}"
 
         enclosure = item_el.find("enclosure")
         if enclosure is None:
@@ -283,9 +283,9 @@ def render_appcast_xml(items: list[AppcastItem], repo: str) -> str:
             f'xmlns:dc="{DC_NS}">'
         ),
         "  <channel>",
-        "    <title>Notch Hub</title>",
+        "    <title>NotchRig</title>",
         f"    <link>{escape(channel_link)}</link>",
-        "    <description>Notch Hub release updates</description>",
+        "    <description>NotchRig release updates</description>",
         "    <language>en</language>",
     ]
 
@@ -464,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"DMG length must be > 0, got {dmg_length}.")
 
         new_item = AppcastItem(
-            title=f"Notch Hub {meta.short_version}",
+            title=f"NotchRig {meta.short_version}",
             pub_date=pub_date,
             bundle_version=bundle_version,
             short_version=meta.short_version,

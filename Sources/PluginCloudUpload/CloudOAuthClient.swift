@@ -55,7 +55,7 @@ struct CloudOAuthClient: Sendable {
     var request = URLRequest(url: provider.oauthRevokeURL)
     request.httpMethod = "POST"
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     let body: Data
     switch provider {
     case .googleDrive:
@@ -78,7 +78,7 @@ struct CloudOAuthClient: Sendable {
     request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let (data, response) = try await CloudUploadHTTPSecurity.validatedSend(
       using: http, request: request, body: CloudOAuthEncoding.formBody(fields),

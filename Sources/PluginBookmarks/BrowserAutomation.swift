@@ -1,6 +1,6 @@
 import Foundation
 
-/// The user's decision about letting Notch Hub control one browser through Apple Events.
+/// The user's decision about letting NotchRig control one browser through Apple Events.
 enum BrowserAutomationAccess: Hashable, Sendable {
   case granted
   case denied
@@ -94,7 +94,7 @@ enum BookmarkFailure: Error, Equatable, Sendable {
     case .ambiguous:
       L10n.string("Several browsers are open. Bring one forward, or pick one in Settings.")
     case .needsConnection(let browser):
-      L10n.format("Allow Notch Hub to read the tab of %@.", browser.displayName)
+      L10n.format("Allow NotchRig to read the tab of %@.", browser.displayName)
     case .automationDenied(let browser):
       L10n.format("Automation for %@ is off in System Settings.", browser.displayName)
     case .noWindow(let browser):

@@ -25,7 +25,7 @@ public final class LocalOutputWorkspace: OutputWorkspace, Sendable {
 
   public init(
     baseDirectory: URL = FileManager.default.temporaryDirectory,
-    sessionPrefix: String = "notchhub-converter-"
+    sessionPrefix: String = "notchrig-converter-"
   ) {
     self.baseDirectory = baseDirectory
     self.sessionPrefix = sessionPrefix

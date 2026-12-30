@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// movement reminders (stand up, stretch, walk, drink water). Both pause on the same conditions.
 public final class EyeBreakPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.eye-break"),
+    id: PluginID("dev.notchrig.eye-break"),
     name: L10n.string("Breaks"),
     shortName: L10n.string("Breaks"),
     summary: L10n.string(

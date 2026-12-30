@@ -38,7 +38,7 @@ struct MediaQueueTests {
   private func context() -> PluginContext {
     PluginContext(
       manifest: PluginManifest(
-        id: PluginID("dev.notchhub.queue-test"), name: "Q", summary: "Q", category: .media,
+        id: PluginID("dev.notchrig.queue-test"), name: "Q", summary: "Q", category: .media,
         systemImage: "music.note"),
       host: host, store: InMemoryStore())
   }

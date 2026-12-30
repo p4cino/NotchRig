@@ -27,7 +27,7 @@
       switch EKEventStore.authorizationStatus(for: .event) {
       case .fullAccess: .granted
       case .notDetermined: .undetermined
-      // Notch Hub only reads calendars; write-only access can only come from System Settings, so
+      // NotchRig only reads calendars; write-only access can only come from System Settings, so
       // send the user there instead of looping on a prompt macOS will not show.
       case .writeOnly, .denied, .restricted: .denied
       @unknown default: .denied

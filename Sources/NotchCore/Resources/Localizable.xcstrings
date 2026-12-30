@@ -273,19 +273,19 @@
         }
       }
     },
-    "Available when running Notch Hub from an installed app bundle." : {
+    "Available when running NotchRig from an installed app bundle." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Available when running Notch Hub from an installed app bundle."
+            "value" : "Available when running NotchRig from an installed app bundle."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dostępne po uruchomieniu Notch Hub z zainstalowanej aplikacji."
+            "value" : "Dostępne po uruchomieniu NotchRig z zainstalowanej aplikacji."
           }
         }
       }
@@ -2058,19 +2058,19 @@
         }
       }
     },
-    "Notch Hub turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch." : {
+    "NotchRig turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch."
+            "value" : "NotchRig turns the notch of your Mac into a small hub. Hover over it or click it to open it. Each plugin is a tab, and some show a short Live Activity in the compact notch."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub zamienia wycięcie w ekranie Maca w małe centrum. Najedź na nie lub kliknij, aby je otworzyć. Każda wtyczka to osobna karta, a niektóre pokazują krótką Aktywność na żywo w zwiniętym notchu."
+            "value" : "NotchRig zamienia wycięcie w ekranie Maca w małe centrum. Najedź na nie lub kliknij, aby je otworzyć. Każda wtyczka to osobna karta, a niektóre pokazują krótką Aktywność na żywo w zwiniętym notchu."
           }
         }
       }
@@ -3367,19 +3367,19 @@
         }
       }
     },
-    "Welcome to Notch Hub" : {
+    "Welcome to NotchRig" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to Notch Hub"
+            "value" : "Welcome to NotchRig"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Witaj w Notch Hub"
+            "value" : "Witaj w NotchRig"
           }
         }
       }

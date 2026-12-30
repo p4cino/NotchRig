@@ -694,7 +694,7 @@ struct AIQuotaPluginTests {
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .devHub)
     #expect(manifest.permissions == [.keychain])
-    #expect(manifest.id == PluginID("dev.notchhub.aiquota"))
+    #expect(manifest.id == PluginID("dev.notchrig.aiquota"))
     #expect(manifest.category == .developer)
   }
 

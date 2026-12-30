@@ -8,7 +8,7 @@ OUTPUT_DIR=""
 usage() {
   cat <<'EOF'
 Usage: extract-app-intents.sh --repo-root <dir> --bin-dir <dir> --output <resources-dir>
-  --repo-root <dir>       Repository root containing Sources/NotchCore and Sources/NotchHubApp
+  --repo-root <dir>       Repository root containing Sources/NotchCore and Sources/NotchRigApp
   --bin-dir <dir>         SwiftPM Release build products directory (from --show-bin-path)
   --output <dir>          App Contents/Resources directory where Metadata.appintents is written
   -h, --help              Show this help message
@@ -88,13 +88,13 @@ for pair in \
 done
 
 CORE_SRC_DIR="$REPO_ROOT_ABS/Sources/NotchCore"
-APP_SRC_DIR="$REPO_ROOT_ABS/Sources/NotchHubApp"
+APP_SRC_DIR="$REPO_ROOT_ABS/Sources/NotchRigApp"
 if [[ ! -d "$CORE_SRC_DIR" ]]; then
   echo "error: missing NotchCore sources directory: $CORE_SRC_DIR" >&2
   exit 1
 fi
 if [[ ! -d "$APP_SRC_DIR" ]]; then
-  echo "error: missing NotchHubApp sources directory: $APP_SRC_DIR" >&2
+  echo "error: missing NotchRigApp sources directory: $APP_SRC_DIR" >&2
   exit 1
 fi
 
@@ -130,7 +130,7 @@ collect_release_const_values() {
   local out_list="$2"
   local found_files=()
 
-  local swiftbuild_release_dir="$REPO_ROOT_ABS/.build/out/Intermediates.noindex/NotchHub.build/Release"
+  local swiftbuild_release_dir="$REPO_ROOT_ABS/.build/out/Intermediates.noindex/NotchRig.build/Release"
   if [[ -d "$swiftbuild_release_dir" ]]; then
     while IFS= read -r -d '' build_dir; do
       while IFS= read -r -d '' cv_file; do
@@ -155,7 +155,7 @@ collect_release_const_values() {
 }
 
 CORE_SOURCES_LIST="$TMP_DIR/notchcore-sources.list"
-APP_SOURCES_LIST="$TMP_DIR/notchhubapp-sources.list"
+APP_SOURCES_LIST="$TMP_DIR/notchrigapp-sources.list"
 find "$CORE_SRC_DIR" -type f -name '*.swift' | sort > "$CORE_SOURCES_LIST"
 find "$APP_SRC_DIR" -maxdepth 1 -type f -name '*.swift' | sort > "$APP_SOURCES_LIST"
 
@@ -169,9 +169,9 @@ if [[ ! -s "$APP_SOURCES_LIST" ]]; then
 fi
 
 CORE_CONST_LIST="$TMP_DIR/notchcore-const-vals.list"
-APP_CONST_LIST="$TMP_DIR/notchhubapp-const-vals.list"
+APP_CONST_LIST="$TMP_DIR/notchrigapp-const-vals.list"
 collect_release_const_values "NotchCore" "$CORE_CONST_LIST"
-collect_release_const_values "NotchHubApp" "$APP_CONST_LIST"
+collect_release_const_values "NotchRigApp" "$APP_CONST_LIST"
 
 # Classic SwiftPM builds may not emit .swiftconstvalues; fall back to generating them in TMP_DIR.
 if [[ ! -s "$CORE_CONST_LIST" ]]; then
@@ -237,7 +237,7 @@ PY
 fi
 
 if [[ ! -s "$APP_CONST_LIST" ]]; then
-  EMPTY_APP_CONST="$TMP_DIR/NotchHubApp-empty.swiftconstvalues"
+  EMPTY_APP_CONST="$TMP_DIR/NotchRigApp-empty.swiftconstvalues"
   printf '[]\n' > "$EMPTY_APP_CONST"
   printf '%s\n' "$EMPTY_APP_CONST" > "$APP_CONST_LIST"
 fi
@@ -268,7 +268,7 @@ printf '%s\n' "$CORE_ACTIONSDATA" > "$STATIC_META_LIST"
 "$TOOL" \
   --output "$OUTPUT_DIR_ABS" \
   --toolchain-dir "$TOOLCHAIN" \
-  --module-name NotchHubApp \
+  --module-name NotchRigApp \
   --sdk-root "$SDK" \
   --xcode-version "$XCODE_VERSION" \
   --platform-family macOS \

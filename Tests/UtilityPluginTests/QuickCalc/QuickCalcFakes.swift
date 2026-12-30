@@ -113,7 +113,7 @@ final class QuickCalcFixture {
   let httpClient = QuickCalcFakeHTTPClient()
   let pasteboard = QuickCalcFakePasteboard()
   let presenter = QuickCalcFakePresenter()
-  let hub = NotchHub(store: InMemoryStore())
+  let hub = NotchRig(store: InMemoryStore())
 
   var id: PluginID { QuickCalcPlugin.manifest.id }
 

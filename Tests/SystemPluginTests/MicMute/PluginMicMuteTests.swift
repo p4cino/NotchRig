@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct PluginMicMuteTests {
   private let mic = MockMicrophone(state: .live)
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let id = MicMutePlugin.manifest.id
 
   init() throws {
@@ -26,9 +26,9 @@ struct PluginMicMuteTests {
   private var commandTitles: [String] { hub.commands.search("").map(\.command.title) }
 
   /// A hub whose plugin starts with the given device state.
-  private func launch(_ state: MicrophoneState) throws -> (NotchHub, MockMicrophone) {
+  private func launch(_ state: MicrophoneState) throws -> (NotchRig, MockMicrophone) {
     let device = MockMicrophone(state: state)
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: device) }
     return (launched, device)
   }
@@ -37,7 +37,7 @@ struct PluginMicMuteTests {
 
   @Test func manifestIsEnabledByDefaultAndDeclaresNoPermission() {
     let manifest = MicMutePlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.mic-mute"))
+    #expect(manifest.id == PluginID("dev.notchrig.mic-mute"))
     #expect(manifest.isEnabledByDefault)
     #expect(manifest.permissions.isEmpty)
     #expect(manifest.shortName.count <= 6)
@@ -61,7 +61,7 @@ struct PluginMicMuteTests {
   @Test func changeBetweenFirstReadAndSubscriptionIsNotMissed() throws {
     let device = MockMicrophone(state: .live)
     device.stateAtSubscription = .muted
-    let launched = NotchHub(store: InMemoryStore())
+    let launched = NotchRig(store: InMemoryStore())
     try launched.plugins.register(MicMutePlugin.self) { MicMutePlugin(control: device) }
 
     #expect(launched.activities.ranked.map(\.activity.key) == ["muted"])

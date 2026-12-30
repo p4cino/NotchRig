@@ -10,7 +10,7 @@ import Testing
 
 @MainActor
 struct AgentTemplateConfirmationTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let devHub = DevHub()
   private let id = AIAgentsPlugin.manifest.id
   private let folder: TemporaryFolder

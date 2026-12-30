@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_NAME="SampleExternalPlugin"
 BUNDLE_DIR="${SCRIPT_DIR}/${PLUGIN_NAME}.notchplugin"
-INSTALL_DIR="${HOME}/Library/Application Support/NotchHub/ExternalPlugins"
+INSTALL_DIR="${HOME}/Library/Application Support/NotchRig/ExternalPlugins"
 
 cd "${SCRIPT_DIR}"
 swift build -c release --arch arm64
@@ -24,6 +24,6 @@ To install:
   rm -rf "${INSTALL_DIR}/${PLUGIN_NAME}.notchplugin"
   cp -R "${BUNDLE_DIR}" "${INSTALL_DIR}/${PLUGIN_NAME}.notchplugin"
 
-Then open Notch Hub › Settings › Plugins › External Plugins, click Rescan,
+Then open NotchRig › Settings › Plugins › External Plugins, click Rescan,
 and click "Trust & Enable…" to approve its SHA-256 digest.
 EOF

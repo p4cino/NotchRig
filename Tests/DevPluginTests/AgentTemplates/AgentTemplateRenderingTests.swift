@@ -188,7 +188,7 @@ struct AgentTemplateRenderingTests {
     #expect(text.contains(#"Working directory: "/work/APP-7""#))
     #expect(text.contains(#"  1. "--""#))
     #expect(text.contains(#"  2. "a \"b\"\n\u{202E}c\u{1B}[0m\\ $(x)""#))
-    #expect(text.contains("Environment: PATH, HOME and a few basics, plus variables Notch Hub"))
+    #expect(text.contains("Environment: PATH, HOME and a few basics, plus variables NotchRig"))
     // One line per argument, whatever the text contained.
     #expect(text.split(separator: "\n").count == 6)
     #expect(!text.unicodeScalars.contains("\u{1B}"))
@@ -207,7 +207,7 @@ struct AgentTemplateRenderingTests {
       executable: "/bin/x", arguments: [], environmentNames: ["A", "B"], directory: "/w",
       cutPlaceholders: [])
     #expect(rendered.displayText.contains("Arguments: none"))
-    #expect(rendered.displayText.contains("plus A, B, plus variables Notch Hub itself sets"))
+    #expect(rendered.displayText.contains("plus A, B, plus variables NotchRig itself sets"))
   }
 
   // MARK: Editor

@@ -14,7 +14,7 @@ import NotchPluginSDK
 /// Safari download's `Info.plist`), and names and sizes stay in memory.
 public final class DownloadsActivityPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.downloads-activity"),
+    id: PluginID("dev.notchrig.downloads-activity"),
     name: L10n.string("Downloads"),
     summary: L10n.string(
       "Progress of downloads in the Downloads folder, with drag-out of finished files."),

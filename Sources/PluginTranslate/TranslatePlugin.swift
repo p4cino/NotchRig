@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// `Translation` framework and Dictionary Services.
 public final class TranslatePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.translate"),
+    id: PluginID("dev.notchrig.translate"),
     name: L10n.string("Translate"),
     summary: L10n.string("Offline translation and dictionary lookup using Apple Translation."),
     category: .productivity,

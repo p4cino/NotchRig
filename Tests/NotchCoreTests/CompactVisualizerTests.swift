@@ -170,7 +170,7 @@ struct CompactVisualizerTests {
 
   @MainActor
   @Test func pluginRegistryReleaseSynchronouslyTearsDownChannelsAndClearsSinks() throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let probe = VisualizerChannelProbe()
     try hub.plugins.register(VisualizerTestPlugin.self) {
       VisualizerTestPlugin(probe: probe)
@@ -191,7 +191,7 @@ struct CompactVisualizerTests {
 
   @MainActor
   @Test func pluginRegistryFailedStartCleansUpRegisteredChannel() {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let probe = VisualizerChannelProbe()
     probe.shouldFailStart = true
     try? hub.plugins.register(VisualizerTestPlugin.self) {
@@ -219,7 +219,7 @@ struct CompactVisualizerTests {
 
   @MainActor
   @Test func visibilityMatrixMatchesCompactNotchRules() throws {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     hub.host.displays = [Self.display]
     hub.settings.values.visibleActivityLimit = 2
 
@@ -328,7 +328,7 @@ struct CompactVisualizerTests {
 
   @MainActor
   @Test func slotZeroRemainsVisibleEvenWithThreeActivities() {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     hub.host.displays = [Self.display]
     hub.settings.values.visibleActivityLimit = 3
 
@@ -358,7 +358,7 @@ struct CompactVisualizerTests {
 
   @MainActor
   @Test func ambientVisualizerWithEmptyContextsLosesUnderMediaSmartContext() {
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     hub.activities.inferredContext = .media
 
     let viz = LiveActivity(

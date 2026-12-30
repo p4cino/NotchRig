@@ -647,19 +647,19 @@
         }
       }
     },
-    "Allow Notch Hub in System Settings › Privacy & Security › Accessibility, then press Insert again." : {
+    "Allow NotchRig in System Settings › Privacy & Security › Accessibility, then press Insert again." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Notch Hub in System Settings › Privacy & Security › Accessibility, then press Insert again."
+            "value" : "Allow NotchRig in System Settings › Privacy & Security › Accessibility, then press Insert again."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zezwól aplikacji Notch Hub w Ustawienia systemowe › Prywatność i ochrona › Dostępność, a następnie kliknij Wstaw ponownie."
+            "value" : "Zezwól aplikacji NotchRig w Ustawienia systemowe › Prywatność i ochrona › Dostępność, a następnie kliknij Wstaw ponownie."
           }
         }
       }
@@ -2279,19 +2279,19 @@
         }
       }
     },
-    "Notch Hub never inserts text into its own windows. Switch to the target app." : {
+    "NotchRig never inserts text into its own windows. Switch to the target app." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub never inserts text into its own windows. Switch to the target app."
+            "value" : "NotchRig never inserts text into its own windows. Switch to the target app."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nigdy nie wstawia tekstu do własnych okien. Przełącz się na aplikację docelową."
+            "value" : "NotchRig nigdy nie wstawia tekstu do własnych okien. Przełącz się na aplikację docelową."
           }
         }
       }
@@ -2347,19 +2347,19 @@
         }
       }
     },
-    "Off by default. For apps that do not accept text through Accessibility, Notch Hub briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so Notch Hub then relies on macOS Secure Input, which password fields normally switch on." : {
+    "Off by default. For apps that do not accept text through Accessibility, NotchRig briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so NotchRig then relies on macOS Secure Input, which password fields normally switch on." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Off by default. For apps that do not accept text through Accessibility, Notch Hub briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so Notch Hub then relies on macOS Secure Input, which password fields normally switch on."
+            "value" : "Off by default. For apps that do not accept text through Accessibility, NotchRig briefly puts the text on the clipboard (marked so clipboard managers skip it), presses ⌘V and restores your previous clipboard about a second later, unless you copied something else meanwhile. Password fields are never filled. In apps that expose no accessibility information the field cannot be checked, so NotchRig then relies on macOS Secure Input, which password fields normally switch on."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Domyślnie wyłączone. W aplikacjach nieakceptujących tekstu przez Dostępność Notch Hub na chwilę umieszcza tekst w schowku (oznaczony, aby menedżery schowka go pominęły), naciska ⌘V i po ok. sekundzie przywraca poprzednią zawartość, chyba że w międzyczasie skopiowano coś innego. Pola haseł nigdy nie są wypełniane. W aplikacjach bez informacji o dostępności pola nie można sprawdzić, więc Notch Hub polega na mechanizmie Secure Input systemu macOS."
+            "value" : "Domyślnie wyłączone. W aplikacjach nieakceptujących tekstu przez Dostępność NotchRig na chwilę umieszcza tekst w schowku (oznaczony, aby menedżery schowka go pominęły), naciska ⌘V i po ok. sekundzie przywraca poprzednią zawartość, chyba że w międzyczasie skopiowano coś innego. Pola haseł nigdy nie są wypełniane. W aplikacjach bez informacji o dostępności pola nie można sprawdzić, więc NotchRig polega na mechanizmie Secure Input systemu macOS."
           }
         }
       }

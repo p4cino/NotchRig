@@ -5,7 +5,7 @@ import PluginMediaCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  let hub: NotchHub
+  let hub: NotchRig
   let updater: SparkleUpdateController
   /// Shared by the media plugins, so that one Now Playing card can switch between players.
   private let media = MediaCoordinator()
@@ -19,8 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = UserDefaultsStore()
     let externalPluginsURL = FileManager.default.urls(
       for: .applicationSupportDirectory, in: .userDomainMask
-    ).first?.appending(path: "NotchHub/ExternalPlugins", directoryHint: .isDirectory)
-    hub = NotchHub(
+    ).first?.appending(path: "NotchRig/ExternalPlugins", directoryHint: .isDirectory)
+    hub = NotchRig(
       store: store,
       launchAtLogin: SystemLaunchAtLoginService(),
       globalShortcutRegistrar: CarbonGlobalHotkeyRegistrar(),
@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// Applies the filter of a Focus that was already on when the app launched.
   private func restoreFocusFilter() async {
-    // Throws when no Focus with a Notch Hub filter is active, which needs no handling.
+    // Throws when no Focus with a NotchRig filter is active, which needs no handling.
     hub.focusPolicy = (try? await NotchFocusFilterIntent.current)?.policy ?? .unrestricted
   }
 }

@@ -698,19 +698,19 @@
         }
       }
     },
-    "Off by default. Notch Hub never pushes otherwise." : {
+    "Off by default. NotchRig never pushes otherwise." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Off by default. Notch Hub never pushes otherwise."
+            "value" : "Off by default. NotchRig never pushes otherwise."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Domyślnie wyłączone. W przeciwnym razie Notch Hub nigdy nie wysyła zmian."
+            "value" : "Domyślnie wyłączone. W przeciwnym razie NotchRig nigdy nie wysyła zmian."
           }
         }
       }

@@ -12,7 +12,7 @@ import PluginKeychain
 /// tokens are stored exclusively in the Keychain.
 public final class CloudUploadPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.cloud-upload"),
+    id: PluginID("dev.notchrig.cloud-upload"),
     name: L10n.string("Cloud Upload"),
     shortName: L10n.string("Upload"),
     summary: L10n.string(

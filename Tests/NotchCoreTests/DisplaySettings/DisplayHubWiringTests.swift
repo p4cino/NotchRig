@@ -33,11 +33,11 @@ enum DisplayHubDisplays {
 @MainActor
 struct DisplayHubWiringTests {
   private let store: InMemoryStore
-  private let hub: NotchHub
+  private let hub: NotchRig
 
   init() {
     store = InMemoryStore()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     hub.host.displays = [DisplayHubDisplays.laptop, DisplayHubDisplays.studio]
     hub.host.pointer = DisplayHubDisplays.laptopPointer
   }

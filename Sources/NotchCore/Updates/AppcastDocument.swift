@@ -60,9 +60,9 @@ public struct AppcastItem: Equatable, Hashable, Sendable {
 public struct AppcastFeed: Equatable, Sendable {
   public static let sparkleNamespace = "http://www.andymatuschak.org/xml-namespaces/sparkle"
   public static let dcNamespace = "http://purl.org/dc/elements/1.1/"
-  public static let defaultTitle = "Notch Hub"
-  public static let defaultLink = URL(string: "https://github.com/p4cino/cmw-ai-apple")!
-  public static let defaultDescription = "Notch Hub releases"
+  public static let defaultTitle = "NotchRig"
+  public static let defaultLink = URL(string: "https://github.com/p4cino/NotchRig")!
+  public static let defaultDescription = "NotchRig releases"
   public static let defaultLanguage = "en"
 
   public let title: String

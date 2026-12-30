@@ -18,7 +18,7 @@
       let ejector = DisksFakeEjector()
       ejector.failure = DisksBusyError()
       source.volumes = [.backup, .stick, .sdCard]
-      let hub = NotchHub(store: InMemoryStore())
+      let hub = NotchRig(store: InMemoryStore())
       let clock = TestClock()
       try hub.plugins.register(DisksPlugin.self) {
         DisksPlugin(

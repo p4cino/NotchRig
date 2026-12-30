@@ -283,7 +283,7 @@ final class AIUsageClockBox: Sendable {
 @MainActor
 final class AIUsageFixture {
   let store = InMemoryStore()
-  let hub: NotchHub
+  let hub: NotchRig
   let source: AIUsageFakeSource
   let cache = AIUsageMemoryStore()
   let prices = AIUsageMemoryStore()
@@ -297,14 +297,14 @@ final class AIUsageFixture {
   ) throws {
     var configuration = AIQuotaConfiguration()
     configuration.usage = settings
-    try store.setValue(configuration, forKey: "plugin.dev.notchhub.aiquota.configuration")
+    try store.setValue(configuration, forKey: "plugin.dev.notchrig.aiquota.configuration")
     source = AIUsageFakeSource(files: files)
     self.http = http
     let service = UsageService(
       sources: [source], cacheStore: cache, priceStore: prices, http: http, limits: limits)
     let box = now
     let clock = QuotaClock(now: { box.date }, sleep: { _ in })
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     try hub.plugins.register(AIQuotaPlugin.self) {
       AIQuotaPlugin(
         keychain: InMemoryKeychain(), makeProvider: { _, _, _ in nil }, clock: clock,

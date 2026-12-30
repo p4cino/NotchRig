@@ -78,7 +78,7 @@
   /// The panel is key only for the Command Palette, so in every other mode the first click must
   /// already count.
   final class NotchHostingView: NSHostingView<NotchHostView> {
-    init(hub: NotchHub) {
+    init(hub: NotchRig) {
       super.init(rootView: NotchHostView(hub: hub))
       // The window has a fixed frame, and the content avoids the camera housing on its own.
       sizingOptions = []

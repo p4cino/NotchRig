@@ -9,14 +9,14 @@ import Testing
 @MainActor
 struct SystemMonitorModelTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let provider = FakeMetricsProvider()
   private let time = ManualMonitorClock()
   private let id = SystemMonitorPlugin.manifest.id
   private let dismissCommand = "dismiss-overload"
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   /// Registers the plugin after storing `preferences`, which defaults to the shipped ones.
@@ -57,7 +57,7 @@ struct SystemMonitorModelTests {
 
   @Test func manifestIsDisabledByDefaultAndNeedsNoPermission() {
     let manifest = SystemMonitorPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.system-monitor"))
+    #expect(manifest.id == PluginID("dev.notchrig.system-monitor"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .system)
     #expect(manifest.permissions.isEmpty)

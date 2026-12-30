@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Focus timer, Pomodoro and stopwatch. Reference implementation of `NotchPlugin`.
 public final class TimersPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.timers"),
+    id: PluginID("dev.notchrig.timers"),
     name: L10n.string("Timers"),
     summary: L10n.string("Focus timer, Pomodoro and stopwatch."),
     category: .productivity,

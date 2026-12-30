@@ -19,7 +19,7 @@ enum AppStrings {
   /// of the machine that built it. A packaged app keeps its resource bundles in
   /// `Contents/Resources`, so that is searched first.
   private static let resourceBundle: Bundle = {
-    let name = "NotchHub_NotchHubApp.bundle"
+    let name = "NotchRig_NotchRigApp.bundle"
     if let url = Bundle.main.resourceURL?.appending(path: name, directoryHint: .isDirectory),
       let bundle = Bundle(url: url)
     {

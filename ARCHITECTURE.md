@@ -1,6 +1,6 @@
 # Architecture
 
-Notch Hub is a small core that hosts plugins. The core knows how to draw a notch, rank Live
+NotchRig is a small core that hosts plugins. The core knows how to draw a notch, rank Live
 Activities and find commands. It does not know what a timer, a song or a Jira issue is.
 
 **Fixed constraints:** `arm64` only, macOS 26.0 or later, Swift 6 language mode in every target, no
@@ -10,7 +10,7 @@ telemetry, no account. There are no `#available` fallbacks for older systems.
 
 ```mermaid
 graph TD
-  App[NotchHubApp] --> Core[NotchCore]
+  App[NotchRigApp] --> Core[NotchCore]
   App --> Timers[PluginTimers]
   App --> Shelf[PluginFileShelf]
   App --> Calendar[PluginCalendar]
@@ -94,14 +94,14 @@ graph TD
 | `VoiceCaptureWiring` | The composition of Voice Capture with the plugins it drives: `VoiceDispatcherFactory`, the exhaustive `VoiceCommandRoutes` table and `DevHubVoiceAgentHandoff` (§22). Not a plugin; it exists so that the app target's wiring can be tested | Be imported by a plugin |
 | `DevHubCore` | What the Dev Hub plugins share: contracts, `ProcessRunner` (depends only on `PluginKeychain`) | Import `NotchCore`, `NotchPluginSDK`, or a plugin |
 | `NotchCTL` | Standalone, Linux-compatible `notchctl` CLI executable (depends only on `PluginLocalAPI`) | Import `NotchCore`, AppKit, or SwiftUI |
-| `NotchHubApp` | Startup, the list of built-in plugins (`BuiltInPlugins.swift`) and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
+| `NotchRigApp` | Startup, the list of built-in plugins (`BuiltInPlugins.swift`) and the Sparkle updater with its *Updates* settings tab | Contain feature logic |
 
 SPM enforces the arrows: a forbidden import does not compile.
 
 **Platform split.** Decisions live in plain Swift that compiles on Linux. Files under `macOS/` are
 wrapped in `#if os(macOS)` and only translate between those decisions and AppKit or SwiftUI. For
 example, `NotchPresentation` computes the window's frame, material and corner radius, and
-`NotchWindowController` applies them. The manifest omits `NotchHubApp` on other platforms.
+`NotchWindowController` applies them. The manifest omits `NotchRigApp` on other platforms.
 
 **Explicit plugin registration and split test targets (Item 9, Wave 5).** `Package.swift` replaces the
 `FileManager` directory scan with an explicit `pluginNames` array listing all **48** built-in
@@ -224,9 +224,9 @@ Swift (`init(timeSensitiveOnly:context:hiddenCategories:hiddenPlugins:allowedPlu
 Focus parameters, an empty or missing allowlist means no allowlist, `hiddenPlugins(among:)` gives the
 ids it hides) and `FocusPluginCatalog` is the list behind the picker, which also offers discovered
 external plugins and resolves a saved id even when that plugin is absent. A hidden plugin loses its
-tab, its Command Palette commands (`NotchHub.searchCommands`) and its non-critical activities, on top
+tab, its Command Palette commands (`NotchRig.searchCommands`) and its non-critical activities, on top
 of the per-display hidden plugins (`CORE-13`), which it never writes to. Nothing is disabled, started,
-stopped or stored: the policy is only the in-memory `NotchHub.focusPolicy`, so when the system performs
+stopped or stored: the policy is only the in-memory `NotchRig.focusPolicy`, so when the system performs
 the intent with its defaults at the end of a Focus everything is back, including the selected tab.
 A critical activity of a hidden plugin still shows and its button works.
 
@@ -260,7 +260,7 @@ prompts; Spotify's comes from its URL.
 `@unchecked Sendable`) and `.decorative` (render-server `CABasicAnimation` driven solely by
 playback state). `AudioLevelChannelRegistry` tracks registered in-process channels;
 `PluginRegistry.release(_:)` calls `audioChannels.unregisterAll(from:)` synchronously before
-dropping the plugin. `NotchHub.visibleCompactAudioVisualizerChannels` mirrors `CompactNotchView`'s
+dropping the plugin. `NotchRig.visibleCompactAudioVisualizerChannels` mirrors `CompactNotchView`'s
 slot rules and `docs/spikes/compact-music-visualizer.md` §5.3 (returning empty when expanded, in
 the Command Palette, asleep, screen-locked, or under Reduce Motion). `NotchWindowController`
 observes `willSleepNotification`, `didWakeNotification`, `screensDidSleepNotification`,
@@ -304,7 +304,7 @@ nothing.
 `indexByID: [PluginID: Int]` lookup map and an observable `activeFileDropReceiverIDs: Set<PluginID>`
 set so host lookups avoid scanning all 48 entries. `PresentationObserver` snapshots hub state into
 an immutable `NotchWindowState` cached by `NotchWindowController`, so mouse-moved handlers run in
-`O(1)` without touching `@Observable` properties on `NotchHub`. `GlobalMovementMonitorPolicy`
+`O(1)` without touching `@Observable` properties on `NotchRig`. `GlobalMovementMonitorPolicy`
 detaches the global `.mouseMoved` monitor completely whenever the notch is in `clickOnly` +
 `.compact` mode (the click target panel handles expansion directly).
 
@@ -361,7 +361,7 @@ from the SDK. System button styles are avoided because they turn gray in a windo
 
 **Unified tabs, curated defaults, notch animations and search morph (PRs #129–#133, overhaul).**
 `PluginManifest.tabGroup: PluginTabGroup?` merges visible peers sharing the same group ID into one
-`NotchTab` (`NotchHub.visibleTabs` / `activeTab`). `PluginTabGroup` defines 7 static presets:
+`NotchTab` (`NotchRig.visibleTabs` / `activeTab`). `PluginTabGroup` defines 7 static presets:
 `.music` (`showsMemberPicker: false`, because `NowPlayingView` provides its own player switcher),
 `.audio`, `.calls`, `.files`, `.devHub`, `.tools`, and `.system` (`showsMemberPicker: true`, showing
 a compact member-switcher pill strip whenever more than one member is visible; legacy JSON without
@@ -511,7 +511,7 @@ graph LR
   Scripted --> Bridge[PlayerBridge]
 ```
 
-`PluginMediaCore` is a library, not a plugin. `NotchHubApp` creates one `MediaCoordinator` and hands
+`PluginMediaCore` is a library, not a plugin. `NotchRigApp` creates one `MediaCoordinator` and hands
 it to every media plugin. With no plugin enabled, the coordinator holds no provider,
 observer or task.
 
@@ -718,8 +718,8 @@ graph LR
 - **Activities.** Failing CI is `timeSensitive`; running CI and unread review requests are
   `standard`; all green is `ambient`. Drafts are left out of the CI summary. A review request is
   unread until the user leaves the tab, and one that disappears and returns is unread again.
-- **The token** is only in the Keychain (`dev.notchhub.gitprmonitor` / account `github.com` for
-  GitHub; `dev.notchhub.gitprmonitor.gitlab` / account `gitlab` for GitLab) and in the provider's
+- **The token** is only in the Keychain (`dev.notchrig.gitprmonitor` / account `github.com` for
+  GitHub; `dev.notchrig.gitprmonitor.gitlab` / account `gitlab` for GitLab) and in the provider's
   memory. It goes into the `Authorization` (GitHub) or `PRIVATE-TOKEN` (GitLab) header only, error
   messages are stripped of it, and redirects are refused so it cannot reach another host.
 - **Links are untrusted input.** Only `https://github.com/…` (or the configured validated GitLab
@@ -915,7 +915,7 @@ Four everyday plugins, each behind protocols that the tests replace. None of the
 
 Waves 4 and 5 added 15 plugins and **no SDK or core API**: they use what exists (the file-drop offer
 of §5, `context.requestAccess`, commands, Live Activities). The only shared files they touched are
-`Package.swift`, `BuiltInPlugins.swift`, `Packaging/NotchHub.entitlements` and
+`Package.swift`, `BuiltInPlugins.swift`, `Packaging/NotchRig.entitlements` and
 `Packaging/Info.plist.template` (§24). Every plugin keeps its decisions in plain Swift behind
 protocols that the tests replace, and the screenshots of the README use the same fakes. None of them
 prompts, binds a socket, creates a tap, runs a process or touches the network at `start()`.
@@ -945,7 +945,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
   hidden from screen capture by default.
 - **`PluginColorPickerQR`** (permission `.screenRecording`). The eyedropper is `NSColorSampler` and
   needs no permission. *Scan QR on Screen* asks through `context.requestAccess`, takes a
-  ScreenCaptureKit screenshot that excludes Notch Hub and detects codes with Vision. A payload is
+  ScreenCaptureKit screenshot that excludes NotchRig and detects codes with Vision. A payload is
   never opened by itself; `ValidatedQRURL` accepts only `http` and `https` without credentials,
   re-validates on *Open* and warns about non-ASCII hosts.
 - **`PluginTranslate`** (no permission). Apple's `Translation` framework, used only through
@@ -968,7 +968,7 @@ prompts, binds a socket, creates a tap, runs a process or touches the network at
 - **`PluginCloudUpload`** (permission `.keychain`; depends on `PluginKeychain` and `OAuthLoopback`).
   One dropped file of 43 common document, image, media and archive types, up to 100 MiB, uploaded to
   Google Drive or Dropbox with an OAuth access token that lives only in the Keychain
-  (`dev.notchhub.cloudupload.gdrive` and `.dropbox`): either one that the user pasted
+  (`dev.notchrig.cloudupload.gdrive` and `.dropbox`): either one that the user pasted
   (`oauth-access-token`) or one obtained by *Connect Google Drive* / *Connect Dropbox* (PKCE with the
   user's own client ID, §28.1). The upload starts as soon as the file is
   dropped, so the plugin does nothing without a saved token or a completed sign-in. `URLSessionCloudUploadHTTPClient` pins
@@ -1005,17 +1005,17 @@ equalizer's coefficients).
 - **`PluginEqualizer`** is a five-band peaking biquad (60 Hz to 14 kHz, plus or minus 12 dB) with a
   soft limiter that is an exact identity below 0.9, so *Flat* is bit-for-bit passthrough. Presets
   can be bound to a player (`MediaCoordinator.activeSource`, observed with `withObservationTracking`).
-  A global tap that excludes Notch Hub's own process (it fails closed if the process cannot be
+  A global tap that excludes NotchRig's own process (it fails closed if the process cannot be
   resolved) is torn down while a call is detected (a setting, on by default) from `kAudioDevicePropertyDeviceIsRunningSomewhere`
   of the default input, which needs no microphone permission.
 - **They know each other without importing each other.** Per-App Audio posts the Core Audio object IDs
-  it taps in a `NotificationCenter` notification (`dev.notchhub.audio.perAppTappedProcesses`, and
-  `dev.notchhub.audio.requestPerAppTappedProcesses` to ask again), and the equalizer excludes them from
+  it taps in a `NotificationCenter` notification (`dev.notchrig.audio.perAppTappedProcesses`, and
+  `dev.notchrig.audio.requestPerAppTappedProcesses` to ask again), and the equalizer excludes them from
   its global tap. The two notification names are a contract in two files.
 - **Safety rule for headsets.** A default output that is a duplex, aggregate or virtual device is
   refused (`unsupportedOutputDevice`), because an aggregate device starts every input stream of its
   sub-devices and would turn the microphone of a headset on. The private aggregate devices use the
-  UID prefix `dev.notchhub.`, which `PluginAudioOutput` hides from its list.
+  UID prefix `dev.notchrig.`, which `PluginAudioOutput` hides from its list.
 
 ## 22. Voice Capture and its dispatcher
 
@@ -1039,7 +1039,7 @@ agent, §28.6).
   `ggerganov/whisper.cpp` GGML models (`tiny`, `base`, `small`) pinned to Hugging Face LFS SHA-256
   digests and exact byte sizes (`77,691,713`, `147,951,465`, `487,601,967` bytes). Initialization
   creates no directories and performs zero network access. Clicking *Download* streams into
-  `<fileName>.part` under `~/Library/Application Support/NotchHub/VoiceModels` (`0700` dir, `0600`
+  `<fileName>.part` under `~/Library/Application Support/NotchRig/VoiceModels` (`0700` dir, `0600`
   model files), allows redirects only to HTTPS port 443 without userinfo on `huggingface.co`,
   `*.hf.co`, or single-label `cdn-lfs*.huggingface.co`, verifies exact size and SHA-256 before
   moving into place, cleans up `.part` files on cancel/`stop()`, and refuses symlinks on selection.
@@ -1062,7 +1062,7 @@ agent, §28.6).
   `BookmarksPlugin.CommandKey`), which the plugins' own registration uses too, and `VoiceCommandRoutes`
   maps every `VoiceTimerKind`, `VoiceKeepAwakeAction` and the bookmark to a `ContributionID` through
   an exhaustive `switch`, so a new case without a route does not compile. `VoiceCommandRoutesTests`
-  starts a real target plugin on a real `NotchHub` for each key the dispatcher can emit and requires a
+  starts a real target plugin on a real `NotchRig` for each key the dispatcher can emit and requires a
   command registered under exactly that key, so renaming a key in the target fails a test. A disabled
   target answers `unavailable(pluginName:)`, which the view reports. Since PR `#144`, spoken focus
   timer durations are parsed in both Polish and English, clamped to `1...180` minutes, and passed
@@ -1080,7 +1080,7 @@ agent, §28.6).
   failsafe uses a monotonic clock, so changing the wall clock cannot extend the lock. The callback is a
   `nonisolated static` trampoline with a `Mutex`-guarded bridge, and the event mask is explicit.
 - **`PluginEyeBreak`**, shown as **Breaks** since `PLG-WELL-01` (PR #117; the manifest id
-  `dev.notchhub.eye-break` is unchanged; no permission). A pure scheduler for the 20-20-20 rule with
+  `dev.notchrig.eye-break` is unchanged; no permission). A pure scheduler for the 20-20-20 rule with
   several pause reasons (the user, a locked screen, sleep, an active call) and a screen-time summary
   that lives in memory, resets at midnight and excludes the time the Mac was locked or asleep. A call
   is inferred from the running state of the default input device, read-only, with no microphone
@@ -1088,7 +1088,7 @@ agent, §28.6).
 - **`PluginWindowSnapping`** (permission `.accessibility`). `WindowSnapGeometry` is plain Swift: ten
   zones, partitions without gaps for odd sizes, the visible frame of the display that holds the window
   and the flip between AppKit's bottom-left and the Accessibility API's top-left origin. The macOS
-  bridge skips Notch Hub's own windows, minimized and full-screen windows and attributes that cannot
+  bridge skips NotchRig's own windows, minimized and full-screen windows and attributes that cannot
   be set. The drag-to-top-edge watcher is off by default, is created only on opt-in and is detached in
   `stop()`.
 - **`PluginTeleprompter`** (no permission). `TeleprompterPlayback` is a value type with no timer: the
@@ -1126,7 +1126,7 @@ agent, §28.6).
   `VoiceCaptureWiring` builds (§22); the keys themselves no longer live there. The P2 batch
   merged in sequence conflicted only in `BuiltInPlugins.swift` and `Package.swift`
   (`pluginDependencies` and the test target's dependencies), always additively.
-- **Entitlements.** `Packaging/NotchHub.entitlements` declares 6 keys:
+- **Entitlements.** `Packaging/NotchRig.entitlements` declares 6 keys:
   `com.apple.security.automation.apple-events`, `com.apple.security.device.audio-input`,
   `com.apple.security.device.bluetooth`, `com.apple.security.device.camera`,
   `com.apple.security.personal-information.calendars`, and
@@ -1134,7 +1134,7 @@ agent, §28.6).
   `Scripts/verify-local-ci.sh` both assert that `com.apple.security.personal-information.calendars`
   is present in the signed bundle entitlements. (These matter for Hardened Runtime / Developer ID
   builds; ad-hoc builds still do not enable Hardened Runtime.)
-- **Info.plist.** `NSLocalNetworkUsageDescription` now also says that Notch Hub serves a file you chose to
+- **Info.plist.** `NSLocalNetworkUsageDescription` now also says that NotchRig serves a file you chose to
   share to a device on your Wi-Fi. `NSAudioCaptureUsageDescription` names Audio Waveform, Per-App
   Audio and Equalizer, promising that capture starts only after pressing *Connect* and nothing is
   stored or sent anywhere. Accessibility has no usage string, and Screen Recording (QR scan and *Recognize Text from Screen*) has none either.
@@ -1162,18 +1162,18 @@ agent, §28.6).
 
 ## 25. Packaging and updates
 
-`Scripts/build-app.sh` builds `NotchHub.app` for `arm64` from `Packaging/Info.plist.template`, which
+`Scripts/build-app.sh` builds `NotchRig.app` for `arm64` from `Packaging/Info.plist.template`, which
 holds every usage description (camera, microphone, Apple Events, calendars, Bluetooth, system audio
 recording, location and others), the App Intents metadata and the Sparkle feed. Before code signing,
 it calls `Scripts/extract-app-intents.sh` to extract `Contents/Resources/Metadata.appintents` via
-`appintentsmetadataprocessor` (two-step `NotchCore` to `NotchHubApp` extraction from Release
+`appintentsmetadataprocessor` (two-step `NotchCore` to `NotchRigApp` extraction from Release
 `.swiftconstvalues`, falling back to `swiftc -typecheck -wmo -parse-as-library -emit-const-values`
 when Release const values are absent) so the metadata is sealed inside the bundle signature.
 `Scripts/build-dmg.sh` wraps it in a `.dmg`. The release workflow (tag `v*`) runs the same quality gate as development, then builds,
 signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, a ready Homebrew cask
 (stable releases only) and a rolling appcast.
 
-- **Sparkle lives only in `NotchHubApp`.** `NotchCore` shows the settings tab through a view the app
+- **Sparkle lives only in `NotchRigApp`.** `NotchCore` shows the settings tab through a view the app
   passes in, so the core still imports no updater. Profiling is off, and there are two channels,
   Stable and Beta, chosen in *Settings › Updates*.
 - **Signing is ad-hoc by default; Developer ID notarization is wired optionally (`#43`).** Without
@@ -1187,12 +1187,12 @@ signs the update with Sparkle's EdDSA key and publishes the `.dmg`, a checksum, 
   approval in *Login Items*. The state is read again whenever the app becomes active, so a change made
   in System Settings shows up.
 - **Single bundle signing and localization verification.** For ad-hoc builds, `Scripts/build-app.sh`
-  performs a single `codesign` pass on `NotchHub.app` (falling back to signing nested Sparkle
+  performs a single `codesign` pass on `NotchRig.app` (falling back to signing nested Sparkle
   components only if `codesign --verify --deep --strict` fails). Before moving the staged `.app`
   into place, it verifies `Metadata.appintents`, confirms
   `com.apple.security.personal-information.calendars` is present in the signed entitlements, and
   checks that compiled `en.lproj` and `pl.lproj` `Localizable.strings` exist in
-  `NotchHub_NotchCore.bundle`, `NotchHub_NotchHubApp.bundle`, and every module whose source
+  `NotchRig_NotchCore.bundle`, `NotchRig_NotchRigApp.bundle`, and every module whose source
   `Localizable.xcstrings` has at least one entry.
 - **Local CI gate and self-hosted workflow.** Because hosted GitHub Actions are currently blocked by
   account billing, `Scripts/verify-local-ci.sh` runs the 4-step gate locally (strict format lint,
@@ -1288,10 +1288,10 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
   (`activeStopwatch`) persist in `UserDefaults`; overdue timers older than
   `staleCompletionThreshold` (3600 s) on restore do not emit stale alerts.
 - **`PLG-COM-01` — Local API and `notchctl` CLI (PR `#109`).** `PluginLocalAPI`
-  (`dev.notchhub.local-api`, `.communication`, `isEnabledByDefault = true`, zero permissions, zero
+  (`dev.notchrig.local-api`, `.communication`, `isEnabledByDefault = true`, zero permissions, zero
   network) hosts an event-driven same-UID `AF_UNIX` NDJSON server (`LocalAPISocketServer`) off the
-  main actor at `~/Library/Application Support/NotchHub/api.sock` on macOS
-  (`$XDG_RUNTIME_DIR/notchhub/api.sock` or `~/.local/share/notchhub/api.sock` on Linux; override via
+  main actor at `~/Library/Application Support/NotchRig/api.sock` on macOS
+  (`$XDG_RUNTIME_DIR/notchrig/api.sock` or `~/.local/share/notchrig/api.sock` on Linux; override via
   `NOTCH_API_SOCKET`). It creates/validates a `0700` parent dir, refuses symlinks/non-sockets/foreign
   owners via `lstat`, binds under temporary `umask(0o077)` + `chmod(0o600)`, checks peer UID with
   `getpeereid` (Darwin) / `SO_PEERCRED` (Linux), caps `8` concurrent clients / `5 s` deadline /
@@ -1301,12 +1301,12 @@ above (`PLG-DEV-05` in §11, `PLG-CAM-02` in §12, `PLG-DEV-08` in §14, `PLG-UT
   executable (`ping`, `list`, `clear`, `end <key>`, `publish`).
 - **`CORE-09` — Full English and Polish String Catalogs (PR `#110` + overhaul).** `Package.swift`
   sets `defaultLocalization: "en"`, processes `Resources/` only on macOS (`exclude: ["Resources"]`
-  off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchHubApp/Resources`.
-  All **51** `Localizable.xcstrings` catalogs (`NotchCore`, `NotchHubApp`, `PluginMediaCore`, and all
+  off macOS so Linux `swift:6.2` CI avoids `xcstringstool`), and processes `NotchRigApp/Resources`.
+  All **51** `Localizable.xcstrings` catalogs (`NotchCore`, `NotchRigApp`, `PluginMediaCore`, and all
   48 built-in plugins — every `Plugin*` module except `PluginKeychain`) contain non-empty `en` and
   `pl` `translated` units with matching `printf` specifiers, enforced by `LocalizationCatalogTests`
   (`requireNonEmptyForAll = true`). `NotchStrings` and the SDK's `PluginStrings` check
-  `Contents/Resources/NotchHub_<Module>.bundle` before `Bundle.module` (falling back to English
+  `Contents/Resources/NotchRig_<Module>.bundle` before `Bundle.module` (falling back to English
   keys off macOS), and `Scripts/build-app.sh` verifies compiled `en.lproj` and `pl.lproj`
   `Localizable.strings` inside every non-empty module bundle before replacing the output `.app`.
 
@@ -1359,11 +1359,11 @@ after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect 
 ### 28.2 Tokens and refresh
 
 - **Storage.** One JSON secret per provider in the Keychain through `PluginKeychain`, requested
-  through `context.requestAccess(to: .keychain)`: Spotify `dev.notchhub.spotify` / `oauth-session`
+  through `context.requestAccess(to: .keychain)`: Spotify `dev.notchrig.spotify` / `oauth-session`
   (access and refresh token, expiry, and the Client ID they belong to); Cloud Upload
-  `dev.notchhub.cloudupload.gdrive` and `.dropbox` / `oauth-token-set` and `oauth-client-secret`,
+  `dev.notchrig.cloudupload.gdrive` and `.dropbox` / `oauth-token-set` and `oauth-client-secret`,
   next to the manual `oauth-access-token`, which is never refreshed or migrated; Slack
-  `dev.notchhub.slack` / `user-token`. Preferences hold only the public client ID and a "connected"
+  `dev.notchrig.slack` / `user-token`. Preferences hold only the public client ID and a "connected"
   flag, so `start()` never reads the Keychain.
 - **Refresh.** `SpotifyAccount` (an actor) refreshes on demand, single-flight (Spotify may rotate the
   refresh token), and an epoch plus ordered disconnect stop a refresh in flight from bringing tokens
@@ -1393,7 +1393,7 @@ after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect 
   malformed answer, Keychain) stops polling until the next appearance. `SpotifyPlugin.init` keeps its
   signature; the queue is enabled by an optional `services:` parameter. This is also
   `PLG-MEDIA-08`'s shared model: richer UI and other sources are not built.
-- **`PluginSlack`** (`dev.notchhub.slack`, communication, `.keychain`; PR #123). A **user token the
+- **`PluginSlack`** (`dev.notchrig.slack`, communication, `.keychain`; PR #123). A **user token the
   user creates** (`xoxp-`; bot and app-level tokens are refused before saving): no OAuth app of ours,
   no bot, no Events API server. Web API over HTTPS to `https://slack.com/api/` only, URLs built from a
   closed `Method` enum: `auth.test`, `search.messages` (`search:read`, two fixed searches per poll,
@@ -1412,7 +1412,7 @@ after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect 
   it is read inside `withObservationTracking` (no timer), the previous status is not restored (no
   profile-read scope) and the preset's duration is the safety net. Not done: Focus-driven status (no
   Focus signal reaches a plugin), posting messages (`chat:write` not requested).
-- **`PluginDisks`** (`dev.notchhub.disks`, system, no permission; PR #115). `NSWorkspace` didMount,
+- **`PluginDisks`** (`dev.notchrig.disks`, system, no permission; PR #115). `NSWorkspace` didMount,
   willUnmount, didUnmount and didRenameVolume observers, registered in `start()` and removed in
   `stop()`; no polling (free space is read at start, on mount events and when the tab is shown, at
   most every 10 s). A short Live Activity ("<name> connected") ends after 6 s, at most two at once. The
@@ -1422,7 +1422,7 @@ after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect 
   behind `DiskEjecting`, never forced; failure shows macOS's own error text on the row. The source
   reads `URL.resourceValues` only, never contents. Pure model, filter, formatting and eject-result
   mapping compile on Linux; AppKit and DiskArbitration are under `macOS/`.
-- **`PluginMeetingStatus`** (`dev.notchhub.meeting-status`, communication, no permission; PR #120).
+- **`PluginMeetingStatus`** (`dev.notchrig.meeting-status`, communication, no permission; PR #120).
   Event-driven only: CoreAudio `kAudioDevicePropertyDeviceIsRunningSomewhere` on devices without
   output streams (a headset or AirPods turn that flag on for playback too, so duplex devices are
   covered by the per-process `kAudioProcessPropertyIsRunningInput` instead), listeners on the device
@@ -1431,7 +1431,7 @@ after the user presses *Sign in to Spotify*, *Connect Google Drive* or *Connect 
   so neither TCC prompt can appear (argued from the headers and a Mac run of the CoreAudio reads; the
   camera read was not run). A signal must hold 3 s to become a call and a gap under 8 s does not end
   one; the only timer is one sleeping task while a debounce is pending. The call ends at will-sleep,
-  and Notch Hub's own PID is excluded. Minutes per day for 7 days are in memory; the opt-in *Keep
+  and NotchRig's own PID is excluded. Minutes per day for 7 days are in memory; the opt-in *Keep
   daily totals after restart* persists only `{"yyyy-MM-dd": seconds}`. `MeetingStatusProviding` (two
   read-only properties) is public in the plugin module and is what Slack reads through the app.
   `PluginMeetingStatus`, `PluginEqualizer`, and `PluginEyeBreak` now all use the shared
@@ -1512,8 +1512,8 @@ and the total is checked against `ProcessCommand.maximumArgumentBytes` before an
 - **Dictate and insert (`PLG-VOICE-06`, PR #121).** A dictation is transcribed, not parsed; the text
   stays in memory (dropped after 120 s, on discard or `stop()`) and the user presses *Insert into
   Active App* (card, Live Activity action or palette command). The frontmost app is remembered when
-  dictation starts (nothing activates Notch Hub); if it differs at insert time, or none was
-  remembered, an explicit confirmation for that one app and attempt is required; Notch Hub's own
+  dictation starts (nothing activates NotchRig); if it differs at insert time, or none was
+  remembered, an explicit confirmation for that one app and attempt is required; NotchRig's own
   windows are refused. The Accessibility route sets `kAXSelectedTextAttribute` of the target app's
   `kAXFocusedUIElementAttribute`, re-reading focus and role right before. The clipboard fallback is
   an opt-in setting (off), snapshots the whole pasteboard (an incomplete or over-32 MB snapshot blocks
@@ -1562,7 +1562,7 @@ one to copy for any other string-keyed contract between plugins.
 - Unit tests do not cover AppKit and SwiftUI code. CI compiles it on macOS 26 and 27.
 - The shelf accepts files that exist on disk, not file promises such as photos dragged from Photos.
 - On macOS 27, holding a drag at the top edge of the screen also opens Mission Control. The system
-  does this without Notch Hub too. The files can still be dropped on the notch.
+  does this without NotchRig too. The files can still be dropped on the notch.
 - The file-drop chooser (§5) and its tiles have not been tried with a real drag from Finder. That
   AppKit hands the drag from the window's drop view to the SwiftUI tiles, that the left mouse button
   stays pressed throughout an external drag, and how a folder's URL looks are all assumed.
@@ -1575,7 +1575,7 @@ one to copy for any other string-keyed contract between plugins.
 - No release has been published, so the `.dmg`, the cask and the Sparkle feed are untested end to end.
 - The usage descriptions are in `Packaging/Info.plist.template`, and all 6 entitlements (Apple
   Events, audio input, Bluetooth, camera, calendars, and location) are in
-  `Packaging/NotchHub.entitlements`, with `com.apple.security.personal-information.calendars`
+  `Packaging/NotchRig.entitlements`, with `com.apple.security.personal-information.calendars`
   checked automatically by `Scripts/build-app.sh` and `Scripts/verify-local-ci.sh`. Ad-hoc builds do
   not use the hardened runtime, so the entitlements only matter for a Developer ID build
   (`DIST-02`). Whether the system audio tap needs another entitlement under the hardened runtime is

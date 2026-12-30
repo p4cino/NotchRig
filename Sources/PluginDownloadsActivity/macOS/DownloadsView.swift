@@ -139,7 +139,7 @@
         Label(L10n.string("Show downloads in the notch"), systemImage: "arrow.down.circle")
         Text(
           L10n.string(
-            "macOS protects the Downloads folder, so it asks once. Notch Hub then watches only the names and sizes of files being downloaded. It never reads their contents."
+            "macOS protects the Downloads folder, so it asks once. NotchRig then watches only the names and sizes of files being downloaded. It never reads their contents."
           )
         )
         .font(.caption)
@@ -162,7 +162,7 @@
           Label(L10n.string("Downloads folder access is off"), systemImage: "lock")
           Text(
             L10n.string(
-              "Allow Notch Hub under Privacy & Security › Files & Folders › Downloads Folder, then check again."
+              "Allow NotchRig under Privacy & Security › Files & Folders › Downloads Folder, then check again."
             )
           )
           .font(.caption)

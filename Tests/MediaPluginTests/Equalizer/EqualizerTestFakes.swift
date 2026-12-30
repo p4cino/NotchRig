@@ -340,7 +340,7 @@ final class EqualizerFakeExcludedProcessObserver: EqualizerExcludedProcessObserv
 final class EqualizerFixture {
   let clock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let media: MediaCoordinator
   let recorder = EqualizerTapRecorder()
   let access = EqualizerFakeAccess()
@@ -356,7 +356,7 @@ final class EqualizerFixture {
   init(store: InMemoryStore = InMemoryStore(), buildIdentity: String = "build-1") {
     self.store = store
     self.buildIdentity = buildIdentity
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     calls = EqualizerFakeCallDetector(recorder: recorder)
     routes = EqualizerFakeRouteObserver(recorder: recorder)

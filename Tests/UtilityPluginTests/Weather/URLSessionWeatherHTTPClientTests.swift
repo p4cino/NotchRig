@@ -22,7 +22,7 @@
       WeatherHTTPRequest(
         url: url,
         headers: [
-          "User-Agent": "NotchHub", "Accept": "application/json", "Accept-Encoding": "identity",
+          "User-Agent": "NotchRig", "Accept": "application/json", "Accept-Encoding": "identity",
           "Accept-Language": "en",
         ], timeout: 5)
     }
@@ -43,7 +43,7 @@
       _ = try await client.send(request(), maxBytes: 1000)
 
       let seen = try #require(StubNetwork.seen.withLock { $0.first })
-      #expect(seen.value(forHTTPHeaderField: "User-Agent") == "NotchHub")
+      #expect(seen.value(forHTTPHeaderField: "User-Agent") == "NotchRig")
       #expect(seen.value(forHTTPHeaderField: "Accept-Language") == "en")
       #expect(seen.value(forHTTPHeaderField: "Accept") == "application/json")
       #expect(seen.value(forHTTPHeaderField: "Cookie") == nil)

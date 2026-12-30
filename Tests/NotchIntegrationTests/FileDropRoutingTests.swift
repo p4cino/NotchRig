@@ -102,7 +102,7 @@ struct FileDropRouterTests {
 
 @MainActor
 struct FileDropChoiceTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let log = RouteLog()
 
   private func register() throws {

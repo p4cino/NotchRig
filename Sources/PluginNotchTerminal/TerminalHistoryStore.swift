@@ -77,7 +77,7 @@ protocol TerminalHistoryStore: AnyObject {
   func save(_ entries: [TerminalHistoryEntry]) throws
 }
 
-/// JSON file store in `~/Library/Application Support/NotchHub/PluginNotchTerminal`.
+/// JSON file store in `~/Library/Application Support/NotchRig/PluginNotchTerminal`.
 /// Enforces `0700` directory, `0600` file, `O_NOFOLLOW` temp write, `fchmod`, `fsync`, atomic
 /// `rename`, and refuses symlinks.
 @MainActor
@@ -116,7 +116,7 @@ final class FileTerminalHistoryStore: TerminalHistoryStore {
       ?? FileManager.default.temporaryDirectory
     return
       base
-      .appending(path: "NotchHub", directoryHint: .isDirectory)
+      .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginNotchTerminal", directoryHint: .isDirectory)
   }
 

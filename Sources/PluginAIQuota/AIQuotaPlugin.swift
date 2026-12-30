@@ -15,7 +15,7 @@ import PluginKeychain
 /// keep on this Mac. It reads nothing until the user turns it on. See `AIUsageModel`.
 public final class AIQuotaPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.aiquota"),
+    id: PluginID("dev.notchrig.aiquota"),
     name: L10n.string("AI Quota"),
     shortName: L10n.string("AI Quota"),
     summary: L10n.string(

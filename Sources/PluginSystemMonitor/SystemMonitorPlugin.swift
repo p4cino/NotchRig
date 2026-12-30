@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// optional overload alerts in the notch.
 public final class SystemMonitorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.system-monitor"),
+    id: PluginID("dev.notchrig.system-monitor"),
     name: L10n.string("System Monitor"),
     shortName: L10n.string("System"),
     summary: L10n.string(

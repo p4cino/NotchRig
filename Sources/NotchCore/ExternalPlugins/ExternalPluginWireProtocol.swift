@@ -1,7 +1,7 @@
 import Foundation
 import NotchPluginSDK
 
-/// A typed preference value exchanged between Notch Hub and an external plugin (SDK `1.2.0+`).
+/// A typed preference value exchanged between NotchRig and an external plugin (SDK `1.2.0+`).
 public enum ExternalPluginSettingValue: Codable, Equatable, Sendable {
   case bool(Bool)
   case string(String)
@@ -48,7 +48,7 @@ public enum ExternalPluginSettingValue: Codable, Equatable, Sendable {
   }
 }
 
-/// Messages sent from the Notch Hub host to an external plugin process over stdin (NDJSON).
+/// Messages sent from the NotchRig host to an external plugin process over stdin (NDJSON).
 public enum ExternalPluginHostMessage: Equatable, Sendable {
   case start
   case stop
@@ -56,7 +56,7 @@ public enum ExternalPluginHostMessage: Equatable, Sendable {
   case updateSetting(key: String, value: ExternalPluginSettingValue)
 }
 
-/// Messages sent from an external plugin process to the Notch Hub host over stdout (NDJSON).
+/// Messages sent from an external plugin process to the NotchRig host over stdout (NDJSON).
 public enum ExternalPluginMessage: Equatable, Sendable {
   public enum LogLevel: String, Codable, Equatable, Sendable {
     case debug

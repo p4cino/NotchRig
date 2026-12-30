@@ -12,7 +12,7 @@ import PluginKeychain
 /// or turned mention alerts on. See `SlackWebAPI` for the exact calls and scopes.
 public final class SlackPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.slack"),
+    id: PluginID("dev.notchrig.slack"),
     name: L10n.string("Slack"),
     summary: L10n.string(
       "Unread Slack mentions, and your Slack status and presence, with a token you create."),

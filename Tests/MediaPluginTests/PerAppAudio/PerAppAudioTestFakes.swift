@@ -256,7 +256,7 @@ final class PerAppAudioFakeExclusionPublisher: PerAppAudioTapExclusionPublisher 
 final class PerAppAudioFixture {
   let clock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let recorder = PerAppAudioTapRecorder()
   let access = PerAppAudioFakeAccess()
   let processes: PerAppAudioFakeProcessObserver
@@ -268,7 +268,7 @@ final class PerAppAudioFixture {
   init(store: InMemoryStore = InMemoryStore(), buildIdentity: String = "build-1") {
     self.store = store
     self.buildIdentity = buildIdentity
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     processes = PerAppAudioFakeProcessObserver(recorder: recorder)
     routes = PerAppAudioFakeRouteObserver(recorder: recorder)
   }

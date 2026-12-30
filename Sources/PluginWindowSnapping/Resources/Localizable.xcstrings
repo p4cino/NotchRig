@@ -358,19 +358,19 @@
         }
       }
     },
-    "Notch Hub does not snap its own window." : {
+    "NotchRig does not snap its own window." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub does not snap its own window."
+            "value" : "NotchRig does not snap its own window."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie przyciąga własnego okna."
+            "value" : "NotchRig nie przyciąga własnego okna."
           }
         }
       }

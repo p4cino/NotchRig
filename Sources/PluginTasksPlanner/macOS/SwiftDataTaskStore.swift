@@ -106,7 +106,7 @@
       else { throw CocoaError(.fileNoSuchFile) }
       return
         base
-        .appending(path: "NotchHub", directoryHint: .isDirectory)
+        .appending(path: "NotchRig", directoryHint: .isDirectory)
         .appending(path: "PluginTasksPlanner", directoryHint: .isDirectory)
     }
 

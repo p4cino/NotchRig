@@ -40,7 +40,7 @@ private final class AgentStub: AgentService {
 @MainActor
 struct WorktreeOpenSpecPluginTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let devHub = DevHub()
   private let agents = AgentStub()
   private let repository: TemporaryRepository
@@ -48,7 +48,7 @@ struct WorktreeOpenSpecPluginTests {
   private let id = WorktreeOpenSpecPlugin.manifest.id
 
   init() async throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     repository = try await TemporaryRepository()
     try repository.installOpenSpec()
     key = try issueKey("APP-1")
@@ -326,7 +326,7 @@ struct WorktreeOpenSpecPluginTests {
     let otherRepoDirectory = otherRepository.folder.url.appending(path: "repo")
     let pausingProcesses = PausingWorktreeListProcesses(
       wrapping: repository.processes, pausingListIn: otherRepoDirectory)
-    let localHub = NotchHub(store: InMemoryStore())
+    let localHub = NotchRig(store: InMemoryStore())
     let localDevHub = DevHub()
     localDevHub.connect(agents: agents)
     try localHub.plugins.register(WorktreeOpenSpecPlugin.self) { [localDevHub, repository] in
@@ -380,7 +380,7 @@ struct WorktreeOpenSpecPluginTests {
 
   @Test func idlePluginStartsNoProcess() async throws {
     let processes = ScriptedProcesses()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let devHub = DevHub()
     try hub.plugins.register(WorktreeOpenSpecPlugin.self) {
       WorktreeOpenSpecPlugin(hub: devHub, processes: processes)
@@ -397,13 +397,13 @@ struct WorktreeOpenSpecPluginTests {
 
   @Test func disabledPluginIsNeverCreated() throws {
     let store = InMemoryStore()
-    let first = NotchHub(store: store)
+    let first = NotchRig(store: store)
     try first.plugins.register(WorktreeOpenSpecPlugin.self) {
       WorktreeOpenSpecPlugin(hub: DevHub())
     }
     first.plugins.setEnabled(false, for: id)
 
-    let second = NotchHub(store: store)
+    let second = NotchRig(store: store)
     try second.plugins.register(WorktreeOpenSpecPlugin.self) {
       Issue.record("A disabled plugin must not be instantiated.")
       return WorktreeOpenSpecPlugin(hub: DevHub())

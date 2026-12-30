@@ -9,8 +9,8 @@ OUTPUT_DIR="dist"
 
 usage() {
   cat <<'EOF'
-Usage: build-dmg.sh --app <path/to/NotchHub.app> [options]
-  --app <path>          Path to built NotchHub.app bundle (required)
+Usage: build-dmg.sh --app <path/to/NotchRig.app> [options]
+  --app <path>          Path to built NotchRig.app bundle (required)
   --version <semver>    Release version (defaults to CFBundleShortVersionString in Info.plist)
   --output-dir <dir>    Output directory for DMG and .sha256 (default: dist)
   -h, --help            Show this help message
@@ -97,14 +97,14 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$STAGE_DIR"
-ditto "$APP_PATH" "$STAGE_DIR/NotchHub.app"
+ditto "$APP_PATH" "$STAGE_DIR/NotchRig.app"
 ln -s /Applications "$STAGE_DIR/Applications"
 find "$STAGE_DIR" -name '.DS_Store' -delete
 find "$STAGE_DIR" -exec touch -h -t 202601010000 {} +
 
 TMP_DMG="$WORK_DIR/$DMG_NAME"
 hdiutil create \
-  -volname "Notch Hub" \
+  -volname "NotchRig" \
   -srcfolder "$STAGE_DIR" \
   -ov \
   -format UDZO \

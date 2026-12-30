@@ -40,7 +40,7 @@
     func createTap(processObjectIDs: [UInt32]) throws(PerAppAudioError) {
       let ids = processObjectIDs.map { AudioObjectID($0) }
       let description = CATapDescription(stereoMixdownOfProcesses: ids)
-      description.name = "Notch Hub Per-App Audio"
+      description.name = "NotchRig Per-App Audio"
       description.muteBehavior = .mutedWhenTapped
       description.isPrivate = true
       do {
@@ -70,7 +70,7 @@
       do {
         // Because `.mutedWhenTapped` needs a safe output sub-device, refuse duplex/composite outputs.
         aggregateID = try CoreAudioTapUtilities.createPrivateAggregateDevice(
-          name: "Notch Hub Per-App Audio",
+          name: "NotchRig Per-App Audio",
           uidPrefix: PerAppAudioNaming.aggregateUIDPrefix,
           tapUUID: tapUUID,
           output: output,
@@ -170,8 +170,8 @@
   /// macOS System Audio Recording prompt without briefly muting any app.
   struct CoreAudioPerAppCaptureAccess: PerAppAudioCaptureAccess {
     private let probe = CoreAudioCaptureAccessProbe(
-      label: "dev.notchhub.per-app-audio.probe",
-      name: "Notch Hub Per-App Audio Probe"
+      label: "dev.notchrig.per-app-audio.probe",
+      name: "NotchRig Per-App Audio Probe"
     )
 
     func promptForAccess() async -> Bool {

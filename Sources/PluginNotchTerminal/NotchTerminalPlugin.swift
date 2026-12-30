@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// bounded output capture, local command history, and clean process-group termination on `stop()`.
 public final class NotchTerminalPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.notch-terminal"),
+    id: PluginID("dev.notchrig.notch-terminal"),
     name: L10n.string("Notch Terminal"),
     shortName: L10n.string("Terminal"),
     summary: L10n.string("Run quick commands from the notch with history and 1-click output copy."),

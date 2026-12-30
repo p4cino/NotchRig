@@ -185,7 +185,7 @@ final class NotchTerminalFixture {
     "TMPDIR": "/tmp",
     "SECRET_TOKEN": "should-never-leak",
   ]
-  let hub = NotchHub(store: InMemoryStore())
+  let hub = NotchRig(store: InMemoryStore())
   private var nextID = 1
 
   var id: PluginID { NotchTerminalPlugin.manifest.id }

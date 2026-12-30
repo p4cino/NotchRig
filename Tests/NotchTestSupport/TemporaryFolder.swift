@@ -8,7 +8,7 @@ public final class TemporaryFolder: Sendable {
   public init() throws {
     // Resolved, because the temporary directory of macOS is behind a symbolic link.
     url = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-      .appending(component: "NotchHubTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+      .appending(component: "NotchRigTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   }
 

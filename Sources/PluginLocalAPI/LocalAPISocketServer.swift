@@ -53,7 +53,7 @@ public enum LocalAPISocketError: Error, Equatable, LocalizedError, Sendable {
     case .peerUIDMismatch:
       "Peer UID does not match current user."
     case .socketNotFound(let path):
-      "No Notch Hub Local API socket found at \(path). Is Notch Hub running with Local API enabled?"
+      "No NotchRig Local API socket found at \(path). Is NotchRig running with Local API enabled?"
     case .systemCallFailed(let operation, let code):
       "\(operation) failed: \(String(cString: strerror(code))) (\(code))."
     case .alreadyStarted:
@@ -90,18 +90,18 @@ public enum LocalAPISocketPath {
   public static func defaultPathWithoutEnv() -> String {
     #if os(macOS)
       return FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/NotchHub/api.sock")
+        .appending(path: "Library/Application Support/NotchRig/api.sock")
         .path(percentEncoded: false)
     #else
       if let runtimeDir = ProcessInfo.processInfo.environment["XDG_RUNTIME_DIR"],
         !runtimeDir.isEmpty
       {
         return URL(filePath: runtimeDir)
-          .appending(path: "notchhub/api.sock")
+          .appending(path: "notchrig/api.sock")
           .path(percentEncoded: false)
       }
       return FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: ".local/share/notchhub/api.sock")
+        .appending(path: ".local/share/notchrig/api.sock")
         .path(percentEncoded: false)
     #endif
   }
@@ -170,7 +170,7 @@ final class LocalAPISocketServer: LocalAPIServerControlling, Sendable {
 
   let path: String
 
-  private let queue = DispatchQueue(label: "dev.notchhub.local-api.socket", qos: .utility)
+  private let queue = DispatchQueue(label: "dev.notchrig.local-api.socket", qos: .utility)
   private let group = DispatchGroup()
   private let registry = LockedBox<ServerState>(ServerState())
 

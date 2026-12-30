@@ -358,7 +358,7 @@ final class PlannerFixture {
   let clock: PlannerTestClock
   /// The preferences of every plugin, which outlive one start of the plugin as they do in the app.
   let preferences = InMemoryStore()
-  let hub: NotchHub
+  let hub: NotchRig
   let store: FakeTaskStore
   let source: MockPlannerEventSource
   let reminderSource: MockPlannerReminderSource
@@ -386,7 +386,7 @@ final class PlannerFixture {
     self.store = store
     self.source = MockPlannerEventSource(access: access)
     self.reminderSource = MockPlannerReminderSource(access: reminderAccess)
-    hub = NotchHub(store: preferences)
+    hub = NotchRig(store: preferences)
     if connected ?? (access == .granted) {
       try? preferences.setValue(
         true, forKey: "plugin.\(TasksPlannerPlugin.manifest.id).\(TasksPlannerModel.connectedKey)")

@@ -10,7 +10,7 @@ struct AppcastDocumentTests {
     tagString: String,
     bundleVersion: String? = nil,
     enclosureURL: String =
-      "https://github.com/p4cino/cmw-ai-apple/releases/download/v1.0.0/NotchHub.dmg",
+      "https://github.com/p4cino/NotchRig/releases/download/v1.0.0/NotchRig.dmg",
     length: Int64 = 12_345_678,
     signature: String? = nil,
     minimumSystemVersion: String = "26.0",
@@ -35,13 +35,13 @@ struct AppcastDocumentTests {
     let stable = try makeItem(
       tagString: "v1.0.0",
       enclosureURL:
-        "https://github.com/p4cino/cmw-ai-apple/releases/download/v1.0.0/NotchHub-1.0.0-arm64.dmg",
-      releaseNotesURL: URL(string: "https://github.com/p4cino/cmw-ai-apple/releases/tag/v1.0.0")
+        "https://github.com/p4cino/NotchRig/releases/download/v1.0.0/NotchRig-1.0.0-arm64.dmg",
+      releaseNotesURL: URL(string: "https://github.com/p4cino/NotchRig/releases/tag/v1.0.0")
     )
     let beta = try makeItem(
       tagString: "v1.1.0-beta.1",
       enclosureURL:
-        "https://github.com/p4cino/cmw-ai-apple/releases/download/v1.1.0-beta.1/NotchHub-1.1.0-beta.1-arm64.dmg"
+        "https://github.com/p4cino/NotchRig/releases/download/v1.1.0-beta.1/NotchRig-1.1.0-beta.1-arm64.dmg"
     )
 
     let feed = AppcastFeed().upserting(stable).upserting(beta)
@@ -131,8 +131,8 @@ struct AppcastDocumentTests {
 
     // HTTP enclosure URL rejected.
     let httpEnclosure = validXML.replacingOccurrences(
-      of: "https://github.com/p4cino/cmw-ai-apple/releases/download/v1.0.0/NotchHub.dmg",
-      with: "http://github.com/p4cino/cmw-ai-apple/releases/download/v1.0.0/NotchHub.dmg"
+      of: "https://github.com/p4cino/NotchRig/releases/download/v1.0.0/NotchRig.dmg",
+      with: "http://github.com/p4cino/NotchRig/releases/download/v1.0.0/NotchRig.dmg"
     )
     #expect(throws: (any Error).self) {
       try AppcastValidator.validate(xml: httpEnclosure)

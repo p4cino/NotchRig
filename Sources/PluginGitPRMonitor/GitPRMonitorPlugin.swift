@@ -11,7 +11,7 @@ import NotchPluginSDK
 /// checks and new review requests in the notch.
 public final class GitPRMonitorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.gitprmonitor"),
+    id: PluginID("dev.notchrig.gitprmonitor"),
     name: L10n.string("Pull Requests"),
     shortName: L10n.string("PRs"),
     summary: L10n.string(

@@ -86,9 +86,9 @@ public enum OAuthLoopbackRequest {
     let isSuccess = status == 200
     let body =
       isSuccess
-      ? "<!doctype html><meta charset=\"utf-8\"><title>Notch Hub</title>"
-        + "<p>You can close this tab and go back to Notch Hub.</p>"
-      : "<!doctype html><meta charset=\"utf-8\"><title>Notch Hub</title><p>Not found.</p>"
+      ? "<!doctype html><meta charset=\"utf-8\"><title>NotchRig</title>"
+        + "<p>You can close this tab and go back to NotchRig.</p>"
+      : "<!doctype html><meta charset=\"utf-8\"><title>NotchRig</title><p>Not found.</p>"
     let reason =
       switch status {
       case 200: "OK"

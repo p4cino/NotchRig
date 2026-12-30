@@ -167,7 +167,7 @@ struct SlackWebAPI: SlackService {
     request.setValue(
       "application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     // No compression: the byte cap then counts what was actually sent.
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
     request.httpShouldHandleCookies = false

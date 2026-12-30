@@ -274,7 +274,7 @@ struct UsageServiceTests {
         == "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
     )
     #expect(request.httpMethod == "GET")
-    #expect(request.value(forHTTPHeaderField: "User-Agent") == "NotchHub")
+    #expect(request.value(forHTTPHeaderField: "User-Agent") == "NotchRig")
     #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
     #expect(request.httpBody == nil)

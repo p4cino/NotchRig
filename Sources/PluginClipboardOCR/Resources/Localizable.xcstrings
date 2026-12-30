@@ -1038,36 +1038,36 @@
         }
       }
     },
-    "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac." : {
+    "NotchRig needs Screen Recording to read the area you select. It stays on this Mac." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac."
+            "value" : "NotchRig needs Screen Recording to read the area you select. It stays on this Mac."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub wymaga uprawnienia do nagrywania ekranu, aby odczytać zaznaczony obszar. Dane pozostają na tym Macu."
+            "value" : "NotchRig wymaga uprawnienia do nagrywania ekranu, aby odczytać zaznaczony obszar. Dane pozostają na tym Macu."
           }
         }
       }
     },
-    "Notch Hub reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for Notch Hub in System Settings, then try again. If you just allowed it, restart Notch Hub." : {
+    "NotchRig reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for NotchRig in System Settings, then try again. If you just allowed it, restart NotchRig." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for Notch Hub in System Settings, then try again. If you just allowed it, restart Notch Hub."
+            "value" : "NotchRig reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for NotchRig in System Settings, then try again. If you just allowed it, restart NotchRig."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub odczytuje zaznaczony obszar wyłącznie lokalnie na tym Macu. Obraz nigdy nie jest zapisywany ani wysyłany. Zezwól na nagrywanie ekranu dla aplikacji Notch Hub w Ustawieniach systemowych i spróbuj ponownie. Jeśli właśnie udzielono zgody, uruchom Notch Hub ponownie."
+            "value" : "NotchRig odczytuje zaznaczony obszar wyłącznie lokalnie na tym Macu. Obraz nigdy nie jest zapisywany ani wysyłany. Zezwól na nagrywanie ekranu dla aplikacji NotchRig w Ustawieniach systemowych i spróbuj ponownie. Jeśli właśnie udzielono zgody, uruchom NotchRig ponownie."
           }
         }
       }
@@ -1480,19 +1480,19 @@
         }
       }
     },
-    "Screen Recording is off for Notch Hub. Allow it in System Settings, then try again." : {
+    "Screen Recording is off for NotchRig. Allow it in System Settings, then try again." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screen Recording is off for Notch Hub. Allow it in System Settings, then try again."
+            "value" : "Screen Recording is off for NotchRig. Allow it in System Settings, then try again."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nagrywanie ekranu dla aplikacji Notch Hub jest wyłączone. Zezwól na nie w Ustawieniach systemowych i spróbuj ponownie."
+            "value" : "Nagrywanie ekranu dla aplikacji NotchRig jest wyłączone. Zezwól na nie w Ustawieniach systemowych i spróbuj ponownie."
           }
         }
       }

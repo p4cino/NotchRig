@@ -1,4 +1,4 @@
-/// Semantic version of `NotchPluginSDK` used to verify compatibility between the Notch Hub host
+/// Semantic version of `NotchPluginSDK` used to verify compatibility between the NotchRig host
 /// and external plugins.
 ///
 /// Compatibility follows these rules:
@@ -14,7 +14,7 @@
 public struct NotchPluginSDKVersion: Comparable, Codable, Hashable, Sendable,
   CustomStringConvertible
 {
-  /// The SDK version implemented by this build of Notch Hub.
+  /// The SDK version implemented by this build of NotchRig.
   public static let current = NotchPluginSDKVersion(major: 1, minor: 2, patch: 0)
 
   /// Breaking API generation number.

@@ -66,7 +66,7 @@ public final class LauncherModel {
       statusMessage = L10n.string("Corrupt snippet file was set aside as snippets.damaged.json.")
     } else if isSnippetStorageReadOnly {
       snippetError = L10n.string(
-        "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is not overwritten."
+        "The snippet file was written by a newer version of NotchRig. Saving is disabled so it is not overwritten."
       )
     }
 

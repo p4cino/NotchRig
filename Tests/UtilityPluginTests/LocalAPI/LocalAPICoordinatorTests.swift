@@ -12,7 +12,7 @@ struct LocalAPICoordinatorTests {
   @Test func publishesAndCapsAtSixteenConcurrentActivities() throws {
     let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
       LocalAPIPlugin(
         socketPathProvider: { "/tmp/nh-fake.sock" },
@@ -76,7 +76,7 @@ struct LocalAPICoordinatorTests {
   @Test func usesAtMostOneSleepingTaskForTTLExpiry() async throws {
     let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
       LocalAPIPlugin(
         socketPathProvider: { "/tmp/nh-ttl.sock" },
@@ -128,7 +128,7 @@ struct LocalAPICoordinatorTests {
   @Test func clearCommandAndStopTearDownSynchronously() async throws {
     let clock = TestClock()
     let fakeServer = FakeLocalAPIServer()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
       LocalAPIPlugin(
         socketPathProvider: { "/tmp/nh-stop.sock" },
@@ -180,7 +180,7 @@ struct LocalAPICoordinatorTests {
 
   @Test func surfacesServerStartFailureWithoutCrashing() throws {
     let fakeServer = FakeLocalAPIServer(startError: LocalAPISocketError.emptyPath)
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
       LocalAPIPlugin(
         socketPathProvider: { "" },

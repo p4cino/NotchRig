@@ -44,7 +44,7 @@
 
     func createTap() throws(ProcessTapError) {
       let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-      description.name = "Notch Hub Waveform"
+      description.name = "NotchRig Waveform"
       description.muteBehavior = .unmuted
       description.isPrivate = true
       do {
@@ -73,7 +73,7 @@
       do {
         // Leave duplex/composite outputs out of the aggregate so the microphone never activates.
         aggregateID = try CoreAudioTapUtilities.createPrivateAggregateDevice(
-          name: "Notch Hub Waveform",
+          name: "NotchRig Waveform",
           uidPrefix: ProcessTapNaming.aggregateUIDPrefix,
           tapUUID: tapUUID,
           output: output,
@@ -156,8 +156,8 @@
   /// on a dedicated serial queue and discarding it.
   struct CoreAudioCaptureAccess: AudioCaptureAccess {
     private let probe = CoreAudioCaptureAccessProbe(
-      label: "dev.notchhub.audio-waveform.probe",
-      name: "Notch Hub Waveform Probe"
+      label: "dev.notchrig.audio-waveform.probe",
+      name: "NotchRig Waveform Probe"
     )
 
     func promptForAccess() async -> Bool {

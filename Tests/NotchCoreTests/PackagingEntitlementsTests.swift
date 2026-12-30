@@ -18,7 +18,7 @@ struct PackagingEntitlementsTests {
   ]
 
   @Test func entitlementsPlistEnablesAllRequiredHardenedRuntimeKeys() throws {
-    let url = Self.repositoryRoot.appending(path: "Packaging/NotchHub.entitlements")
+    let url = Self.repositoryRoot.appending(path: "Packaging/NotchRig.entitlements")
     let data = try Data(contentsOf: url)
     let plist = try #require(
       PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]

@@ -60,7 +60,7 @@ struct LRCLIBRecord: Decodable, Equatable, Sendable {
 
 /// Stateless LRCLIB client supporting `/api/get` exact lookup with `/api/search` fallback.
 struct LRCLIBClient: Sendable {
-  static let userAgent = "NotchHub/1.0 (https://github.com/p4cino/cmw-ai-apple)"
+  static let userAgent = "NotchRig/1.0 (https://github.com/p4cino/NotchRig)"
   static let maximumSearchCandidates = 50
 
   private static let requestHeaders: [String: String] = [

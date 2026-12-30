@@ -127,7 +127,7 @@ final class BookmarksFixture {
   let store = MemoryBookmarkStore()
   let automation = FakeBrowserAutomation()
   let opener = RecordingOpener()
-  let hub = NotchHub(store: InMemoryStore())
+  let hub = NotchRig(store: InMemoryStore())
   private var nextID = 1
 
   var id: PluginID { BookmarksPlugin.manifest.id }

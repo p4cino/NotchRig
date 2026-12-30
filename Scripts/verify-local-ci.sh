@@ -23,7 +23,7 @@ swift test -Xswiftc -warnings-as-errors
 echo "==> 4/4 App bundle build & signing verification"
 ./Scripts/build-app.sh --output-dir "$TMP_DIR"
 
-APP_BUNDLE="$TMP_DIR/NotchHub.app"
+APP_BUNDLE="$TMP_DIR/NotchRig.app"
 codesign --verify --deep --strict "$APP_BUNDLE"
 ENTITLEMENTS_DUMP="$(codesign -d --entitlements - "$APP_BUNDLE" 2>&1)"
 if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendars"* ]]; then

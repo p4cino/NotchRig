@@ -29,25 +29,25 @@ enum QuotaError: Error, Hashable, Sendable, CustomStringConvertible {
     case .notConfigured(let what): L10n.format("Set %@ in Settings › Plugins.", what)
     case .missingCredential: L10n.string("Save a key in Settings › Plugins.")
     case .keychain:
-      L10n.string("Notch Hub could not read the key from the Keychain. Press Refresh to retry.")
+      L10n.string("NotchRig could not read the key from the Keychain. Press Refresh to retry.")
     case .unauthorized:
       L10n.string("The service rejected the key. Save a new one in Settings › Plugins.")
     case .forbidden: L10n.string("The key may not read this. Check its permissions.")
     case .notFound:
       L10n.string("The service could not find the account, or the key may not see it.")
     case .rateLimited:
-      L10n.string("The service is limiting requests. Notch Hub will retry automatically.")
+      L10n.string("The service is limiting requests. NotchRig will retry automatically.")
     case .server(let status, let message):
       message.isEmpty ? L10n.format("The service answered with status %lld.", status) : message
     case .network: L10n.string("Could not reach the service.")
     case .unreadableResponse:
       L10n.string("The service sent a response this version does not understand.")
-    case .responseTooLarge: L10n.string("The service sent more data than Notch Hub accepts.")
+    case .responseTooLarge: L10n.string("The service sent more data than NotchRig accepts.")
     case .blockedRequest:
-      L10n.string("Notch Hub refused to send a request to an unexpected address.")
+      L10n.string("NotchRig refused to send a request to an unexpected address.")
     case .noData(let reason): reason
     case .accessDenied:
-      L10n.string("macOS does not let Notch Hub read that folder. Choose it again in Settings.")
+      L10n.string("macOS does not let NotchRig read that folder. Choose it again in Settings.")
     }
   }
 

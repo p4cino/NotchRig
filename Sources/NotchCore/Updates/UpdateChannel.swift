@@ -40,9 +40,9 @@ public enum UpdateChannel: String, CaseIterable, Codable, Hashable, Sendable {
 
 /// Parsed semantic release tag following the repository's distribution contract.
 public struct ReleaseTag: Equatable, Hashable, Comparable, Sendable {
-  /// Default Sparkle appcast feed URL for Notch Hub releases.
+  /// Default Sparkle appcast feed URL for NotchRig releases.
   public static let defaultFeedURLString =
-    "https://github.com/p4cino/cmw-ai-apple/releases/download/appcast/appcast.xml"
+    "https://github.com/p4cino/NotchRig/releases/download/appcast/appcast.xml"
 
   public let rawTag: String
   public let shortVersion: String
@@ -104,7 +104,7 @@ public struct ReleaseTag: Equatable, Hashable, Comparable, Sendable {
   }
 
   public var dmgFilename: String {
-    "NotchHub-\(shortVersion)-arm64.dmg"
+    "NotchRig-\(shortVersion)-arm64.dmg"
   }
 
   public static func computeBundleVersion(

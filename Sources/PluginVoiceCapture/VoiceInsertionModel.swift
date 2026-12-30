@@ -7,8 +7,8 @@ import Observation
 /// Rules held here (PLG-VOICE-06):
 /// - Never at `start()`: nothing is read, prompted or posted until the user presses Insert (or,
 ///   with the opt-in setting, after a dictation, and then only if Accessibility is already granted).
-/// - Never activates Notch Hub or any other app; it only reads who is frontmost.
-/// - Never inserts into a secure field, into Notch Hub's own windows, or (without an explicit
+/// - Never activates NotchRig or any other app; it only reads who is frontmost.
+/// - Never inserts into a secure field, into NotchRig's own windows, or (without an explicit
 ///   confirmation) into an app other than the dictation-time one.
 /// - Accessibility route first; the clipboard route only when the user enabled it, with the
 ///   original pasteboard restored (immediately on `stop()`) unless somebody changed it meanwhile.
@@ -21,7 +21,7 @@ final class VoiceInsertionModel {
   /// A dictation that is not inserted is dropped from memory after this long.
   static let pendingLifetime: TimeInterval = 120
   static let resultDisplayDuration: TimeInterval = 4
-  /// How long a paste waits for Notch Hub's own key window to resign before it gives up.
+  /// How long a paste waits for NotchRig's own key window to resign before it gives up.
   static let ownWindowResignInterval: TimeInterval = 0.05
   static let ownWindowResignAttempts = 10
   /// A warning that the clipboard was damaged stays visible longer than a plain success.
@@ -318,7 +318,7 @@ final class VoiceInsertionModel {
     // snapshot is the user's data and not our own transient text.
     completePendingRestore()
 
-    // Cmd+V goes to the key window. When one of Notch Hub's own panels (for example the Command
+    // Cmd+V goes to the key window. When one of NotchRig's own panels (for example the Command
     // Palette that just ran this command) is still key, give it a moment to resign; never paste
     // into it.
     var waits = 0

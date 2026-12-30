@@ -191,7 +191,7 @@ public final class FFmpegRunner: Sendable {
             continuation.resume(throwing: error)
           }
         }
-        thread.name = "dev.notchhub.file-converter.process"
+        thread.name = "dev.notchrig.file-converter.process"
         thread.start()
       }
     } onCancel: {

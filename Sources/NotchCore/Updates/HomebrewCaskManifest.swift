@@ -12,7 +12,7 @@ public enum HomebrewCaskError: Error, Equatable, Sendable {
   case missingRequiredDirective(String)
 }
 
-/// Specification used to generate a Homebrew Cask Ruby manifest for Notch Hub.
+/// Specification used to generate a Homebrew Cask Ruby manifest for NotchRig.
 public struct HomebrewCaskSpec: Equatable, Sendable {
   public let version: String
   public let sha256: String
@@ -24,9 +24,9 @@ public struct HomebrewCaskSpec: Equatable, Sendable {
   public init(
     version: String,
     sha256: String,
-    repository: String = "p4cino/cmw-ai-apple",
-    token: String = "notch-hub",
-    appName: String = "NotchHub.app",
+    repository: String = "p4cino/NotchRig",
+    token: String = "notchrig",
+    appName: String = "NotchRig.app",
     minimumMacOS: String = "tahoe"
   ) {
     self.version = version
@@ -58,7 +58,7 @@ public struct HomebrewCaskSpec: Equatable, Sendable {
       throw HomebrewCaskError.invalidMinimumMacOS(minimumMacOS)
     }
 
-    let dmgTemplate = "NotchHub-#{version}-#{arch}.dmg"
+    let dmgTemplate = "NotchRig-#{version}-#{arch}.dmg"
     let releaseURL = "https://github.com/\(repository)/releases/download/v#{version}/\(dmgTemplate)"
 
     return """
@@ -66,11 +66,12 @@ public struct HomebrewCaskSpec: Equatable, Sendable {
         arch arm: "arm64"
 
         version "\(version)"
+        # Updated automatically by Scripts/update_cask.py during stable releases.
         sha256 "\(sha256)"
 
         url "\(releaseURL)"
-        name "Notch Hub"
-        desc "Notch utility hub for Live Activities, media, file shelf, and developer tools"
+        name "NotchRig"
+        desc "Open-source macOS notch utility rig with Live Activities and plugins"
         homepage "https://github.com/\(repository)"
 
         livecheck do
@@ -85,9 +86,13 @@ public struct HomebrewCaskSpec: Equatable, Sendable {
         app "\(appName)"
 
         zap trash: [
-          "~/Library/Application Support/NotchHub",
-          "~/Library/Caches/dev.notchhub.NotchHub",
-          "~/Library/Preferences/dev.notchhub.NotchHub.plist",
+          "~/Library/Application Support/NotchRig",
+          "~/Library/Application Support/dev.notchrig.NotchRig",
+          "~/Library/Caches/NotchRig",
+          "~/Library/Caches/dev.notchrig.NotchRig",
+          "~/Library/HTTPStorages/dev.notchrig.NotchRig",
+          "~/Library/Preferences/dev.notchrig.NotchRig.plist",
+          "~/Library/Saved Application State/dev.notchrig.NotchRig.savedState",
         ]
       end
       """ + "\n"
@@ -174,8 +179,8 @@ public enum HomebrewCaskValidator {
     }
 
     let trimmedLines = lines.map { $0.trimmingCharacters(in: .whitespaces) }
-    guard trimmedLines.contains(#"cask "notch-hub" do"#) else {
-      throw HomebrewCaskError.missingRequiredDirective(#"cask "notch-hub""#)
+    guard trimmedLines.contains(#"cask "notchrig" do"#) else {
+      throw HomebrewCaskError.missingRequiredDirective(#"cask "notchrig""#)
     }
 
     let versionValue = try singleQuotedValue(named: "version", in: trimmedLines)
@@ -209,8 +214,8 @@ public enum HomebrewCaskValidator {
     guard trimmedLines.contains(#"depends_on macos: ">= :tahoe""#) else {
       throw HomebrewCaskError.missingRequiredDirective(#"depends_on macos: ">= :tahoe""#)
     }
-    guard trimmedLines.contains(#"app "NotchHub.app""#) else {
-      throw HomebrewCaskError.missingRequiredDirective(#"app "NotchHub.app""#)
+    guard trimmedLines.contains(#"app "NotchRig.app""#) else {
+      throw HomebrewCaskError.missingRequiredDirective(#"app "NotchRig.app""#)
     }
     guard trimmedLines.contains("zap trash: [") else {
       throw HomebrewCaskError.missingRequiredDirective("zap trash:")
@@ -234,7 +239,7 @@ public enum HomebrewCaskValidator {
 
   private static func validateReleaseURL(_ url: String) throws {
     let prefix = "https://github.com/"
-    let suffix = "/releases/download/v#{version}/NotchHub-#{version}-#{arch}.dmg"
+    let suffix = "/releases/download/v#{version}/NotchRig-#{version}-#{arch}.dmg"
     guard url.hasPrefix(prefix), url.hasSuffix(suffix) else {
       throw HomebrewCaskError.unsafeManifestContent("Invalid release URL template")
     }

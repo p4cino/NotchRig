@@ -1021,19 +1021,19 @@
         }
       }
     },
-    "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows Notch Hub to read them in System Settings › Privacy & Security › Files & Folders." : {
+    "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows NotchRig to read them in System Settings › Privacy & Security › Files & Folders." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows Notch Hub to read them in System Settings › Privacy & Security › Files & Folders."
+            "value" : "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows NotchRig to read them in System Settings › Privacy & Security › Files & Folders."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wyszukuje nazwy plików lokalnie w folderze domowym za pomocą Spotlight (NSMetadataQuery) bez własnego indeksowania treści. Żadne dane nie opuszczają tego Maca. Chronione foldery (Biurko, Dokumenty, Pobrane, iCloud Drive) są widoczne tylko wtedy, gdy macOS zezwala Notch Hub na ich odczyt w Ustawieniach systemowych › Prywatność i ochrona › Pliki i foldery."
+            "value" : "Wyszukuje nazwy plików lokalnie w folderze domowym za pomocą Spotlight (NSMetadataQuery) bez własnego indeksowania treści. Żadne dane nie opuszczają tego Maca. Chronione foldery (Biurko, Dokumenty, Pobrane, iCloud Drive) są widoczne tylko wtedy, gdy macOS zezwala NotchRig na ich odczyt w Ustawieniach systemowych › Prywatność i ochrona › Pliki i foldery."
           }
         }
       }
@@ -1276,19 +1276,19 @@
         }
       }
     },
-    "Spotlight file search could not start. Check System Settings › Spotlight or Privacy & Security › Files & Folders for Notch Hub." : {
+    "Spotlight file search could not start. Check System Settings › Spotlight or Privacy & Security › Files & Folders for NotchRig." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotlight file search could not start. Check System Settings › Spotlight or Privacy & Security › Files & Folders for Notch Hub."
+            "value" : "Spotlight file search could not start. Check System Settings › Spotlight or Privacy & Security › Files & Folders for NotchRig."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie udało się uruchomić wyszukiwania plików Spotlight. Sprawdź Ustawienia systemowe › Spotlight lub Prywatność i ochrona › Pliki i foldery dla Notch Hub."
+            "value" : "Nie udało się uruchomić wyszukiwania plików Spotlight. Sprawdź Ustawienia systemowe › Spotlight lub Prywatność i ochrona › Pliki i foldery dla NotchRig."
           }
         }
       }
@@ -1378,19 +1378,19 @@
         }
       }
     },
-    "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is not overwritten." : {
+    "The snippet file was written by a newer version of NotchRig. Saving is disabled so it is not overwritten." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The snippet file was written by a newer version of Notch Hub. Saving is disabled so it is not overwritten."
+            "value" : "The snippet file was written by a newer version of NotchRig. Saving is disabled so it is not overwritten."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plik fragmentów został zapisany przez nowszą wersję aplikacji Notch Hub. Zapisywanie jest wyłączone, aby nie nadpisać danych."
+            "value" : "Plik fragmentów został zapisany przez nowszą wersję aplikacji NotchRig. Zapisywanie jest wyłączone, aby nie nadpisać danych."
           }
         }
       }

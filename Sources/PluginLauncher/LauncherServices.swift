@@ -35,7 +35,7 @@ public enum LauncherOpenError: Error, Equatable, Sendable {
 public enum LauncherFileSearchScope {
   public static let summary =
     L10n.string(
-      "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows Notch Hub to read them in System Settings › Privacy & Security › Files & Folders."
+      "Searches filenames locally in your home folder using Spotlight (NSMetadataQuery) with no custom content indexing. Nothing leaves this Mac. Protected folders (Desktop, Documents, Downloads, iCloud Drive) appear only if macOS allows NotchRig to read them in System Settings › Privacy & Security › Files & Folders."
     )
 
   public static let shortHint = L10n.string(

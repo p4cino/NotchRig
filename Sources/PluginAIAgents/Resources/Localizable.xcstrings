@@ -647,36 +647,36 @@
         }
       }
     },
-    "Environment: PATH, HOME and a few basics, plus %@, plus variables Notch Hub itself sets" : {
+    "Environment: PATH, HOME and a few basics, plus %@, plus variables NotchRig itself sets" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Environment: PATH, HOME and a few basics, plus %@, plus variables Notch Hub itself sets"
+            "value" : "Environment: PATH, HOME and a few basics, plus %@, plus variables NotchRig itself sets"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Środowisko: PATH, HOME i kilka podstawowych zmiennych, plus %@, plus zmienne ustawiane przez Notch Hub"
+            "value" : "Środowisko: PATH, HOME i kilka podstawowych zmiennych, plus %@, plus zmienne ustawiane przez NotchRig"
           }
         }
       }
     },
-    "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets" : {
+    "Environment: PATH, HOME and a few basics, plus variables NotchRig itself sets" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Environment: PATH, HOME and a few basics, plus variables Notch Hub itself sets"
+            "value" : "Environment: PATH, HOME and a few basics, plus variables NotchRig itself sets"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Środowisko: PATH, HOME i kilka podstawowych zmiennych, plus zmienne ustawiane przez Notch Hub"
+            "value" : "Środowisko: PATH, HOME i kilka podstawowych zmiennych, plus zmienne ustawiane przez NotchRig"
           }
         }
       }
@@ -1633,19 +1633,19 @@
         }
       }
     },
-    "… [cut by Notch Hub]" : {
+    "… [cut by NotchRig]" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "… [cut by Notch Hub]"
+            "value" : "… [cut by NotchRig]"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "… [skrócone przez Notch Hub]"
+            "value" : "… [skrócone przez NotchRig]"
           }
         }
       }

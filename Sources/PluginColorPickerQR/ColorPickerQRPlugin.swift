@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// and Vision-based on-screen QR code scanner.
 public final class ColorPickerQRPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.colorpickerqr"),
+    id: PluginID("dev.notchrig.colorpickerqr"),
     name: L10n.string("Color & QR"),
     shortName: L10n.string("Color"),
     summary: L10n.string(

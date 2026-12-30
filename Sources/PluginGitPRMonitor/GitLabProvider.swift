@@ -235,7 +235,7 @@ actor GitLabProvider: PullRequestProvider {
     request.httpMethod = "GET"
     request.setValue(token, forHTTPHeaderField: "PRIVATE-TOKEN")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let result: (Data, HTTPURLResponse)
     do {

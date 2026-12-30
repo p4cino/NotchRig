@@ -16,7 +16,7 @@ final class MediaFixture {
 
   let clock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let media: MediaCoordinator
   let spotifyBridge = FakePlayerBridge()
   let musicBridge = FakePlayerBridge()
@@ -25,7 +25,7 @@ final class MediaFixture {
 
   init(musicIsRunning: Bool = false, store: InMemoryStore = InMemoryStore()) {
     self.store = store
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     media = MediaCoordinator(clock: clock.mediaClock) { [downloads] in
       try await downloads.fetch($0)
     }

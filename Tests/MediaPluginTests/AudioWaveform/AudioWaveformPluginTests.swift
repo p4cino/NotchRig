@@ -16,7 +16,7 @@ struct AudioWaveformPluginTests {
   private let teardown: [TapEvent] = [.stopIO, .destroyAggregate, .destroyTap]
 
   private var storedPreference: Data? {
-    fixture.store.storage["plugin.dev.notchhub.audio-waveform.preferences"]
+    fixture.store.storage["plugin.dev.notchrig.audio-waveform.preferences"]
   }
 
   /// Everything the waveform plugin has put in the compact notch or the Command Palette. The
@@ -38,7 +38,7 @@ struct AudioWaveformPluginTests {
 
   @Test func manifestIsDisabledByDefaultAndDeclaresAudioCapture() {
     let manifest = AudioWaveformPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.audio-waveform"))
+    #expect(manifest.id == PluginID("dev.notchrig.audio-waveform"))
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .audio)
     #expect(manifest.permissions == [.audioCapture])
@@ -215,7 +215,7 @@ struct AudioWaveformPluginTests {
   @Test func aSavedChoiceWithoutABuildIsAskedAgain() async throws {
     fixture.store.setData(
       Data(#"{"isConnected":true}"#.utf8),
-      forKey: "plugin.dev.notchhub.audio-waveform.preferences")
+      forKey: "plugin.dev.notchrig.audio-waveform.preferences")
     try fixture.register()
     let model = try fixture.model
     #expect(!model.isConnected)

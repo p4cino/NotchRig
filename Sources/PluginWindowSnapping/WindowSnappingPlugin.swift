@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Snaps the focused window into halves, quarters, maximize, or center across displays.
 public final class WindowSnappingPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.window-snapping"),
+    id: PluginID("dev.notchrig.window-snapping"),
     name: L10n.string("Window Snapping"),
     shortName: L10n.string("Snap"),
     summary: L10n.string("Snap windows to halves, quarters, center, or maximize across displays."),

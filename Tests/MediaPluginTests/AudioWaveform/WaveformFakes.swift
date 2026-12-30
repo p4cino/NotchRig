@@ -258,7 +258,7 @@ final class WaveformStubPlayerPlugin: NotchPlugin {
 final class WaveformFixture {
   let clock = TestClock()
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let media: MediaCoordinator
   let recorder = TapRecorder()
   let access = FakeAccess()
@@ -270,7 +270,7 @@ final class WaveformFixture {
   init(store: InMemoryStore = InMemoryStore(), buildIdentity: String = "build-1") {
     self.buildIdentity = buildIdentity
     self.store = store
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     routes = FakeRoutes(recorder: recorder)
   }

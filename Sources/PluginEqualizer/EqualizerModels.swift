@@ -2,10 +2,10 @@ import Foundation
 
 /// Shared naming contract with `PluginAudioOutput`.
 ///
-/// `PluginAudioOutput` hides every device whose UID starts with `"dev.notchhub."`. Plugins cannot
+/// `PluginAudioOutput` hides every device whose UID starts with `"dev.notchrig."`. Plugins cannot
 /// import each other, so keep both constants in step.
 enum EqualizerNaming {
-  static let aggregateUIDPrefix = "dev.notchhub.equalizer."
+  static let aggregateUIDPrefix = "dev.notchrig.equalizer."
 }
 
 enum EqualizerError: Error, Hashable, Sendable {
@@ -34,7 +34,7 @@ enum EqualizerError: Error, Hashable, Sendable {
       L10n.string(
         "EQ routing is paused for duplex or virtual outputs to avoid activating your microphone.")
     case .selfProcessUnavailable:
-      L10n.string("Could not register Notch Hub with Core Audio to prevent feedback.")
+      L10n.string("Could not register NotchRig with Core Audio to prevent feedback.")
     case .createTapFailed(let status):
       L10n.format("Could not create audio tap (%d).", status)
     case .unsupportedFormat:

@@ -74,7 +74,7 @@
       }
       Toggle(isOn: $model.configuration.pushesAfterApply) {
         Text(L10n.string("Push the branch after a successful apply"))
-        Text(L10n.string("Off by default. Notch Hub never pushes otherwise."))
+        Text(L10n.string("Off by default. NotchRig never pushes otherwise."))
       }
       MultilinePathListField(
         title: L10n.string("Extra tool folders"),

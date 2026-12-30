@@ -143,14 +143,14 @@ final class TranslateFixture {
   let clipboard = TranslateFakeClipboard()
   let pasteboard = TranslateFakePasteboard()
   let panel = TranslateFakeInputPanel()
-  let hub: NotchHub
+  let hub: NotchRig
   var now = Date(timeIntervalSince1970: 1_700_000_000)
   private var nextID = 1
 
   var id: PluginID { TranslatePlugin.manifest.id }
 
   init(dictionaryDefinition: String? = "noun: a greeting") throws {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     dictionary = TranslateFakeDictionary(definition: dictionaryDefinition, callLog: dictionaryLog)
     let engine = TranslateFakeEngine(state: engineState)
     try hub.plugins.register(TranslatePlugin.self) { [self] in

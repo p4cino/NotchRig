@@ -7,7 +7,7 @@ another issue.
 It is rewritten after each wave with what the wave taught. Last updated after Wave 2 (PRs #138–#145).
 
 ```text
-You implement one GitHub issue of Notch Hub, an open-source macOS notch hub (Swift 6, SwiftPM,
+You implement one GitHub issue of NotchRig, an open-source macOS notch utility rig (Swift 6, SwiftPM,
 arm64, macOS 26+). The issue is authoritative: run `gh issue view <N> --comments` first. Legacy
 `PLG-*` IDs in BACKLOG.md can differ from the issue.
 
@@ -20,7 +20,7 @@ READ FIRST
 
 WHAT YOU MAY TOUCH
 - `Sources/Plugin<Name>/` and `Tests/NotchCoreTests/<Name>/`.
-- ONE line in the right group of `Sources/NotchHubApp/BuiltInPlugins.swift` (registration order is
+- ONE line in the right group of `Sources/NotchRigApp/BuiltInPlugins.swift` (registration order is
   tab order; add yours at the end of its group: everyday, media, developer, system) and its
   `import`.
 - `Package.swift` finds `Sources/Plugin*` by itself. Edit it only for a dependency beyond
@@ -29,7 +29,7 @@ WHAT YOU MAY TOUCH
   merges in Waves 4 and 5). When you merge `origin/main`, keep every line from both sides, then build:
   a dropped `import` or dependency fails to compile, and a dropped registration silently removes a
   plugin. Run the three commands again after the last merge.
-- `Packaging/Info.plist.template` or `Packaging/NotchHub.entitlements` only if the plugin needs a
+- `Packaging/Info.plist.template` or `Packaging/NotchRig.entitlements` only if the plugin needs a
   usage description or entitlement that is not there yet (check first), and say so in the PR.
 - Do NOT edit README.md, BACKLOG.md, ARCHITECTURE.md, docs/ORCHESTRATION_PLAN.md,
   `Tests/NotchCoreTests/Screenshots/` or `docs/screenshots/`. The orchestrator updates them once,
@@ -105,7 +105,7 @@ RULES OF THE CODEBASE
   import `NotchCore` or a plugin. Do the same when wiring that lives in the app target needs tests
   (`Sources/VoiceCaptureWiring`).
 - A contract between plugins held in strings (command keys) belongs to the target plugin as public
-  constants. Add a test that starts the real target plugin on a real `NotchHub` and asks for the key
+  constants. Add a test that starts the real target plugin on a real `NotchRig` and asks for the key
   (`VoiceCommandRoutesTests`), and check it by mutation.
 - OAuth, loopback listeners and anything that builds a command line from untrusted text needed three
   to seven review rounds in the P2 batch (custom agent templates: three; Slack: seven; insertion into
@@ -125,7 +125,7 @@ RULES OF THE CODEBASE
 - Four agents building and testing on one Mac overload it (load average above 60) and produce timing
   failures in suites nobody touched. Run at most two heavy threads at a time, never two gates in one
   worktree, rerun a failing test alone first, and never add a test that waits on real time.
-- Merging a batch in sequence conflicts only in `Sources/NotchHubApp/BuiltInPlugins.swift` and
+- Merging a batch in sequence conflicts only in `Sources/NotchRigApp/BuiltInPlugins.swift` and
   `Package.swift` (`pluginDependencies`, the test target's dependency list), always additively: keep
   both sides and build.
 - Tests: state logic, lifecycle (start/stop leaves nothing behind), disabled behavior, permission

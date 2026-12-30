@@ -305,7 +305,7 @@ struct MediaCoordinatorTests {
 
   @Test func failedDownloadDoesNotRetryLoopUntilRefreshAndPauseClearsThumbnail() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let downloads = ToggleableDownloadLog()
     let bridge = FakePlayerBridge()
     let media = MediaCoordinator(clock: clock.mediaClock) { [downloads] in

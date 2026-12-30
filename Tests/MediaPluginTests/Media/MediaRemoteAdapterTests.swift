@@ -257,7 +257,7 @@ struct MediaRemoteAdapterTests {
     let folder = try TemporaryFolder()
     let pair = try makeValidPair(in: folder)
     let store = InMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let context = PluginContext(
       manifest: YouTubeMusicPlugin.manifest, host: hub.activitiesHostStub, store: store)
     let transport = MockAdapterTransport()
@@ -544,7 +544,7 @@ private final class DummyPluginHost: PluginHost {
   func setCommands(_ commands: [PluginCommand], from plugin: PluginID) {}
 }
 
-extension NotchHub {
+extension NotchRig {
   fileprivate var activitiesHostStub: any PluginHost {
     DummyPluginHost()
   }

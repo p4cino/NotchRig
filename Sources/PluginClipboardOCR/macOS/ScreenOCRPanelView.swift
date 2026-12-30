@@ -14,7 +14,7 @@
         case .requestingPermission:
           progress(
             L10n.string(
-              "Notch Hub needs Screen Recording to read the area you select. It stays on this Mac."
+              "NotchRig needs Screen Recording to read the area you select. It stays on this Mac."
             )
           )
         case .selecting:
@@ -60,7 +60,7 @@
           .font(.caption.weight(.semibold))
         Text(
           L10n.string(
-            "Notch Hub reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for Notch Hub in System Settings, then try again. If you just allowed it, restart Notch Hub."
+            "NotchRig reads the area you select on this Mac only. The image is never saved or sent anywhere. Allow Screen Recording for NotchRig in System Settings, then try again. If you just allowed it, restart NotchRig."
           )
         )
         .font(.caption2)

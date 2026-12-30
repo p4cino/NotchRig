@@ -39,7 +39,7 @@
     public func startObserving(_ onEvent: @escaping @MainActor (PlayerEvent) -> Void) {
       stopObserving()
       self.onEvent = onEvent
-      // AppKit holds back distributed notifications while an app is inactive, and Notch Hub
+      // AppKit holds back distributed notifications while an app is inactive, and NotchRig
       // always is. Only this variant of `addObserver` can opt out.
       DistributedNotificationCenter.default().addObserver(
         self, selector: #selector(playerDidChange), name: notificationName, object: nil,

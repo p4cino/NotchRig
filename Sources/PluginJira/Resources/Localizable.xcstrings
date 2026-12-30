@@ -290,19 +290,19 @@
         }
       }
     },
-    "Off by default. Notch Hub never changes a ticket otherwise." : {
+    "Off by default. NotchRig never changes a ticket otherwise." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Off by default. Notch Hub never changes a ticket otherwise."
+            "value" : "Off by default. NotchRig never changes a ticket otherwise."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Domyślnie wyłączone. W przeciwnym razie Notch Hub nigdy nie modyfikuje zgłoszeń."
+            "value" : "Domyślnie wyłączone. W przeciwnym razie NotchRig nigdy nie modyfikuje zgłoszeń."
           }
         }
       }

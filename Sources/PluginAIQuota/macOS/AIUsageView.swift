@@ -75,7 +75,7 @@
             .font(.callout.weight(.medium))
           Text(
             L10n.string(
-              "Notch Hub reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept."
+              "NotchRig reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept."
             )
           )
           .font(.caption)

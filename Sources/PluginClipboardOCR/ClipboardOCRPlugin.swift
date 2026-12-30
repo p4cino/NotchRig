@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// Local clipboard history manager with privacy filtering and offline Vision OCR.
 public final class ClipboardOCRPlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.clipboard-ocr"),
+    id: PluginID("dev.notchrig.clipboard-ocr"),
     name: L10n.string("Clipboard & OCR"),
     shortName: L10n.string("Clipboard"),
     summary: L10n.string(

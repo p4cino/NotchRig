@@ -10,7 +10,7 @@ import Testing
 @MainActor
 struct TeleprompterPluginTests {
   private let clock = TeleprompterTestClock()
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let panel = TeleprompterFakePanel()
   private let scripts = TeleprompterMemoryStore()
   private let id = TeleprompterPlugin.manifest.id

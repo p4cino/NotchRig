@@ -151,7 +151,7 @@ struct WeatherHTTPSessionTests {
     #expect(request.url == url)
     #expect(
       request.headers == [
-        "User-Agent": "NotchHub", "Accept": "application/json", "Accept-Encoding": "identity",
+        "User-Agent": "NotchRig", "Accept": "application/json", "Accept-Encoding": "identity",
         "Accept-Language": "en",
       ])
     #expect(request.timeout == 15)

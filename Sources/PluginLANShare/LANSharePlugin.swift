@@ -14,7 +14,7 @@ import NotchPluginSDK
 /// on user Stop, or on `stop()`.
 public final class LANSharePlugin: NotchPlugin, FileDropReceiver {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.lan-share"),
+    id: PluginID("dev.notchrig.lan-share"),
     name: L10n.string("LAN Share"),
     shortName: L10n.string("Share"),
     summary: L10n.string(

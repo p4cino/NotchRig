@@ -76,7 +76,7 @@
 
   @MainActor
   private final class VisualizerBarView: NSView {
-    private static let decorativeAnimationKey = "notchhub.compactVisualizer.decorative"
+    private static let decorativeAnimationKey = "notchrig.compactVisualizer.decorative"
     private static let decorativeHeights: [CGFloat] = [
       0.40, 0.85, 0.55, 0.95, 0.45, 0.75, 0.50, 0.80,
     ]

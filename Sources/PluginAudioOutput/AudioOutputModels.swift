@@ -74,12 +74,12 @@ extension AudioOutputTransport {
 }
 
 struct AudioOutputDevice: Identifiable, Hashable, Sendable {
-  /// UIDs starting with this are the private devices Notch Hub creates itself, such as the
+  /// UIDs starting with this are the private devices NotchRig creates itself, such as the
   /// aggregate device behind the audio waveform. They are not something to switch to.
   ///
   /// `PluginAudioWaveform` names its aggregate device with the same prefix. Plugins cannot import
   /// each other, so each side keeps its own copy of this constant: change both together.
-  static let privateUIDPrefix = "dev.notchhub."
+  static let privateUIDPrefix = "dev.notchrig."
 
   /// The CoreAudio device UID. Unlike the numeric device ID it survives reconnecting.
   let id: String

@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct FileConverterModelTests {
   private let store = InMemoryStore()
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let clock = TestClock()
   private let imageEngine = FileConverterFakeImageEngine()
   private let mediaEngine = FileConverterFakeMediaEngine()
@@ -18,7 +18,7 @@ struct FileConverterModelTests {
   private let id = FileConverterPlugin.manifest.id
 
   init() {
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   private func makeWorkspace(in root: URL) -> LocalOutputWorkspace {
@@ -69,7 +69,7 @@ struct FileConverterModelTests {
 
   @Test func manifestIsOfflineZeroPermissionsAndDisabledByDefault() {
     let manifest = FileConverterPlugin.manifest
-    #expect(manifest.id == PluginID("dev.notchhub.file-converter"))
+    #expect(manifest.id == PluginID("dev.notchrig.file-converter"))
     #expect(manifest.shortName == "Convert")
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .files)

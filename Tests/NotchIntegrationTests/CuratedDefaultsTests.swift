@@ -187,11 +187,11 @@ struct CuratedDefaultsTests {
 
     // Older serialized JSON without `showsMemberPicker` must default to `true`.
     let legacyJSON = Data(
-      #"{"id":"dev.notchhub.group.custom","name":"Custom","shortName":"Custom","systemImage":"star"}"#
+      #"{"id":"dev.notchrig.group.custom","name":"Custom","shortName":"Custom","systemImage":"star"}"#
         .utf8
     )
     let decodedLegacy = try decoder.decode(PluginTabGroup.self, from: legacyJSON)
-    #expect(decodedLegacy.id == "dev.notchhub.group.custom")
+    #expect(decodedLegacy.id == "dev.notchrig.group.custom")
     #expect(decodedLegacy.showsMemberPicker == true)
   }
 
@@ -208,8 +208,8 @@ struct CuratedDefaultsTests {
     #expect(everything.count == 48)
   }
 
-  private func makeHubWithAllManifests(enableAll: Bool = false) throws -> NotchHub {
-    let hub = NotchHub(store: InMemoryStore())
+  private func makeHubWithAllManifests(enableAll: Bool = false) throws -> NotchRig {
+    let hub = NotchRig(store: InMemoryStore())
     hub.host.displays = [.macBook]
     hub.host.pointer = CGPoint(x: 700, y: 500)
 

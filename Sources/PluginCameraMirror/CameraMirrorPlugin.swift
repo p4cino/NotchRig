@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// while the preview is on screen; see `CameraMirrorModel`.
 public final class CameraMirrorPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.camera-mirror"),
+    id: PluginID("dev.notchrig.camera-mirror"),
     name: L10n.string("Camera Mirror"),
     shortName: L10n.string("Mirror"),
     summary: L10n.string("Check how you look on camera before you join a call."),

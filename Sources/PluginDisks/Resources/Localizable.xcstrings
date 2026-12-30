@@ -239,19 +239,19 @@
         }
       }
     },
-    "Notch Hub reads only the name, format and free space of a volume, never its contents. Eject never forces: a volume that is in use stays mounted and macOS says why." : {
+    "NotchRig reads only the name, format and free space of a volume, never its contents. Eject never forces: a volume that is in use stays mounted and macOS says why." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub reads only the name, format and free space of a volume, never its contents. Eject never forces: a volume that is in use stays mounted and macOS says why."
+            "value" : "NotchRig reads only the name, format and free space of a volume, never its contents. Eject never forces: a volume that is in use stays mounted and macOS says why."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub odczytuje tylko nazwę, format i wolne miejsce woluminu, nigdy jego zawartość. Wysuwanie nigdy nie jest wymuszane: używany wolumin pozostaje zamontowany, a macOS podaje przyczynę."
+            "value" : "NotchRig odczytuje tylko nazwę, format i wolne miejsce woluminu, nigdy jego zawartość. Wysuwanie nigdy nie jest wymuszane: używany wolumin pozostaje zamontowany, a macOS podaje przyczynę."
           }
         }
       }

@@ -205,7 +205,7 @@ struct YouTubeMusicPluginTests {
   @Test func startNeverPromptsAndLeavesNoPollingWhenIdleOrPaused() async throws {
     let clock = TestClock()
     let store = InMemoryStore()
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]
@@ -245,7 +245,7 @@ struct YouTubeMusicPluginTests {
 
   @Test func connectPromptsOnlyOnUserActionAndPlayingResyncsAdaptively() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.chrome]
@@ -277,7 +277,7 @@ struct YouTubeMusicPluginTests {
 
   @Test func permissionGrantAfterDisableIsDiscarded() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]
@@ -308,7 +308,7 @@ struct YouTubeMusicPluginTests {
 
   @Test func commandsPredictOptimisticallyAndResyncAfterSettling() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]
@@ -343,7 +343,7 @@ struct YouTubeMusicPluginTests {
 
   @Test func unreadableBrowserRetriesWithBackoffThenDropsStalePlayingState() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]
@@ -392,7 +392,7 @@ struct YouTubeMusicPluginTests {
 
   @Test func deactivationPerformsSinglePassiveReadWhenGranted() async throws {
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]
@@ -424,7 +424,7 @@ struct YouTubeMusicPluginTests {
     let folder = try TemporaryFolder()
     let adapter = try makeValidAdapter(in: folder)
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = []
@@ -494,7 +494,7 @@ struct YouTubeMusicPluginTests {
     let folder = try TemporaryFolder()
     let adapter = try makeValidAdapter(in: folder)
     let clock = TestClock()
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     let media = MediaCoordinator(clock: clock.mediaClock) { _ in Data() }
     let bridge = FakeYouTubeMusicBridge()
     bridge.running = [.safari]

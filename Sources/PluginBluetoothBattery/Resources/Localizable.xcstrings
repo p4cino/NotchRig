@@ -120,36 +120,36 @@
         }
       }
     },
-    "Bluetooth access is turned off for Notch Hub." : {
+    "Bluetooth access is turned off for NotchRig." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth access is turned off for Notch Hub."
+            "value" : "Bluetooth access is turned off for NotchRig."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dostęp do Bluetooth jest wyłączony dla Notch Hub."
+            "value" : "Dostęp do Bluetooth jest wyłączony dla NotchRig."
           }
         }
       }
     },
-    "Bluetooth is not available in this build of Notch Hub." : {
+    "Bluetooth is not available in this build of NotchRig." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth is not available in this build of Notch Hub."
+            "value" : "Bluetooth is not available in this build of NotchRig."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth nie jest dostępny w tej kompilacji Notch Hub."
+            "value" : "Bluetooth nie jest dostępny w tej kompilacji NotchRig."
           }
         }
       }

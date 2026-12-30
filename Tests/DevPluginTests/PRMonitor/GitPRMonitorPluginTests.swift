@@ -40,10 +40,10 @@ private func prPluginFactory(
 /// A hub with the monitor plugin registered on a fake clock. An enabled plugin polls at once.
 @MainActor
 private final class PRPluginFixture {
-  static let configurationKey = "plugin.dev.notchhub.gitprmonitor.configuration"
+  static let configurationKey = "plugin.dev.notchrig.gitprmonitor.configuration"
 
   let store: InMemoryStore
-  let hub: NotchHub
+  let hub: NotchRig
   let keychain: InMemoryKeychain
   let clock: TestClock
   let pluginID = GitPRMonitorPlugin.manifest.id
@@ -61,7 +61,7 @@ private final class PRPluginFixture {
     }
     let testClock = TestClock()
     let keychain = InMemoryKeychain(secrets)
-    let hub = NotchHub(store: store)
+    let hub = NotchRig(store: store)
     let pollClock = PollClock(now: { testClock.now }, sleep: { try await testClock.sleep($0) })
     try hub.plugins.register(GitPRMonitorPlugin.self) {
       GitPRMonitorPlugin(
@@ -109,7 +109,7 @@ struct GitPRMonitorPluginTests {
     #expect(!manifest.isEnabledByDefault)
     #expect(manifest.tabGroup == .devHub)
     #expect(manifest.permissions == [.keychain])
-    #expect(manifest.id.rawValue == "dev.notchhub.gitprmonitor")
+    #expect(manifest.id.rawValue == "dev.notchrig.gitprmonitor")
     #expect(manifest.category == .developer)
     #expect(manifest.shortName.count <= 8)
     #expect(!manifest.shortName.contains(" "))

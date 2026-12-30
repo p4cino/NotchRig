@@ -133,7 +133,7 @@
     /// A plain actor would occupy a thread of the shared cooperative pool for that whole time and
     /// could starve unrelated tasks, so the driver runs on a queue of its own.
     private nonisolated let executorQueue = DispatchQueue(
-      label: "dev.notchhub.camera-mirror.capture-driver", qos: .userInitiated)
+      label: "dev.notchrig.camera-mirror.capture-driver", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor {
       DispatchQueueExecutor(queue: executorQueue).asUnownedSerialExecutor()
     }

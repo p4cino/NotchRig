@@ -202,9 +202,9 @@ jobs:
           set -euo pipefail
           umask 077
 
-          CERT_PATH="$RUNNER_TEMP/notchhub-developer-id.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/notchhub-signing.keychain-db"
-          ORIG_KEYCHAINS_FILE="$RUNNER_TEMP/notchhub-orig-keychains.txt"
+          CERT_PATH="$RUNNER_TEMP/notchrig-developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/notchrig-signing.keychain-db"
+          ORIG_KEYCHAINS_FILE="$RUNNER_TEMP/notchrig-orig-keychains.txt"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
 
           # Persist non-secret paths so the always() cleanup step removes them even on failure.
@@ -258,7 +258,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build NotchHub.app
+      - name: Build NotchRig.app
         env:
           SHORT_VERSION: ${{ steps.meta.outputs.short_version }}
           BUNDLE_VERSION: ${{ steps.meta.outputs.bundle_version }}
@@ -287,7 +287,7 @@ jobs:
         run: |
           set -euo pipefail
           Scripts/build-dmg.sh \
-            --app dist/NotchHub.app \
+            --app dist/NotchRig.app \
             --version "$SHORT_VERSION" \
             --output-dir dist
 
@@ -305,7 +305,7 @@ jobs:
           umask 077
 
           DMG_PATH="dist/${DMG_FILENAME}"
-          NOTARY_KEY_PATH="$RUNNER_TEMP/notchhub-notary-key.p8"
+          NOTARY_KEY_PATH="$RUNNER_TEMP/notchrig-notary-key.p8"
           echo "NOTARY_KEY_PATH=$NOTARY_KEY_PATH" >> "$GITHUB_ENV"
           trap 'rm -f "$NOTARY_KEY_PATH"' EXIT
 
@@ -320,7 +320,7 @@ jobs:
 
           Scripts/notarize-dmg.sh \
             --dmg "$DMG_PATH" \
-            --app dist/NotchHub.app \
+            --app dist/NotchRig.app \
             --identity "$APPLE_SIGNING_IDENTITY" \
             --key-file "$NOTARY_KEY_PATH" \
             --key-id "$APPLE_NOTARY_KEY_ID" \
@@ -421,19 +421,19 @@ jobs:
             --version "$SHORT_VERSION" \
             --dmg "$DMG_PATH" \
             --repo "$REPO" \
-            --output dist/notch-hub.rb
-          ruby -c dist/notch-hub.rb
+            --output dist/notchrig.rb
+          ruby -c dist/notchrig.rb
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: notch-hub-${{ steps.meta.outputs.raw_tag }}
+          name: notchrig-${{ steps.meta.outputs.raw_tag }}
           if-no-files-found: error
           path: |
             dist/*.dmg
             dist/*.sha256
             dist/appcast.xml
-            dist/notch-hub.rb
+            dist/notchrig.rb
 
       - name: Publish GitHub Release and update appcast feed
         if: steps.config.outputs.should_publish == 'true'
@@ -449,8 +449,8 @@ jobs:
           DMG_PATH="dist/${DMG_FILENAME}"
           SHA_PATH="${DMG_PATH}.sha256"
           ASSETS=("$DMG_PATH" "$SHA_PATH")
-          if [[ "$CHANNEL" == "stable" && -f dist/notch-hub.rb ]]; then
-            ASSETS+=(dist/notch-hub.rb)
+          if [[ "$CHANNEL" == "stable" && -f dist/notchrig.rb ]]; then
+            ASSETS+=(dist/notchrig.rb)
           fi
 
           if [[ "$CHANNEL" == "beta" ]]; then
@@ -464,7 +464,7 @@ jobs:
           else
             gh release create "$RAW_TAG" "${ASSETS[@]}" \
               --repo "$REPO" \
-              --title "Notch Hub ${RAW_TAG}" \
+              --title "NotchRig ${RAW_TAG}" \
               --generate-notes \
               "$RELEASE_FLAG"
           fi
@@ -476,7 +476,7 @@ jobs:
               --repo "$REPO" \
               --target "${DEFAULT_BRANCH:-main}" \
               --title "Sparkle Appcast" \
-              --notes "Rolling Sparkle update feed for Notch Hub (Stable and Beta channels)." \
+              --notes "Rolling Sparkle update feed for NotchRig (Stable and Beta channels)." \
               --latest=false
           fi
 

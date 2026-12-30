@@ -3,7 +3,7 @@ import Testing
 
 @testable import NotchCore
 
-/// Checks the String Catalogs across `NotchCore`, `NotchHubApp`, `PluginMediaCore`, and every
+/// Checks the String Catalogs across `NotchCore`, `NotchRigApp`, `PluginMediaCore`, and every
 /// plugin module. They are plain JSON, so this runs wherever the tests do, whether or not
 /// `xcstringstool` compiled them into the build.
 @Suite("Localization catalogs")
@@ -19,7 +19,7 @@ struct LocalizationCatalogTests {
 
   private static let requiredNonEmptyModules: Set<String> = [
     "NotchCore",
-    "NotchHubApp",
+    "NotchRigApp",
     "PluginBattery",
     "PluginBluetoothBattery",
     "PluginCleaningLock",
@@ -123,7 +123,7 @@ struct LocalizationCatalogTests {
     let directories = entries.filter {
       (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
-    var expected: Set<String> = ["NotchCore", "NotchHubApp", "PluginMediaCore"]
+    var expected: Set<String> = ["NotchCore", "NotchRigApp", "PluginMediaCore"]
     for directory in directories {
       let name = directory.lastPathComponent
       if name.hasPrefix("Plugin") && !Self.excludedPluginModules.contains(name) {
@@ -199,5 +199,54 @@ struct LocalizationCatalogTests {
         == "Simultaneous Live Activities: 3")
     #expect(NotchStrings.format("%2$lld then %1$lld", 1, 2) == "2 then 1")
     #expect(UpdateChannel.beta.displayName == "Beta")
+  }
+
+  @Test func resourceBundleLookupsMatchPackageManifest() throws {
+    let manifestURL = Self.repositoryRoot.appending(path: "Package.swift")
+    let manifest = try String(contentsOf: manifestURL, encoding: .utf8)
+    let packageMatch = try #require(
+      manifest.firstMatch(of: /let package = Package\(\s*name:\s*"([^"]+)"/)
+    )
+    let packageName = String(packageMatch.1)
+
+    var checks: [(module: String, path: String, expected: String)] = [
+      (
+        module: "NotchCore",
+        path: "Sources/NotchCore/Localization/NotchStrings.swift",
+        expected: "\(packageName)_NotchCore.bundle"
+      ),
+      (
+        module: "NotchRigApp",
+        path: "Sources/NotchRigApp/AppStrings.swift",
+        expected: "\(packageName)_NotchRigApp.bundle"
+      ),
+    ]
+
+    let sourceDirs = try FileManager.default.contentsOfDirectory(
+      at: Self.sourcesRoot, includingPropertiesForKeys: nil
+    )
+    for dir in sourceDirs {
+      let module = dir.lastPathComponent
+      let l10nURL = dir.appending(path: "L10n.swift")
+      guard FileManager.default.fileExists(atPath: l10nURL.path) else { continue }
+      checks.append(
+        (
+          module: module,
+          path: "Sources/\(module)/L10n.swift",
+          expected: "\(packageName)_\(module)"
+        ))
+    }
+
+    #expect(checks.count == Self.catalogPaths.count)
+    for check in checks {
+      let contents = try String(
+        contentsOf: Self.repositoryRoot.appending(path: check.path),
+        encoding: .utf8
+      )
+      #expect(
+        contents.contains("\"\(check.expected)\""),
+        "\(check.path): expected resource bundle lookup for \(check.expected)"
+      )
+    }
   }
 }

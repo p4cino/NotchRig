@@ -14,7 +14,7 @@ import NotchPluginSDK
 /// 30 minutes. Location is optional and is requested only after the user presses *Use my location*.
 public final class WeatherPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.weather"),
+    id: PluginID("dev.notchrig.weather"),
     name: L10n.string("Weather"),
     shortName: L10n.string("Weather"),
     summary: L10n.string(

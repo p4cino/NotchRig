@@ -2,7 +2,7 @@ import MacInputPanelCore
 import Testing
 
 struct CarbonHotkeySignatureTests {
-  @Test func notchHubSignaturesMatchExpectedFourCharCodesAndAreDistinct() {
+  @Test func notchRigSignaturesMatchExpectedFourCharCodesAndAreDistinct() {
     let expected: [(String, UInt32)] = [
       ("NHCP", 0x4E48_4350),
       ("NHLN", 0x4E48_4C4E),

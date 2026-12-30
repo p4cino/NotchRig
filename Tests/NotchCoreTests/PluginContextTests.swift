@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct PluginContextTests {
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
   private let probe = Probe()
   private let context: PluginContext
 
@@ -94,7 +94,7 @@ struct PluginContextTests {
       .screenRecording,
     ]
     let manifest = PluginManifest(
-      id: PluginID("dev.notchhub.tests.new-permissions"),
+      id: PluginID("dev.notchrig.tests.new-permissions"),
       name: "New Permissions",
       summary: "Verifies newly added permission cases.",
       category: .system,

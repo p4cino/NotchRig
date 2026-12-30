@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-DEFAULT_FEED_URL="https://github.com/p4cino/cmw-ai-apple/releases/download/appcast/appcast.xml"
+DEFAULT_FEED_URL="https://github.com/p4cino/NotchRig/releases/download/appcast/appcast.xml"
 
 VERSION="0.1.0"
 BUILD_NUMBER=""
@@ -19,7 +19,7 @@ usage() {
 Usage: build-app.sh [options]
   --version <semver>        Release version or tag (default: 0.1.0)
   --build-number <ver>      Optional CFBundleVersion override
-  --output-dir <dir>        Output directory for NotchHub.app (default: dist)
+  --output-dir <dir>        Output directory for NotchRig.app (default: dist)
   --feed-url <https-url>    Sparkle appcast HTTPS URL
   --public-ed-key <base64>  Sparkle Ed25519 public key (default: $SPARKLE_EDDSA_PUBLIC_KEY)
   --sign-identity <id>      Code signing identity (default: "-")
@@ -107,7 +107,7 @@ if [[ -z "$OUTPUT_DIR_ABS" || "$OUTPUT_DIR_ABS" == "/" ]]; then
   exit 1
 fi
 
-ENTITLEMENTS="$REPO_ROOT/Packaging/NotchHub.entitlements"
+ENTITLEMENTS="$REPO_ROOT/Packaging/NotchRig.entitlements"
 TEMPLATE_PLIST="$REPO_ROOT/Packaging/Info.plist.template"
 if [[ ! -f "$ENTITLEMENTS" ]]; then
   echo "error: missing entitlements file: $ENTITLEMENTS" >&2
@@ -121,12 +121,12 @@ fi
 cd "$REPO_ROOT"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
-  echo "Building NotchHubApp (arm64 release)..."
+  echo "Building NotchRigApp (arm64 release)..."
   swift build -c release --arch arm64 -Xswiftc -warnings-as-errors
 fi
 
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
-BINARY_PATH="$BIN_DIR/NotchHubApp"
+BINARY_PATH="$BIN_DIR/NotchRigApp"
 if [[ ! -x "$BINARY_PATH" ]]; then
   echo "error: built binary not found or not executable at $BINARY_PATH" >&2
   exit 1
@@ -170,14 +170,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-STAGE_APP="$STAGE_DIR/NotchHub.app"
+STAGE_APP="$STAGE_DIR/NotchRig.app"
 mkdir -p \
   "$STAGE_APP/Contents/MacOS" \
   "$STAGE_APP/Contents/Resources" \
   "$STAGE_APP/Contents/Frameworks"
 
-cp "$BINARY_PATH" "$STAGE_APP/Contents/MacOS/NotchHub"
-chmod 755 "$STAGE_APP/Contents/MacOS/NotchHub"
+cp "$BINARY_PATH" "$STAGE_APP/Contents/MacOS/NotchRig"
+chmod 755 "$STAGE_APP/Contents/MacOS/NotchRig"
 
 printf 'APPL????' > "$STAGE_APP/Contents/PkgInfo"
 
@@ -214,8 +214,8 @@ swift "$SCRIPT_DIR/generate-icon.swift" "$STAGE_APP/Contents/Resources/AppIcon.i
 # Copy Sparkle.framework preserving symlinks
 ditto "$SPARKLE_SRC" "$STAGE_APP/Contents/Frameworks/Sparkle.framework"
 
-# Clean LC_RPATH entries on Contents/MacOS/NotchHub
-APP_BIN="$STAGE_APP/Contents/MacOS/NotchHub"
+# Clean LC_RPATH entries on Contents/MacOS/NotchRig
+APP_BIN="$STAGE_APP/Contents/MacOS/NotchRig"
 EXISTING_RPATHS="$(
   otool -l "$APP_BIN" | awk '
     $1 == "cmd" && $2 == "LC_RPATH" { in_rpath = 1; next }
@@ -299,7 +299,7 @@ if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/version.json" ]]; 
   echo "error: Metadata.appintents/version.json missing inside app bundle" >&2
   exit 1
 fi
-for resource_bundle in NotchHub_NotchCore NotchHub_NotchHubApp; do
+for resource_bundle in NotchRig_NotchCore NotchRig_NotchRigApp; do
   for language in en pl; do
     strings_file="$STAGE_APP/Contents/Resources/$resource_bundle.bundle/Contents/Resources/$language.lproj/Localizable.strings"
     if [[ ! -f "$strings_file" ]]; then
@@ -309,7 +309,7 @@ for resource_bundle in NotchHub_NotchCore NotchHub_NotchHubApp; do
   done
 done
 # Verify every module whose source Localizable.xcstrings contains at least one entry ships
-# compiled en/pl Localizable.strings inside Contents/Resources/NotchHub_<Module>.bundle.
+# compiled en/pl Localizable.strings inside Contents/Resources/NotchRig_<Module>.bundle.
 # (xcstringstool omits .lproj folders for empty stub catalogs.)
 NON_EMPTY_MODULES="$(
   python3 - "$REPO_ROOT/Sources" <<'PYEOF'
@@ -323,7 +323,7 @@ PYEOF
 )"
 while IFS= read -r module; do
   [[ -z "$module" ]] && continue
-  resource_bundle="NotchHub_${module}"
+  resource_bundle="NotchRig_${module}"
   for language in en pl; do
     strings_file="$STAGE_APP/Contents/Resources/$resource_bundle.bundle/Contents/Resources/$language.lproj/Localizable.strings"
     if [[ ! -f "$strings_file" ]]; then
@@ -340,8 +340,8 @@ if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendar
   exit 1
 fi
 
-DEST_APP="$OUTPUT_DIR_ABS/NotchHub.app"
-TMP_DEST="$OUTPUT_DIR_ABS/.NotchHub.app.staging.$$"
+DEST_APP="$OUTPUT_DIR_ABS/NotchRig.app"
+TMP_DEST="$OUTPUT_DIR_ABS/.NotchRig.app.staging.$$"
 ditto "$STAGE_APP" "$TMP_DEST"
 rm -rf "$DEST_APP"
 mv "$TMP_DEST" "$DEST_APP"

@@ -16,14 +16,14 @@ final class WeatherHarness {
   let clock = TestClock()
   let opened = WeatherOpenedURLs()
   let fahrenheit = FahrenheitSwitch()
-  private(set) var hub: NotchHub
+  private(set) var hub: NotchRig
   private(set) var factoryCalls = 0
   static let id = WeatherPlugin.manifest.id
 
   init(http: FakeWeatherHTTP = FakeWeatherHTTP(), store: InMemoryStore = InMemoryStore()) {
     self.http = http
     self.store = store
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
   }
 
   func makePlugin() -> WeatherPlugin {
@@ -51,7 +51,7 @@ final class WeatherHarness {
   @discardableResult
   func restart() async throws -> WeatherModel {
     hub.plugins.shutDown()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     return try await start()
   }
 

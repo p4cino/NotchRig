@@ -33,11 +33,11 @@ jobs:
       - name: Test
         run: swift test -Xswiftc -warnings-as-errors
       - name: Build app bundle
-        run: ./Scripts/build-app.sh --output-dir /tmp/notchhub-ci-dist
+        run: ./Scripts/build-app.sh --output-dir /tmp/notchrig-ci-dist
       - name: Verify app signature and entitlements
         run: |
           set -euo pipefail
-          APP="/tmp/notchhub-ci-dist/NotchHub.app"
+          APP="/tmp/notchrig-ci-dist/NotchRig.app"
           codesign --verify --deep --strict "$APP"
           ENTITLEMENTS_DUMP="$(codesign -d --entitlements - "$APP" 2>&1)"
           if [[ "$ENTITLEMENTS_DUMP" != *"com.apple.security.personal-information.calendars"* ]]; then
@@ -48,4 +48,4 @@ jobs:
           echo "Verified signature and entitlements for $APP"
       - name: Clean up build output
         if: always()
-        run: rm -rf /tmp/notchhub-ci-dist
+        run: rm -rf /tmp/notchrig-ci-dist

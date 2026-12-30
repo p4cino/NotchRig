@@ -22,7 +22,7 @@
   ///   that is a link is refused. The `-shm` file of the other app is never opened.
   struct SQLiteAntigravityStore: AntigravityConversationStore {
     static let busyTimeoutMilliseconds: Int32 = 250
-    static let snapshotPrefix = "NotchHubUsage-"
+    static let snapshotPrefix = "NotchRigUsage-"
     static let staleSnapshotAge: TimeInterval = 3_600
     /// How many virtual machine steps pass between two looks at the deadline.
     static let progressInterval: Int32 = 100

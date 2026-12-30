@@ -77,7 +77,7 @@ def render_info_plist(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Render Info.plist from template for Notch Hub."
+        description="Render Info.plist from template for NotchRig."
     )
     parser.add_argument(
         "--template",

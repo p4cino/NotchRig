@@ -35,19 +35,19 @@
         }
       }
     },
-    "%1$@ is limiting requests. Notch Hub will ask again at %2$@." : {
+    "%1$@ is limiting requests. NotchRig will ask again at %2$@." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ is limiting requests. Notch Hub will ask again at %2$@."
+            "value" : "%1$@ is limiting requests. NotchRig will ask again at %2$@."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ogranicza liczbę żądań. Notch Hub spróbuje ponownie o %2$@."
+            "value" : "%1$@ ogranicza liczbę żądań. NotchRig spróbuje ponownie o %2$@."
           }
         }
       }
@@ -1242,70 +1242,70 @@
         }
       }
     },
-    "Notch Hub cannot read the data folder of an AI tool." : {
+    "NotchRig cannot read the data folder of an AI tool." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub cannot read the data folder of an AI tool."
+            "value" : "NotchRig cannot read the data folder of an AI tool."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie może odczytać folderu danych narzędzia AI."
+            "value" : "NotchRig nie może odczytać folderu danych narzędzia AI."
           }
         }
       }
     },
-    "Notch Hub could not read the key from the Keychain. Press Refresh to retry." : {
+    "NotchRig could not read the key from the Keychain. Press Refresh to retry." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub could not read the key from the Keychain. Press Refresh to retry."
+            "value" : "NotchRig could not read the key from the Keychain. Press Refresh to retry."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie mógł odczytać klucza z Pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
+            "value" : "NotchRig nie mógł odczytać klucza z Pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
           }
         }
       }
     },
-    "Notch Hub reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept." : {
+    "NotchRig reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept."
+            "value" : "NotchRig reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub czyta logi, które narzędzia AI zapisują na tym Macu, dopiero po włączeniu tej opcji. Zapisywane są tylko liczby tokenów, nazwy modeli i czasy."
+            "value" : "NotchRig czyta logi, które narzędzia AI zapisują na tym Macu, dopiero po włączeniu tej opcji. Zapisywane są tylko liczby tokenów, nazwy modeli i czasy."
           }
         }
       }
     },
-    "Notch Hub refused to send a request to an unexpected address." : {
+    "NotchRig refused to send a request to an unexpected address." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub refused to send a request to an unexpected address."
+            "value" : "NotchRig refused to send a request to an unexpected address."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub odmówił wysłania żądania pod nieoczekiwany adres."
+            "value" : "NotchRig odmówił wysłania żądania pod nieoczekiwany adres."
           }
         }
       }
@@ -2075,19 +2075,19 @@
         }
       }
     },
-    "The service is limiting requests. Notch Hub will retry automatically." : {
+    "The service is limiting requests. NotchRig will retry automatically." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The service is limiting requests. Notch Hub will retry automatically."
+            "value" : "The service is limiting requests. NotchRig will retry automatically."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usługa ogranicza liczbę żądań. Notch Hub spróbuje ponownie automatycznie."
+            "value" : "Usługa ogranicza liczbę żądań. NotchRig spróbuje ponownie automatycznie."
           }
         }
       }
@@ -2126,19 +2126,19 @@
         }
       }
     },
-    "The service sent more data than Notch Hub accepts." : {
+    "The service sent more data than NotchRig accepts." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The service sent more data than Notch Hub accepts."
+            "value" : "The service sent more data than NotchRig accepts."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usługa wysłała więcej danych, niż akceptuje Notch Hub."
+            "value" : "Usługa wysłała więcej danych, niż akceptuje NotchRig."
           }
         }
       }
@@ -2483,19 +2483,19 @@
         }
       }
     },
-    "macOS does not let Notch Hub read that folder. Choose it again in Settings." : {
+    "macOS does not let NotchRig read that folder. Choose it again in Settings." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS does not let Notch Hub read that folder. Choose it again in Settings."
+            "value" : "macOS does not let NotchRig read that folder. Choose it again in Settings."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS nie pozwala Notch Hub odczytać tego katalogu. Wybierz go ponownie w Ustawieniach."
+            "value" : "macOS nie pozwala NotchRig odczytać tego katalogu. Wybierz go ponownie w Ustawieniach."
           }
         }
       }

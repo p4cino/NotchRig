@@ -73,7 +73,7 @@ struct ClaudeEventDecoder: AgentEventDecoder {
   }
 }
 
-/// The lines Notch Hub writes to Claude Code's standard input.
+/// The lines NotchRig writes to Claude Code's standard input.
 enum ClaudeControlProtocol {
   static func userMessage(_ text: String) -> JSONValue {
     ["type": "user", "message": ["role": "user", "content": .string(text)]]
@@ -106,7 +106,7 @@ enum ClaudeControlProtocol {
     return [
       "type": "control_response",
       "response": [
-        "subtype": "error", "request_id": id, "error": "Notch Hub does not support this request.",
+        "subtype": "error", "request_id": id, "error": "NotchRig does not support this request.",
       ],
     ]
   }

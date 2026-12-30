@@ -11,7 +11,7 @@ import NotchPluginSDK
 /// Declares zero macOS permissions and triggers zero prompts or filesystem scans at `start()`.
 public final class LauncherPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.launcher"),
+    id: PluginID("dev.notchrig.launcher"),
     name: L10n.string("Launcher"),
     shortName: L10n.string("Launcher"),
     summary: L10n.string("Search apps, files, System Settings, and text snippets locally."),

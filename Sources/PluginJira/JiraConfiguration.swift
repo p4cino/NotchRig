@@ -75,7 +75,7 @@ struct JiraAccount: Hashable, Sendable {
 
   /// Each site and user pair has its own item, so switching accounts never mixes up tokens.
   var keychainItem: KeychainItem {
-    KeychainItem(service: "dev.notchhub.jira", account: "\(email)@\(host)")
+    KeychainItem(service: "dev.notchrig.jira", account: "\(email)@\(host)")
   }
 
   func url(path: String, query: [URLQueryItem] = []) -> URL? {

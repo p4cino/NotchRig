@@ -50,7 +50,7 @@
   }
 
   struct CommandPaletteView: View {
-    let hub: NotchHub
+    let hub: NotchRig
     let geometry: NotchGeometry
     let searchNamespace: Namespace.ID
 

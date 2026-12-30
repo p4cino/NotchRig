@@ -12,7 +12,7 @@ protocol SpotifyHTTPClient: Sendable {
   func send(_ request: URLRequest, maxBytes: Int) async throws -> (Data, HTTPURLResponse)
 }
 
-/// The only places Notch Hub talks to.
+/// The only places NotchRig talks to.
 enum SpotifyEndpoint {
   static let accountsHost = "accounts.spotify.com"
   static let apiHost = "api.spotify.com"
@@ -91,7 +91,7 @@ struct SpotifyTransport: Sendable {
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     // No compression: the byte cap then counts what was actually sent.
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
     return request
   }
 

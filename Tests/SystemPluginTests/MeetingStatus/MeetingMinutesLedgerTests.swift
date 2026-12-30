@@ -142,13 +142,13 @@ struct MeetingSignalInterpretationTests {
   }
 
   @Test func ourOwnCaptureIsNotACall() {
-    let raw = MeetingRawSignals(inputDeviceRunning: true, inputClients: [client(me, "Notch Hub")])
+    let raw = MeetingRawSignals(inputDeviceRunning: true, inputClients: [client(me, "NotchRig")])
     #expect(MeetingSignalSnapshot.interpret(raw, ownProcessID: me) == .idle)
   }
 
   @Test func ourOwnCaptureAlongsideAnotherAppNamesOnlyTheOther() {
     let raw = MeetingRawSignals(
-      inputDeviceRunning: true, inputClients: [client(me, "Notch Hub"), client(7, "Teams")])
+      inputDeviceRunning: true, inputClients: [client(me, "NotchRig"), client(7, "Teams")])
     let snapshot = MeetingSignalSnapshot.interpret(raw, ownProcessID: me)
     #expect(snapshot.isMicrophoneInUse)
     #expect(snapshot.appName == "Teams")

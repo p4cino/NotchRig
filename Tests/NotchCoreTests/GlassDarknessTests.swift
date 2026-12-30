@@ -170,10 +170,10 @@ struct GlassDarknessSettingsTests {
 
 @MainActor
 struct GlassDarknessPresentationTests {
-  private let hub: NotchHub
+  private let hub: NotchRig
 
   init() {
-    hub = NotchHub(store: InMemoryStore())
+    hub = NotchRig(store: InMemoryStore())
     hub.host.displays = [.macBook, .external]
     hub.host.pointer = CGPoint(x: 700, y: 500)
   }

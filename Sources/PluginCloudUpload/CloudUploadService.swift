@@ -57,7 +57,7 @@ public struct CloudUploadService: Sendable {
     payload: CloudUploadFilePayload,
     token: String
   ) async throws -> URL {
-    let boundary = "NotchHub-\(UUID().uuidString)"
+    let boundary = "NotchRig-\(UUID().uuidString)"
     let metadataJSON = try JSONSerialization.data(withJSONObject: ["name": payload.fileName])
 
     var body = Data()
@@ -77,7 +77,7 @@ public struct CloudUploadService: Sendable {
       forHTTPHeaderField: "Content-Type"
     )
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let (data, response) = try await CloudUploadHTTPSecurity.validatedSend(
       using: client,
@@ -129,7 +129,7 @@ public struct CloudUploadService: Sendable {
     uploadRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     uploadRequest.setValue(apiArgASCII, forHTTPHeaderField: "Dropbox-API-Arg")
     uploadRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    uploadRequest.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    uploadRequest.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let (uploadData, uploadResponse) = try await CloudUploadHTTPSecurity.validatedSend(
       using: client,
@@ -159,7 +159,7 @@ public struct CloudUploadService: Sendable {
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let (data, response) = try await CloudUploadHTTPSecurity.validatedSend(
       using: client,
@@ -200,7 +200,7 @@ public struct CloudUploadService: Sendable {
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    request.setValue("NotchHub", forHTTPHeaderField: "User-Agent")
+    request.setValue("NotchRig", forHTTPHeaderField: "User-Agent")
 
     let (data, response) = try await CloudUploadHTTPSecurity.validatedSend(
       using: client,

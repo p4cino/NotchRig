@@ -45,7 +45,7 @@ struct VoiceCommandRoutesTests {
   private let bookmarkStore = MemoryBookmarkStore()
   private let browsers = FakeBrowserAutomation()
   private let opener = RecordingOpener()
-  private let hub = NotchHub(store: InMemoryStore())
+  private let hub = NotchRig(store: InMemoryStore())
 
   init() throws {
     try registerAll()

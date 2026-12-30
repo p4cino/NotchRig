@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// One-click global microphone mute, with a badge in the compact notch while muted.
 public final class MicMutePlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.mic-mute"),
+    id: PluginID("dev.notchrig.mic-mute"),
     name: L10n.string("Microphone Mute"),
     shortName: L10n.string("Mic"),
     summary: L10n.string("One-click global microphone mute with a status badge in the notch."),

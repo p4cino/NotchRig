@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Exposes a same-UID local Unix socket API and `notchctl` CLI to publish Live Activities.
 public final class LocalAPIPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.local-api"),
+    id: PluginID("dev.notchrig.local-api"),
     name: L10n.string("Local API"),
     shortName: L10n.string("API"),
     summary: L10n.string("Publish Live Activities from scripts via a local Unix socket."),

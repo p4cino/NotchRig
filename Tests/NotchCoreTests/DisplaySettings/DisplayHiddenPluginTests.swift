@@ -9,13 +9,13 @@ import Testing
 @MainActor
 struct DisplayHiddenPluginTests {
   private let store: InMemoryStore
-  private let hub: NotchHub
+  private let hub: NotchRig
   private let hiddenID = ProbePlugin.manifest.id
   private let shownID = OptInPlugin.manifest.id
 
   init() {
     store = InMemoryStore()
-    hub = NotchHub(store: store)
+    hub = NotchRig(store: store)
     hub.host.displays = [DisplayHubDisplays.laptop, DisplayHubDisplays.studio]
     hub.host.pointer = DisplayHubDisplays.laptopPointer
     hub.settings.values.visibleActivityLimit = 1

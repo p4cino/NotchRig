@@ -337,7 +337,7 @@ struct MovementModelTests {
 
   @Test("The manifest keeps its id and declares no permission")
   func manifest() {
-    #expect(EyeBreakPlugin.manifest.id == PluginID("dev.notchhub.eye-break"))
+    #expect(EyeBreakPlugin.manifest.id == PluginID("dev.notchrig.eye-break"))
     #expect(EyeBreakPlugin.manifest.permissions.isEmpty)
   }
 }

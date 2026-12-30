@@ -58,7 +58,7 @@
 
     @Test func echildFromTheWaitIsReportedAsAWaitFailure() async throws {
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-echild-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-echild-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
       let script = tempDir.appending(path: "quick.sh")
@@ -84,7 +84,7 @@
 
     @Test func aFailedWaitKillsTheGroupAndReportsTheErrnoInsteadOfHanging() async throws {
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-waitfail-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-waitfail-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -132,7 +132,7 @@
 
     @Test func aWaitFailureMessageIsNeverReplacedByWhatTheDyingShellPrints() async throws {
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-waitmsg-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-waitmsg-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
       let readyFile = try ChildProcessEvents.PIDFile(in: tempDir, named: "ready")
@@ -184,7 +184,7 @@
       try #require(FileManager.default.fileExists(atPath: "/dev/fd/\(sentinel)"))
 
       let tempDir = FileManager.default.temporaryDirectory
-        .appending(path: "notchhub-shortcuts-fdleak-\(UUID().uuidString)")
+        .appending(path: "notchrig-shortcuts-fdleak-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: tempDir) }
       let script = tempDir.appending(path: "probe.sh")

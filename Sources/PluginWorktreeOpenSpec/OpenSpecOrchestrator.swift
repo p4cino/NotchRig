@@ -125,7 +125,7 @@ struct OpenSpecOrchestrator: Sendable {
   }
 
   private func openSpec(_ arguments: [String], in worktree: Worktree) async throws -> String {
-    // Notch Hub promises that nothing is reported to anyone.
+    // NotchRig promises that nothing is reported to anyone.
     let command = try tools.command(
       "openspec", arguments, in: worktree.directory,
       adding: ["OPENSPEC_TELEMETRY": "0", "NO_COLOR": "1"])

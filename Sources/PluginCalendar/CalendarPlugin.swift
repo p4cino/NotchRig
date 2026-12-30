@@ -7,7 +7,7 @@ import NotchPluginSDK
 /// Next meeting with one-click join, and the schedule of the coming week.
 public final class CalendarPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.calendar"),
+    id: PluginID("dev.notchrig.calendar"),
     name: L10n.string("Calendar"),
     summary: L10n.string("Countdown to the next meeting, one-click join and your week."),
     category: .productivity,

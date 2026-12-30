@@ -31,7 +31,7 @@
         return try check(status)
       }
       var newItem = attributes(of: item).merging(value) { _, new in new }
-      newItem[kSecAttrLabel] = "Notch Hub (\(item.service))"
+      newItem[kSecAttrLabel] = "NotchRig (\(item.service))"
       try check(SecItemAdd(newItem as CFDictionary, nil))
     }
 

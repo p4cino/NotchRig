@@ -12,7 +12,7 @@ import PluginMediaCore
 /// pressed Connect on this build.
 public final class EqualizerPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.equalizer"),
+    id: PluginID("dev.notchrig.equalizer"),
     name: L10n.string("Equalizer"),
     shortName: L10n.string("EQ"),
     summary: L10n.string(

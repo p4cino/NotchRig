@@ -35,19 +35,19 @@
         }
       }
     },
-    "%@ is limiting requests. Notch Hub will retry automatically." : {
+    "%@ is limiting requests. NotchRig will retry automatically." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is limiting requests. Notch Hub will retry automatically."
+            "value" : "%@ is limiting requests. NotchRig will retry automatically."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ogranicza liczbę żądań. Notch Hub spróbuje ponownie automatycznie."
+            "value" : "%@ ogranicza liczbę żądań. NotchRig spróbuje ponownie automatycznie."
           }
         }
       }
@@ -154,36 +154,36 @@
         }
       }
     },
-    "A fine-grained or classic token that can read pull requests, checks and commit statuses. Notch Hub only reads." : {
+    "A fine-grained or classic token that can read pull requests, checks and commit statuses. NotchRig only reads." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A fine-grained or classic token that can read pull requests, checks and commit statuses. Notch Hub only reads."
+            "value" : "A fine-grained or classic token that can read pull requests, checks and commit statuses. NotchRig only reads."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token fine-grained lub klasyczny z uprawnieniem do odczytu pull requestów, testów i statusów commitów. Notch Hub tylko odczytuje dane."
+            "value" : "Token fine-grained lub klasyczny z uprawnieniem do odczytu pull requestów, testów i statusów commitów. NotchRig tylko odczytuje dane."
           }
         }
       }
     },
-    "A personal access token with read_api scope. Notch Hub only reads." : {
+    "A personal access token with read_api scope. NotchRig only reads." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A personal access token with read_api scope. Notch Hub only reads."
+            "value" : "A personal access token with read_api scope. NotchRig only reads."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personal access token z zakresem read_api. Notch Hub tylko odczytuje dane."
+            "value" : "Personal access token z zakresem read_api. NotchRig tylko odczytuje dane."
           }
         }
       }
@@ -562,19 +562,19 @@
         }
       }
     },
-    "Notch Hub could not read the token from the Keychain. Press Refresh to retry." : {
+    "NotchRig could not read the token from the Keychain. Press Refresh to retry." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub could not read the token from the Keychain. Press Refresh to retry."
+            "value" : "NotchRig could not read the token from the Keychain. Press Refresh to retry."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notch Hub nie mógł odczytać tokenu z Pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
+            "value" : "NotchRig nie mógł odczytać tokenu z Pęku kluczy. Kliknij Odśwież, aby spróbować ponownie."
           }
         }
       }

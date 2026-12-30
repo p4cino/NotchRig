@@ -424,8 +424,8 @@
     @Test func aFolderAnEarlierRunLeftBehindIsRemovedButAFreshOneIsNot() throws {
       let scratch = try AIUsageScratch()
       let snapshots = try AIUsageScratch()
-      let stale = snapshots.url("NotchHubUsage-stale")
-      let fresh = snapshots.url("NotchHubUsage-fresh")
+      let stale = snapshots.url("NotchRigUsage-stale")
+      let fresh = snapshots.url("NotchRigUsage-fresh")
       let other = snapshots.url("somebody-elses")
       let target = try AIUsageScratch()
       for folder in [stale, fresh, other] {
@@ -438,7 +438,7 @@
         [.modificationDate: Date().addingTimeInterval(-7_200)], ofItemAtPath: other.path)
       // A link with the right name is not followed and not removed through.
       try FileManager.default.createSymbolicLink(
-        at: snapshots.url("NotchHubUsage-link"), withDestinationURL: target.root)
+        at: snapshots.url("NotchRigUsage-link"), withDestinationURL: target.root)
       let writer = try liveDatabase(scratch, blobs: [(0, [1])])
       defer { sqlite3_close(writer) }
 

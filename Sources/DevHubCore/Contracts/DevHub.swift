@@ -3,9 +3,9 @@ import Observation
 
 /// Canonical plugin identifiers for the Dev Hub plugins.
 public enum DevHubPluginIDs {
-  public static let jira = "dev.notchhub.jira"
-  public static let worktreeOpenSpec = "dev.notchhub.worktree-openspec"
-  public static let aiAgents = "dev.notchhub.ai-agents"
+  public static let jira = "dev.notchrig.jira"
+  public static let worktreeOpenSpec = "dev.notchrig.worktree-openspec"
+  public static let aiAgents = "dev.notchrig.ai-agents"
 }
 
 /// Why a workspace run cannot start right now.

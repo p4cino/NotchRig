@@ -347,7 +347,7 @@ final class FakeTextRecognizer: TextRecognizer {
   init(
     result: Result<OCRResult, any Error> = .success(
       OCRResult(
-        text: "Zażółć gęślą jaźń\nNotch Hub OCR",
+        text: "Zażółć gęślą jaźń\nNotchRig OCR",
         lineCount: 2,
         languages: ["pl-PL", "en-US"]
       )

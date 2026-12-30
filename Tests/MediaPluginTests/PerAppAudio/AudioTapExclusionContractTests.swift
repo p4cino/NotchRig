@@ -103,10 +103,10 @@ struct AudioTapExclusionChannelTests {
     // Pinned: a change of either name changes the contract between two plugins.
     #expect(
       AudioTapExclusionChannel.changedNotification.rawValue
-        == "dev.notchhub.audio.perAppTappedProcesses")
+        == "dev.notchrig.audio.perAppTappedProcesses")
     #expect(
       AudioTapExclusionChannel.requestNotification.rawValue
-        == "dev.notchhub.audio.requestPerAppTappedProcesses")
+        == "dev.notchrig.audio.requestPerAppTappedProcesses")
     #expect(AudioTapExclusionChannel.objectIDsKey == "objectIDs")
   }
 

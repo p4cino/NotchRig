@@ -87,18 +87,18 @@ struct ExternalPluginCatalogTests {
     let data = try Data(contentsOf: catalogURL)
     let catalog = try ExternalPluginCatalogLoader.decode(
       from: data,
-      reservedIDs: [PluginID("com.notchhub.timers")],
+      reservedIDs: [PluginID("dev.notchrig.timers")],
       hostSDKVersion: .current
     )
 
     #expect(catalog.schemaVersion == 1)
     #expect(!catalog.updatedAt.isEmpty)
     let sample = try #require(
-      catalog.plugins.first { $0.id == PluginID("com.example.notchhub.sample") })
+      catalog.plugins.first { $0.id == PluginID("com.example.notchrig.sample") })
     #expect(sample.isCompatible(with: .current))
     #expect(sample.license == "MIT")
     #expect(sample.permissions.isEmpty)
-    #expect(sample.repositoryURL.absoluteString == "https://github.com/p4cino/cmw-ai-apple")
+    #expect(sample.repositoryURL.absoluteString == "https://github.com/p4cino/NotchRig")
   }
 
   @Test("Rejects oversized catalogs exceeding 256 KiB")
@@ -128,12 +128,12 @@ struct ExternalPluginCatalogTests {
     }
 
     let reservedData = try makeCatalogData(plugins: [
-      makeEntry(overrides: ["id": "com.notchhub.ai"])
+      makeEntry(overrides: ["id": "com.notchrig.ai"])
     ])
-    #expect(throws: ExternalPluginCatalogError.reservedID(PluginID("com.notchhub.ai"))) {
+    #expect(throws: ExternalPluginCatalogError.reservedID(PluginID("com.notchrig.ai"))) {
       _ = try ExternalPluginCatalogLoader.decode(
         from: reservedData,
-        reservedIDs: [PluginID("com.notchhub.ai")]
+        reservedIDs: [PluginID("com.notchrig.ai")]
       )
     }
   }

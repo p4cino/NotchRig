@@ -18,19 +18,19 @@
         }
       }
     },
-    "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all." : {
+    "%@ did not grant the permissions NotchRig needs. Connect again and allow them all." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not grant the permissions Notch Hub needs. Connect again and allow them all."
+            "value" : "%@ did not grant the permissions NotchRig needs. Connect again and allow them all."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ nie przyznał uprawnień wymaganych przez Notch Hub. Połącz ponownie i zezwól na wszystkie."
+            "value" : "%@ nie przyznał uprawnień wymaganych przez NotchRig. Połącz ponownie i zezwól na wszystkie."
           }
         }
       }

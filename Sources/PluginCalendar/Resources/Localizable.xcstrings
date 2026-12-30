@@ -35,19 +35,19 @@
         }
       }
     },
-    "Calendar access is turned off for Notch Hub." : {
+    "Calendar access is turned off for NotchRig." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calendar access is turned off for Notch Hub."
+            "value" : "Calendar access is turned off for NotchRig."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dostęp do kalendarza dla aplikacji Notch Hub jest wyłączony."
+            "value" : "Dostęp do kalendarza dla aplikacji NotchRig jest wyłączony."
           }
         }
       }

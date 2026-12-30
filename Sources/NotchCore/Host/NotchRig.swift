@@ -62,7 +62,7 @@ public struct NotchTab: Identifiable, Hashable, Sendable {
 
 /// Composition root of the core. The app creates one and registers its plugins with it.
 @MainActor
-public final class NotchHub {
+public final class NotchRig {
   public let settings: NotchSettings
   public let activities: LiveActivityCoordinator
   public let commands: CommandPaletteRegistry

@@ -60,7 +60,7 @@ struct PackageManifestCoverageTests {
 
   @Test func builtInPluginsImportsAndRegistersEveryPlugin() throws {
     let builtInURL = Self.repositoryRoot.appending(
-      path: "Sources/NotchHubApp/BuiltInPlugins.swift")
+      path: "Sources/NotchRigApp/BuiltInPlugins.swift")
     let contents = try String(contentsOf: builtInURL, encoding: .utf8)
     let onDisk = try diskPlugins()
 

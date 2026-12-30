@@ -18,7 +18,7 @@ struct LocalAPISocketLoopbackTests {
     let socketPath = shortTempSocketPath()
     defer { _ = unlink(socketPath) }
 
-    let hub = NotchHub(store: InMemoryStore())
+    let hub = NotchRig(store: InMemoryStore())
     try hub.plugins.register(LocalAPIPlugin.self) {
       LocalAPIPlugin(
         socketPathProvider: { socketPath },

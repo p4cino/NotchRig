@@ -11,7 +11,7 @@ import NotchPluginSDK
 /// files.
 public final class TeleprompterPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.teleprompter"),
+    id: PluginID("dev.notchrig.teleprompter"),
     name: L10n.string("Teleprompter"),
     shortName: L10n.string("Prompter"),
     summary: L10n.string(

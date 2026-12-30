@@ -31,17 +31,17 @@ after a restart. Removing the token stops polling at once and clears what was sh
 | Attribute | Value |
 | --- | --- |
 | Class | Generic password (`kSecClassGenericPassword`) |
-| Service | `dev.notchhub.gitprmonitor` |
+| Service | `dev.notchrig.gitprmonitor` |
 | Account | `github.com` |
 | Synchronizable | `false`: never sent to iCloud Keychain |
 | Data | The token as UTF-8 |
 
 The token is never written to preferences or logs, and it is stripped from error messages. To
-inspect or delete the item without Notch Hub:
+inspect or delete the item without NotchRig:
 
 ```bash
-security find-generic-password -s dev.notchhub.gitprmonitor
-security delete-generic-password -s dev.notchhub.gitprmonitor -a github.com
+security find-generic-password -s dev.notchrig.gitprmonitor
+security delete-generic-password -s dev.notchrig.gitprmonitor -a github.com
 ```
 
 ## What it asks GitHub
