@@ -1,10 +1,12 @@
-import Dispatch
 import Foundation
 import Synchronization
 
 #if canImport(Darwin)
   import Darwin
+  import Dispatch
 #elseif canImport(Glibc)
+  // swift-corelibs-libdispatch does not mark its source types `Sendable`.
+  @preconcurrency import Dispatch
   import Glibc
 #endif
 
@@ -1126,10 +1128,18 @@ private func isSameUIDPeer(_ fd: Int32) -> Bool {
     guard getpeereid(fd, &peerUID, &peerGID) == 0 else { return false }
     return peerUID == getuid()
   #else
-    var cred = ucred()
-    var length = socklen_t(MemoryLayout<ucred>.size)
+    // Same layout as glibc's `struct ucred`, which Swift's Glibc module does not export.
+    struct PeerCredentials {
+      var pid: pid_t = 0
+      var uid: uid_t = 0
+      var gid: gid_t = 0
+    }
+    var cred = PeerCredentials()
+    var length = socklen_t(MemoryLayout<PeerCredentials>.size)
     let result = getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &length)
-    guard result == 0, length == socklen_t(MemoryLayout<ucred>.size) else { return false }
+    guard result == 0, length == socklen_t(MemoryLayout<PeerCredentials>.size) else {
+      return false
+    }
     return cred.uid == getuid()
   #endif
 }
