@@ -28,6 +28,7 @@
       CopilotSettingsSection(model: model)
       CodexSettingsSection(model: model)
       CursorSettingsSection(model: model)
+      UsageSettingsSection(model: model)
       NotSupportedSection()
     }
   }
@@ -275,6 +276,63 @@
       panel.message = L10n.string("Choose the Cursor / Grok Build state.vscdb file (read-only).")
       guard panel.runModal() == .OK, let url = panel.url else { return }
       model.configuration.cursor.stateDatabasePath = url.path(percentEncoded: false)
+    }
+  }
+
+  private struct UsageSettingsSection: View {
+    @Bindable var model: AIQuotaModel
+
+    var body: some View {
+      Toggle(L10n.string("Track local AI usage"), isOn: $model.configuration.usage.tracksLocalUsage)
+      Text(
+        L10n.string(
+          "Reads the logs that AI tools keep on this Mac (Antigravity: ~/.gemini/antigravity) to show tokens and cost per day and model. Only counts, model names and times are kept, and nothing leaves your Mac."
+        )
+      )
+      .font(.caption)
+      .foregroundStyle(.secondary)
+      if model.configuration.usage.tracksLocalUsage {
+        Stepper(
+          value: $model.configuration.usage.retentionDays,
+          in: AIUsageSettings.retentionRange
+        ) {
+          Text(L10n.format("Keep %lld days of history", model.configuration.usage.retentionDays))
+        }
+        Toggle(
+          L10n.string("Refresh prices online"),
+          isOn: $model.configuration.usage.refreshesPricesOnline)
+        Text(
+          L10n.string(
+            "Off: prices come from a table that ships with the app. On: Refresh also downloads the public LiteLLM price list from raw.githubusercontent.com. Nothing about you is sent."
+          )
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        if model.configuration.usage.refreshesPricesOnline {
+          HStack {
+            Button(L10n.string("Refresh prices now"), action: model.usage.refreshPricesNow)
+              .disabled(model.usage.isScanning)
+            if let notice = model.usage.priceNotice {
+              Text(notice)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+          }
+        }
+        TextField(
+          L10n.string("Model aliases"), text: $model.configuration.usage.modelAliasText,
+          prompt: Text("antigravity-m556 = gemini-2.5-pro"), axis: .vertical
+        )
+        .lineLimit(1...4)
+        Text(
+          L10n.string(
+            "One per line. Antigravity does not name its models, so a model is unpriced until you map it to a priced one."
+          )
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      }
     }
   }
 

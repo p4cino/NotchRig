@@ -10,6 +10,9 @@ import PluginKeychain
 ///
 /// Providers have no common API, so each one is its own source behind `QuotaProvider`, and the
 /// providers without a legitimate source are listed as not supported. See `QuotaProviderCatalog`.
+///
+/// A second section, Usage, shows tokens and cost per day and model from the logs that AI tools
+/// keep on this Mac. It reads nothing until the user turns it on. See `AIUsageModel`.
 public final class AIQuotaPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
     id: PluginID("dev.notchhub.aiquota"),
@@ -28,27 +31,35 @@ public final class AIQuotaPlugin: NotchPlugin {
   private let keychain: any KeychainStore
   private let makeProvider: AIQuotaModel.ProviderFactory
   private let clock: QuotaClock
+  private let usageService: UsageService?
+  private let usageCalendar: @Sendable () -> Calendar
 
   #if os(macOS)
     public convenience init() {
       self.init(
-        keychain: SystemKeychain(), makeProvider: LiveProviders.factory, clock: .system)
+        keychain: SystemKeychain(), makeProvider: LiveProviders.factory, clock: .system,
+        usageService: LiveUsage.service())
     }
   #endif
 
   init(
     keychain: any KeychainStore,
     makeProvider: @escaping AIQuotaModel.ProviderFactory,
-    clock: QuotaClock
+    clock: QuotaClock,
+    usageService: UsageService? = nil,
+    usageCalendar: @escaping @Sendable () -> Calendar = { Calendar.autoupdatingCurrent }
   ) {
     self.keychain = keychain
     self.makeProvider = makeProvider
     self.clock = clock
+    self.usageService = usageService
+    self.usageCalendar = usageCalendar
   }
 
   public func start(context: PluginContext) {
     let model = AIQuotaModel(
-      context: context, keychain: keychain, makeProvider: makeProvider, clock: clock)
+      context: context, keychain: keychain, makeProvider: makeProvider, clock: clock,
+      usageService: usageService, usageCalendar: usageCalendar)
     self.model = model
     model.begin()
   }

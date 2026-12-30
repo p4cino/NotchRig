@@ -120,6 +120,40 @@
         }
       }
     },
+    "%@ cannot be read: access denied." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cannot be read: access denied."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można odczytać: %@ (brak dostępu)."
+          }
+        }
+      }
+    },
+    "%@ could not be read just now." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ could not be read just now."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się teraz odczytać: %@."
+          }
+        }
+      }
+    },
     "%@ — not supported" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -137,6 +171,23 @@
         }
       }
     },
+    "%lld files could not be read" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld files could not be read"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nie udało się odczytać plików: %lld"
+          }
+        }
+      }
+    },
     "%lld percent used" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -150,6 +201,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "wykorzystano %lld procent"
+          }
+        }
+      }
+    },
+    "%lld unreadable skipped" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unreadable skipped"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pominięto nieczytelnych: %lld"
           }
         }
       }
@@ -205,6 +273,23 @@
         }
       }
     },
+    "30 d" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 d"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 d"
+          }
+        }
+      }
+    },
     "5-hour" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -218,6 +303,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5-godzinny"
+          }
+        }
+      }
+    },
+    "7 d" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 d"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 d"
+          }
+        }
+      }
+    },
+    "92 d" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "92 d"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "92 d"
           }
         }
       }
@@ -303,6 +422,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Klucz Admin API"
+          }
+        }
+      }
+    },
+    "All sources" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All sources"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie źródła"
           }
         }
       }
@@ -409,6 +545,40 @@
         }
       }
     },
+    "Cache saved" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache saved"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oszczędność z cache"
+          }
+        }
+      }
+    },
+    "Chart" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykres"
+          }
+        }
+      }
+    },
     "Choose the Cursor / Grok Build state.vscdb file (read-only)." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -494,6 +664,40 @@
         }
       }
     },
+    "Cost" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koszt"
+          }
+        }
+      }
+    },
+    "Cost per day" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per day"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koszt dziennie"
+          }
+        }
+      }
+    },
     "Could not reach the service." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -507,6 +711,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nie udało się połączyć z usługą."
+          }
+        }
+      }
+    },
+    "Day" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dzień"
           }
         }
       }
@@ -698,6 +919,40 @@
         }
       }
     },
+    "Keep %lld days of history" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep %lld days of history"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przechowuj historię: %lld dni"
+          }
+        }
+      }
+    },
+    "Limits" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limits"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limity"
+          }
+        }
+      }
+    },
     "Local Cursor / Grok Build SDK run stores (runs table, read-only), with optional cached enterprise usage snapshot from state.vscdb" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -732,6 +987,23 @@
         }
       }
     },
+    "Local usage tracking is off" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local usage tracking is off"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Śledzenie lokalnego zużycia jest wyłączone"
+          }
+        }
+      }
+    },
     "Log folder" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -762,6 +1034,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Długie okno"
+          }
+        }
+      }
+    },
+    "Model" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
+          }
+        }
+      }
+    },
+    "Model aliases" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model aliases"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aliasy modeli"
           }
         }
       }
@@ -885,6 +1191,40 @@
         }
       }
     },
+    "No supported AI tool was found on this Mac." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No supported AI tool was found on this Mac."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono obsługiwanego narzędzia AI na tym Macu."
+          }
+        }
+      }
+    },
+    "No usage in this period." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No usage in this period."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak zużycia w tym okresie."
+          }
+        }
+      }
+    },
     "Not found automatically" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -898,6 +1238,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nie znaleziono automatycznie"
+          }
+        }
+      }
+    },
+    "Notch Hub cannot read the data folder of an AI tool." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub cannot read the data folder of an AI tool."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub nie może odczytać folderu danych narzędzia AI."
           }
         }
       }
@@ -919,6 +1276,23 @@
         }
       }
     },
+    "Notch Hub reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub reads the logs that AI tools keep on this Mac, only after you turn this on. Only token counts, model names and times are kept."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch Hub czyta logi, które narzędzia AI zapisują na tym Macu, dopiero po włączeniu tej opcji. Zapisywane są tylko liczby tokenów, nazwy modeli i czasy."
+          }
+        }
+      }
+    },
     "Notch Hub refused to send a request to an unexpected address." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -932,6 +1306,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notch Hub odmówił wysłania żądania pod nieoczekiwany adres."
+          }
+        }
+      }
+    },
+    "Off: prices come from a table that ships with the app. On: Refresh also downloads the public LiteLLM price list from raw.githubusercontent.com. Nothing about you is sent." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off: prices come from a table that ships with the app. On: Refresh also downloads the public LiteLLM price list from raw.githubusercontent.com. Nothing about you is sent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłączone: ceny pochodzą z tabeli dołączonej do aplikacji. Włączone: odświeżanie pobiera też publiczny cennik LiteLLM z raw.githubusercontent.com. Nic o Tobie nie jest wysyłane."
+          }
+        }
+      }
+    },
+    "One per line. Antigravity does not name its models, so a model is unpriced until you map it to a priced one." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One per line. Antigravity does not name its models, so a model is unpriced until you map it to a priced one."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po jednym w wierszu. Antigravity nie nazywa swoich modeli, więc model nie ma ceny, dopóki nie przypiszesz go do modelu z ceną."
+          }
+        }
+      }
+    },
+    "Period" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okres"
           }
         }
       }
@@ -1004,6 +1429,74 @@
         }
       }
     },
+    "Prices refreshed." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices refreshed."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceny odświeżone."
+          }
+        }
+      }
+    },
+    "Prices were not updated." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices were not updated."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceny nie zostały zaktualizowane."
+          }
+        }
+      }
+    },
+    "Prices: bundled %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices: bundled %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceny: wbudowane %@"
+          }
+        }
+      }
+    },
+    "Prices: refreshed %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices: refreshed %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceny: odświeżone %@"
+          }
+        }
+      }
+    },
     "Projects folder" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1017,6 +1510,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Katalog projektów"
+          }
+        }
+      }
+    },
+    "Reading local usage…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading local usage…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odczytuję lokalne zużycie…"
+          }
+        }
+      }
+    },
+    "Reads the logs that AI tools keep on this Mac (Antigravity: ~/.gemini/antigravity) to show tokens and cost per day and model. Only counts, model names and times are kept, and nothing leaves your Mac." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads the logs that AI tools keep on this Mac (Antigravity: ~/.gemini/antigravity) to show tokens and cost per day and model. Only counts, model names and times are kept, and nothing leaves your Mac."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czyta logi, które narzędzia AI zapisują na tym Macu (Antigravity: ~/.gemini/antigravity), aby pokazać tokeny i koszt dziennie i według modelu. Zapisywane są tylko liczby, nazwy modeli i czasy, a nic nie opuszcza Twojego Maca."
           }
         }
       }
@@ -1068,6 +1595,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odświeżaj co %lld min"
+          }
+        }
+      }
+    },
+    "Refresh prices now" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh prices now"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież ceny teraz"
+          }
+        }
+      }
+    },
+    "Refresh prices online" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh prices online"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odświeżaj ceny online"
           }
         }
       }
@@ -1140,6 +1701,23 @@
         }
       }
     },
+    "Section" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekcja"
+          }
+        }
+      }
+    },
     "Set %@ in Settings › Plugins." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1153,6 +1731,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ustaw %@ w Ustawienia › Wtyczki."
+          }
+        }
+      }
+    },
+    "Share" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udział"
           }
         }
       }
@@ -1187,6 +1782,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokazuje limity zapisane przez Codex CLI w ostatniej sesji. Użycie z innych urządzeń lub aplikacji webowej pojawi się dopiero po uruchomieniu CLI tutaj."
+          }
+        }
+      }
+    },
+    "Source" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Źródło"
           }
         }
       }
@@ -1310,6 +1922,23 @@
         }
       }
     },
+    "The downloaded price table is not valid, so it was ignored." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The downloaded price table is not valid, so it was ignored."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobrana tabela cen jest nieprawidłowa, więc została zignorowana."
+          }
+        }
+      }
+    },
     "The key is removed." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1357,6 +1986,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ten klucz nie ma uprawnień do odczytu. Sprawdź jego uprawnienia."
+          }
+        }
+      }
+    },
+    "The price table could not be downloaded." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price table could not be downloaded."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się pobrać tabeli cen."
+          }
+        }
+      }
+    },
+    "The price table is larger than expected, so it was ignored." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price table is larger than expected, so it was ignored."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabela cen jest większa niż oczekiwano, więc została zignorowana."
+          }
+        }
+      }
+    },
+    "The server did not return the price table." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not return the price table."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serwer nie zwrócił tabeli cen."
           }
         }
       }
@@ -1463,6 +2143,23 @@
         }
       }
     },
+    "The usage could not be read." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The usage could not be read."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się odczytać zużycia."
+          }
+        }
+      }
+    },
     "This month (local tokens)" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1497,6 +2194,74 @@
         }
       }
     },
+    "Today" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dziś"
+          }
+        }
+      }
+    },
+    "Tokens" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokeny"
+          }
+        }
+      }
+    },
+    "Tokens per day" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens per day"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokeny dziennie"
+          }
+        }
+      }
+    },
+    "Track local AI usage" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track local AI usage"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Śledź lokalne zużycie AI"
+          }
+        }
+      }
+    },
     "Turn on a provider in Settings › Plugins." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1510,6 +2275,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Włącz dostawcę w Ustawienia › Wtyczki."
+          }
+        }
+      }
+    },
+    "Unpriced model" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpriced model"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model bez ceny"
+          }
+        }
+      }
+    },
+    "Usage" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zużycie"
           }
         }
       }
@@ -1701,6 +2500,57 @@
         }
       }
     },
+    "no prices yet: bars show tokens" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no prices yet: bars show tokens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "brak cen: słupki pokazują tokeny"
+          }
+        }
+      }
+    },
+    "orange: some models unpriced" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "orange: some models unpriced"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pomarańczowy: część modeli bez ceny"
+          }
+        }
+      }
+    },
+    "reading…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reading…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "odczyt…"
+          }
+        }
+      }
+    },
     "resets %@" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1816,6 +2666,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tego dostawcę"
+          }
+        }
+      }
+    },
+    "unpriced" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unpriced"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bez ceny"
           }
         }
       }

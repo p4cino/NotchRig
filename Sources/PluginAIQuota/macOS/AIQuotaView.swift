@@ -3,20 +3,46 @@
 
   /// A bar per limit of every provider the user turned on.
   struct AIQuotaView: View {
+    /// The two halves of the tab.
+    enum Section: CaseIterable, Identifiable {
+      case limits
+      case usage
+
+      var id: Self { self }
+
+      var title: String {
+        switch self {
+        case .limits: L10n.string("Limits")
+        case .usage: L10n.string("Usage")
+        }
+      }
+    }
+
     let model: AIQuotaModel
+    @State private var section: Section
+
+    init(model: AIQuotaModel, section: Section = .limits) {
+      self.model = model
+      _section = State(initialValue: section)
+    }
 
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
         header
-        if let notice = model.notice {
-          Text(notice)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
+        switch section {
+        case .limits:
+          if let notice = model.notice {
+            Text(notice)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+              .lineLimit(1)
+              .truncationMode(.tail)
+          }
+          content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        case .usage:
+          AIUsageView(model: model)
         }
-        content
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
       // Acknowledging is explicit. It used to run on `onDisappear`, which the notch triggers just by
       // hovering the menu bar, so a glance dismissed every warning unread and the alert could not
@@ -28,13 +54,37 @@
         Text(L10n.string("AI Quota"))
           .font(.subheadline.weight(.semibold))
           .lineLimit(1)
+        Picker(L10n.string("Section"), selection: $section) {
+          ForEach(Section.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .frame(maxWidth: 140)
         Spacer(minLength: 0)
-        if QuotaProviderID.allCases.contains(where: { model.state(of: $0).status == .loading }) {
+        if isLoading {
           ProgressView().controlSize(.small)
         }
-        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
+        Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: refresh)
           .labelStyle(.iconOnly)
           .controlSize(.small)
+          .disabled(section == .usage && !model.configuration.usage.tracksLocalUsage)
+      }
+    }
+
+    private var isLoading: Bool {
+      switch section {
+      case .limits:
+        QuotaProviderID.allCases.contains(where: { model.state(of: $0).status == .loading })
+      case .usage:
+        model.usage.isScanning
+      }
+    }
+
+    private func refresh() {
+      switch section {
+      case .limits: model.refresh()
+      case .usage: model.usage.refresh()
       }
     }
 

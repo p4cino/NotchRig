@@ -72,19 +72,28 @@ final class AIQuotaModel {
   /// A service that said "not before" is not asked sooner, whatever the user presses.
   @ObservationIgnored private var retryNotBefore: [QuotaProviderID: Date] = [:]
   @ObservationIgnored private var isShutDown = false
+  /// The token and cost statistics. They have their own scan and their own switch.
+  @ObservationIgnored let usage: AIUsageModel
 
   init(
     context: PluginContext,
     keychain: any KeychainStore,
     makeProvider: @escaping ProviderFactory,
-    clock: QuotaClock
+    clock: QuotaClock,
+    usageService: UsageService? = nil,
+    usageCalendar: @escaping @Sendable () -> Calendar = { Calendar.autoupdatingCurrent }
   ) {
     self.context = context
     self.keychain = keychain
     self.makeProvider = makeProvider
     self.clock = clock
-    configuration = context.preference(forKey: Self.configurationKey) ?? AIQuotaConfiguration()
+    let configuration: AIQuotaConfiguration =
+      context.preference(forKey: Self.configurationKey) ?? AIQuotaConfiguration()
+    self.configuration = configuration
     alerts = context.preference(forKey: Self.alertsKey) ?? AlertTracker()
+    usage = AIUsageModel(
+      context: context, service: usageService, settings: configuration.usage, clock: clock,
+      calendar: usageCalendar)
   }
 
   func isPolling(_ provider: QuotaProviderID) -> Bool { pollTasks[provider] != nil }
@@ -112,6 +121,7 @@ final class AIQuotaModel {
   /// Cancels everything the host cannot see. The context is still valid here.
   func shutDown() {
     isShutDown = true
+    usage.shutDown()
     for provider in QuotaProviderID.allCases {
       generations[provider, default: 0] &+= 1
       pollTasks[provider]?.cancel()
@@ -426,6 +436,7 @@ final class AIQuotaModel {
   private func configurationChanged(from old: AIQuotaConfiguration) {
     guard configuration != old, !isShutDown else { return }
     saveConfiguration()
+    usage.apply(configuration.usage)
     let restartAll = configuration.refreshInterval != old.refreshInterval
     for provider in QuotaProviderID.allCases {
       let (before, now) = (old.readiness(of: provider), configuration.readiness(of: provider))

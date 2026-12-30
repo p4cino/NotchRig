@@ -188,6 +188,8 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
   var copilot = CopilotSettings()
   var codex = CodexSettings()
   var cursor = CursorSettings()
+  /// Token and cost statistics from local logs. Independent of the limits above.
+  var usage = AIUsageSettings()
 
   init() {}
 
@@ -203,6 +205,7 @@ struct AIQuotaConfiguration: Hashable, Codable, Sendable {
     copilot = read(container, .copilot, or: defaults.copilot)
     codex = read(container, .codex, or: defaults.codex)
     cursor = read(container, .cursor, or: defaults.cursor)
+    usage = read(container, .usage, or: defaults.usage)
   }
 
   var interval: TimeInterval { TimeInterval(refreshInterval) }
