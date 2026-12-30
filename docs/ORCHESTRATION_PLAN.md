@@ -39,7 +39,7 @@ from the P2 batch, Wave 1, or the overhaul's macOS integrations has met a real a
 microphone, screen capture, live Music.app/YouTube Music queue, live Process Tap, or Mac Focus; the
 open work is the [checklist below](#hardware-verification-checklist) and the
 [open decisions](#open-decisions-after-the-p2-batch).
-PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` (MIT) and updated
+PR `#89` resolved live-Mac QA findings on `Mac17,8` / `macOS 27.3.1`; `LICENSE` (`AGPL-3.0-only`) and updated
 `.github/workflows/ci.yml` (formatting lint, `-warnings-as-errors`, Linux job) are added in the
 Wave 6–7 closing PR. Hosted GitHub Actions do not start (the account's billing blocks them), so
 merges are verified locally via `Scripts/verify-local-ci.sh` (with opt-in

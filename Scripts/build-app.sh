@@ -205,6 +205,11 @@ swift "$SCRIPT_DIR/generate-icon.swift" "$STAGE_APP/Contents/Resources/AppIcon.i
   done
 )
 
+# Ship the license and the notices with the app, as the AGPL requires of every distributed copy
+ditto "$REPO_ROOT/LICENSE" "$STAGE_APP/Contents/Resources/LICENSE.txt"
+ditto "$REPO_ROOT/NOTICE" "$STAGE_APP/Contents/Resources/NOTICE.txt"
+ditto "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$STAGE_APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+
 # Extract App Intents metadata before signing so it is sealed inside the app bundle
 "$SCRIPT_DIR/extract-app-intents.sh" \
   --repo-root "$REPO_ROOT" \
@@ -297,6 +302,18 @@ if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/extract.actionsdat
 fi
 if [[ ! -f "$STAGE_APP/Contents/Resources/Metadata.appintents/version.json" ]]; then
   echo "error: Metadata.appintents/version.json missing inside app bundle" >&2
+  exit 1
+fi
+if [[ ! -s "$STAGE_APP/Contents/Resources/LICENSE.txt" ]]; then
+  echo "error: LICENSE.txt missing inside app bundle" >&2
+  exit 1
+fi
+if [[ ! -s "$STAGE_APP/Contents/Resources/NOTICE.txt" ]]; then
+  echo "error: NOTICE.txt missing inside app bundle" >&2
+  exit 1
+fi
+if [[ ! -s "$STAGE_APP/Contents/Resources/THIRD_PARTY_NOTICES.md" ]]; then
+  echo "error: THIRD_PARTY_NOTICES.md missing inside app bundle" >&2
   exit 1
 fi
 for resource_bundle in NotchRig_NotchCore NotchRig_NotchRigApp; do
