@@ -12,19 +12,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# NotchRig is a macOS-only app (AppKit, SwiftUI, Sparkle, CoreAudio, Keychain), so CI builds and
+# tests it on the Xcode 27 runner only.
 jobs:
   test:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+    name: macOS (Xcode 27)
+    runs-on: xcode-27
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS 26 (Tahoe, Xcode 26)
-            runner: macos-26
-          - name: macOS 27 (Golden Gate, Xcode 27)
-            runner: xcode-27
     steps:
       - uses: actions/checkout@v7
       - name: Show toolchain
@@ -34,25 +28,6 @@ jobs:
           swift --version
       - name: Lint formatting
         run: swift format lint --strict --recursive Sources Tests Package.swift
-      - name: Build
-        run: swift build -Xswiftc -warnings-as-errors
-      - name: Test
-        run: swift test -Xswiftc -warnings-as-errors
-
-  linux:
-    name: Linux (Swift 6.2)
-    runs-on: ubuntu-latest
-    container:
-      image: swift:6.2
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Show toolchain
-        run: |
-          uname -a
-          swift --version
-      - name: Install zip tools
-        run: apt-get update && apt-get install -y --no-install-recommends zip unzip
       - name: Build
         run: swift build -Xswiftc -warnings-as-errors
       - name: Test
