@@ -17,7 +17,8 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 > external `.notchplugin` bundles are also supported out of process via `NotchPluginSDK 1.1.0`
 > (compatible with `1.0.0` plugins; disabled and untrusted by default). Most features were tested against fakes only, not on every
 > kind of hardware (see [Needs real hardware](#needs-real-hardware)); there is no packaged release
-> yet. Licensed under the [MIT License](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
+> yet. Source-available under the
+> [PolyForm Noncommercial License 1.0.0](LICENSE) (free for noncommercial use). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
 
 ## Screenshots
@@ -599,7 +600,7 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.1.0` (`1.0.0`-compatible) versioning, wire protocol and external plugin guide |
 | `docs/spikes` | Go / No-Go spike reports: `#39` (notifications / inline reply), `#42` (Lock Screen), `#66` (camera island), `#70` (compact music visualizer), and `PLG-SYS-02` (Apple Silicon thermals & fans) |
 | `Tests/NotchCoreTests` | Unit tests |
-| `LICENSE` | MIT License |
+| `LICENSE` | PolyForm Noncommercial License 1.0.0 |
 
 ## Write a plugin
 
@@ -620,4 +621,14 @@ documented in [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md).
 
 ## License
 
-NotchRig is free and open-source software licensed under the [MIT License](LICENSE).
+NotchRig is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Allowed:** personal use, hobby projects, research, study, and use by charities, schools and
+  other noncommercial organizations. You may modify it and share it under the same terms, keeping
+  the `Required Notice` line.
+- **Not allowed without a separate written license from the author:** any commercial use, such as
+  selling NotchRig or a derivative, offering it as a paid service, or bundling it into a paid
+  product.
+
+This is not an OSI-approved open-source license. For a commercial license, contact the author
+through the GitHub profile of [@p4cino](https://github.com/p4cino).
