@@ -1107,13 +1107,21 @@ struct PluginClipboardOCRTests {
       #expect(impossible == nil)
     }
 
-    @Test func visionTextRecognizerRejectsOversizedDimensionsAndExtractsText() async throws {
+    @Test func visionTextRecognizerRejectsOversizedDimensions() async throws {
       let smallPNG = try renderSolidPNG(width: 400, height: 200)
       let strictRecognizer = VisionTextRecognizer(maxPixelCount: 10_000)
       await #expect(throws: OCRError.imageDimensionsTooLarge) {
         _ = try await strictRecognizer.recognizeText(in: smallPNG, languages: ["en-US"])
       }
+    }
 
+    /// Runs the real Vision text recognizer. GitHub's virtualized macOS runners cannot run it
+    /// (`VNRecognizeTextRequest` fails there), so it is skipped on Actions and runs on a real Mac.
+    @Test(
+      .disabled(
+        if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != nil,
+        "Vision text recognition is unavailable on virtualized CI runners"))
+    func visionTextRecognizerExtractsText() async throws {
       let pngData = try renderTextPNG(
         lines: ["Zażółć gęślą jaźń", "NotchRig OCR"],
         width: 800,
