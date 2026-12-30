@@ -14,7 +14,7 @@
       "minSDKVersion": "1.0.0",
       "repositoryURL": "https://github.com/p4cino/NotchRig",
       "homepageURL": "https://github.com/p4cino/NotchRig/tree/main/Examples/SampleExternalPlugin",
-      "license": "MIT",
+      "license": "AGPL-3.0-only",
       "permissions": []
     }
   ]

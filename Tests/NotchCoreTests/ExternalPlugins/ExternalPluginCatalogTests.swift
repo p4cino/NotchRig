@@ -96,7 +96,7 @@ struct ExternalPluginCatalogTests {
     let sample = try #require(
       catalog.plugins.first { $0.id == PluginID("com.example.notchrig.sample") })
     #expect(sample.isCompatible(with: .current))
-    #expect(sample.license == "MIT")
+    #expect(sample.license == "AGPL-3.0-only")
     #expect(sample.permissions.isEmpty)
     #expect(sample.repositoryURL.absoluteString == "https://github.com/p4cino/NotchRig")
   }

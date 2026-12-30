@@ -336,7 +336,8 @@ i niezanotaryzowane.
 
 **Do decyzji**
 
-- **Licencja.** ✅ Dodano plik `LICENSE` (MIT).
+- **Licencja.** ✅ Dodano plik `LICENSE` (`AGPL-3.0-only`). Wolne oprogramowanie z copyleftem: fork nie
+  może zostać zamknięty, a GitHub rozpoznaje licencję i pozwala filtrować repozytoria po typie.
 - **Koszt notaryzacji.** Wymaga płatnego członkostwa w Apple Developer Program. Aplikacja pozostaje
   darmowa, ale projekt ponosi ten koszt. Bez notaryzacji Gatekeeper blokuje pierwsze uruchomienie (instrukcja obejścia dla wydań ad-hoc jest w `README.md`).
 - **Izolacja.** ✅ Zewnętrzne wtyczki `.notchplugin` działają już w osobnym procesie (`posix_spawn` + NDJSON), są domyślnie niezaufane i wyłączone oraz wymagają jawnego zatwierdzenia SHA-256 w *Settings › Plugins*.

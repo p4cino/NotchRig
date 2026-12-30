@@ -17,8 +17,8 @@ the network are listed in [What leaves your Mac](#what-leaves-your-mac).
 > external `.notchplugin` bundles are also supported out of process via `NotchPluginSDK 1.1.0`
 > (compatible with `1.0.0` plugins; disabled and untrusted by default). Most features were tested against fakes only, not on every
 > kind of hardware (see [Needs real hardware](#needs-real-hardware)); there is no packaged release
-> yet. Source-available under the
-> [PolyForm Noncommercial License 1.0.0](LICENSE) (free for noncommercial use). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
+> yet. Free software under the
+> [GNU Affero General Public License v3.0](LICENSE). See [`BACKLOG.md`](BACKLOG.md) (in Polish) for the
 > plan.
 
 ## Screenshots
@@ -600,7 +600,9 @@ timestamp) and notarization via an App Store Connect **Team API Key**:
 | `docs/EXTERNAL_PLUGINS.md` | Public `NotchPluginSDK 1.1.0` (`1.0.0`-compatible) versioning, wire protocol and external plugin guide |
 | `docs/spikes` | Go / No-Go spike reports: `#39` (notifications / inline reply), `#42` (Lock Screen), `#66` (camera island), `#70` (compact music visualizer), and `PLG-SYS-02` (Apple Silicon thermals & fans) |
 | `Tests/NotchCoreTests` | Unit tests |
-| `LICENSE` | PolyForm Noncommercial License 1.0.0 |
+| `LICENSE` | GNU Affero General Public License v3.0 |
+| `NOTICE` | Copyright line and the short AGPL notice for NotchRig |
+| `THIRD_PARTY_NOTICES.md` | License of the bundled Sparkle framework |
 
 ## Write a plugin
 
@@ -621,14 +623,22 @@ documented in [`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md).
 
 ## License
 
-NotchRig is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+NotchRig is free software under the [GNU Affero General Public License v3.0](LICENSE) only
+(`AGPL-3.0-only`). [`NOTICE`](NOTICE) carries the copyright line and the short notice, and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) the license of the bundled Sparkle framework.
 
-- **Allowed:** personal use, hobby projects, research, study, and use by charities, schools and
-  other noncommercial organizations. You may modify it and share it under the same terms, keeping
-  the `Required Notice` line.
-- **Not allowed without a separate written license from the author:** any commercial use, such as
-  selling NotchRig or a derivative, offering it as a paid service, or bundling it into a paid
-  product.
+- **Allowed:** use, study, modify, and redistribute NotchRig or a fork, privately or publicly,
+  including for a fee, as long as every distributed version stays under the AGPL and its notices
+  are kept. A business, a school, or a paid product built on top of it needs no separate permission.
+- **Required:** if you distribute the app, or run a modified version as a network service, you must
+  publish the complete corresponding source of that version under the AGPL. A fork cannot be closed.
+- **App Store:** the App Store terms add restrictions the AGPL does not allow, so NotchRig is not
+  distributed there. Distributing a build through a store with those terms is a use the license
+  does not grant.
 
-This is not an OSI-approved open-source license. For a commercial license, contact the author
-through the GitHub profile of [@p4cino](https://github.com/p4cino).
+This is an OSI-approved open-source license, and GitHub shows it as `AGPL-3.0` in the repository
+sidebar, so the repository is searchable by license type. External plugins link
+`NotchPluginSDK` as a library; a plugin that only does so can keep its own license. See
+[`docs/EXTERNAL_PLUGINS.md`](docs/EXTERNAL_PLUGINS.md) for the SDK surface. For a different
+licensing arrangement, contact the author through the GitHub profile of
+[@p4cino](https://github.com/p4cino).
