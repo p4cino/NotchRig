@@ -71,8 +71,13 @@ struct VoiceAgentIntegrationTests {
   @Test func theAgentsOwnFirstRunApprovalStillGuardsTheStart() async throws {
     let processes = ScriptedProcesses([.outputLine("done"), .exited(status: 0)])
     let model = try startAgents(processes)
+    model.configuration.customAgents.append(
+      CustomAgentDefinition(
+        id: "missing-cli", name: "Missing CLI", executable: folder.path("bin/missing"),
+        arguments: ["--", "{prompt}"]))
     let workspace = makeWorkspace(transcript: hostile)
     #expect(workspace.runners.map(\.id).contains("mine"))
+    #expect(!workspace.runners.map(\.id).contains("missing-cli"))
 
     workspace.sendToAgent()
     try await waitUntil { model.nextApproval != nil }
@@ -108,9 +113,23 @@ struct VoiceAgentIntegrationTests {
 
   @Test func switchedOffAgentsListNoRunnersAndRefuseTheRun() async throws {
     let workspace = makeWorkspace(transcript: hostile)
+    #expect(!workspace.isAgentPluginEnabled)
     #expect(workspace.runners.isEmpty)
     workspace.sendToAgent()
     #expect(workspace.agentState == .failed("Choose an agent."))
+  }
+
+  @Test func enabledAgentsReportPluginEnabledEvenWithNoInstalledRunners() throws {
+    try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in
+      AIAgentsPlugin(
+        hub: devHub,
+        makeRunner: { _, _ in ScriptedAgent { _, _ in } },
+        isExecutableAvailable: { _, _ in false })
+    }
+    hub.plugins.setEnabled(true, for: AIAgentsPlugin.manifest.id)
+    let workspace = makeWorkspace(transcript: hostile)
+    #expect(workspace.isAgentPluginEnabled)
+    #expect(workspace.runners.isEmpty)
   }
 
   @Test func stoppingVoiceCaptureCancelsTheAgentItStarted() async throws {

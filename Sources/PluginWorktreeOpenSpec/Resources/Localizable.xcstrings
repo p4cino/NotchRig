@@ -18,6 +18,23 @@
         }
       }
     },
+    "%lld selected files were skipped because they are outside the repository or inside .git." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld selected files were skipped because they are outside the repository or inside .git."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pominięto %lld wybranych plików, ponieważ znajdują się poza repozytorium lub wewnątrz .git."
+          }
+        }
+      }
+    },
     "%lld uncommitted files would be lost. The branch is kept." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -48,6 +65,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wtyczka Agenci AI jest wyłączona"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj"
+          }
+        }
+      }
+    },
+    "Add…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj…"
           }
         }
       }
@@ -137,6 +188,57 @@
         }
       }
     },
+    "Auto" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
+    "Auto: %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie: %@"
+          }
+        }
+      }
+    },
+    "Automatic (next to repository)" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic (next to repository)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie (obok repozytorium)"
+          }
+        }
+      }
+    },
     "Back" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -222,6 +324,91 @@
         }
       }
     },
+    "Choose a folder containing git, openspec, or node." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder containing git, openspec, or node."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog zawierający git, openspec lub node."
+          }
+        }
+      }
+    },
+    "Choose files inside the repository to copy into new worktrees." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose files inside the repository to copy into new worktrees."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz pliki z repozytorium do skopiowania do nowych worktree."
+          }
+        }
+      }
+    },
+    "Choose the folder where worktrees will be created." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the folder where worktrees will be created."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog, w którym będą tworzone worktree."
+          }
+        }
+      }
+    },
+    "Choose the local Git repository folder." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the local Git repository folder."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz lokalny katalog repozytorium Git."
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz…"
+          }
+        }
+      }
+    },
     "Connect %@ to a repository in Settings › Plugins." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -286,6 +473,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tworzenie worktree"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzuć"
           }
         }
       }
@@ -456,6 +660,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brak worktree"
+          }
+        }
+      }
+    },
+    "No installed AI agent CLI found." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No installed AI agent CLI found."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono zainstalowanego CLI agenta AI."
           }
         }
       }

@@ -38,7 +38,8 @@ struct AgentTemplateConfirmationTests {
         makeRunner: { _, _ in ScriptedAgent { _, _ in } },
         makeCustomRunner: { command, tools in
           CustomAgentRunner(command: command, tools: tools, processes: processes)
-        })
+        },
+        isExecutableAvailable: { _, _ in true })
     }
     hub.plugins.setEnabled(true, for: AIAgentsPlugin.manifest.id)
     let plugin = try #require(hub.plugins.activePlugin(id) as? AIAgentsPlugin)

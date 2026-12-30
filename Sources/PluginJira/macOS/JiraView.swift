@@ -27,8 +27,10 @@
         Picker(L10n.string("Mode"), selection: $model.configuration.mode) {
           ForEach(WorkflowMode.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        Picker(L10n.string("Runner"), selection: runner) {
-          ForEach(model.runners) { Text($0.name).tag(Optional($0.id)) }
+        if !model.runners.isEmpty {
+          Picker(L10n.string("Runner"), selection: runner) {
+            ForEach(model.runners) { Text($0.name).tag(Optional($0.id)) }
+          }
         }
         Spacer(minLength: 0)
         Button(L10n.string("Refresh"), systemImage: "arrow.clockwise", action: model.refresh)
@@ -77,7 +79,7 @@
     let ticket: JiraTicket
 
     var body: some View {
-      let obstacle = model.obstacle(to: ticket.key)
+      let obstacle = model.runObstacle(to: ticket.key)
       HStack(spacing: 8) {
         if let url = model.browseURL(for: ticket.key) {
           Link(ticket.key.description, destination: url)
@@ -91,14 +93,19 @@
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(1)
-        Button(L10n.string("Run"), systemImage: "play.fill") { model.run(ticket) }
-          .controlSize(.small)
-          .disabled(obstacle != nil)
-          .help(
-            obstacle
-              ?? L10n.format(
-                "Start %@ for %@", model.configuration.mode.title, ticket.key.description)
-          )
+        Button(
+          L10n.string("Run"),
+          systemImage: obstacle?.isConfiguration == true ? "gearshape" : "play.fill"
+        ) {
+          model.run(ticket)
+        }
+        .controlSize(.small)
+        .disabled(obstacle?.isBusy == true)
+        .help(
+          obstacle?.message
+            ?? L10n.format(
+              "Start %@ for %@", model.configuration.mode.title, ticket.key.description)
+        )
       }
     }
   }

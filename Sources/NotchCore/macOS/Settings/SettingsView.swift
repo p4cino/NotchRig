@@ -5,27 +5,40 @@
   public struct SettingsView<UpdatesContent: View>: View {
     private let hub: NotchHub
     private let updatesContent: UpdatesContent?
+    @Bindable private var navigation: SettingsNavigation
 
     public init(hub: NotchHub, @ViewBuilder updatesContent: () -> UpdatesContent) {
       self.hub = hub
       self.updatesContent = updatesContent()
+      _navigation = Bindable(hub.settingsNavigation)
     }
 
     public init(hub: NotchHub) where UpdatesContent == EmptyView {
       self.hub = hub
       self.updatesContent = nil
+      _navigation = Bindable(hub.settingsNavigation)
     }
 
     public var body: some View {
-      TabView {
-        Tab(NotchStrings.string("General"), systemImage: "gearshape") {
+      TabView(selection: $navigation.selectedTab) {
+        Tab(NotchStrings.string("General"), systemImage: "gearshape", value: SettingsTab.general) {
           GeneralSettingsView(hub: hub)
         }
-        Tab(NotchStrings.string("Plugins"), systemImage: "puzzlepiece.extension") {
-          PluginSettingsView(plugins: hub.plugins, externalPlugins: hub.externalPlugins)
+        Tab(
+          NotchStrings.string("Plugins"), systemImage: "puzzlepiece.extension",
+          value: SettingsTab.plugins
+        ) {
+          PluginSettingsView(
+            plugins: hub.plugins,
+            externalPlugins: hub.externalPlugins,
+            navigation: navigation
+          )
         }
         if let updatesContent {
-          Tab(NotchStrings.string("Updates"), systemImage: "arrow.triangle.2.circlepath") {
+          Tab(
+            NotchStrings.string("Updates"), systemImage: "arrow.triangle.2.circlepath",
+            value: SettingsTab.updates
+          ) {
             updatesContent
           }
         }

@@ -76,8 +76,13 @@ final class VoiceTranscriptWorkspace {
     actionItems.filter { $0.status != .added }.count
   }
 
+  /// Whether the AI Agents plugin is currently enabled.
+  var isAgentPluginEnabled: Bool { agentHandoff.isAgentPluginEnabled }
+
   /// The agents that can run now, read at the moment of asking.
   var runners: [VoiceAgentRunner] { agentHandoff.runners }
+
+  func refreshRunners() { agentHandoff.refreshRunners() }
 
   /// The exact text an agent would receive, or `nil` when there is nothing to send.
   var agentPromptPreview: String? {
@@ -132,6 +137,7 @@ final class VoiceTranscriptWorkspace {
   func open(transcript text: String) {
     guard !isStopped, context.isActive else { return }
     reset()
+    agentHandoff.refreshRunners()
     transcript = VoiceTranscriptText.normalized(text)
     isOpen = true
   }

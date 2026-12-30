@@ -14,21 +14,27 @@ import Testing
 
 @MainActor
 private final class WorkspaceStub: WorkspaceService {
-  var obstacle: String?
+  var obstacle: WorkspaceObstacle?
+  var focusedPrefixes: [String] = []
   var requests: [WorkRequest] = []
 
-  func obstacle(to key: IssueKey) -> String? { obstacle }
+  func obstacle(to key: IssueKey) -> WorkspaceObstacle? { obstacle }
+  func focusProjectConfiguration(for projectPrefix: String) {
+    focusedPrefixes.append(projectPrefix)
+  }
   func status(of key: IssueKey) -> String? { requests.isEmpty ? nil : "Proposing" }
   func start(_ request: WorkRequest) { requests.append(request) }
 }
 
 @MainActor
 private final class AgentStub: AgentService {
-  let runners = [
+  var runners = [
     RunnerDescriptor(id: "claude", name: "Claude Code"),
     RunnerDescriptor(id: "cursor", name: "Cursor CLI"),
   ]
+  private(set) var refreshCount = 0
 
+  func refreshRunners() { refreshCount += 1 }
   func run(_ task: AgentTask) async throws {}
 }
 
@@ -147,10 +153,24 @@ struct JiraPluginTests {
     let workspaces = WorkspaceStub()
     devHub.connect(workspaces: workspaces)
     #expect(model.obstacle(to: key)?.contains("AI Agents") == true)
-    devHub.connect(agents: AgentStub())
+    let agents = AgentStub()
+    agents.runners = []
+    devHub.connect(agents: agents)
+    #expect(model.obstacle(to: key) == "No installed AI agent CLI found.")
+    agents.runners = [RunnerDescriptor(id: "claude", name: "Claude Code")]
     #expect(model.obstacle(to: key) == nil)
-    workspaces.obstacle = "Busy"
+    workspaces.obstacle = WorkspaceObstacle(message: "Busy", kind: .busy)
     #expect(model.obstacle(to: key) == "Busy")
+  }
+
+  @Test func refreshesRunnersOnRefreshAndRefreshIfNeeded() throws {
+    let agents = AgentStub()
+    devHub.connect(agents: agents)
+    let model = try activeModel(isConfigured: false)
+    model.refreshIfNeeded()
+    #expect(agents.refreshCount == 1)
+    model.refresh()
+    #expect(agents.refreshCount == 2)
   }
 
   @Test(arguments: [false, true])
@@ -189,13 +209,109 @@ struct JiraPluginTests {
     let ticket = try await loadedTicket(model)
     model.configuration.transitionsOnRun = true
     model.run(ticket)
-    workspaces.obstacle = "Another worktree is being prepared."
+    workspaces.obstacle = WorkspaceObstacle(
+      message: "Another worktree is being prepared.", kind: .busy)
     try await waitUntil { model.preparing.isEmpty }
 
     #expect(workspaces.requests.isEmpty)
     #expect(model.notice == "APP-1: Another worktree is being prepared.")
     let transitions = await http.requests.filter { $0.url?.lastPathComponent == "transitions" }
     #expect(transitions.isEmpty)
+  }
+
+  @Test func runOpensTargetSettingsWhenSetupIsMissing() async throws {
+    var presented = 0
+    hub.settingsPresenter = { presented += 1 }
+    let model = try activeModel()
+    let ticket = JiraTicket(key: try issueKey("DRES-42"), summary: "Fix", status: "To Do")
+
+    // 1. Worktrees & OpenSpec disabled -> opens Worktrees settings & records pending prefix.
+    hub.host.expand()
+    model.run(ticket)
+    #expect(presented == 1)
+    #expect(hub.host.mode == .compact)
+    #expect(hub.settingsNavigation.selectedTab == .plugins)
+    #expect(
+      hub.settingsNavigation.pendingPluginFocus?.pluginID == JiraModel.worktreesPluginID)
+    #expect(
+      hub.settingsNavigation.highlightedPlugin
+        == HighlightedPluginSettings(
+          pluginID: JiraModel.worktreesPluginID,
+          reason: "Turn on Worktrees & OpenSpec in Settings › Plugins.",
+          wasDisabledWhenFocused: !hub.plugins.isEnabled(JiraModel.worktreesPluginID)
+        ))
+    #expect(model.notice == nil)
+    #expect(await http.requests.isEmpty)
+
+    // Connecting Worktrees later delivers the deferred project prefix.
+    let workspaces = WorkspaceStub()
+    devHub.connect(workspaces: workspaces)
+    #expect(workspaces.focusedPrefixes == ["DRES"])
+    workspaces.focusedPrefixes.removeAll()
+
+    // 2. AI Agents disabled -> opens AI Agents settings.
+    model.run(ticket)
+    #expect(presented == 2)
+    #expect(
+      hub.settingsNavigation.pendingPluginFocus?.pluginID == JiraModel.agentsPluginID)
+    #expect(
+      hub.settingsNavigation.highlightedPlugin
+        == HighlightedPluginSettings(
+          pluginID: JiraModel.agentsPluginID,
+          reason: "Turn on AI Agents in Settings › Plugins.",
+          wasDisabledWhenFocused: !hub.plugins.isEnabled(JiraModel.agentsPluginID)
+        ))
+    #expect(model.notice == nil)
+    #expect(workspaces.focusedPrefixes.isEmpty)
+    #expect(await http.requests.isEmpty)
+
+    // 2b. AI Agents connected with no installed CLI -> refreshes runners and opens AI Agents
+    // settings with CLI reason.
+    let agents = AgentStub()
+    agents.runners = []
+    devHub.connect(agents: agents)
+    model.run(ticket)
+    #expect(agents.refreshCount == 1)
+    #expect(presented == 3)
+    #expect(hub.settingsNavigation.pendingPluginFocus?.pluginID == JiraModel.agentsPluginID)
+    #expect(
+      hub.settingsNavigation.highlightedPlugin
+        == HighlightedPluginSettings(
+          pluginID: JiraModel.agentsPluginID,
+          reason: "No installed AI agent CLI found.",
+          wasDisabledWhenFocused: !hub.plugins.isEnabled(JiraModel.agentsPluginID)
+        ))
+    #expect(model.notice == nil)
+    #expect(workspaces.focusedPrefixes.isEmpty)
+    #expect(await http.requests.isEmpty)
+
+    // 3. Missing repository mapping -> focuses project prefix & opens Worktrees settings.
+    agents.runners = [RunnerDescriptor(id: "claude", name: "Claude Code")]
+    workspaces.obstacle = WorkspaceObstacle(
+      message: "Connect DRES to a repository in Settings › Plugins.",
+      kind: .workspaceConfiguration(projectPrefix: "DRES")
+    )
+    model.run(ticket)
+    #expect(agents.refreshCount == 2)
+    #expect(presented == 4)
+    #expect(workspaces.focusedPrefixes == ["DRES"])
+    #expect(
+      hub.settingsNavigation.pendingPluginFocus?.pluginID == JiraModel.worktreesPluginID)
+    #expect(hub.settingsNavigation.highlightedPlugin?.pluginID == JiraModel.worktreesPluginID)
+    #expect(
+      hub.settingsNavigation.highlightedPlugin?.reason
+        == "Connect DRES to a repository in Settings › Plugins.")
+    #expect(model.notice == nil)
+    #expect(await http.requests.isEmpty)
+
+    // 4. Busy obstacle -> does NOT open settings.
+    workspaces.obstacle = WorkspaceObstacle(
+      message: "DRES-42 is already running.", kind: .busy)
+    model.run(ticket)
+    #expect(agents.refreshCount == 3)
+    #expect(presented == 4)
+    #expect(model.notice == nil)
+    #expect(await http.requests.isEmpty)
   }
 
   @Test func disablingLeavesNothingBehind() async throws {

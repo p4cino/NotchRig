@@ -41,6 +41,16 @@ struct PluginSettingsExpansionState: Hashable, Sendable {
     }
   }
 
+  mutating func revealPlugin(_ id: PluginID, in category: PluginCategory) {
+    expandedCategories.insert(category)
+    expandedPlugins.insert(id)
+  }
+
+  mutating func revealExternalPlugin() {
+    isExternalExpanded = true
+    hasExplicitlyToggledExternal = true
+  }
+
   func hasAnyExpanded(categories: [PluginCategory], hasExternalContent: Bool) -> Bool {
     !expandedCategories.isEmpty
       || !expandedPlugins.isEmpty

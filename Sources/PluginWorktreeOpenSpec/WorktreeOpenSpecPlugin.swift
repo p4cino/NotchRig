@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// Gives every ticket its own `git worktree` and drives OpenSpec in it.
 public final class WorktreeOpenSpecPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.worktree-openspec"),
+    id: PluginID(DevHubPluginIDs.worktreeOpenSpec),
     name: L10n.string("Worktrees & OpenSpec"),
     shortName: L10n.string("Worktrees"),
     summary: L10n.string("An isolated worktree and an OpenSpec proposal for every ticket."),

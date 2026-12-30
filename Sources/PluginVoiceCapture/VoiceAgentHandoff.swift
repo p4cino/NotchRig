@@ -53,11 +53,22 @@ public enum VoiceAgentHandoffError: Error, Equatable, Sendable {
 /// as they are. Cancelling the calling task cancels the agent.
 @MainActor
 public protocol VoiceAgentHandoff: AnyObject {
+  /// Whether the AI Agents plugin is currently enabled.
+  var isAgentPluginEnabled: Bool { get }
+
   /// The agents that can run now. Empty while the AI Agents plugin is off.
   var runners: [VoiceAgentRunner] { get }
 
+  /// Re-checks which configured agent executables are available on disk.
+  func refreshRunners()
+
   /// Returns when the agent has finished successfully.
   func run(_ request: VoiceAgentRequest) async throws(VoiceAgentHandoffError)
+}
+
+extension VoiceAgentHandoff {
+  public var isAgentPluginEnabled: Bool { !runners.isEmpty }
+  public func refreshRunners() {}
 }
 
 /// Used where no agents are wired, such as standalone tests.

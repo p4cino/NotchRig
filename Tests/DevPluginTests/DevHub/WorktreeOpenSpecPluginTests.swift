@@ -9,13 +9,21 @@ import Testing
 
 @testable import PluginWorktreeOpenSpec
 
+#if os(macOS)
+  import AppKit
+  import SwiftUI
+#endif
+
 /// Writes the files a real agent would write.
 @MainActor
 private final class AgentStub: AgentService {
-  let runners = [RunnerDescriptor(id: "claude", name: "Claude Code")]
+  var runners = [RunnerDescriptor(id: "claude", name: "Claude Code")]
+  private(set) var refreshCount = 0
   private(set) var tasks: [AgentTask] = []
   /// Runs instead of the default behavior.
   var behavior: ((AgentTask) async throws -> Void)?
+
+  func refreshRunners() { refreshCount += 1 }
 
   func run(_ task: AgentTask) async throws {
     tasks.append(task)
@@ -149,7 +157,8 @@ struct WorktreeOpenSpecPluginTests {
     agents.behavior = { _ in try await Task.sleep(for: .seconds(3600)) }
     model.start(request(.propose))
     try await waitUntil { model.records.first?.phase == .agentRunning(.propose) }
-    #expect(model.obstacle(to: key) == "APP-1 is already running.")
+    #expect(model.obstacle(to: key)?.message == "APP-1 is already running.")
+    #expect(model.obstacle(to: key)?.kind == .busy)
     model.cancel(key)
     try await waitUntil { model.records.first?.phase == .cancelled }
     #expect(folder.exists("worktrees/APP-1"))
@@ -160,17 +169,117 @@ struct WorktreeOpenSpecPluginTests {
 
   @Test func explainsWhyWorkCannotStart() throws {
     let model = try activeModel(isMapped: false)
-    #expect(model.obstacle(to: key)?.contains("Connect APP to a repository") == true)
+    #expect(model.obstacle(to: key)?.message.contains("Connect APP to a repository") == true)
+    #expect(model.obstacle(to: key)?.kind == .workspaceConfiguration(projectPrefix: "APP"))
     var mapping = repository.mapping()
     mapping.baseBranch = "--evil"
     model.configuration.mappings = [mapping]
-    #expect(model.obstacle(to: key) == RepoMapping.Problem.invalidBaseBranch.description)
+    #expect(model.obstacle(to: key)?.message == RepoMapping.Problem.invalidBaseBranch.description)
+    #expect(model.obstacle(to: key)?.kind == .workspaceConfiguration(projectPrefix: "APP"))
     model.start(request(.propose))
     #expect(model.records.isEmpty)
     model.configuration.mappings = [repository.mapping()]
     #expect(model.obstacle(to: key) == nil)
+    agents.runners = []
+    #expect(model.obstacle(to: key)?.message == "No installed AI agent CLI found.")
+    #expect(model.obstacle(to: key)?.kind == .agentsConfiguration)
+    #expect(model.applyUnavailableReason == "No installed AI agent CLI found.")
     devHub.disconnectAgents()
-    #expect(model.obstacle(to: key)?.contains("AI Agents") == true)
+    #expect(model.obstacle(to: key)?.message.contains("AI Agents") == true)
+    #expect(model.obstacle(to: key)?.kind == .agentsConfiguration)
+    #expect(model.applyUnavailableReason == "AI Agents is off")
+  }
+
+  @Test func focusProjectConfigurationRequestsDraftsAndConsumesPendingPrefix() throws {
+    let model = try activeModel(isMapped: false)
+
+    // 1. Focusing an unconfigured prefix yields a draft without mutating persisted mappings.
+    model.focusProjectConfiguration(for: " DRES ")
+    #expect(model.configuration.mappings.isEmpty)
+    #expect(model.projectFocusRequest?.target == .draft(projectPrefix: "DRES"))
+
+    let firstRequestID = try #require(model.projectFocusRequest?.id)
+    model.consumeProjectFocusRequest(firstRequestID)
+    #expect(model.projectFocusRequest == nil)
+
+    // 2. Saving a mapping allows subsequent focus requests to match it case-insensitively.
+    let dres = RepoMapping(projectPrefix: "DRES", localRepoPath: "", worktreesRoot: "")
+    model.addMapping(dres)
+    model.focusProjectConfiguration(for: "dres")
+    #expect(model.configuration.mappings.count == 1)
+    #expect(model.projectFocusRequest?.target == .existing(dres.id))
+
+    // 3. Focusing another unconfigured prefix still leaves mappings untouched.
+    model.focusProjectConfiguration(for: "APP")
+    #expect(model.configuration.mappings.count == 1)
+    #expect(model.projectFocusRequest?.target == .draft(projectPrefix: "APP"))
+
+    // 4. Focusing while the plugin is off delivers the draft once on start.
+    hub.plugins.setEnabled(false, for: id)
+    devHub.focusWorkspaceProject("OPS")
+    hub.plugins.setEnabled(true, for: id)
+    let restarted = try #require(
+      (hub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)?.model)
+    #expect(restarted.configuration.mappings.contains { $0.projectPrefix == "OPS" } == false)
+    #expect(restarted.projectFocusRequest?.target == .draft(projectPrefix: "OPS"))
+
+    // Starting again must not re-deliver the consumed prefix.
+    hub.plugins.setEnabled(false, for: id)
+    hub.plugins.setEnabled(true, for: id)
+    let restartedAgain = try #require(
+      (hub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)?.model)
+    #expect(restartedAgain.projectFocusRequest == nil)
+
+    // 5. Clearing a pending focus prevents stale delivery on a later start.
+    hub.plugins.setEnabled(false, for: id)
+    devHub.focusWorkspaceProject("STALE")
+    devHub.clearPendingWorkspaceFocus()
+    hub.plugins.setEnabled(true, for: id)
+    let afterClear = try #require(
+      (hub.plugins.activePlugin(id) as? WorktreeOpenSpecPlugin)?.model)
+    #expect(afterClear.projectFocusRequest == nil)
+  }
+
+  @Test func blankWorktreesRootRunsNextToRepository() async throws {
+    let model = try activeModel(isMapped: false)
+    let autoMapping = RepoMapping(
+      projectPrefix: "APP",
+      localRepoPath: folder.path("repo"),
+      worktreesRoot: ""
+    )
+    model.configuration.mappings = [autoMapping]
+    #expect(model.obstacle(to: key) == nil)
+    try await run(.propose, with: model)
+    #expect(model.records.first?.phase == .awaitingReview)
+    #expect(folder.exists("repo-worktrees/APP-1"))
+    #expect(agents.tasks.first?.directory.lastPathComponent == "APP-1")
+    #expect(
+      agents.tasks.first?.directory.deletingLastPathComponent().lastPathComponent
+        == "repo-worktrees"
+    )
+  }
+
+  #if os(macOS)
+    @Test func workspaceSettingsViewLaysOutWithPickersCleanly() throws {
+      let model = try activeModel()
+      let controller = NSHostingController(rootView: Form { WorkspaceSettingsView(model: model) })
+      let size = controller.sizeThatFits(in: CGSize(width: 520, height: 600))
+      #expect(size.width > 0)
+      #expect(size.height > 0)
+
+      let view = controller.view
+      view.frame = NSRect(origin: .zero, size: NSSize(width: 520, height: 600))
+      view.layoutSubtreeIfNeeded()
+      #expect(view.frame.width == 520)
+      #expect(view.frame.height == 600)
+    }
+  #endif
+
+  @Test func refreshUpdatesAgentRunners() throws {
+    let model = try activeModel()
+    let before = agents.refreshCount
+    model.refresh()
+    #expect(agents.refreshCount == before + 1)
   }
 
   // MARK: Existing worktrees

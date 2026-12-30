@@ -51,8 +51,7 @@ enum GitCommands {
   }
 
   static func path(_ directory: URL) -> String {
-    let path = directory.path(percentEncoded: false)
-    return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+    RepoMapping.stripTrailingSlash(directory.path(percentEncoded: false))
   }
 
   private static func remoteRef(_ branch: GitBranchName) -> String {

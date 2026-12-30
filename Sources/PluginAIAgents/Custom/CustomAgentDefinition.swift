@@ -155,6 +155,12 @@ enum CustomAgentValidator {
 
   // MARK: Executable
 
+  static func hasValidExecutablePath(_ path: String) -> Bool {
+    var issues: [CustomAgentIssue] = []
+    validateExecutable(path, into: &issues)
+    return issues.isEmpty
+  }
+
   private static func validateExecutable(_ path: String, into issues: inout [CustomAgentIssue]) {
     if hasDisallowedCharacters(path) {
       issues.append(.controlCharacters(field: L10n.string("The executable")))

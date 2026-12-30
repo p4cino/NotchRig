@@ -250,7 +250,10 @@
       return VStack(alignment: .leading, spacing: 6) {
         if runners.isEmpty {
           Label(
-            L10n.string("No agents are available. Turn on AI Agents in Settings › Plugins."),
+            workspace.isAgentPluginEnabled
+              ? L10n.string(
+                "No installed AI agent CLI found. Check Settings › Plugins › AI Agents.")
+              : L10n.string("No agents are available. Turn on AI Agents in Settings › Plugins."),
             systemImage: "exclamationmark.triangle.fill"
           )
           .font(.caption)
@@ -293,6 +296,7 @@
         }
       }
       .controlSize(.small)
+      .onAppear(perform: workspace.refreshRunners)
     }
 
     @ViewBuilder private var agentFooter: some View {

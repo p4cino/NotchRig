@@ -10,6 +10,11 @@ final class AgentsModel: AgentService {
   typealias MakeRunner = @MainActor (RunnerTemplate, ToolEnvironment) -> any AgentRunner
   typealias MakeCustomRunner =
     @MainActor (RenderedAgentCommand, ToolEnvironment) -> any AgentRunner
+  typealias IsExecutableAvailable = @Sendable (String, ToolEnvironment) -> Bool
+
+  static let defaultIsExecutableAvailable: IsExecutableAvailable = { executable, tools in
+    (try? tools.locate(executable)) != nil
+  }
 
   /// A user-defined agent about to run, with the command exactly as it will run.
   struct CustomRun {
@@ -25,12 +30,35 @@ final class AgentsModel: AgentService {
   static let maximumFinishedRuns = 5
   private static let maximumWithdrawnApprovals = 256
 
+  private struct RunnerAvailability: Equatable, Sendable {
+    var runners: [RunnerDescriptor] = []
+    var templateIDs: Set<String> = []
+    var customAgentIDs: Set<String> = []
+  }
+
   /// Newest first.
   private(set) var runs: [AgentRunRecord] = []
+  private var availability = RunnerAvailability()
+  /// Configured runners whose executable is currently found on disk, in configuration order.
+  var runners: [RunnerDescriptor] { availability.runners }
   var configuration: AgentsConfiguration {
     didSet {
       if configuration != oldValue {
         saveConfiguration()
+        if configuration.toolDirectories != oldValue.toolDirectories
+          || !configuration.templates.elementsEqual(
+            oldValue.templates, by: { $0.id == $1.id && $0.executable == $1.executable })
+          || !configuration.customAgents.elementsEqual(
+            oldValue.customAgents, by: { $0.id == $1.id && $0.executable == $1.executable })
+        {
+          refreshRunners()
+        } else if !configuration.templates.elementsEqual(
+          oldValue.templates, by: { $0.id == $1.id && $0.name == $1.name })
+          || !configuration.customAgents.elementsEqual(
+            oldValue.customAgents, by: { $0.id == $1.id && $0.name == $1.name })
+        {
+          updateRunnerNames()
+        }
       }
     }
   }
@@ -43,6 +71,7 @@ final class AgentsModel: AgentService {
   @ObservationIgnored private let context: PluginContext
   @ObservationIgnored private let makeRunner: MakeRunner
   @ObservationIgnored private let makeCustomRunner: MakeCustomRunner
+  @ObservationIgnored private let isExecutableAvailable: IsExecutableAvailable
   @ObservationIgnored private var jobs: [AgentRunRecord.ID: Task<Void, Never>] = [:]
   /// Keyed per run so concurrent agents that reuse a request ID cannot interfere with each other.
   @ObservationIgnored private var pending:
@@ -53,20 +82,70 @@ final class AgentsModel: AgentService {
 
   init(
     context: PluginContext, makeRunner: @escaping MakeRunner,
-    makeCustomRunner: @escaping MakeCustomRunner = AgentsModel.defaultCustomRunner
+    makeCustomRunner: @escaping MakeCustomRunner = AgentsModel.defaultCustomRunner,
+    isExecutableAvailable: @escaping IsExecutableAvailable =
+      AgentsModel.defaultIsExecutableAvailable
   ) {
     self.context = context
     self.makeRunner = makeRunner
     self.makeCustomRunner = makeCustomRunner
+    self.isExecutableAvailable = isExecutableAvailable
     configuration = context.preference(forKey: Self.configurationKey) ?? AgentsConfiguration()
+    refreshRunners()
   }
 
-  var runners: [RunnerDescriptor] {
-    var seen = Set(configuration.templates.map(\.id))
-    // An identifier that two runners share could start the wrong one. The first is offered.
-    let custom = configuration.customAgents.filter { seen.insert($0.id).inserted }
-    return (configuration.templates.map { ($0.id, $0.name) } + custom.map { ($0.id, $0.name) })
-      .map { RunnerDescriptor(id: $0.0, name: $0.1) }
+  /// Re-checks which configured runner executables exist on disk.
+  func refreshRunners() {
+    let tools = ToolEnvironment(extraDirectories: configuration.toolDirectories)
+    // Reserve every template ID before checking availability so a custom agent sharing an
+    // uninstalled built-in template's ID is never offered.
+    var seenIDs: Set<String> = []
+    var updated = RunnerAvailability()
+    for template in configuration.templates {
+      guard seenIDs.insert(template.id).inserted else { continue }
+      if isExecutableAvailable(template.executable, tools) {
+        updated.templateIDs.insert(template.id)
+        updated.runners.append(RunnerDescriptor(id: template.id, name: template.name))
+      }
+    }
+    for agent in configuration.customAgents {
+      guard seenIDs.insert(agent.id).inserted else { continue }
+      if CustomAgentValidator.hasValidExecutablePath(agent.executable),
+        isExecutableAvailable(agent.executable, tools)
+      {
+        updated.customAgentIDs.insert(agent.id)
+        updated.runners.append(RunnerDescriptor(id: agent.id, name: agent.name))
+      }
+    }
+    if availability != updated { availability = updated }
+  }
+
+  /// Updates runner display names in memory without probing executables on disk.
+  private func updateRunnerNames() {
+    var namesByID: [String: String] = [:]
+    for template in configuration.templates where availability.templateIDs.contains(template.id) {
+      if namesByID[template.id] == nil {
+        namesByID[template.id] = template.name
+      }
+    }
+    for agent in configuration.customAgents where availability.customAgentIDs.contains(agent.id) {
+      if namesByID[agent.id] == nil {
+        namesByID[agent.id] = agent.name
+      }
+    }
+    var updated = availability
+    updated.runners = availability.runners.map { descriptor in
+      RunnerDescriptor(id: descriptor.id, name: namesByID[descriptor.id] ?? descriptor.name)
+    }
+    if availability != updated { availability = updated }
+  }
+
+  func isAvailable(_ template: RunnerTemplate) -> Bool {
+    availability.templateIDs.contains(template.id)
+  }
+
+  func isAvailable(_ definition: CustomAgentDefinition) -> Bool {
+    availability.customAgentIDs.contains(definition.id)
   }
 
   // MARK: Runs

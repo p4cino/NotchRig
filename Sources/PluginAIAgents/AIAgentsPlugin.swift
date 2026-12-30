@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// Runs AI agent CLIs and shows their progress, logs and approval requests.
 public final class AIAgentsPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.ai-agents"),
+    id: PluginID(DevHubPluginIDs.aiAgents),
     name: L10n.string("AI Agents"),
     shortName: L10n.string("Agents"),
     summary: L10n.string(
@@ -24,6 +24,7 @@ public final class AIAgentsPlugin: NotchPlugin {
   private let hub: DevHub
   private let makeRunner: AgentsModel.MakeRunner
   private let makeCustomRunner: AgentsModel.MakeCustomRunner
+  private let isExecutableAvailable: AgentsModel.IsExecutableAvailable
 
   public convenience init(hub: DevHub) {
     self.init(hub: hub) { template, tools in
@@ -33,16 +34,20 @@ public final class AIAgentsPlugin: NotchPlugin {
 
   init(
     hub: DevHub, makeRunner: @escaping AgentsModel.MakeRunner,
-    makeCustomRunner: @escaping AgentsModel.MakeCustomRunner = AgentsModel.defaultCustomRunner
+    makeCustomRunner: @escaping AgentsModel.MakeCustomRunner = AgentsModel.defaultCustomRunner,
+    isExecutableAvailable: @escaping AgentsModel.IsExecutableAvailable =
+      AgentsModel.defaultIsExecutableAvailable
   ) {
     self.hub = hub
     self.makeRunner = makeRunner
     self.makeCustomRunner = makeCustomRunner
+    self.isExecutableAvailable = isExecutableAvailable
   }
 
   public func start(context: PluginContext) {
     let model = AgentsModel(
-      context: context, makeRunner: makeRunner, makeCustomRunner: makeCustomRunner)
+      context: context, makeRunner: makeRunner, makeCustomRunner: makeCustomRunner,
+      isExecutableAvailable: isExecutableAvailable)
     self.model = model
     hub.connect(agents: model)
   }

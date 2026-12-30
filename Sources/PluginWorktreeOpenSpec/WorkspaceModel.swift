@@ -11,10 +11,22 @@ final class WorkspaceModel: WorkspaceService {
 
   static let configurationKey = "configuration"
 
+  enum ProjectFocusTarget: Equatable, Sendable {
+    case existing(UUID)
+    case draft(projectPrefix: String)
+  }
+
+  struct ProjectFocusRequest: Equatable, Sendable {
+    let id: UUID
+    let target: ProjectFocusTarget
+  }
+
   /// Tickets with a worktree or a run, sorted by key.
   private(set) var records: [WorkspaceRecord] = []
   /// Problem that concerns no single ticket, such as a repository that moved.
   private(set) var notice: String?
+  /// One-shot request asking Settings to focus an existing mapping or open a new draft editor.
+  private(set) var projectFocusRequest: ProjectFocusRequest?
   var configuration: WorkspaceConfiguration {
     didSet {
       if configuration != oldValue {
@@ -44,21 +56,68 @@ final class WorkspaceModel: WorkspaceService {
 
   // MARK: WorkspaceService
 
-  func obstacle(to key: IssueKey) -> String? {
+  func obstacle(to key: IssueKey) -> WorkspaceObstacle? {
     guard let mapping = configuration.mapping(for: key) else {
-      return L10n.format("Connect %@ to a repository in Settings › Plugins.", key.projectPrefix)
+      return WorkspaceObstacle(
+        message: L10n.format(
+          "Connect %@ to a repository in Settings › Plugins.", key.projectPrefix),
+        kind: .workspaceConfiguration(projectPrefix: key.projectPrefix)
+      )
     }
     do {
       _ = try mapping.validated()
     } catch {
-      return error.description
+      return WorkspaceObstacle(
+        message: error.description,
+        kind: .workspaceConfiguration(projectPrefix: key.projectPrefix)
+      )
     }
-    guard hub.agents != nil else { return L10n.string("Turn on AI Agents in Settings › Plugins.") }
+    guard let agents = hub.agents else {
+      return WorkspaceObstacle(
+        message: L10n.string("Turn on AI Agents in Settings › Plugins."),
+        kind: .agentsConfiguration
+      )
+    }
+    guard !agents.runners.isEmpty else {
+      return WorkspaceObstacle(
+        message: L10n.string("No installed AI agent CLI found."),
+        kind: .agentsConfiguration
+      )
+    }
     if let record = record(for: key), record.isBusy {
-      return L10n.format("%@ is already running.", key.description)
+      return WorkspaceObstacle(
+        message: L10n.format("%@ is already running.", key.description),
+        kind: .busy
+      )
     }
     // Two Git commands that update the same refs at once would fail.
-    return isPreparing ? L10n.string("Another worktree is being prepared.") : nil
+    return isPreparing
+      ? WorkspaceObstacle(
+        message: L10n.string("Another worktree is being prepared."),
+        kind: .busy
+      )
+      : nil
+  }
+
+  func focusProjectConfiguration(for projectPrefix: String) {
+    let trimmed = projectPrefix.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    if let existing = configuration.mappings.first(where: {
+      $0.projectPrefix.caseInsensitiveCompare(trimmed) == .orderedSame
+    }) {
+      projectFocusRequest = ProjectFocusRequest(id: UUID(), target: .existing(existing.id))
+    } else {
+      projectFocusRequest = ProjectFocusRequest(id: UUID(), target: .draft(projectPrefix: trimmed))
+    }
+  }
+
+  func consumeProjectFocusRequest(_ requestID: UUID) {
+    guard projectFocusRequest?.id == requestID else { return }
+    projectFocusRequest = nil
+  }
+
+  func addMapping(_ mapping: RepoMapping) {
+    configuration.mappings.append(mapping)
   }
 
   func status(of key: IssueKey) -> String? {
@@ -100,12 +159,19 @@ final class WorkspaceModel: WorkspaceService {
     return runners.first { $0.id == configuration.lastRunnerID } ?? runners.first
   }
 
+  var applyUnavailableReason: String {
+    hub.agents == nil
+      ? L10n.string("AI Agents is off")
+      : L10n.string("No installed AI agent CLI found.")
+  }
+
   func cancel(_ key: IssueKey) {
     jobs[key]?.cancel()
   }
 
   /// Lists existing worktrees. Runs when the tab appears, never in the background.
   func refresh() {
+    hub.agents?.refreshRunners()
     refreshTask?.cancel()
     refreshTask = context.run { [weak self] in await self?.loadWorktrees() }
   }

@@ -71,6 +71,7 @@ public final class NotchHub {
   public let externalPlugins: ExternalPluginSupervisor
   public let launchAtLogin: LaunchAtLoginController
   public let globalShortcut: GlobalShortcutController
+  public let settingsNavigation = SettingsNavigation()
   public let host = NotchHostModel()
 
   /// The group each built-in plugin was registered in, which the onboarding lists them by. Set by
@@ -78,6 +79,8 @@ public final class NotchHub {
   public var onboardingGroups: [PluginID: OnboardingGroup] = [:]
   /// Opens the onboarding window. Set by the app; `nil` where there is no window to open.
   public var onboardingPresenter: (@MainActor () -> Void)?
+  /// Opens the Settings window. Set by the app; `nil` where there is no window to open.
+  public var settingsPresenter: (@MainActor () -> Void)?
 
   public init(
     store: any KeyValueStore,
@@ -113,6 +116,9 @@ public final class NotchHub {
       settings: settings,
       registrar: globalShortcutRegistrar
     )
+    plugins.openPluginSettingsHandler = { [weak self] plugin, reason in
+      self?.openPluginSettings(for: plugin, reason: reason)
+    }
   }
 
   /// A fresh onboarding over the plugins registered so far.
@@ -123,6 +129,19 @@ public final class NotchHub {
   /// Opens the onboarding window, for the button in Settings.
   public func presentOnboarding() {
     onboardingPresenter?()
+  }
+
+  /// Opens Settings › Plugins focused on `plugin`, collapsing the notch first if it is open.
+  public func openPluginSettings(for plugin: PluginID, reason: String? = nil) {
+    settingsNavigation.focusPlugin(
+      plugin,
+      reason: reason,
+      isCurrentlyEnabled: plugins.isEnabled(plugin)
+    )
+    if host.mode != .compact {
+      host.collapse()
+    }
+    settingsPresenter?()
   }
 
   /// Active Focus filter controlling plugin visibility and Live Activity filtering without

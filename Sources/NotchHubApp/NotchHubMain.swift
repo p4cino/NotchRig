@@ -11,11 +11,16 @@ struct NotchHubMain: App {
 
   var body: some Scene {
     MenuBarExtra("Notch Hub", systemImage: "rectangle.topthird.inset.filled") {
-      MenuBarContent(openCommandPalette: delegate.openCommandPalette, updater: delegate.updater)
+      MenuBarContent(
+        openCommandPalette: delegate.openCommandPalette,
+        openSettings: delegate.openSettings,
+        updater: delegate.updater
+      )
     }
-    Settings {
-      SettingsView(hub: delegate.hub) {
-        UpdatesSettingsView(updater: delegate.updater)
+    .commands {
+      CommandGroup(replacing: .appSettings) {
+        Button(AppStrings.string("Settings…"), action: delegate.openSettings)
+          .keyboardShortcut(",")
       }
     }
   }
@@ -23,18 +28,13 @@ struct NotchHubMain: App {
 
 private struct MenuBarContent: View {
   let openCommandPalette: () -> Void
+  let openSettings: () -> Void
   let updater: SparkleUpdateController
-
-  @Environment(\.openSettings) private var openSettings
 
   var body: some View {
     Button(AppStrings.string("Command Palette"), action: openCommandPalette)
-    Button(AppStrings.string("Settings…")) {
-      // A menu bar app is never frontmost, so its window would open behind the current app.
-      NSApp.activate()
-      openSettings()
-    }
-    .keyboardShortcut(",")
+    Button(AppStrings.string("Settings…"), action: openSettings)
+      .keyboardShortcut(",")
     Button(AppStrings.string("Check for Updates…"), action: updater.checkForUpdates)
       .disabled(!updater.canCheckForUpdates)
     Divider()

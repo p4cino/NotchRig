@@ -256,6 +256,23 @@
         }
       }
     },
+    "No installed AI agent CLI found." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No installed AI agent CLI found."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono zainstalowanego CLI agenta AI."
+          }
+        }
+      }
+    },
     "No tickets match your filter." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

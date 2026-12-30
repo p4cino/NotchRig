@@ -17,8 +17,14 @@ public final class DevHubVoiceAgentHandoff: VoiceAgentHandoff {
     self.hub = hub
   }
 
+  public var isAgentPluginEnabled: Bool { hub.agents != nil }
+
   public var runners: [VoiceAgentRunner] {
     (hub.agents?.runners ?? []).map { VoiceAgentRunner(id: $0.id, name: $0.name) }
+  }
+
+  public func refreshRunners() {
+    hub.agents?.refreshRunners()
   }
 
   public func run(_ request: VoiceAgentRequest) async throws(VoiceAgentHandoffError) {

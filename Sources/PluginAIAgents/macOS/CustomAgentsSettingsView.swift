@@ -20,6 +20,9 @@
           CustomAgentEditor(model: model, draft: CustomAgentDraft(agent), isNew: false) {}
         } label: {
           Text(agent.name)
+          if !model.isAvailable(agent) {
+            Text(L10n.string("not installed")).font(.caption).foregroundStyle(.secondary)
+          }
           if !model.configuration.isConfirmed(agent) {
             Text(L10n.string("asks before its next run")).font(.caption).foregroundStyle(.secondary)
           }

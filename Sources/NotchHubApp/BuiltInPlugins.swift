@@ -167,6 +167,7 @@ struct BuiltInPlugins {
 
   /// Jira, worktrees, agents, pull requests and AI usage.
   private func registerDeveloper() throws {
+    hub.settingsNavigation.onDismiss = { [devHub] in devHub.clearPendingWorkspaceFocus() }
     try hub.plugins.register(JiraPlugin.self) { [devHub] in JiraPlugin(hub: devHub) }
     try hub.plugins.register(WorktreeOpenSpecPlugin.self) { [devHub] in
       WorktreeOpenSpecPlugin(hub: devHub)

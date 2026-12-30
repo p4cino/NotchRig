@@ -8,7 +8,7 @@ import NotchPluginSDK
 /// Lists the user's Jira tickets and starts agents on them.
 public final class JiraPlugin: NotchPlugin {
   public static let manifest = PluginManifest(
-    id: PluginID("dev.notchhub.jira"),
+    id: PluginID(DevHubPluginIDs.jira),
     name: L10n.string("Jira"),
     summary: L10n.string("Your assigned tickets, with a button that starts an AI agent on one."),
     category: .developer,

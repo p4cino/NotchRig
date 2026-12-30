@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let media = MediaCoordinator()
   private lazy var windowController = NotchWindowController(hub: hub)
   private lazy var onboardingWindow = OnboardingWindowController(hub: hub)
+  private lazy var settingsWindow = SettingsWindowController(hub: hub) { [updater] in
+    UpdatesSettingsView(updater: updater)
+  }
 
   override init() {
     let store = UserDefaultsStore()
@@ -44,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     registerPlugins()
     hub.onboardingPresenter = { [weak self] in self?.onboardingWindow.present() }
+    hub.settingsPresenter = { [weak self] in self?.openSettings() }
     if showsOnboarding {
       onboardingWindow.present()
     }
@@ -69,6 +73,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func openCommandPalette() {
     windowController.openCommandPalette()
+  }
+
+  func openSettings() {
+    settingsWindow.present()
   }
 
   func toggleCommandPalette() {

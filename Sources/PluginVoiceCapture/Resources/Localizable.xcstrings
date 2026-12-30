@@ -2228,6 +2228,23 @@
         }
       }
     },
+    "No installed AI agent CLI found. Check Settings › Plugins › AI Agents." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No installed AI agent CLI found. Check Settings › Plugins › AI Agents."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono zainstalowanego CLI agenta AI. Sprawdź Ustawienia › Wtyczki › Agenci AI."
+          }
+        }
+      }
+    },
     "No speech was detected." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

@@ -7,10 +7,17 @@
 
     var body: some View {
       ForEach($model.configuration.templates) { $template in
-        DisclosureGroup(template.name) {
+        DisclosureGroup {
           RunnerTemplateEditor(template: $template)
           Button(L10n.string("Remove Runner"), role: .destructive) {
             model.configuration.templates.removeAll { $0.id == template.id }
+          }
+        } label: {
+          Text(template.name)
+          if !model.isAvailable(template) {
+            Text(L10n.string("not installed"))
+              .font(.caption)
+              .foregroundStyle(.secondary)
           }
         }
       }
@@ -22,6 +29,7 @@
         .disabled(model.configuration.missingBuiltInTemplates.isEmpty)
         Button(L10n.string("Restore Built-in Runners"), action: restoreBuiltIn)
       }
+      .onAppear(perform: model.refreshRunners)
       TextField(
         L10n.string("Extra tool folders"), text: $model.configuration.toolDirectories.lines,
         prompt: Text(L10n.string("One per line, such as ~/.nvm/versions/node/v24.0.0/bin")),

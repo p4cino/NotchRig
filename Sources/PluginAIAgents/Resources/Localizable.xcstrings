@@ -1565,6 +1565,23 @@
         }
       }
     },
+    "not installed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not installed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "niezainstalowany"
+          }
+        }
+      }
+    },
     "unknown placeholder {%1$@}. Known: %2$@" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

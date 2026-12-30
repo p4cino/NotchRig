@@ -16,7 +16,28 @@ final class JiraModel {
     case failed(String)
   }
 
+  enum JiraRunObstacle: Equatable, Sendable {
+    case configure(plugin: PluginID, projectPrefix: String? = nil, message: String)
+    case busy(String)
+
+    var message: String {
+      switch self {
+      case .configure(_, _, let message), .busy(let message): message
+      }
+    }
+
+    var isConfiguration: Bool {
+      if case .configure = self { true } else { false }
+    }
+
+    var isBusy: Bool {
+      if case .busy = self { true } else { false }
+    }
+  }
+
   static let configurationKey = "configuration"
+  static let worktreesPluginID = PluginID(DevHubPluginIDs.worktreeOpenSpec)
+  static let agentsPluginID = PluginID(DevHubPluginIDs.aiAgents)
   private static let freshness: TimeInterval = 5 * 60
 
   private(set) var tickets: [JiraTicket] = []
@@ -65,6 +86,7 @@ final class JiraModel {
 
   /// Loads the list when the tab appears, unless it is recent or not configured yet.
   func refreshIfNeeded() {
+    hub.agents?.refreshRunners()
     guard configuration.account != nil else { return }
     switch state {
     case .loading, .failed: return
@@ -86,6 +108,7 @@ final class JiraModel {
   }
 
   func refresh() {
+    hub.agents?.refreshRunners()
     refreshTask?.cancel()
     state = .loading
     let jql = configuration.effectiveJQL
@@ -117,26 +140,75 @@ final class JiraModel {
     runners.first { $0.id == configuration.runnerID } ?? runners.first
   }
 
-  /// Why the ticket cannot be run now, or `nil` if it can.
-  func obstacle(to key: IssueKey) -> String? {
+  /// Structured reason the ticket cannot be run now, including which plugin settings to open when
+  /// the obstacle is missing configuration.
+  func runObstacle(to key: IssueKey) -> JiraRunObstacle? {
     guard let workspaces = hub.workspaces else {
-      return L10n.string("Turn on Worktrees & OpenSpec in Settings › Plugins.")
+      return .configure(
+        plugin: Self.worktreesPluginID,
+        projectPrefix: key.projectPrefix,
+        message: L10n.string("Turn on Worktrees & OpenSpec in Settings › Plugins.")
+      )
+    }
+    if preparing.contains(key) {
+      return .busy(L10n.string("Loading the ticket…"))
+    }
+    if let obstacle = workspaces.obstacle(to: key) {
+      switch obstacle.kind {
+      case .workspaceConfiguration(let prefix):
+        return .configure(
+          plugin: Self.worktreesPluginID,
+          projectPrefix: prefix,
+          message: obstacle.message
+        )
+      case .agentsConfiguration:
+        return .configure(
+          plugin: Self.agentsPluginID,
+          message: obstacle.message
+        )
+      case .busy:
+        return .busy(obstacle.message)
+      }
+    }
+    guard hub.agents != nil else {
+      return .configure(
+        plugin: Self.agentsPluginID,
+        message: L10n.string("Turn on AI Agents in Settings › Plugins.")
+      )
     }
     guard selectedRunner != nil else {
-      return L10n.string("Turn on AI Agents in Settings › Plugins.")
+      return .configure(
+        plugin: Self.agentsPluginID,
+        message: L10n.string("No installed AI agent CLI found.")
+      )
     }
-    return preparing.contains(key)
-      ? L10n.string("Loading the ticket…") : workspaces.obstacle(to: key)
+    return nil
+  }
+
+  /// Why the ticket cannot be run now, or `nil` if it can.
+  func obstacle(to key: IssueKey) -> String? {
+    runObstacle(to: key)?.message
   }
 
   func status(of ticket: JiraTicket) -> String {
     hub.workspaces?.status(of: ticket.key) ?? ticket.status
   }
 
-  /// Loads the whole ticket and hands it to the workspace plugin.
+  /// Loads the whole ticket and hands it to the workspace plugin, or opens the relevant plugin
+  /// settings section when setup is missing.
   func run(_ ticket: JiraTicket) {
+    hub.agents?.refreshRunners()
     let key = ticket.key
-    guard obstacle(to: key) == nil, let runner = selectedRunner else { return }
+    if let obstacle = runObstacle(to: key) {
+      if case .configure(let target, let prefix, let message) = obstacle {
+        if let prefix {
+          hub.focusWorkspaceProject(prefix)
+        }
+        context.openPluginSettings(for: target, reason: message)
+      }
+      return
+    }
+    guard let runner = selectedRunner else { return }
     let mode = configuration.mode
     let transitionName = configuration.transitionName.trimmingCharacters(
       in: .whitespacesAndNewlines)
@@ -153,7 +225,7 @@ final class JiraModel {
         try Task.checkCancellation()
         guard let self, let workspaces = hub.workspaces else { return }
         if let obstacle = workspaces.obstacle(to: key) {
-          notice = "\(key): \(obstacle)"
+          notice = "\(key): \(obstacle.message)"
           return
         }
         workspaces.start(WorkRequest(item: item, mode: mode, runner: runner))

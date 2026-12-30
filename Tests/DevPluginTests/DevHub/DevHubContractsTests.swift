@@ -1,6 +1,7 @@
 import DevHubCore
 import DevHubTestSupport
 import Foundation
+import NotchTestSupport
 import Testing
 
 struct DevHubContractsTests {
@@ -82,8 +83,28 @@ struct DevHubContractsTests {
     #expect(throws: Problem.invalidRepoPath) { try mapping(repository: "code").validated() }
     #expect(throws: Problem.invalidRepoPath) { try mapping(repository: "/").validated() }
     #expect(throws: Problem.invalidBaseBranch) { try mapping(base: "--x").validated() }
-    #expect(throws: Problem.invalidWorktreesRoot) { try mapping(root: "").validated() }
+    #expect(throws: Problem.invalidWorktreesRoot) { try mapping(root: "worktrees").validated() }
+    #expect(throws: Problem.invalidWorktreesRoot) { try mapping(root: "/").validated() }
     #expect(throws: Problem.invalidWorktreesRoot) { try mapping(root: "/code/app/").validated() }
+    #expect(throws: Problem.invalidWorktreesRoot) {
+      try mapping(root: "/code/app/sub").validated()
+    }
+  }
+
+  @Test func blankWorktreesRootDefaultsNextToRepository() throws {
+    let defaultFromEmpty = try mapping(repository: "/code/app", root: "").validated()
+    #expect(defaultFromEmpty.worktreesRoot.path(percentEncoded: false) == "/code/app-worktrees/")
+    let defaultFromSpaces = try mapping(repository: "/code/app/", root: "   ").validated()
+    #expect(defaultFromSpaces.worktreesRoot.path(percentEncoded: false) == "/code/app-worktrees/")
+    #expect(
+      mapping(repository: "/code/app", root: "").defaultWorktreesRootPath == "/code/app-worktrees")
+    #expect(mapping(repository: "", root: "").defaultWorktreesRootPath == nil)
+
+    let json = #"{"projectPrefix":"APP","localRepoPath":"/code/app","baseBranch":"main"}"#
+    let decoded = try JSONDecoder().decode(RepoMapping.self, from: Data(json.utf8))
+    #expect(decoded.worktreesRoot == "")
+    #expect(
+      try decoded.validated().worktreesRoot.path(percentEncoded: false) == "/code/app-worktrees/")
   }
 
   @Test(arguments: ["../.env", "/etc/passwd", "a/../../b", ".git/config", ".GIT/hooks", "a//b"])
@@ -111,6 +132,140 @@ struct DevHubContractsTests {
     for hook in PostWorktreeHook.allCases {
       #expect(!["sh", "bash", "zsh", "env"].contains(hook.command[0]))
     }
+  }
+
+  @Test func wrongTypedWorktreesRootFailsDecode() {
+    let json =
+      #"{"projectPrefix":"APP","localRepoPath":"/code/app","baseBranch":"main","worktreesRoot":123}"#
+    #expect(throws: DecodingError.self) {
+      try JSONDecoder().decode(RepoMapping.self, from: Data(json.utf8))
+    }
+  }
+
+  @Test func stripsTrailingSlash() {
+    #expect(RepoMapping.stripTrailingSlash("/") == "/")
+    #expect(RepoMapping.stripTrailingSlash("/code/app/") == "/code/app")
+    #expect(RepoMapping.stripTrailingSlash("/code/app") == "/code/app")
+    #expect(RepoMapping.stripTrailingSlash("") == "")
+  }
+
+  @Test func displaysPathsRelativeToHome() {
+    #expect(
+      RepoMapping.displayPath("/Users/alice/Developer/app", homeDirectory: "/Users/alice")
+        == "~/Developer/app")
+    #expect(
+      RepoMapping.displayPath("/Users/alice/Developer/app", homeDirectory: "/Users/alice/")
+        == "~/Developer/app")
+    #expect(RepoMapping.displayPath("/Users/alice", homeDirectory: "/Users/alice") == "~")
+    #expect(
+      RepoMapping.displayPath("/opt/src/app", homeDirectory: "/Users/alice") == "/opt/src/app")
+  }
+
+  @Test func findsExistingDirectoryAndRejectsInvalidPaths() throws {
+    let folder = try TemporaryFolder()
+    try folder.write("hi", to: "repo/sub/file.txt")
+    let repoURL = folder.url.appending(path: "repo", directoryHint: .isDirectory)
+      .standardizedFileURL
+
+    #expect(
+      RepoMapping.existingDirectory(for: "  \(repoURL.path(percentEncoded: false))  ") == repoURL)
+    #expect(
+      RepoMapping.existingDirectory(for: folder.path("repo/missing/nested"))
+        == repoURL)
+    #expect(RepoMapping.existingDirectory(for: "") == nil)
+    #expect(RepoMapping.existingDirectory(for: "   ") == nil)
+    #expect(RepoMapping.existingDirectory(for: "relative/path") == nil)
+    #expect(RepoMapping.existingDirectory(for: "/tmp/bad\0path") == nil)
+  }
+
+  @Test func exposesRepositoryURLWithTrimming() {
+    #expect(
+      mapping(repository: "  /code/app/  ").repositoryURL?.path(percentEncoded: false)
+        == "/code/app/")
+    #expect(mapping(repository: "   ").repositoryURL == nil)
+    #expect(mapping(repository: "relative").repositoryURL == nil)
+    #expect(mapping(repository: "/").repositoryURL == nil)
+    #expect(mapping(repository: "/code/\0app").repositoryURL == nil)
+  }
+
+  @Test func computesRelativeCopiedFilePathAndRejectsSymlinkEscapes() throws {
+    let folder = try TemporaryFolder()
+    let realRepo = folder.url.appending(path: "real-repo", directoryHint: .isDirectory)
+    let linkedRepo = folder.url.appending(path: "linked-repo", directoryHint: .isDirectory)
+    let outsideFile = try folder.file("outside/secret.env", "SECRET=1")
+    try folder.file("real-repo/.env", "OK=1")
+    try folder.file("real-repo/config/.env.local", "OK=2")
+    try folder.file("real-repo/.git/config", "[core]")
+
+    let manager = FileManager.default
+    try manager.createSymbolicLink(at: linkedRepo, withDestinationURL: realRepo)
+    try manager.createSymbolicLink(
+      at: realRepo.appending(path: "escape-link"), withDestinationURL: outsideFile)
+    try manager.createSymbolicLink(
+      at: realRepo.appending(path: "inside-link"),
+      withDestinationURL: realRepo.appending(path: "config/.env.local"))
+
+    let repoMapping = mapping(repository: linkedRepo.path(percentEncoded: false))
+    #expect(
+      repoMapping.relativeCopiedFilePath(for: linkedRepo.appending(path: ".env")) == ".env")
+    #expect(
+      repoMapping.relativeCopiedFilePath(for: realRepo.appending(path: "config/.env.local"))
+        == "config/.env.local")
+    #expect(
+      repoMapping.relativeCopiedFilePath(for: linkedRepo.appending(path: "inside-link"))
+        == "inside-link")
+    #expect(
+      repoMapping.relativeCopiedFilePath(for: linkedRepo.appending(path: "escape-link")) == nil)
+    #expect(repoMapping.relativeCopiedFilePath(for: outsideFile) == nil)
+    #expect(
+      repoMapping.relativeCopiedFilePath(for: linkedRepo.appending(path: ".git/config")) == nil)
+  }
+
+  // MARK: DevHub focus lifecycle
+
+  @MainActor
+  private final class RecordingWorkspaceService: WorkspaceService {
+    var focusedPrefixes: [String] = []
+    var currentObstacle: WorkspaceObstacle?
+
+    func obstacle(to key: IssueKey) -> WorkspaceObstacle? { currentObstacle }
+
+    func focusProjectConfiguration(for projectPrefix: String) {
+      focusedPrefixes.append(projectPrefix)
+    }
+
+    func status(of key: IssueKey) -> String? { nil }
+
+    func start(_ request: WorkRequest) {}
+  }
+
+  @Test @MainActor func devHubFocusWorkspaceProjectLifecycle() {
+    let hub = DevHub()
+    hub.focusWorkspaceProject("   ")
+    hub.focusWorkspaceProject("  APP  ")
+
+    let first = RecordingWorkspaceService()
+    hub.connect(workspaces: first)
+    #expect(first.focusedPrefixes == ["APP"])
+
+    hub.focusWorkspaceProject("WEB")
+    #expect(first.focusedPrefixes == ["APP", "WEB"])
+
+    hub.disconnectWorkspaces()
+    hub.focusWorkspaceProject("API")
+    hub.clearPendingWorkspaceFocus()
+
+    let second = RecordingWorkspaceService()
+    hub.connect(workspaces: second)
+    #expect(second.focusedPrefixes.isEmpty)
+
+    hub.disconnectWorkspaces()
+    hub.focusWorkspaceProject("OPS")
+    hub.disconnectWorkspaces()
+
+    let third = RecordingWorkspaceService()
+    hub.connect(workspaces: third)
+    #expect(third.focusedPrefixes.isEmpty)
   }
 
   // MARK: Text and JSON

@@ -459,7 +459,10 @@
           hub: devHub, processes: repository.processes, tools: repository.tools)
       }
       try hub.plugins.register(AIAgentsPlugin.self) {
-        AIAgentsPlugin(hub: devHub) { _, _ in ScriptedAgent(behavior: Self.work) }
+        AIAgentsPlugin(
+          hub: devHub,
+          makeRunner: { _, _ in ScriptedAgent(behavior: Self.work) },
+          isExecutableAvailable: { _, _ in true })
       }
       let token = PRMonitorModel.keychainItem
       try hub.plugins.register(GitPRMonitorPlugin.self) {

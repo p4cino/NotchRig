@@ -44,6 +44,7 @@ public final class PluginRegistry {
   @ObservationIgnored private var factories: [PluginID: @MainActor () -> any NotchPlugin] = [:]
   @ObservationIgnored private var activations: [PluginID: Activation] = [:]
   @ObservationIgnored private var isActivationDeferred = false
+  @ObservationIgnored var openPluginSettingsHandler: (@MainActor (PluginID, String?) -> Void)?
   private let settings: NotchSettings
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
@@ -140,7 +141,10 @@ public final class PluginRegistry {
         manifest: manifest,
         activities: activities,
         commands: commands,
-        audioChannels: audioChannels
+        audioChannels: audioChannels,
+        openPluginSettings: { [weak self] plugin, reason in
+          self?.openPluginSettingsHandler?(plugin, reason)
+        }
       ),
       store: store
     )
@@ -192,17 +196,20 @@ private final class ActivePluginHost: PluginHost {
   private let activities: LiveActivityCoordinator
   private let commands: CommandPaletteRegistry
   private let audioChannels: AudioLevelChannelRegistry
+  private let openPluginSettingsAction: @MainActor (PluginID, String?) -> Void
 
   init(
     manifest: PluginManifest,
     activities: LiveActivityCoordinator,
     commands: CommandPaletteRegistry,
-    audioChannels: AudioLevelChannelRegistry
+    audioChannels: AudioLevelChannelRegistry,
+    openPluginSettings: @escaping @MainActor (PluginID, String?) -> Void
   ) {
     self.manifest = manifest
     self.activities = activities
     self.commands = commands
     self.audioChannels = audioChannels
+    self.openPluginSettingsAction = openPluginSettings
   }
 
   func publish(_ activity: LiveActivity, from plugin: PluginID) {
@@ -235,5 +242,9 @@ private final class ActivePluginHost: PluginHost {
 
   func unregisterAllAudioLevelChannels(from plugin: PluginID) {
     audioChannels.unregisterAll(from: plugin)
+  }
+
+  func openPluginSettings(for plugin: PluginID, reason: String?) {
+    openPluginSettingsAction(plugin, reason)
   }
 }

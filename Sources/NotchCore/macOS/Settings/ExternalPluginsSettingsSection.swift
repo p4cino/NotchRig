@@ -87,6 +87,7 @@
           } else {
             ForEach(filtered) { item in
               externalRow(for: item)
+                .id(item.id)
             }
             ForEach(externalPlugins.discoveryErrors) { error in
               VStack(alignment: .leading, spacing: 2) {

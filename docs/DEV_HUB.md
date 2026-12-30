@@ -77,7 +77,7 @@ Stored as JSON in the plugin's preferences. It contains no secrets.
 | `projectPrefix` | `APP` | Prefix of the issue key: `A–Z`, `0–9`, `_` |
 | `localRepoPath` | `~/Developer/app` | Absolute path of a normal clone |
 | `baseBranch` | `main` | Letters, digits and `. _ / -` |
-| `worktreesRoot` | `~/Developer/app-worktrees` | Absolute path, not the repository itself |
+| `worktreesRoot` | `~/Developer/app-worktrees` | Absolute path, not the repository itself; blank defaults to `<parent>/<repo>-worktrees` |
 | `postWorktreeHook` | `pnpmInstall` | Optional; one of the values below |
 | `copiedFiles` | `[".env"]` | Optional; relative paths of files that Git ignores |
 
@@ -164,6 +164,9 @@ git branch -d feat/<KEY>-<slug>
 A runner is a template: an executable, an array of arguments and an output format. Add or change
 runners in *Settings › Plugins › AI Agents*; no code is needed if the CLI speaks one of the three
 known `stream-json` formats, and any other CLI can be added as a [custom agent](#custom-agents).
+Only runners whose CLI executable is found on disk (in `PATH`, the standard tool folders, or *Extra
+tool folders*) appear in the runner picker; uninstalled runners are marked *not installed* in
+Settings.
 
 | Runner | Command line |
 | --- | --- |

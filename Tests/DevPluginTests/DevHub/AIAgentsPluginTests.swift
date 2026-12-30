@@ -3,6 +3,7 @@ import Foundation
 import NotchCore
 import NotchPluginSDK
 import NotchTestSupport
+import Synchronization
 import Testing
 
 @testable import PluginAIAgents
@@ -14,12 +15,16 @@ struct AIAgentsPluginTests {
   private let id = AIAgentsPlugin.manifest.id
 
   private func start(
+    isExecutableAvailable: @escaping AgentsModel.IsExecutableAvailable = { _, _ in true },
     _ behavior: @escaping @Sendable (AgentRun, ScriptedAgent.Emit) async throws -> Void
   )
     throws -> AgentsModel
   {
     try hub.plugins.register(AIAgentsPlugin.self) { [devHub] in
-      AIAgentsPlugin(hub: devHub) { _, _ in ScriptedAgent(behavior: behavior) }
+      AIAgentsPlugin(
+        hub: devHub,
+        makeRunner: { _, _ in ScriptedAgent(behavior: behavior) },
+        isExecutableAvailable: isExecutableAvailable)
     }
     hub.plugins.setEnabled(true, for: id)
     let plugin = try #require(hub.plugins.activePlugin(id) as? AIAgentsPlugin)
@@ -227,5 +232,202 @@ struct AIAgentsPluginTests {
     #expect(hub.commands.search("").isEmpty)
     await #expect(throws: CancellationError.self) { try await run.value }
     try await waitUntil { isStopped.value == true && model == nil }
+  }
+
+  // MARK: Executable availability
+
+  @Test func filtersTemplatesAndCustomAgentsToInstalledExecutables() throws {
+    let folder = try TemporaryFolder()
+    let suffix = UUID().uuidString
+    let installedName = "notch-test-cli-present-\(suffix)"
+    let missingName = "notch-test-cli-missing-\(suffix)"
+    let nonExecutableName = "notch-test-cli-nonexec-\(suffix)"
+    let customName = "notch-test-custom-\(suffix)"
+    let relativeCustomName = "notch-test-relative-\(suffix)"
+
+    try folder.write("#!/bin/sh\n", to: "bin/\(installedName)", isExecutable: true)
+    try folder.write("text", to: "bin/\(nonExecutableName)")
+    try folder.write("#!/bin/sh\n", to: "bin/\(customName)", isExecutable: true)
+    try folder.write("#!/bin/sh\n", to: "bin/\(relativeCustomName)", isExecutable: true)
+
+    let presentTemplate = RunnerTemplate(
+      id: "present", name: "Present", executable: installedName,
+      arguments: ["--", "{prompt}"], format: .cursor, promptDelivery: .argument)
+    let missingTemplate = RunnerTemplate(
+      id: "missing", name: "Missing", executable: missingName,
+      arguments: ["--", "{prompt}"], format: .cursor, promptDelivery: .argument)
+    let nonExecTemplate = RunnerTemplate(
+      id: "nonexec", name: "NonExec", executable: nonExecutableName,
+      arguments: ["--", "{prompt}"], format: .cursor, promptDelivery: .argument)
+    let validCustom = CustomAgentDefinition(
+      id: "custom-ok", name: "Custom OK", executable: folder.path("bin/\(customName)"),
+      arguments: ["--", "{prompt}"])
+    let missingCustom = CustomAgentDefinition(
+      id: "custom-missing", name: "Custom Missing", executable: folder.path("bin/nope-\(suffix)"),
+      arguments: ["--", "{prompt}"])
+    let relativeCustom = CustomAgentDefinition(
+      id: "custom-rel", name: "Custom Relative", executable: relativeCustomName,
+      arguments: ["--", "{prompt}"])
+
+    let model = try start(
+      isExecutableAvailable: AgentsModel.defaultIsExecutableAvailable
+    ) { _, _ in }
+    model.configuration.toolDirectories = [folder.path("bin")]
+    model.configuration.templates = [presentTemplate, missingTemplate, nonExecTemplate]
+    model.configuration.customAgents = [validCustom, missingCustom, relativeCustom]
+
+    #expect(model.runners.map(\.id) == ["present", "custom-ok"])
+    #expect(model.isAvailable(presentTemplate))
+    #expect(!model.isAvailable(missingTemplate))
+    #expect(!model.isAvailable(nonExecTemplate))
+    #expect(model.isAvailable(validCustom))
+    #expect(!model.isAvailable(missingCustom))
+    #expect(!model.isAvailable(relativeCustom))
+  }
+
+  @Test func updatesAvailabilityOnConfigurationChangesAndRefresh() throws {
+    let folder = try TemporaryFolder()
+    let cliName = "notch-test-dynamic-\(UUID().uuidString)"
+    let template = RunnerTemplate(
+      id: "dynamic", name: "Dynamic", executable: cliName,
+      arguments: ["--", "{prompt}"], format: .cursor, promptDelivery: .argument)
+
+    let model = try start(
+      isExecutableAvailable: AgentsModel.defaultIsExecutableAvailable
+    ) { _, _ in }
+    model.configuration.templates = [template]
+    #expect(model.runners.isEmpty)
+    #expect(!model.isAvailable(template))
+
+    try folder.write("#!/bin/sh\n", to: "bin/\(cliName)", isExecutable: true)
+    // Changing toolDirectories triggers an immediate refresh.
+    model.configuration.toolDirectories = [folder.path("bin")]
+    #expect(model.runners.map(\.id) == ["dynamic"])
+    #expect(model.isAvailable(template))
+
+    // Removing the file on disk is picked up on refreshRunners().
+    try FileManager.default.removeItem(atPath: folder.path("bin/\(cliName)"))
+    model.refreshRunners()
+    #expect(model.runners.isEmpty)
+    #expect(!model.isAvailable(template))
+
+    // Creating the file again is picked up on refreshRunners().
+    try folder.write("#!/bin/sh\n", to: "bin/\(cliName)", isExecutable: true)
+    model.refreshRunners()
+    #expect(model.runners.map(\.id) == ["dynamic"])
+    #expect(model.isAvailable(template))
+  }
+
+  @Test func customAgentCannotShadowUninstalledBuiltInTemplateID() throws {
+    let folder = try TemporaryFolder()
+    let suffix = UUID().uuidString
+    try folder.write("#!/bin/sh\n", to: "bin/imposter", isExecutable: true)
+    let missingClaude = RunnerTemplate(
+      id: "claude", name: "Claude Code", executable: "notch-test-missing-claude-\(suffix)",
+      arguments: ["--", "{prompt}"], format: .claudeCode, promptDelivery: .claudeControlProtocol)
+    let imposter = CustomAgentDefinition(
+      id: "claude", name: "Imposter", executable: folder.path("bin/imposter"),
+      arguments: ["--", "{prompt}"])
+
+    let model = try start(
+      isExecutableAvailable: AgentsModel.defaultIsExecutableAvailable
+    ) { _, _ in }
+    model.configuration.templates = [missingClaude]
+    model.configuration.customAgents = [imposter]
+
+    #expect(model.runners.isEmpty)
+    #expect(!model.isAvailable(missingClaude))
+    #expect(!model.isAvailable(imposter))
+  }
+
+  @Test func skipsFilesystemProbeForNonExecutableEditsAndUpdatesNamesInPlace() throws {
+    let probes = Mutex(0)
+    let model = try start(
+      isExecutableAvailable: { executable, _ in
+        probes.withLock { $0 += 1 }
+        return executable != "missing"
+      },
+      { _, _ in }
+    )
+
+    let template = RunnerTemplate(
+      id: "t1", name: "One", executable: "one",
+      arguments: ["--", "{prompt}"], format: .claudeCode, promptDelivery: .claudeControlProtocol)
+    let duplicate = RunnerTemplate(
+      id: "t1", name: "Dup", executable: "one-dup",
+      arguments: ["--", "{prompt}"], format: .claudeCode, promptDelivery: .claudeControlProtocol)
+    let custom = CustomAgentDefinition(
+      id: "c1", name: "Custom", executable: "/bin/custom", arguments: ["--", "{prompt}"])
+
+    model.configuration.templates = [template, duplicate]
+    model.configuration.customAgents = [custom]
+    probes.withLock { $0 = 0 }
+
+    // Renaming updates runner display names without probing executables and keeps deduplicated order.
+    model.configuration.templates[0].name = "One Renamed"
+    #expect(probes.withLock { $0 } == 0)
+    #expect(
+      model.runners == [
+        RunnerDescriptor(id: "t1", name: "One Renamed"),
+        RunnerDescriptor(id: "c1", name: "Custom"),
+      ])
+
+    model.configuration.templates[1].name = "Dup Renamed"
+    #expect(probes.withLock { $0 } == 0)
+    #expect(
+      model.runners == [
+        RunnerDescriptor(id: "t1", name: "One Renamed"),
+        RunnerDescriptor(id: "c1", name: "Custom"),
+      ])
+
+    model.configuration.customAgents[0].name = "Custom Renamed"
+    #expect(probes.withLock { $0 } == 0)
+    #expect(
+      model.runners == [
+        RunnerDescriptor(id: "t1", name: "One Renamed"),
+        RunnerDescriptor(id: "c1", name: "Custom Renamed"),
+      ])
+
+    // Editing non-executable fields does not re-probe.
+    model.configuration.templates[0].arguments = ["--alt", "{prompt}"]
+    model.configuration.templates[0].format = .cursor
+    model.configuration.templates[0].promptDelivery = .argument
+    model.configuration.customAgents[0].arguments = ["--alt", "{prompt}"]
+    model.configuration.confirm(model.configuration.customAgents[0])
+    #expect(probes.withLock { $0 } == 0)
+
+    // Editing template executable, custom executable, or toolDirectories DOES re-probe.
+    model.configuration.templates[0].executable = "one-moved"
+    #expect(probes.withLock { $0 } > 0)
+
+    probes.withLock { $0 = 0 }
+    model.configuration.customAgents[0].executable = "/bin/custom-moved"
+    #expect(probes.withLock { $0 } > 0)
+
+    probes.withLock { $0 = 0 }
+    model.configuration.toolDirectories = ["/opt/tools/bin"]
+    #expect(probes.withLock { $0 } > 0)
+  }
+
+  @Test func rejectsUnnormalizedCustomAgentExecutablePath() throws {
+    let probedExecutables = Mutex<[String]>([])
+    let model = try start(
+      isExecutableAvailable: { executable, _ in
+        probedExecutables.withLock { $0.append(executable) }
+        return true
+      },
+      { _, _ in }
+    )
+
+    let unnormalized = CustomAgentDefinition(
+      id: "unnormalized", name: "Unnormalized", executable: "/usr/../bin/tool",
+      arguments: ["--", "{prompt}"])
+    model.configuration.templates = []
+    probedExecutables.withLock { $0.removeAll() }
+    model.configuration.customAgents = [unnormalized]
+
+    #expect(model.runners.isEmpty)
+    #expect(!model.isAvailable(unnormalized))
+    #expect(probedExecutables.withLock { $0 }.isEmpty)
   }
 }

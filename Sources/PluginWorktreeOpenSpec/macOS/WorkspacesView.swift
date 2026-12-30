@@ -131,7 +131,7 @@
             .disabled(model.applyRunner == nil)
             .help(
               model.applyRunner.map { L10n.format("Implement with %@", $0.name) }
-                ?? L10n.string("AI Agents is off"))
+                ?? model.applyUnavailableReason)
           }
         }
         .controlSize(.small)

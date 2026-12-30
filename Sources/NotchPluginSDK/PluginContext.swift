@@ -22,6 +22,8 @@ public protocol PluginHost: AnyObject {
   /// Unregisters every audio level channel owned by `plugin`, clearing each sink and notifying
   /// `onVisibilityChanged(false)` synchronously.
   func unregisterAllAudioLevelChannels(from plugin: PluginID)
+  /// Opens Settings › Plugins focused on `plugin`, optionally explaining why it needs attention.
+  func openPluginSettings(for plugin: PluginID, reason: String?)
 }
 
 @MainActor
@@ -41,6 +43,8 @@ extension PluginHost {
   public func unregisterAudioLevelChannel(key: String, from plugin: PluginID) {}
 
   public func unregisterAllAudioLevelChannels(from plugin: PluginID) {}
+
+  public func openPluginSettings(for plugin: PluginID, reason: String?) {}
 }
 
 /// Errors thrown by ``PluginContext`` when a plugin violates lifecycle or permission rules.
@@ -118,6 +122,13 @@ public final class PluginContext {
   public func unregisterAudioLevelChannel(key: String) {
     guard isActive else { return }
     host.unregisterAudioLevelChannel(key: key, from: manifest.id)
+  }
+
+  /// Opens Settings › Plugins with `plugin` (or this plugin if `nil`) expanded, optionally showing
+  /// `reason` as guidance. Ignored once inactive.
+  public func openPluginSettings(for plugin: PluginID? = nil, reason: String? = nil) {
+    guard isActive else { return }
+    host.openPluginSettings(for: plugin ?? manifest.id, reason: reason)
   }
 
   // MARK: Structured background work
