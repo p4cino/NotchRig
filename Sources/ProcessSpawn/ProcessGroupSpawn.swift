@@ -170,7 +170,7 @@ public enum ProcessGroupSpawn {
     closeFDs: [Int32] = [],
     resetSignals: SignalReset? = nil
   ) throws -> pid_t {
-    var fileActions: posix_spawn_file_actions_t? = makeFileActions()
+    var fileActions: SpawnFileActions = makeFileActions()
     posix_spawn_file_actions_init(&fileActions)
     defer { posix_spawn_file_actions_destroy(&fileActions) }
 
@@ -205,7 +205,7 @@ public enum ProcessGroupSpawn {
       posix_spawn_file_actions_addclose(&fileActions, fd)
     }
 
-    var spawnAttr: posix_spawnattr_t? = makeSpawnAttr()
+    var spawnAttr: SpawnAttributes = makeSpawnAttr()
     posix_spawnattr_init(&spawnAttr)
     defer { posix_spawnattr_destroy(&spawnAttr) }
 
@@ -332,7 +332,7 @@ public enum ProcessGroupSpawn {
       siginfo = siginfo_t()
       let result = waitid(P_PID, id_t(pid), &siginfo, WEXITED | WNOWAIT | WNOHANG)
       if result == 0 {
-        if siginfo.si_pid == 0 {
+        if hasNoChildEvent(siginfo) {
           return nil
         }
         signalGroup(pid, signal: SIGKILL)
@@ -351,7 +351,27 @@ public enum ProcessGroupSpawn {
 
   // MARK: - Platform shims
 
-  private static func makeFileActions() -> posix_spawn_file_actions_t? {
+  // Darwin declares these handles as optional pointers; glibc declares plain structs, so an
+  // `Optional` of them cannot be passed to `posix_spawn*` there.
+  #if canImport(Darwin)
+    private typealias SpawnFileActions = posix_spawn_file_actions_t?
+    private typealias SpawnAttributes = posix_spawnattr_t?
+  #else
+    private typealias SpawnFileActions = posix_spawn_file_actions_t
+    private typealias SpawnAttributes = posix_spawnattr_t
+  #endif
+
+  /// `true` when a `waitid(..., WNOHANG)` call found no child with a state change. Swift cannot
+  /// import glibc's `si_pid` (a macro over a union member), but `si_signo` stays zero in that case.
+  private static func hasNoChildEvent(_ info: siginfo_t) -> Bool {
+    #if canImport(Darwin)
+      return info.si_pid == 0
+    #else
+      return info.si_signo == 0
+    #endif
+  }
+
+  private static func makeFileActions() -> SpawnFileActions {
     #if canImport(Darwin)
       return nil
     #else
@@ -359,7 +379,7 @@ public enum ProcessGroupSpawn {
     #endif
   }
 
-  private static func makeSpawnAttr() -> posix_spawnattr_t? {
+  private static func makeSpawnAttr() -> SpawnAttributes {
     #if canImport(Darwin)
       return nil
     #else
@@ -368,7 +388,7 @@ public enum ProcessGroupSpawn {
   }
 
   private static func addChdir(
-    _ fileActions: inout posix_spawn_file_actions_t?,
+    _ fileActions: inout SpawnFileActions,
     _ path: UnsafePointer<CChar>
   ) -> Int32 {
     #if canImport(Darwin)
