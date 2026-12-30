@@ -1,4 +1,8 @@
-import CoreGraphics
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#else
+  import Foundation  // CGFloat and CGPoint live in Foundation on Linux.
+#endif
 
 /// Plain-Swift rectangle used so mini-player placement logic compiles and tests without AppKit.
 public struct MiniPlayerRect: Equatable, Sendable {
