@@ -4,6 +4,11 @@
   struct JiraSettingsView: View {
     @Bindable var model: JiraModel
 
+    /// Atlassian's page where a signed-in user creates and manages their own API tokens.
+    private static let apiTokenHelpURL =
+      URL(string: "https://id.atlassian.com/manage-profile/security/api-tokens")
+      ?? URL(fileURLWithPath: "/")
+
     @State private var token = ""
 
     var body: some View {
@@ -26,6 +31,11 @@
         Button(L10n.string("Remove"), role: .destructive, action: model.removeToken)
           .disabled(model.configuration.account == nil)
       }
+      Link(
+        L10n.string("How to create an API token"),
+        destination: Self.apiTokenHelpURL
+      )
+      .font(.caption)
       if let notice = model.notice {
         Text(notice)
           .font(.caption)

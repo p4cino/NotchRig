@@ -86,6 +86,23 @@
         }
       }
     },
+    "How to create an API token" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to create an API token"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak utworzyć token API"
+          }
+        }
+      }
+    },
     "Jira" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
