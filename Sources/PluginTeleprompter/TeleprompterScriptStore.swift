@@ -52,7 +52,12 @@ final class FileTeleprompterScriptStore: TeleprompterScriptStore {
   }
 
   static var defaultDirectory: URL {
-    URL.applicationSupportDirectory
+    // `URL.applicationSupportDirectory` does not exist in swift-corelibs-foundation (Linux).
+    let base =
+      FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? FileManager.default.temporaryDirectory
+    return
+      base
       .appending(path: "NotchRig", directoryHint: .isDirectory)
       .appending(path: "PluginTeleprompter", directoryHint: .isDirectory)
   }
